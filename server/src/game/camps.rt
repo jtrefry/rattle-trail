@@ -58,6 +58,8 @@ const HOUSE: Part = part(-4.8, -3.4, 2.5, 2.5);
 /// to 1. Until then its edge comes outward, a few centimeters each second. The
 /// page draws the same, in `worlds/thaw/things.ts`.
 const PACKED: f64 = 0.35;
+/// On Vesper it is made of leaves, and longer, with a line to dry wool on.
+const LEAF_TENT: [Part; 5] = [part(-4.33, -3.55, 1.25, 2.2), part(-4.71, -2.85, 1.25, 2.2), part(-5.09, -2.15, 1.25, 2.2), part(-5.47, -1.45, 1.25, 2.2), part(-9.6, -1.4, 0.1, 2.0)];
 /// Half of how wide a hiker is.
 const SHOULDERS: f64 = 0.38;
 /// The lamp of the twins, and the post that works it.
@@ -67,7 +69,8 @@ const TWIN_LAMP: [Part; 2] = [part(7.0, 6.4, 0.55, 2.4), part(6.75, 3.05, 0.1, 1
 /// how high.
 pub fn pitched(site: Site, camp: Pt) -> impl Iterator<Item = (Pt, f64, f64)> {
     let (home, lamp): (&[Part], &[Part]) = match site {
-        Site::Gray | Site::Vesper | Site::Plume | Site::Umbra => (&TENT, &POLE),
+        Site::Gray | Site::Plume | Site::Umbra => (&TENT, &POLE),
+        Site::Vesper => (&LEAF_TENT, &POLE),
         Site::Thaw => (&SMALL_TENT, &POLE),
         Site::Hither | Site::Yon => (&TWIN_TENT, &TWIN_LAMP),
         Site::Hall => (&[], &[]),

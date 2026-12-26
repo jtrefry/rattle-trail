@@ -842,6 +842,7 @@ struct You {
     adrift: Option<Vec<Adrift>>,
     chance: Option<Chance>,
     health: Option<Health>,
+    cupped: Option<Cupped>,
     /// What this player's own hands could do here: send one back with `gear`.
     handy: Option<Vec<Doable>>,
     gear: Option<Vec<Carried>>,
@@ -860,6 +861,23 @@ struct You {
     finished: bool,
     /// Finished without a bite.
     clean: bool,
+}
+
+/// Somebody holds something in both hands and drinks from it.
+#[derive(Schema)]
+struct Cupped {
+    from: From,
+    x: f64,
+    z: f64,
+    /// When they began.
+    at: f64,
+}
+
+#[derive(Schema)]
+enum From {
+    bell,
+    pool,
+    mug,
 }
 
 #[derive(Schema)]
@@ -1584,6 +1602,7 @@ struct Hiker {
     /// Only hikers are told.
     says: Option<Said>,
     health: Option<Health>,
+    cupped: Option<Cupped>,
 }
 
 #[derive(Schema)]

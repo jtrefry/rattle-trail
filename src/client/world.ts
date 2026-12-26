@@ -37,6 +37,7 @@ import type { Point } from "../layout.ts";
 import { placeMarks, skinMarks } from "./marks.ts";
 import { createGroundWaves } from "./ground-wave.ts";
 import { createPuffs } from "./puffs.ts";
+import { createCups, kneelsToDrink } from "./cups.ts";
 import { createSips } from "./sips.ts";
 import { drawBySize, drawPeople } from "./hiker-levels.ts";
 import { lighten } from "./hiker-light.ts";
@@ -199,6 +200,7 @@ interface Bodies {
   puffs: ReturnType<typeof createPuffs>;
   troubles: ReturnType<typeof createTroubles>;
   sips: ReturnType<typeof createSips>;
+  cups: ReturnType<typeof createCups>;
   /** What they carry. */
   packs: ReturnType<typeof createGear>;
   /** Who cannot be drawn as they should be. */
@@ -300,6 +302,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     puffs,
     troubles: createTroubles(puffs,reduceMotion,(what,at,person)=>hear(what,at,person)),
     sips: createSips({scene,puffs,still:reduceMotion,ground:floorHeight,noise:(what,at,person)=>hear(what,at,person)}),
+    cups: createCups(scene),
     packs: createGear(scene,reduceMotion),
     odd: makeSpare(),
     light: new THREE.Vector3(1,1,0),
@@ -1260,7 +1263,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       const since=frame-(actor.touched ?? -9), eased=(leapt(person)-1)*2.2, light=lightness(underfoot.gravity);
       // Knees give a little when somebody comes down from high up.
       const soft=Math.max(since<.7 ? .75*Math.sin(Math.PI*since/.7) : 0,eased>0 && eased<1 ? (.36+.19*light)*Math.sin(Math.PI*eased) : 0);
-      actor.crouch = approach(actor.crouch || 0,(person.stance === "crouch" || winded(person) || settles(person.id) || troubles.kneels(person as Patient)) && water !== "swim" ? 1 : sky ? 0 : Math.max(soft,pulling(person,actor.group.position) ? .3 : 0),dt,.09);
+      actor.crouch = approach(actor.crouch || 0,(person.stance === "crouch" || winded(person) || settles(person.id) || troubles.kneels(person as Patient)) && water !== "swim" ? 1 : sky ? 0 : Math.max(soft,kneelsToDrink(person),pulling(person,actor.group.position) ? .3 : 0),dt,.09);
       poseCrouch(actor);
       showStagger(actor,person,trailTime(),reduceMotion);
     }
@@ -1289,6 +1292,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       }
       troubles.pose(actor,patient,actors.get(patient.health?.care?.whom ?? "") ?? null,treated,dt,frame,person.self ? bodies.eyes : null);
       sips.pose(actor,patient,dt,frame,free,bodies.light,person.self ? bodies.eyes : null);
+      if (able && !busy) bodies.cups.pose(actor,person,free);
       poseHang(actor,reduceMotion ? 0 : frame);
       if (able && actor.floats) { poseFloat(actor,time); actor.late=true; }
       // After the arms of somebody who is cold, who can still wave.

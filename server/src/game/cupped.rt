@@ -1,0 +1,66 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Somebody drinks out of something with both hands, and everybody near sees
+//! it: air from a bell, water from a pool, or tea. This is only what it looks like.
+//! What they get for it is decided where they get it.
+
+use super::out::Out;
+use super::state::{Game, Key};
+use super::util::Pt;
+
+/// For how long it is told to the pages.
+const SEEN_MS: f64 = 8000.0;
+
+#[derive(Clone, Copy)]
+pub struct Cupped {
+    from: From,
+    at: Pt,
+    when: f64,
+}
+
+/// What somebody has drunk on the way, and what it still does for them.
+#[derive(Clone, Copy, Default)]
+pub struct Cups {
+    pub cupped: Option<Cupped>,
+    /// When they had tea at a camp.
+    pub tea: Option<f64>,
+}
+
+#[derive(Clone, Copy)]
+pub enum From {
+    /// A source of the world's own air.
+    Bell,
+    Pool,
+    /// Tea, which takes longer, because it is too hot.
+    Mug,
+}
+
+impl Cupped {
+    pub fn to_json(self, now: f64) -> Option<String> {
+        if now - self.when > SEEN_MS {
+            return None;
+        }
+        let mut out = Out::new();
+        out.str("from", match self.from {
+            From::Bell => "bell",
+            From::Pool => "pool",
+            From::Mug => "mug",
+        });
+        out.place("x", self.at.x);
+        out.place("z", self.at.z);
+        out.num("at", self.when);
+        Some(out.finish())
+    }
+}
+
+impl Game {
+    /// This player has their hands round something at `at`.
+    pub fn cup(&mut self, key: Key, from: From, at: Pt) {
+        let when = self.now;
+        if let Some(player) = self.player_mut(key) {
+            player.cups.cupped = Some(Cupped { from, at, when });
+        }
+        self.mark_stale();
+    }
+}

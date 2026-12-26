@@ -12,7 +12,9 @@ pub mod beetles;
 pub mod caches;
 pub mod flare;
 pub mod friends;
+mod hollow;
 mod homeward;
+pub mod kettle;
 pub mod kites;
 pub mod mittens;
 pub mod nine;
@@ -635,11 +637,11 @@ pub fn things() -> Vec<Thing> {
     out.extend(pacers::meals().map(|at| thing("supper", at, 0.0)));
     let (keep, roads) = (keep(), roads(Site::Vesper, &WORLD));
     out.extend(wall(&keep).into_iter().filter(|thing| !in_the_way(&roads, thing)));
+    out.extend(hollow::petals(&keep).into_iter().chain(hollow::bells(&keep)).filter(|thing| !in_the_way(&roads, thing)));
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
         let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 4.0);
         for thing in grown {
-            // Round the nine old bells the ground is bare, so that anybody can see the rows.
-            let bare = dist(thing.at, HOLLOW) > 5.6 && !river::near(thing.at, thing.wide + river::BANK);
+            let bare = !hollow::near(thing.at) && !river::near(thing.at, thing.wide + river::BANK);
             if bare && !shadow::in_the_light(&thing) && !in_the_way(&roads, &thing) && out.iter().all(|other| !same_light(other, &thing)) {
                 out.push(thing);
             }
@@ -647,7 +649,6 @@ pub fn things() -> Vec<Thing> {
     };
     grow(11, "sail-tree", 230, Area::around(at(-106.0, 45.0), 46.0, 42.0), 0.3, (0.8, 1.45));
     grow(12, "sail-tree", 60, Area::around(CAMP, 190.0, 200.0), 0.45, (0.6, 1.1));
-    grow(13, "bell", 150, Area::around(HOLLOW, 24.0, 18.0), 0.0, (0.5, 1.2));
     grow(14, "bell", 60, Area::around(CAMP, 230.0, 60.0), 0.0, (0.4, 0.8));
     grow(15, "kite", 14, Area::around(at(-130.0, -90.0), 100.0, 70.0), 0.5, (0.8, 1.3));
     grow(16, "stone", 150, Area::around(CAMP, 300.0, 210.0), 0.8, (0.5, 1.6));
@@ -718,6 +719,7 @@ fn keep() -> Vec<Pt> {
 /// What players have done here. Each of its files says what it keeps.
 #[derive(Default)]
 pub struct Kept {
+    pub kettle: kettle::Kept,
     pub nine: nine::Kept,
     pub shadow: shadow::Kept,
     pub caches: caches::Kept,
@@ -735,6 +737,7 @@ pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
     marks.extend(caches::marks(game, key));
     marks.extend(friends::marks(game, key));
     marks.extend(kites::marks(game));
+    marks.extend(kettle::marks(game));
     marks
 }
 
@@ -743,6 +746,7 @@ pub fn acts(game: &Game, key: Key) -> Vec<Act> {
     acts.extend(caches::acts(game, key));
     acts.extend(friends::acts(game, key));
     acts.extend(kites::acts(game, key));
+    acts.extend(kettle::acts(game, key));
     acts
 }
 
@@ -750,6 +754,7 @@ pub fn play(game: &mut Game, key: Key, what: &str, value: f64) {
     match what {
         "drink" => friends::drink(game, key),
         "thread" => kites::feel(game, key),
+        "kettle" => kettle::play(game, key),
         _ => {}
     }
     shadow::play(game, key, what);

@@ -1,0 +1,98 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Bell Hollow: a bowl of rock with hundreds of bells in it, on ledges, one
+//! ring above the other. Great petals of stone stand round its rim, so that it
+//! looks like a bell itself from the trail. It is open to the south, where the
+//! trail comes in, and to the east. Nothing grows on the flat floor in the
+//! middle.
+
+use super::HOLLOW;
+use crate::game::land::Thing;
+use crate::game::util::{dist, pt, Pt};
+use crate::game::worlds::Mulberry;
+use std::f64::consts::{PI, TAU};
+
+/// How far the floor goes, where the last bells grow, and where the petals stand, in meters from the middle.
+const FLOOR: f64 = 7.4;
+const BRIM: f64 = 19.4;
+const RIM: f64 = 22.6;
+/// How many bells there would be if none stood in anybody's way.
+const BELLS: u32 = 460;
+/// How far to each side of the way in no bell grows.
+const AISLE: f64 = 1.5;
+/// Two turns after which no two bells ever stand in one line.
+const GOLDEN: f64 = 2.399963;
+
+/// Whether a place belongs to the bowl, where nothing grows but what is in this file.
+pub fn near(at: Pt) -> bool {
+    dist(at, HOLLOW) < RIM + 4.0
+}
+
+fn around(turn: f64, out: f64) -> Pt {
+    pt(HOLLOW.x + out * turn.sin(), HOLLOW.z + out * turn.cos())
+}
+
+/// The bells: large ones round the floor, smaller ones toward the brim, and
+/// here and there a very large one.
+pub fn bells(keep: &[Pt]) -> Vec<Thing> {
+    let mut roll = Mulberry { state: 13 };
+    let mut out = Vec::new();
+    for i in 0..BELLS {
+        let share = (f64::from(i) + 0.5) / f64::from(BELLS);
+        // As many on each square meter near the middle as at the brim.
+        let far = (FLOOR * FLOOR + share * (BRIM * BRIM - FLOOR * FLOOR)).sqrt();
+        let turn = f64::from(i) * GOLDEN;
+        let at = around(turn + 0.05 * (roll.next() - 0.5), far + 0.6 * (roll.next() - 0.5));
+        let size = (1.5 - 0.85 * share) * (0.72 + 0.6 * roll.next()) * if i % 37 == 5 { 1.7 } else { 1.0 };
+        let faces = roll.next() * TAU;
+        let way_in = at.z > HOLLOW.z && (at.x - HOLLOW.x).abs() < AISLE + 0.26 * size;
+        if !way_in && keep.iter().all(|spot| dist(*spot, at) > 1.9 + 0.3 * size) {
+            out.push(Thing { kind: "bell", at, wide: 0.0, size, turn: faces });
+        }
+    }
+    out
+}
+
+/// The petals round the rim. Each looks at the middle, and leans away from it.
+pub fn petals(keep: &[Pt]) -> Vec<Thing> {
+    let mut roll = Mulberry { state: 31 };
+    let mut out = Vec::new();
+    for i in 0..16u32 {
+        let turn = TAU * f64::from(i) / 16.0;
+        let at = around(turn + 0.08 * (roll.next() - 0.5), RIM + 0.8 * roll.next());
+        let size = 0.82 + 0.4 * roll.next();
+        let wide = 1.5 * size;
+        // South is a turn of zero, where the trail comes in.
+        if turn.min(TAU - turn) > 0.3 && keep.iter().all(|spot| dist(*spot, at) > 3.6 + wide) {
+            out.push(Thing { kind: "petal", at, wide, size, turn: turn + PI });
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{things, WORLD};
+    use super::*;
+    use crate::game::worlds::near_line;
+
+    #[test]
+    fn hundreds_of_bells_leave_the_floor_and_the_way_in_free() {
+        let bells: Vec<Thing> = things().into_iter().filter(|thing| thing.kind == "bell" && dist(thing.at, HOLLOW) < BRIM + 1.0).collect();
+        assert!(bells.len() > 380, "{}", bells.len());
+        for bell in &bells {
+            assert!(dist(bell.at, HOLLOW) > FLOOR - 0.5, "one grows on the floor");
+            assert!(!near_line(WORLD.trails, bell.at.x, bell.at.z, 1.2), "one stands on the trail, at {:?}", bell.at);
+        }
+    }
+
+    #[test]
+    fn the_crown_has_a_way_in_from_the_south_and_from_the_east() {
+        let petals: Vec<Thing> = things().into_iter().filter(|thing| thing.kind == "petal").collect();
+        assert!(petals.len() >= 11, "{}", petals.len());
+        for to in [pt(HOLLOW.x, HOLLOW.z + RIM), pt(HOLLOW.x + 22.0, HOLLOW.z + 4.0)] {
+            assert!(petals.iter().all(|petal| dist(petal.at, to) > petal.wide + 1.5), "{to:?}");
+        }
+    }
+}

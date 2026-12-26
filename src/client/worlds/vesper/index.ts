@@ -16,6 +16,7 @@ import { beetles } from "./beetles.ts";
 import { breathBell, hour, wildBell } from "./bells.ts";
 import { cache, caches } from "./caches.ts";
 import { carvings } from "./carvings.ts";
+import { campLamp, campLife, campOf, trodden } from "./camp.ts";
 import { rolls } from "./clearings.ts";
 import { dance } from "./dance.ts";
 import { drift } from "./drift.ts";
@@ -23,6 +24,7 @@ import { coats, embers } from "./embers.ts";
 import { finds } from "./finds.ts";
 import { kite, kites } from "./kites.ts";
 import { knot, stake } from "./knot.ts";
+import { BOWL, bowl, hollow, inBowl, petal } from "./hollow.ts";
 import { cover, ice, iceTree, redRock, stone } from "./land.ts";
 import { faceOf, light, lightHigh, starry, sunny, sunWay } from "./light.ts";
 import { shadeling } from "./life.ts";
@@ -38,7 +40,7 @@ import { beside, makeSpace, pose, sailTree } from "./sails.ts";
 import { shadelings } from "./shadelings.ts";
 import { sounds } from "./sounds.ts";
 import { bleached, brinks, ends, landLeft, landLost } from "./ends.ts";
-import { dent, FINE, polish, seated, seats } from "./seats.ts";
+import { dent, FINE, polish, seats } from "./seats.ts";
 import { waters } from "./water.ts";
 
 const STAIR={x:X-420,z:-50}, STEPS=9, STEP_WIDE=1.5, ICE={x:X+420,z:60};
@@ -59,7 +61,7 @@ function height(x: number,z: number) {
   // The steps of the Sunstair, too even to be natural.
   const stair=Math.max(0,STEPS-Math.floor(away/STEP_WIDE));
   const calm=rolls(x,z)*rise(5,16,Math.hypot(east,z))*rise(12,24,away)*(1-rise(30,40,46-Math.hypot(x-ICE.x,z-ICE.z)))*rise(1.1,2,Math.hypot((x-TARN.x)/TARN.long,(z-TARN.z)/TARN.wide));
-  return carve(x,z,(dunes+roll)*calm*(1-tarn)-1.05*tarn+1.2*onStone(x,z)+stair*.85-.2*glassy(x,z)+dent(x,z));
+  return carve(x,z,(dunes+roll)*calm*(1-tarn)*(1-inBowl(x,z))+bowl(x,z)-1.05*tarn+1.2*onStone(x,z)+stair*.85-.2*glassy(x,z)+dent(x,z));
 }
 
 /** The river, a stretch at a time, for whoever looks at it. */
@@ -74,7 +76,7 @@ export const vesper: Painter={
   ground:{
     layers:[{picture:"vesper-sand",size:3.6,deep:.8},{picture:"vesper-crust",size:3.1},{picture:"vesper-litter",size:2.3,deep:1.2},{picture:"vesper-frost",size:3.3}],
     trail:{picture:"vesper-trail",size:2.7},
-    fine:[FINE,...SHORES],
+    fine:[FINE,BOWL,...SHORES],
     black:.24,
     shares(x,z,steep,share) {
       const east=x-X+22*noise(x/30,z/30), mild=rise(-300,-170,east)*(1-rise(120,230,east)), trees=wood(x,z), rough=noise(x/5.3,z/5.3)+.5*noise(x/1.9,z/1.9);
@@ -86,8 +88,8 @@ export const vesper: Painter={
       // Along the water there is only what it has brought.
       const shore=bank(x,z,1.9+rough);
       if (shore) for (let i=1;i<4;i++) share[i]!*=1-.9*shore;
-      // Bare and trampled, where so many have sat.
-      const bare=.86*seated(x,z);
+      // Bare and trampled, where so many have sat or waited.
+      const bare=.86*trodden(x,z);
       for (let i=0;i<4;i++) share[i]!*=1-bare;
       share[0]+=1.4*bare;
     },
@@ -108,7 +110,7 @@ export const vesper: Painter={
   trail:0xc9a987,
   // From the cold side to the hot one, always.
   wind:[-.9,-.1],
-  light:now=>lamplight(now) ?? light(now,X),
+  light:now=>lamplight(now) ?? {...light(now,X),lantern:campLamp(now)},
   ledges:{"high-shelf":{shape:"mesa",layers:[0x80503f,0xa06a53,0x8a5644,0xb98a6c,0x6e463b],thick:.62,top:0xc79e80,rag:0x2e7186}},
   ends,
   models:{
@@ -118,6 +120,7 @@ export const vesper: Painter={
     supper:()=>new THREE.Group(),
     carvings:()=>new THREE.Group(),
     beetle:()=>new THREE.Group(),
+    petal:[petal(1),petal(2),petal(5),petal(9)],
     kite,
     stone:[stone(1),stone(2),stone(3)],
     "red-rock":[redRock(1),redRock(2),redRock(3),redRock(4)],
@@ -170,6 +173,7 @@ export const vesper: Painter={
   // Nothing grows through the mat under the chair.
   cover:cover(X,wet,glassy,wood).map(one=>({...one,where:(x,z,trail)=>Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)})),
   source:breathBell,
+  camp:campOf,
   creatures:{pacer,embers},
   // Dust is as good as snow. It is frost in the east, and the lake keeps nothing.
   over:(x,z)=>iceAt(x,z,hour.value) ?? -Infinity,
@@ -255,7 +259,7 @@ function build(stage: Stage) {
   makeSpace(stage.realm.things.filter(one=>one.kind==="sail-tree").flatMap(one=>one.at),WOOD);
   const small=drift(stage,wood), drifting=clouds(sky,air,.34);
   // Everybody here who does something of their own.
-  const alive=[chalk(stage,"chalk"),nine(stage),makeMeals(stage),carvings(stage),shadelings(stage),coats(stage),beetles(stage),kites(stage),dance(stage),referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),lookPast(stage,{seats:"seats"})];
+  const alive=[chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),makeMeals(stage),carvings(stage),shadelings(stage),coats(stage),beetles(stage),kites(stage),dance(stage),referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),lookPast(stage,{seats:"seats"})];
   return (now: Now)=>{
     for (const one of alive) one(now);
     hour.value=now.there.phase;

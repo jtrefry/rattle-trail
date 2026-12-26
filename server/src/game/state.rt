@@ -18,6 +18,7 @@ use super::firsts::First;
 use super::found::Found;
 use super::glide::{Flight, Launch, Perched};
 use super::lifted::Holds;
+use super::cupped::Cups;
 use super::worlds::plume::tune::Tune;
 use super::worlds::vesper::friends::Friends;
 use super::ground::{Role, Water};
@@ -516,6 +517,8 @@ pub struct Player {
     pub tune: Tune,
     /// What the animals of Vesper do for them.
     pub friends: Friends,
+    /// What they drank here, for all to see, and what it does for them.
+    pub cups: Cups,
 }
 
 impl Player {

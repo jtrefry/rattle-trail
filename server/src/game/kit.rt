@@ -16,6 +16,7 @@ use super::rides::Gift;
 use super::state::{Game, Key, Player, Stance};
 use super::util::{dist, pt, Pt};
 use super::worlds::valley::at_range;
+use super::worlds::vesper::kettle;
 use super::worlds::{of, Act, Air};
 
 /// How far from its pole a sunshade covers somebody.
@@ -200,6 +201,7 @@ impl Game {
             Air::Hot | Air::Cold if self.mild(at) => Felt { air: Air::Fair, eased: false },
             Air::Foul if player.given(Gift::Air) => Felt { air: Air::Fair, eased: false },
             Air::Hot if player.friends.cool(self.now) || self.shade_over(player.key).is_some() => Felt { air: Air::Fair, eased: false },
+            Air::Cold if kettle::warm(player.cups.tea, self.now) => Felt { air: Air::Fair, eased: false },
             Air::Cold if player.given(Gift::Warmth) || self.warmed(player.key, at) => Felt { air: Air::Fair, eased: false },
             Air::Cold => Felt { air, eased: self.light_near(at, WARMS) },
             _ => Felt { air, eased: false },

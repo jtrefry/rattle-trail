@@ -9,6 +9,7 @@
 
 use json::{FromJson, Schema, ToJson};
 
+use super::cupped::From;
 use super::goods::find_by;
 use super::guests::ends_it;
 use super::health::{Trouble, Waiting};
@@ -525,7 +526,7 @@ impl Game {
             trip.air = (trip.air + site.breath(at, since, now)).min(trip.most);
         }
         trip.watch.run(at, ((now - since) / 1000.0).max(0.0).min(10.0), trip.air < before, guided);
-        let (mut drank, last) = (false, trip.latest());
+        let (mut drank, last, mut cups) = (false, trip.latest(), None);
         if let Some(site) = world.site() {
             for (i, source) in far.sources.iter().enumerate() {
                 let used = trip.used_at(i);
@@ -533,6 +534,7 @@ impl Game {
                     trip.breathe_from(i, now);
                     trip.air = (trip.air + far.gulp).min(trip.most);
                     drank = true;
+                    cups = Some(*source).filter(|_| matches!(site, Site::Vesper));
                 }
             }
         }
@@ -546,6 +548,10 @@ impl Game {
         if drank && other {
             self.notice(key, "You breathe in, and the gauge climbs");
             self.asked(key, "breath", 1.0);
+        }
+        // On Vesper one holds a bell in both hands, and everybody sees it.
+        if let Some(bell) = cups {
+            self.cup(key, From::Bell, bell);
         }
         self.fetch(key);
         if out {

@@ -17,6 +17,9 @@ export const ALWAYS=.995*REACH;
 /** How many seconds the light takes to go there and back, and how many the dark takes to make ice that holds. */
 export const SWING=1500, TAKES=30;
 
+/** How far east of the middle the edge of the light is, at a share of its swing. */
+export const swing=(phase: number)=>REACH*Math.sin(2*Math.PI*phase);
+
 /** How far south the middle of the river is. */
 export function middle(east: number) {
   const bend=east>50 ? .00045 : .00024;

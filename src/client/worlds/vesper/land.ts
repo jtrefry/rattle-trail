@@ -10,7 +10,7 @@ import { blades, cut, leaves } from "../cover.ts";
 import { faceWest, noise, phone, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
 import { FADED, FAINT, fallen } from "./litter.ts";
-import { seated } from "./seats.ts";
+import { trodden } from "./camp.ts";
 import { crystal, foliage, limb, matte, painted, put, rock } from "../props.ts";
 import type { Cut, Through } from "../thin.ts";
 
@@ -88,7 +88,7 @@ const leaf=(seed: number,long: number): Model=>()=>new THREE.Group().add(new THR
 type Share=(x: number,z: number)=>number;
 export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cover[] {
   /** Neither in the water, nor on the ice, nor where somebody sits. */
-  const dry=(x: number,z: number)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)))*(1-seated(x,z));
+  const dry=(x: number,z: number)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)))*(1-trodden(x,z));
   /** How much a point belongs to the line, to the heat in the west, and to the cold in the east. They add up to about 1. */
   const mild=(x: number,z: number)=>{ const east=x-middle+20*noise(x/30,z/30); return rise(-250,-150,east)*(1-rise(130,230,east)); };
   const hot=(x: number,z: number)=>1-rise(-230,-130,x-middle+20*noise(x/30,z/30));
@@ -130,7 +130,7 @@ export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cove
   const under=(x: number,z: number)=>.35+.65*wood(x,z);
   return [
     // Straw, which is all that is left of the last time the line stood still.
-    {is:"straw",picture:PICTURE,through:{color:0xffa060,much:.5},models:[plant("straw",.74,{sheets:3}),plant("straw",.5,{sheets:3})],apart:.42,reach:36,sway:.3,sizes:[.55,1.5],where:(x,z,trail)=>.9*mild(x,z)*(1-rise(.25,.5,wet(x,z)))*(1-.9*seated(x,z))*walked(trail)*Math.max(.12,patch(x,z,7,1))},
+    {is:"straw",picture:PICTURE,through:{color:0xffa060,much:.5},models:[plant("straw",.74,{sheets:3}),plant("straw",.5,{sheets:3})],apart:.42,reach:36,sway:.3,sizes:[.55,1.5],where:(x,z,trail)=>(1-trodden(x,z))*.9*mild(x,z)*(1-rise(.25,.5,wet(x,z)))*(1-.9*trodden(x,z))*walked(trail)*Math.max(.12,patch(x,z,7,1))},
     {is:"fern",picture:PICTURE,through:EMBER,black:.5,models:[plant("fern",.5),plant("frond",.46)],apart:.95,reach:30,sway:.16,shade:.55,sizes:[.6,1.7],where:(x,z,trail)=>.85*mild(x,z)*dry(x,z)*walked(trail)*Math.max(.09,patch(x,z,9,2))*under(x,z)},
     {is:"hood",picture:PICTURE,through:EMBER,black:.5,models:[plant("paddle",.6),plant("hood",.85)],apart:1.7,reach:34,sway:.1,shade:.6,sizes:[.55,1.5],where:(x,z,trail)=>.75*mild(x,z)*dry(x,z)*rise(1.2,2.8,trail)*patch(x,z,8,3)*under(x,z)},
     {is:"bush",picture:PICTURE,through:{color:0xd06a40,much:.3},black:.25,models:[plant("bush",.95,{sheets:3})],apart:2.2,reach:52,sway:.05,shade:.75,sizes:[.6,1.6],where:(x,z,trail)=>.6*mild(x,z)*dry(x,z)*rise(1.6,3.4,trail)*patch(x,z,12,4)},
@@ -141,7 +141,7 @@ export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cove
     {is:"straw",picture:PICTURE,tint:0xffe0b0,through:{color:0xffd090,much:.8},models:[plant("straw",.5),plant("bush",.5)],apart:.8,reach:28,sway:.3,sizes:[.6,1.4],where:(x,z,trail)=>.9*hot(x,z)*walked(trail)*patch(x,z,8,6)},
     {is:"frost",models:[feather(1),feather(4),feather(8)],apart:.72,reach:28,sizes:[.6,1.8],where:(x,z,trail)=>cold(x,z)*dry(x,z)*walked(trail)*rise(-.4,.4,noise(x/8,z/8))},
     {is:"rime",models:[moss(12,0x7f97bf,0xf4f9ff,.35)],apart:1.6,reach:32,sizes:[.8,3],where:(x,z,trail)=>.6*cold(x,z)*dry(x,z)*rise(1.2,3,trail)},
-    {is:"pebbles",picture:"vesper-rock",tint:PALE,models:[pebbles(1),pebbles(6)],apart:1,reach:20,shade:.24,sizes:[.4,1.7],where:(x,z,trail)=>.55*(1-cold(x,z))*(1-rise(.4,.8,wet(x,z)))*(1-seated(x,z))*rise(.6,1.2,trail)},
+    {is:"pebbles",picture:"vesper-rock",tint:PALE,models:[pebbles(1),pebbles(6)],apart:1,reach:20,shade:.24,sizes:[.4,1.7],where:(x,z,trail)=>.55*(1-cold(x,z))*(1-rise(.4,.8,wet(x,z)))*(1-trodden(x,z))*rise(.6,1.2,trail)},
     {is:"pebbles",picture:"vesper-rock",tint:COLD,models:[pebbles(3)],apart:1.4,reach:22,shade:.24,sizes:[.5,1.8],where:(x,z,trail)=>.5*cold(x,z)*dry(x,z)*rise(.6,1.2,trail)},
   ];
 }

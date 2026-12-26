@@ -92,6 +92,9 @@ fn hiker_json(p: &Player, carrying: Option<&str>, load: Option<&str>, tied: Opti
     if let Some(health) = p.health.to_json(now) {
         out.raw("health", &health);
     }
+    if let Some(cupped) = p.cups.cupped.and_then(|cupped| cupped.to_json(now)) {
+        out.raw("cupped", &cupped);
+    }
     if let Some(stagger) = p.foot.stagger {
         if p.foot.bites >= 3 {
             out.num("fallAge", now - stagger.at);
@@ -362,6 +365,9 @@ impl Game {
             out.raw("kit", &kit_json(&p.kit));
             if let Some(health) = p.health.to_json(now) {
                 out.raw("health", &health);
+            }
+            if let Some(cupped) = p.cups.cupped.and_then(|cupped| cupped.to_json(now)) {
+                out.raw("cupped", &cupped);
             }
         }
         out.bool("drill", p.drill);

@@ -423,6 +423,13 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       lamp.position.copy(focus).addScaledVector(gaze,-2.2);
       lamp.position.y=Math.max(lamp.position.y,focus.y+.7);
       lamp.intensity=3*light.gloom;
+      // Beside a lamp that somebody has lit, there is that one instead.
+      if (light.lantern) {
+        const {at,strength,color,share}=light.lantern;
+        lamp.position.lerp(gaze.set(...at),share);
+        lamp.color.lerp(tint.set(color),share);
+        lamp.intensity+=(strength-lamp.intensity)*share;
+      }
     }
     fade(light.drain ?? 0);
     const far=Math.max(180,light.haze[1]*1.4);

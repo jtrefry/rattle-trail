@@ -167,6 +167,8 @@ export interface Light {
   reach?: number;
   /** How dark it is for whoever walks here, from 0 to 1. */
   gloom?: number;
+  /** A lamp that is lit here, at so many meters from 0: how bright it is, its color, and how much it counts for whoever is this far from it, from 0 to 1. */
+  lantern?: { at: readonly [x: number, y: number, z: number]; strength: number; color: number; share: number };
   /** From 0 to 1, how much of the color has gone out of everything. */
   drain?: number;
 }
