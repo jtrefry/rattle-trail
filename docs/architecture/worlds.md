@@ -258,6 +258,7 @@ The server decides everything. The page only draws, so a world may look like any
 - `creatures`, `source`, and `camp`, if the plain ones will not do. How its rattlesnakes look is in `finishes.ts`, beside those of the other worlds
 - `pictures` for the files in `public/surfaces/` that it is covered in. The world waits for them, and lets go of them when nobody is there
 - `gaze` for where whoever has just come through the ring is turned to look
+- `fire` for where the fire of the camp burns, if one of the ring's stones stands where all others have it. `camps.rt` has the same place
 - `over` for how high the ice is that carries whoever walks there now. Everybody stands on the higher of the two
 - `under` for how far below `height` the loose ground lies, where `build` has laid something else to walk on, such as steps
 - `build(stage)` for anything else. What it returns runs for every frame
@@ -379,6 +380,8 @@ const far=(x: number,z: number)=>rise(200,230,x-middle+20*noise(x/30,z/30));
 The same shares belong in `ground.shares`, so that the ground changes with what stands on it. A layer costs nothing where its share is 0.
 
 **Something thin has two sides.** `letThrough` lights a leaf from behind. `share` names a picture of where it is thin, as the square root of how much light comes through, because a packed picture loses its faintest shades first: Sail Wood's leaves are black in the middle and burn at the edge. `narrow` keeps the light to those who look toward the sun, and `round` says how much of it is left where something else is in the way.
+
+**Day on one side, and night on the other.** On Vesper the edge of the light lies on the ground, and one sees from one side into the other. `edge` in the `Light` says where it is, which way it runs, and what each side is lit by. `daylight.ts` then gives every point its own share of the sun and of the sky, whatever it is made of. A world without an `edge` pays nothing for that. `lantern` in the `Light` is one lamp for the one place that has any, such as a camp at night: there is never more than one, and its share fades to 0 where nobody is near.
 
 **Something tall in front of a planet melts.** The haze has the color of the empty sky, so a far tower would cut a pale piece out of the other world. `melts(model)` in `melts.ts` lets what is behind it through as far as the haze has it.
 
