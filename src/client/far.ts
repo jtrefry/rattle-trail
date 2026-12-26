@@ -147,6 +147,8 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
       camera.lookAt(close.at);
       camera.quaternion.slerpQuaternions(looks,camera.quaternion.clone(),Math.min(1,close.share*1.6));
     },
+    /** Where a scene has just sent the player, once. */
+    strolled() { const to=shown?.stroll; if (shown) shown.stroll=undefined; return to; },
     /** Where a scene has just asked the player to look, once. */
     glanced() { const to=shown?.glance; if (shown) shown.glance=undefined; return to; },
     realm:()=>shown?.realm ?? null,
@@ -246,7 +248,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   const worn=wornBy(treads.map(one=>one.tread));
   const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) || worn(x,z) ? 0 : one.where(x,z,trail)})),height,onTrail,(x,z)=>realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
   const cast: Cue[]=[], solid: THREE.Object3D[]=[things,ledges.solid];
-  const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,solid,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },roll:turn=>{ world.rolled=turn; },
+  const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,solid,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },stroll:(x,z,fast=false)=>{ world.stroll={x,z,fast}; },roll:turn=>{ world.rolled=turn; },
     close(at,from,share) { world.close={at,from,share}; }};
   const live=painter.build?.(stage), events=makeEvents(stage);
 
@@ -420,7 +422,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   group.visible=false;
   const world={
     realm, ground, cast, floor, dip:dipping(realm.ledges),
-    glance:undefined as Painter["gaze"], rolled:0, close:undefined as { at: THREE.Vector3; from: THREE.Vector3; share: number } | undefined,
+    glance:undefined as Painter["gaze"], stroll:undefined as { x: number; z: number; fast: boolean } | undefined, rolled:0, close:undefined as { at: THREE.Vector3; from: THREE.Vector3; share: number } | undefined,
     /** What the camera must not go through. */
     solid,
     show() { calmest=Infinity; gust=1; WIND.blows.value.set(...painter.wind ?? CALM); group.visible=true; placedAt=null; phase=NaN; dials.length=0; cover?.again(); },

@@ -11,16 +11,17 @@ import type { Now, Painter, Stage } from "../painter.ts";
 import { stairGround, stairUnder, stairward } from "./crack.ts";
 import { finds } from "./finds.ts";
 import { seedBed, THAW_KEEPERS } from "./grove.ts";
-import { mound, nightShift } from "./ending.ts";
+import { nightShift } from "./ending.ts";
 import { hauler, haulerSigns, marks } from "./hauler.ts";
 import { airBlock } from "./oldair.ts";
 import { called } from "./called.ts";
+import { mound } from "./mound.ts";
 import { clink, ping } from "./life.ts";
 import { outlook } from "./outlook.ts";
 import { secrets } from "./secrets.ts";
 import { regular } from "./shift.ts";
 import { blueStair, snowTracks } from "./stair.ts";
-import { climbed, early, follow, iceOver, isFrozen, LAKE, lakeSheet, lakeward, phone, rillward, ROCKS, season, snowfield, SPRING, SUN, tarnward, untilBreak, X } from "./seasons.ts";
+import { clearer, climbed, early, follow, iceOver, isFrozen, lakeSheet, lakeward, phone, rillward, ROCKS, season, snowfield, SPRING, SUN, tarnward, X } from "./seasons.ts";
 import { cover, leafy } from "./land.ts";
 import { dream } from "./sleepers.ts";
 import { steam } from "./steam.ts";
@@ -32,7 +33,7 @@ function height(x: number,z: number) {
   const roll=1.8*hills(x/52,z/52)+.5*noise(x/13,z/13), stream=rillward(x,z);
   // Flat wherever somebody has to stand still, and level at the shore.
   const calm=rise(5,18,Math.hypot(x-X,z))*rise(1,1.45,lakeward(x,z))*rise(9,20,Math.hypot(x-SPRING.x,z-SPRING.z))
-    *rise(5,18,stairward(x,z))*rise(11,22,Math.hypot(x-X-288,z-54))*rise(12,34,Math.hypot(x-X-416,z+20));
+    *rise(5,18,stairward(x,z))*rise(11,22,Math.hypot(x-X-288,z-54))*rise(20,42,Math.hypot(x-X-418,z+26));
   // The tarn lies in a level hollow of its own.
   const tarn=tarnward(x,z);
   // The rocks rise in steps, as rock does.
@@ -71,8 +72,8 @@ const palette=(winter: number,summer: number,gold: number)=>{
 };
 const sunTone=palette(0xffeeda,0xfff0cc,0xffc87a), skyTone=palette(0x3d78c4,0x2f86d8,0x6f86b4), rimTone=palette(0xc2d8ef,0xcde6ea,0xf0c890), bounceTone=palette(0xb9cce0,0x6f9440,0x9a7a40);
 const mix=THREE.MathUtils.lerp;
-/** How far one can see from the high rocks: 0 is into the haze, and 1 is over the whole valley. */
-const clearing=({focus}: Now)=>rise(.35,.95,climbed(focus.x,focus.z))*Math.max(rise(20.5,22,season.minute)*(1-rise(41,45,season.minute)),early.value.w);
+/** How far one can see: 0 is into the haze, and 1 is over the whole valley, as from the high rocks, and from anywhere once the bell has rung. */
+const clearing=({focus}: Now)=>Math.max(rise(.35,.95,climbed(focus.x,focus.z))*Math.max(rise(20.5,22,season.minute)*(1-rise(41,45,season.minute)),early.value.w),clearer.value);
 
 // No picture on the website yet: thaw. See NOT_YET in tools/pictures/shots.mjs.
 export const thaw: Painter={
@@ -117,7 +118,7 @@ function build(stage: Stage) {
   const wheels=snowTracks(stage);
   const falls=blueStair(stage), dust=glitter(group), steam=mist(group);
   const stories=secrets(stage), bather=regular(stage), signs=haulerSigns(stage);
-  let next=0, whole=isFrozen();
+  let whole=isFrozen();
   return (now: Now)=>{
     ending(now);
     dream();
@@ -135,13 +136,6 @@ function build(stage: Stage) {
     stories(now);
     bather(now);
     signs(now);
-    // The lake talks all winter, and faster and faster near the end.
-    const loud=1-rise(40,190,Math.hypot(now.focus.x-LAKE.x,now.focus.z-LAKE.z)), left=untilBreak();
-    next-=now.dt;
-    if (isFrozen() && next<=0) {
-      next=left<90 ? 2+left/15 : 14+22*Math.random();
-      if (loud>0) { sound.tone(72,1.7,.16*loud,"sine",31); sound.tone(410,.5,.03*loud,"sine",90,.1); }
-    }
     if (whole && !isFrozen() && season.minute<24) { sound.tone(58,4,.3,"sine",24); sound.rustle(5,.25,500); sound.rustle(3,.2,1900,.4); }
     whole=isFrozen();
   };

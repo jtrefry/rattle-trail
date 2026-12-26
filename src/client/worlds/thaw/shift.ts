@@ -17,6 +17,15 @@ import { phone, season, SPRING } from "./seasons.ts";
 
 const WOOD=0x6b4e38, STONE=0x7b8088, SNOW=0xf0f6fd;
 
+/** Moss on the upper edge of a board, and a little way down its sides. It sits on the wood, thick at the corners, and hangs over the front in two places. The board looks at +z, and its middle is at 0. */
+function overgrown(wide: number,high: number,thick: number,seed: number) {
+  const parts=new THREE.Group(), many=Math.round(wide/.085), pad=(x: number,y: number,size: number,flat: number,i: number)=>{ const one=put(parts,mossy(lump(size,seed+i,.22,2)),painted({roughness:1}),x,y,0); one.scale.set(1.35,flat,(thick*.5+.028)/size); return one; };
+  for (let i=0;i<=many;i++) { const along=2*i/many-1; pad(along*wide*.5,high/2+.004,.055+.03*Math.abs(along)**3+.02*speck(i,seed),.55+.25*speck(i,seed+1),i); }
+  for (const side of [-1,1]) for (let k=0;k<3+(side>0 ? 1 : 0);k++) pad(side*wide*.5,high*(.4-.13*k),.05-.007*k,1.25,20+k+side);
+  for (const at of [-.31,.17]) for (let k=0;k<2;k++) pad(at*wide,high*(.47-.07*k),.05-.012*k,1.1,30+k);
+  return weld(parts);
+}
+
 // ---- The straws ----
 
 /** Who drew which straw. Each has left its prints in the frost in front of its own, and the last one has left something else. */
@@ -119,9 +128,10 @@ export const longBed: Model=()=>{
   card.rotation.set(.28,Math.PI,.05);
   one.add(card);
   // The card has been there for so long that moss grows on it.
-  const old=new THREE.Group();
-  for (let i=0;i<9;i++) put(old,mossy(lump(.045+.035*speck(i,2),i+90,.3,2)),painted({roughness:1}),-LONG/2+.72+(i<6 ? -.52+.2*i : i%2 ? .5 : -.5),i<6 ? 1.15+.02*speck(i,3) : .78+.1*(i-6),-.26+.05*(i>5 ? 1 : 0)).scale.y=.6;
-  one.add(weld(old));
+  const old=overgrown(1.05,.52,.01,90);
+  old.position.copy(card.position);
+  old.rotation.copy(card.rotation);
+  one.add(old);
   return faceWest(one);
 };
 
@@ -140,7 +150,7 @@ export const alarm: Model=()=>{
   for (const x of [-1.12,1.12]) for (let k=0;k<3;k++) put(frame,new THREE.TorusGeometry(.105,.018,5,12).rotateY(Math.PI/2),matte(0xcbb88e),x+.05*(k-1),1.98,0);
   for (const x of [1.36,2.08]) put(frame,limb([[x*.68+.44,1.94,.04],[x,1.42,.18]],.009,.009,4,2),matte(0xcbb88e));
   one.add(weld(frame));
-  const card=writing(["IF I OVERSLEEP,","RING THIS.","LAST MINUTE OF WINTER.","NOT BEFORE.","I AM NOT GOOD","IN THE MORNING."],{wide:1.05,high:.86,paper:"#f4ead0",seed:9});
+  const card=writing(["IF I OVERSLEEP,","RING THIS.","LAST MINUTE OF WINTER.","NOT BEFORE.","BRING ENOUGH AIR.","I AM NOT GOOD","IN THE MORNING."],{wide:1.05,high:.96,paper:"#f4ead0",seed:9});
   card.position.set(1.72,1.02,.2);
   card.rotation.set(-.06,.1,.045);
   one.add(card);
@@ -163,9 +173,11 @@ export const spring: Model=()=>{
   const [x,z]=[-2.7,-5.5];
   for (const side of [-.55,.55]) put(parts,limb([[x+side,-.2,z],[x+side*1.03,1.75,z+.03]],.06,.05,7,4),matte(WOOD));
   put(parts,new THREE.BoxGeometry(1.62,1.02,.07),matte(0x9c7650),x,1.3,z);
-  for (let i=0;i<9;i++) put(parts,mossy(lump(.1+.09*speck(i,2),i+60,.3,2)),painted({roughness:1}),x-.8+.2*i,1.82+.03*speck(i,5),z).scale.set(1.2,.6,.8);
-  for (let i=0;i<4;i++) put(parts,mossy(lump(.09,i+75,.3,2)),painted({roughness:1}),x+(i%2 ? .78 : -.8),.95+.2*i,z-.02);
   one.add(weld(parts));
+  const old=overgrown(1.62,1.02,.07,60);
+  old.position.set(x,1.3,z);
+  old.rotation.y=Math.PI;
+  one.add(old);
   const words=writing(["NIGHT SHIFT","BACK IN","FIVE MINUTES"],{wide:1.5,high:.92,paper:"#c9a273",ink:"#2e2016",seed:3});
   words.position.set(x,1.3,z-.045);
   words.rotation.y=Math.PI;
@@ -185,7 +197,7 @@ export function towel(size: number) {
 
 /** What the Regular looks like, for whoever has ever seen all of it at once. */
 export const REGULAR={palette:"amber",pattern:"diamond",contrast:"high",belly:"cream",build:"stout",headMark:"stripe",markSeed:5,rattleCount:9} as const;
-/** The Regular: up to its chin, with its eyes on whoever comes, and its rattle on the bank, off duty. Three frogs are waiting for their turn. */
+/** The Regular: most of it in the water, with its eyes on whoever comes, and its rattle on the bank, off duty. Three frogs are waiting for their turn. */
 export function regular(stage: Stage) {
   const {group,height,sound}=stage, level=height(SPRING.x,SPRING.z)+WATER, at={x:SPRING.x+1.1,z:SPRING.z-2.7}, LONG=5.6;
   // All of it is under water, but for its two ends.

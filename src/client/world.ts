@@ -894,6 +894,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     },
     inPicture,
     yaw: () => yaw,
+    /** Where a scene has just sent the player, if it has. */
+    strolled: () => far.strolled(),
     turn(delta: number) {
       targetYaw += delta;
     },

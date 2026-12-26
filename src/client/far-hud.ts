@@ -46,7 +46,9 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
   const reached=new Set<string>();
 
   const parcelNear=()=>now?.role==="hiker" ? now.parcels?.find(one=>Math.hypot(one.x-now!.x,one.z-now!.z)<2.6) : undefined;
-  $("chance").onclick=()=>{ if (now?.chance) send({type:"act",id:now.chance.id}); };
+  /** The deed whose button was pressed last, and when. It looks pressed at once, and not only when the server has heard of it. */
+  let pressed={id:"",at:-Infinity};
+  $("chance").onclick=()=>{ if (now?.chance) { send({type:"act",id:now.chance.id}); pressed={id:now.chance.id,at:performance.now()}; $("chance").classList.add("going"); } };
   $("take").onclick=()=>{ const parcel=parcelNear(); if (parcel) send({type:"take",id:parcel.id}); };
   $("stir").onclick=()=>send({type:"brew",what:"tonic"});
 
@@ -181,6 +183,8 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
       const chance=you.chance;
       label("chance",chance ? chance.act : undefined);
       $("chance").style.setProperty("--done",String(chance?.done ?? 0));
+      // While it goes on it is no button, but shows how much of it is done.
+      $("chance").classList.toggle("going",chance?.done!==undefined || chance?.id===pressed.id && performance.now()-pressed.at<1200);
       const parcel=parcelNear();
       const what=parcel && (parcel.what==="tank" ? "tank" : item(parcel.what)?.name.toLowerCase() ?? "thing");
       label("take",parcel && (parcel.own ? "Take back your "+what+" · It waits "+parcel.days+(parcel.days===1 ? " more day" : " more days") : "Take the "+what+" · from "+called(parcel.name,"another hiker")));

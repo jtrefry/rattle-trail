@@ -21,9 +21,20 @@ export const climbed=(x: number,z: number)=>rise(-92,-7,x-ROCKS.x)*(1-rise(52,10
 
 /** The Rill: from the mound down the hillside, and through the valley to the lake. How far from the middle of Thaw, and how wide. `RILL` in thaw.rt has the same. */
 const RILL=[[398,-31,1.1],[374,-43,1.8],[342,-51,2.8],[312,-47,4],[280,-50,5.5],[248,-40,6.5],[216,-42,8],[188,-32,10]] as const;
-/** How far down each point of it is, in meters, and the way to the far shore of the lake. */
+/** How far down each point of it is, in meters. */
 const DOWN=RILL.map((_,i)=>RILL.slice(1,i+1).reduce((sum,[x,z],k)=>sum+Math.hypot(x-RILL[k]![0],z-RILL[k]![1]),0));
-export const MOUTH=DOWN[DOWN.length-1]!, ACROSS=MOUTH+170;
+export const MOUTH=DOWN[DOWN.length-1]!;
+/** The great crack in the lake, from the mouth of the Rill: to the middle, on to the west shore, and to both ends along the old crack. For each piece, where it begins, where it goes, how long it is, and how far the crack has run when it gets there. */
+export const BRANCH=([[188,-32,148,-14,0],[148,-14,100,-2,1],[148,-14,146,-102,1],[148,-14,151,70,1]] as const).map(([x,z,tx,tz,after])=>({x,z,dx:tx-x,dz:tz-z,long:Math.hypot(tx-x,tz-z),from:MOUTH+after*Math.hypot(40,18)}));
+/** To each side of it the ice breaks much later than along it, or nobody would see that there is a crack. */
+const SLOW=4.5;
+/** How far the crack has run when it comes to a place in the lake. */
+export const ranTo=(x: number,z: number)=>Math.min(...BRANCH.map(one=>{ const t=THREE.MathUtils.clamp(((x-X-one.x)*one.dx+(z-one.z)*one.dz)/one.long**2,0,1); return one.from+t*one.long+SLOW*Math.hypot(x-X-one.x-t*one.dx,z-one.z-t*one.dz); }));
+/** When all of it is broken. */
+export const SPREAD=MOUTH+Math.hypot(40,18)+88+SLOW*46;
+const RAN=`float ran(vec2 p){ float least=9999.;`+BRANCH.map(one=>`{ vec2 a=vec2(${one.x.toFixed(1)},${one.z.toFixed(1)}),b=vec2(${one.dx.toFixed(1)},${one.dz.toFixed(1)}); float t=clamp(dot(p-a,b)/dot(b,b),0.,1.); least=min(least,${one.from.toFixed(1)}+t*${one.long.toFixed(1)}+${SLOW.toFixed(1)}*length(p-a-t*b)); }`).join("")+" return least; }\n"
+  // How far a place is from the line of it, in meters, and a little crooked, as ice breaks.
+  +`float beside(vec2 p){ p+=vec2(1.6*sin(p.y*.31)+.7*sin(p.y*1.1),1.6*sin(p.x*.27)+.7*sin(p.x*.9)); float least=999.;`+BRANCH.map(one=>`{ vec2 a=vec2(${one.x.toFixed(1)},${one.z.toFixed(1)}),b=vec2(${one.dx.toFixed(1)},${one.dz.toFixed(1)}); least=min(least,length(p-a-b*clamp(dot(p-a,b)/dot(b,b),0.,1.))); }`).join("")+" return least; }\n";
 /** How far its ice reaches over its banks. */
 const BANK=1.1;
 /** Place `s` meters down the Rill: where that is in the world, how wide it is there, and which way it runs. */
@@ -55,7 +66,7 @@ export const tarnward=(x: number,z: number)=>Math.hypot((x-TARN.x)/21,(z-TARN.z)
 /** The sun does not set here. It only comes and goes. It stands in the northwest. */
 export const SUN=new THREE.Vector3(-.79,.41,-.46).normalize();
 /** The minute of the year when the ice goes, and when it is back. `frozen` in thaw.rt has the same two. */
-const YEAR=47, BREAK=23, FREEZE=45;
+export const YEAR=47, BREAK=23, FREEZE=45;
 
 /** The hour of the year. All but `minute` and `light` run from 0 to 1, and are shared by every material below. */
 export const season={
@@ -79,6 +90,13 @@ export const early={value:new THREE.Vector4(0,0,0,0)};
 export const split={value:-1};
 /** The sound of a bell, going out over the snow: where it was rung, how far it is, and how loud. */
 export const toll={value:new THREE.Vector4(0,0,0,0)};
+/** From 0 to 1, how much of the ice has been shaken out of the air: then one sees from one end of the valley to the other. */
+export const clearer={value:0};
+/** How far apart the rings of its three strokes are, in meters: the sound goes this far from one to the next. */
+export const STROKE=2.6, SOUND=24, STROKES=STROKE*SOUND;
+/** The rings it makes in the snow, two for each stroke: how high the snow stands in them, from 0 to 1. */
+export const TOLLS=`uniform vec4 toll;
+  float tolls(vec2 p){ float behind=toll.z-distance(p,toll.xy),high=0.; for (int k=0;k<3;k++) { float d=(behind-${STROKES.toFixed(1)}*float(k))/1.3,e=d-3.6; high+=exp(-d*d)+.6*exp(-e*e); } return toll.w*high; }\n`;
 /** `sprung` is how much of the early spring has reached a place, and `late` is how many meters it comes behind the first of it. */
 export const SPRUNG=`uniform vec4 early;
   float sprung(vec2 at,float late){ return early.w*smoothstep(0.,14.,early.z-late-distance(at,early.xy)); }\n`;
@@ -105,8 +123,6 @@ export function follow({there,time}: Now) {
   season.time.value=time;
 }
 
-/** Seconds until the ice goes, while it holds. */
-export const untilBreak=()=>season.minute<BREAK ? (BREAK-season.minute)*60 : Infinity;
 export const isFrozen=()=>season.ice.value===1;
 
 /** How far out in the lake a point is: 0 in the middle, 1 at the shore. */
@@ -176,7 +192,7 @@ export function snowfield({group,height,realm}: Stage) {
   const lasts=new THREE.BufferAttribute(new Float32Array(at.count),1);
   shape.setAttribute("lasts",lasts);
   const trails=realm.trails.map(([a,b,c,d])=>new THREE.Vector4(a-X,b,c-X,d));
-  const head=SPRUNG+`uniform float snow; uniform vec4 toll,trails[${trails.length}]; varying float late;
+  const head=SPRUNG+TOLLS+`uniform float snow; uniform vec4 trails[${trails.length}]; varying float late;
     float beaten(vec2 p) {
       float away=99.;
       for (int i=0;i<${trails.length};i++) { vec2 a=trails[i].xy, b=trails[i].zw-a; away=min(away,length(p-a-b*clamp(dot(p-a,b)/dot(b,b),0.,1.))); }
@@ -202,12 +218,15 @@ export function snowfield({group,height,realm}: Stage) {
     float wink=fract(sin(dot(grit,vec2(12.99,78.23)))*4375.5+dot(cameraPosition.xz,vec2(.31,.27)));
     diffuseColor.rgb+=1.6*step(.9965,wink)*far;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.62,.78)*(1.+.7*crisp),.75*path);
-    // The sound of the bell lifts it, a hand high, in rings.
-    float from=distance(spot.xz,toll.xy),behind=toll.z-from,wave=toll.w*sin(behind*1.5)*exp(-max(0.,behind)*.07)*step(0.,behind)/(1.+from*.012);
-    diffuseColor.rgb*=1.+.42*wave;
-    diffuseColor.rgb+=2.*max(0.,wave)*step(.97,fract(wink*7.))*far;
+    // The sound of the bell lifts it, knee high, in rings: white on top, and blue in the shadow behind.
+    if (toll.w>0.) {
+      float wave=tolls(spot.xz); vec2 out_=normalize(spot.xz-toll.xy); float fall=tolls(spot.xz+out_*.9)-tolls(spot.xz-out_*.9);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.33,.70),clamp(1.5*abs(fall)*(fall>0. ? 1. : .6),0.,.95));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.35),smoothstep(.55,1.,wave));
+      diffuseColor.rgb+=2.*wave*step(.95,fract(wink*7.))*far;
+    }
     // Wet at the edge.
-    diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,.05,left));`,"attribute float lasts;\n","late=lasts;");
+    diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,.05,left));`,"attribute float lasts;\n","late=lasts; transformed.y+=.95*tolls(position.xz);");
   const each=across/PARTS, wide=each*CELL, parts=Array.from({length:PARTS*PARTS},(_,n)=>{
     const part=new THREE.BufferGeometry(), faces: number[]=[], west=n%PARTS, north=Math.floor(n/PARTS);
     for (let i=0;i<each;i++) for (let j=0;j<each;j++) { const a=(north*each+j)*(across+1)+west*each+i, b=a+across+1; faces.push(a,b,a+1, b,b+1,a+1); }
@@ -285,14 +304,13 @@ export function lakeSheet({group,height}: Stage) {
   wide.rotateX(-Math.PI/2);
   wide.scale(SHEET.x,1,SHEET.z);
   wide.translate(LAKE.x-X,0,LAKE.z);
-  const mouth=rillAt(MOUTH), at=wide.attributes.position!, runs=new Float32Array(3*at.count);
-  for (let i=0;i<at.count;i++) runs[3*i]=MOUTH+Math.hypot(at.getX(i)+X-mouth.x,at.getZ(i)-mouth.z);
-  wide.setAttribute("run",new THREE.BufferAttribute(runs,3));
+  // How far down each place is, how steep, and how far across. The lake has no across, and works out for itself how far down it is.
+  wide.setAttribute("run",new THREE.BufferAttribute(new Float32Array(3*wide.attributes.position!.count),3));
   const shape=mergeGeometries([wide,rill(height)]);
-  const head="uniform float ice, strain, time, split; varying vec3 down;\n"+SPRUNG;
-  const material=located(new THREE.MeshStandardMaterial({roughness:.16,transparent:true,depthWrite:false}),{ice:season.ice,strain:season.strain,time:season.time,split},head,`
+  const head="uniform float ice, strain, time, split; varying vec3 down;\n"+SPRUNG+TOLLS+RAN;
+  const material=located(new THREE.MeshStandardMaterial({roughness:.16,transparent:true,depthWrite:false}),{ice:season.ice,strain:season.strain,time:season.time,split,toll},head,`
     // Where the great crack has been, the ice is in pieces before its time.
-    float since=split-down.x, own=min(ice,mix(1.,.8,smoothstep(0.,40.,since))), pull=max(strain,smoothstep(-6.,0.,since));
+    bool open_=down.z<=0.; float since=split-(open_ ? ran(spot.xz) : down.x), own=min(ice,mix(1.,.8,smoothstep(0.,40.,since))), pull=max(strain,smoothstep(-6.,0.,since));
     vec2 p=spot.xz/mix(5.5,2.2,step(.001,down.z)), cell=floor(p), off=p-cell;
     float near=9., next=9.;
     for (int j=-1;j<=1;j++) for (int i=-1;i<=1;i++) {
@@ -323,6 +341,13 @@ export function lakeSheet({group,height}: Stage) {
     water=mix(water,vec3(.90,.97,1.),fall*smoothstep(-.3,.7,rush)*.85);
     // It comes up through the crack as foam.
     float foam=step(0.,since)*(1.-smoothstep(0.,26.,since))*(.5+.5*sin(spot.x*4.1+time*5.)*sin(z*3.7-time*4.));
+    // The great crack itself: black water, wider and wider, between two white edges.
+    if (open_ && split>0. && ice>.5) {
+      float gone_=beside(spot.xz),came=split-ran(spot.xz)+4.5*gone_,gape_=1.7*smoothstep(0.,60.,came)*step(0.,came);
+      floe*=smoothstep(gape_-.1,gape_+.1,gone_+step(gape_,.01)*9.); foam=max(foam*.4,step(.01,gape_)*(1.-smoothstep(.15,1.1,abs(gone_-gape_)))*(1.-.6*smoothstep(60.,260.,came)));
+    }
+    // The sound of the bell goes through it, and every ring is full of small cracks for a moment.
+    if (toll.w>0.) frost=mix(frost,vec3(1.),clamp(tolls(spot.xz),0.,1.)*(.55+.45*step(.4,sin(spot.x*7.+3.*sin(z*5.)))));
     diffuseColor=vec4(mix(mix(water,frost,floe),vec3(1.),foam*(1.-.6*floe)),mix(mix(.68,.92,fall),.78+.2*crack,floe));
     if (down.z>0.) diffuseColor.a*=smoothstep(0.,.12,down.z)*smoothstep(1.,.88,down.z);`,"attribute vec3 run;\n","down=run;");
   const mesh=new THREE.Mesh(shape,material);

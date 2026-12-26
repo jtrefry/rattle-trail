@@ -29,7 +29,7 @@ export const bedAfter=(gone: number)=>gone<0 ? "sleeper" : gone<PACE*(LEAVES+.8)
 /** Tail, body, neck, head, and nose: how far along, where 0 is the root of the tail and 1 is the nose, and how thick. */
 const PROFILE=[[-.55,.012],[-.46,.062],[-.32,.088],[-.14,.06],[-.03,.055],[.04,.12],[.14,.165],[.3,.18],[.46,.166],[.6,.135],[.7,.105],[.78,.12],[.86,.112],[.92,.074],[.98,.04],[1.005,.004]] as const;
 const SIDES=phone ? 6 : 11, BED=phone ? 8 : 11, LONG=.9;
-const Part={Body:0,Ear:1,Leg:2,Bed:3} as const;
+const Part={Body:0,Ear:1,Leg:2,Bed:3,Pillow:4} as const;
 
 /** `position` is not a place yet: for the body it is how far along, how far round, and how thick. */
 function shape() {
@@ -49,7 +49,10 @@ function shape() {
   // A leg: which of the four, how far down, and how far round.
   for (let leg=0;leg<4;leg++) skin(Part.Leg,2,4,(row,k)=>[leg,row,2*Math.PI*k/4]);
   // The bed: a floor, a bowl of moss, and its rim.
-  skin(Part.Bed,5,BED,(row,k)=>[[0,.32,.43,.53,.64][row]!,2*Math.PI*k/BED,[.05,.05,.17,.13,-.04][row]!]);
+  skin(Part.Bed,5,BED,(row,k)=>[[0,.33,.45,.57,.70][row]!,2*Math.PI*k/BED,[.04,.05,.21,.18,-.04][row]!]);
+  // A pillow, where its head was. One sees it once somebody has got up.
+  const round=phone ? 6 : 10;
+  skin(Part.Pillow,4,round,(row,k)=>[[0,.6,.95,1][row]!,2*Math.PI*k/round,[1,.8,.35,0][row]!]);
   const one=new THREE.BufferGeometry();
   one.setAttribute("position",new THREE.Float32BufferAttribute(at,3));
   one.setAttribute("normal",new THREE.Float32BufferAttribute(at.map(()=>0),3));
@@ -67,6 +70,12 @@ const POSE=SPRUNG+`uniform float minute,time; attribute float part;
   }
   void pose(vec2 root,out vec3 spot,out vec3 facing,out float up){
     float t=woken(root),own=dice(root+3.); up=smoothstep(.7,2.4,t);
+    if (part>3.5) {
+      float side=own*6.283; vec2 lies=vec2(.17*position.x*sin(position.y),.115*position.x*cos(position.y));
+      spot=vec3(.21*sin(side),.07,.21*cos(side))+vec3(lies.x*cos(side)+lies.y*sin(side),.09*position.z,lies.y*cos(side)-lies.x*sin(side));
+      facing=normalize(vec3(.8*position.x*sin(position.y),.5+position.z,.8*position.x*cos(position.y)));
+      return;
+    }
     if (part>2.5) {
       spot=vec3(position.x*(1.+.06*sin(position.y*3.+own*6.))*sin(position.y),position.z*(1.+.3*sin(position.y*5.+own*9.)),position.x*cos(position.y));
       facing=normalize(vec3(.35*sin(position.y),1.,.35*cos(position.y)));
@@ -118,14 +127,17 @@ look.onBeforeCompile=shader=>{
   shader.fragmentShader=`varying vec3 vAt; varying float vPart,vUp,vOwn;
     float fleck(vec2 p){ return fract(sin(dot(floor(p),vec2(12.99,78.23)))*4375.5); }
     float tuft(vec2 p){ vec2 f=fract(p); f=f*f*(3.-2.*f); return mix(mix(fleck(p),fleck(p+vec2(1.,0.)),f.x),mix(fleck(p+vec2(0.,1.)),fleck(p+1.),f.x),f.y); }\n`+shader.fragmentShader.replace("#include <color_fragment>",`
-    float over=sin(vAt.y),s=vAt.x,shiny=0.;
-    if (vPart>2.5) {
-      diffuseColor.rgb=mix(vec3(.045,.036,.025),mix(vec3(.085,.15,.04),vec3(.30,.40,.13),tuft(vec2(vAt.y*38.,vAt.x*70.))),smoothstep(.30,.42,vAt.x));
+    float over=sin(vAt.y),s=vAt.x,shiny=0.; vec3 totalLit=vec3(0.);
+    if (vPart>3.5) {
+      // Made of what comes off a sheep, and somebody has slept on it.
+      diffuseColor.rgb=vec3(.93,.88,.76)*(.86+.2*tuft(vec2(vAt.y*9.,vAt.x*14.)));
+    } else if (vPart>2.5) {
+      diffuseColor.rgb=mix(vec3(.16,.12,.07),mix(vec3(.20,.32,.08),vec3(.58,.70,.26),tuft(vec2(vAt.y*38.,vAt.x*70.))),smoothstep(.31,.44,vAt.x));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.93,1.),(1.-vUp)*smoothstep(.45,.62,vAt.x)*(.35+.6*tuft(vec2(vAt.y*17.,vAt.x*40.))));
     } else {
       // Hares, foxes, and marmots. The color says which, and so do the ears.
-      vec3 coat=vOwn<.45 ? mix(vec3(.30,.20,.12),vec3(.46,.36,.24),fleck(vec2(vOwn*90.,1.))) : vOwn<.75 ? vec3(.52,.19,.05) : mix(vec3(.16,.11,.08),vec3(.34,.27,.20),fleck(vec2(vOwn*70.,2.)));
-      vec3 pale=vec3(.78,.70,.58);
+      vec3 coat=vOwn<.45 ? mix(vec3(.52,.36,.22),vec3(.72,.58,.40),fleck(vec2(vOwn*90.,1.))) : vOwn<.75 ? vec3(.86,.34,.09) : mix(vec3(.36,.25,.17),vec3(.58,.46,.33),fleck(vec2(vOwn*70.,2.)));
+      vec3 pale=vec3(.96,.90,.78);
       if (vPart<.5) {
         // Fur lies along it, and is darker down its back.
         coat*=.85+.5*tuft(vec2(s*16.,vAt.y*30.))+.34*tuft(vec2(s*42.,vAt.y*9.))-.22*smoothstep(.55,1.,over);
@@ -140,8 +152,11 @@ look.onBeforeCompile=shader=>{
       } else if (vPart<1.5) coat*=.7+.3*vAt.y; else coat*=vOwn<.75 ? mix(1.,.35,vAt.y) : .6;
       // Hard as glass.
       float rime=(1.-vUp)*(vPart<.5 ? smoothstep(.35,1.25,over+.75*tuft(vec2(s*30.,vAt.y*14.))-.1)*(1.-.75*smoothstep(.76,.84,s)) : vPart<1.5 ? .7*smoothstep(.55,1.,vAt.y) : .3);
+      // Low as they lie, most of what reaches them comes from the snow around.
+      totalLit=coat*.16*(1.-vUp);
       diffuseColor.rgb=mix(coat,vec3(.88,.95,1.),.42*rime); shiny=max(shiny,.55*(1.-vUp));
-    }`).replace("#include <roughnessmap_fragment>","float roughnessFactor=mix(roughness,.15,shiny);");
+    }`).replace("#include <roughnessmap_fragment>","float roughnessFactor=mix(roughness,.15,shiny);")
+    .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=totalLit;");
 };
 const shade=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
 shade.onBeforeCompile=shader=>{

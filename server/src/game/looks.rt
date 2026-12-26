@@ -183,9 +183,9 @@ static PLUME: [Other; 25] = [
     ("rosette", "Cup leaves", "Each keeps a mouthful of rain, for later."),
 ];
 
-static THAW: [Other; 44] = [
+static THAW: [Other; 45] = [
     ("rubble", "Broken ice", "Winter pushed these slabs up all along the edge. It was not to help you, but it does."),
-    ("clink", "A small green frog", "It is in the middle of a word. When the next one comes depends on the weather."),
+    ("clink", "A small green frog", "It is in the middle of a word. When the rest of it comes depends on the weather."),
     ("giant-flower", "A very large flower", "It is either unpacking or packing. Whichever it is, it cannot stop and talk."),
     ("ledge", "A crack in the ice", "Deep, narrow, and very blue. It would be a good place for a rope."),
     ("mound", "A long, low hill", "It is just a hill."),
@@ -203,6 +203,7 @@ static THAW: [Other; 44] = [
     ("flat-stone", "A flat stone", "Good to stand on. You can see a hill from here."),
     ("first-flower", "One flower", "It comes up here, before any of the others. It likes to be early."),
     ("seed-bed", "A ring of stones", "A bed for one tree. The peg has a notch for every year that somebody has hoped."),
+    ("night-light", "A night light", "Somebody has left it on for them, all winter. They have never seen it lit."),
     ("sleeper", "Somebody asleep", "Small, frozen, and put away tidily until it is needed."),
     ("morning-bed", "A bed, in the morning", "They are all getting up. Some are out already, and some would like five more minutes."),
     ("empty-bed", "A small, round bed", "Moss, and nobody in it. Whoever it belongs to is out, and will be home before the frost."),
@@ -213,9 +214,9 @@ static THAW: [Other; 44] = [
     ("puddle", "A puddle", "It is ice for half of its life, and this for a few minutes, and it cannot get used to either."),
     ("boulder", "A boulder", "The ice brought it, and then forgot what for."),
     ("flowers", "Flowers", "A whole summer of them. They have a few minutes each, and they are not wasting any."),
-    ("seedhead", "Seed heads", "They rattle when the wind blows. It is only seeds. Probably."),
+    ("seedhead", "Seed heads", "They have the shape of a rattle. It is only seeds. Probably."),
     ("blue-ice", "Blue ice", "Snow, once. Then more snow sat on it, for a thousand years, until it was blue."),
-    ("drift", "Snowdrifts", "They are deeper than they look, and lighter than they look, and somebody is asleep under one."),
+    ("drift", "Snowdrifts", "They are deeper than they look, and lighter than they look. The wind has not finished with them."),
     ("fern", "Ferns", "The spring keeps their feet warm, so nobody has ever told them about winter."),
     ("hay", "Last year's grass", "Last year was not very long ago."),
     ("willow", "Boot willows", "A whole tree, with a trunk and everything, and it comes up to the top of your boot. It has thought about the wind."),

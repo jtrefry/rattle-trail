@@ -63,7 +63,7 @@ export function join(...pieces: Pick<Way,"steps" | "rests">[]): Way {
   return {steps,rests,long:(steps.length-1)*EVERY};
 }
 
-export type Stop=readonly [x: number,z: number,coil?: "coil"];
+export type Stop=readonly [x: number,z: number,coil?: "coil",hand?: 1 | -1];
 /**
  * A smooth line over the ground through these places. At one marked `coil` a
  * snake winds itself up, with its head in the middle, and leaves over the top.
@@ -78,10 +78,10 @@ export function overland(height: (x: number,z: number) => number,stops: readonly
     const curve=new THREE.CatmullRomCurve3(part,false,"centripetal"), count=Math.max(2,Math.ceil(curve.getLength()/EVERY));
     pieces.push({rests:[],long:0,steps:curve.getSpacedPoints(count).map(({x,y,z})=>place(x,z,y,1-rise(0,.4,y)))});
   };
-  stops.forEach(([x,z,coil],i)=>{
+  stops.forEach(([x,z,coil,hand=speck(Math.round(x*7),Math.round(z*7))<.5 ? 1 : -1],i)=>{
     if (!coil) { part.push(new THREE.Vector3(x,0,z)); return; }
     // It comes in along the outside, and round and round to the middle.
-    const from=stops[i-1] ?? [x-1,z], turn=Math.atan2(z-from[1],x-from[0]), hand=speck(Math.round(x*7),Math.round(z*7))<.5 ? 1 : -1, turns=out/pitch;
+    const from=stops[i-1] ?? [x-1,z], turn=Math.atan2(z-from[1],x-from[0]), turns=out/pitch;
     const spiral=Array.from({length:Math.ceil(turns*20)+1},(_,k,share=k/Math.ceil(turns*20))=>{
       const away=out*Math.sqrt(1-share)+.02, angle=turn-hand*Math.PI/2+hand*2*Math.PI*turns*(1-Math.sqrt(1-share));
       return place(x+away*Math.cos(angle),z+away*Math.sin(angle),.62*wide*Math.max(0,(1-away/out)*turns-.6),0);

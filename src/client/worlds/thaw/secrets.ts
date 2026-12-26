@@ -11,9 +11,11 @@ import type { Model, Now, Stage } from "../painter.ts";
 import { limb, lump, matte, painted, put, weld } from "../props.ts";
 import { playing } from "../scene.ts";
 import { writing } from "../writing.ts";
+import { spoken } from "./spoken.ts";
+import { tucks } from "./tucked.ts";
 import { mossy } from "./land.ts";
 import { frog } from "./life.ts";
-import { bunch, early, isFrozen, LAKE, lakeward, phone, season, X } from "./seasons.ts";
+import { BREAK, bunch, early, isFrozen, LAKE, phone, season, X, YEAR } from "./seasons.ts";
 import { steam } from "./steam.ts";
 import { drawOn } from "../../draw-on.ts";
 
@@ -98,7 +100,11 @@ function question({group,height,sound}: Stage) {
 
 // ---- A name in the ice ----
 
-const NAME={near:4,far:32,half:.46};
+const NAME={near:5,far:34,half:.44};
+/** The part of the old crack that one skates: from where it begins to be deep, to here, near the trail. The same line is drawn in the ice in `seasons.ts`. */
+const SKATE={from:-68,to:-30}, crackAt=(z: number)=>X+148+3*Math.sin(z/9);
+/** How long the ice takes to write it, in seconds: a little longer than the way takes. */
+const WRITES=11;
 /** A sheet that lies on the ice and looks as if it stood upright, to whoever stands where it begins: letters on a road are made so too. */
 function lying() {
   const {near,far,half}=NAME, shape=new THREE.PlaneGeometry(1,1,24,48), at=shape.attributes.position!;
@@ -111,10 +117,10 @@ export function like(name: string) {
   return name.slice(0,at+1)+(name[at] ?? "")+name.slice(at+1);
 }
 
-/** The ice opens behind whoever skated the old crack. */
-function signature({group,height,sound}: Stage) {
-  let sheet: THREE.Mesh | null=null, drawn={value:0}, beats=0;
-  const level=()=>height(LAKE.x,LAKE.z);
+/** Somebody skates along the old crack, and the ice opens behind them. At the end they look back. */
+function signature({group,height,sound,stroll,glance}: Stage) {
+  let sheet: THREE.Mesh | null=null, drawn={value:0}, beats=0, next=NaN, looked=false;
+  const level=()=>height(LAKE.x,LAKE.z), [endX,endZ]=[crackAt(SKATE.to),SKATE.to];
   const make=(now: Now,x: number,z: number,mine: boolean)=>{
     const {you,view}=now, name=like((mine ? you.name : view.hikers?.find(one=>Math.hypot(one.x-x,one.z-z)<12)?.name ?? you.name).slice(0,14));
     const canvas=document.createElement("canvas");
@@ -151,29 +157,32 @@ function signature({group,height,sound}: Stage) {
           #include <colorspace_fragment>
         }`}));
     made.renderOrder=3;
-    // Away from where they look, and always over the lake.
-    let turn=mine ? Math.atan2(-you.facingX,-you.facingZ) : Math.atan2(LAKE.x-x,LAKE.z-z);
-    const far=(angle: number)=>lakeward(x+NAME.far*Math.sin(angle),z+NAME.far*Math.cos(angle));
-    const home=Math.atan2(LAKE.x-x,LAKE.z-z), gap=Math.atan2(Math.sin(home-turn),Math.cos(home-turn));
-    for (let i=0;i<=8;i++) if (far(turn+gap*i/8)<.74 || i===8) { turn+=gap*i/8; break; }
-    made.rotation.y=turn+Math.PI;
-    made.position.set(x,level()+.05,z);
+    // It can be read from the end of the way, by whoever looks back along it.
+    made.rotation.y=Math.atan2(crackAt(SKATE.from)-endX,SKATE.from-endZ)+Math.PI;
+    made.position.set(endX,level()+.05,endZ);
     group.add(made);
     beats=0;
     return made;
   };
   return (now: Now)=>{
     const scene=playing(now,"signature");
-    if (!scene) { if (sheet) { sheet.removeFromParent(); sheet.geometry.dispose(); const {uniforms}=sheet.material as THREE.ShaderMaterial; (uniforms.map!.value as THREE.Texture).dispose(); (sheet.material as THREE.Material).dispose(); sheet=null; } return; }
-    sheet??=scene.mine ? make(now,now.you.x,now.you.z,true) : make(now,scene.x,scene.z,false);
-    const opens=scene.since("opens");
-    drawn.value=1.06*Math.min(1,Math.max(0,opens/6.4));
+    if (!scene) { next=NaN; looked=false; if (sheet) { sheet.removeFromParent(); sheet.geometry.dispose(); const {uniforms}=sheet.material as THREE.ShaderMaterial; (uniforms.map!.value as THREE.Texture).dispose(); (sheet.material as THREE.Material).dispose(); sheet=null; } return; }
+    sheet??=make(now,scene.x,scene.z,scene.mine);
+    const opens=scene.since("opens"), {x,z}=now.you, {focus}=now;
+    if (scene.mine && scene.age<30) {
+      // From one bend of it to the next. Whoever takes a step of their own is not sent on.
+      if (Number.isNaN(next)) { next=Math.max(SKATE.from,z)+4; stroll(crackAt(next),next,true); }
+      else if (next<endZ && Math.hypot(crackAt(next)-x,next-z)<1.6) { next=Math.min(endZ,next+5); stroll(crackAt(next),next,true); }
+    }
+    // Here one looks back, along all of it.
+    if (!looked && scene.mine && (Math.hypot(endX-x,endZ-z)<1.8 || scene.since("reads")>-.4)) { looked=true; glance(Math.atan2(focus.x-crackAt(endZ-16),focus.z-(endZ-16)),-.2); }
+    drawn.value=1.06*Math.min(1,Math.max(0,opens/WRITES));
     (sheet.material as THREE.ShaderMaterial).uniforms.fade!.value=scene.ending(4);
     // It goes in jerks, as ice does, and one hears it come.
     const beat=Math.floor(Math.max(0,opens)*2.6);
-    if (opens>0 && opens<6.6 && beat!==beats) {
+    if (opens>0 && opens<WRITES+.2 && beat!==beats) {
       beats=beat;
-      const near=1-rise(20,90,Math.hypot(now.focus.x-scene.x,now.focus.z-scene.z));
+      const near=1-rise(30,120,Math.hypot(focus.x-endX,focus.z-(endZ-16)));
       if (near>0) { sound.tone(1900-120*(beat%7),.11,.07*near,"sawtooth",300); sound.tone(90,.5,.12*near,"sine",40); sound.rustle(.18,.12*near,2600); }
     }
   };
@@ -199,13 +208,21 @@ export const kettle: Model=()=>{
 
 /** The lid, always. In a frozen winter, now and then, somebody under it. */
 function bath({group,height,sound}: Stage) {
-  const here=new THREE.Group(), lid=new THREE.Group(), iron=matte(0x3a3f45,{metalness:.5,roughness:.4}), guest=frog();
+  const here=new THREE.Group(), lid=new THREE.Group(), iron=matte(0x3a3f45,{metalness:.5,roughness:.4}), guest=frog(), cold=frog(), says=spoken(["IS IT SPRING?","NO?","THEN WHO PUT THE BATH ON?"]);
   const plates=new THREE.Group();
   put(plates,new THREE.SphereGeometry(.52,24,8,0,2*Math.PI,0,Math.PI/2).scale(1,.3,1),iron);
   put(plates,new THREE.CylinderGeometry(.525,.525,.025,24),iron);
   put(plates,new THREE.SphereGeometry(.07,10,8),matte(WOOD),0,.2,0);
   lid.add(weld(plates));
-  here.add(lid,guest.group);
+  here.add(lid,guest.group,cold.group,says.object);
+  // Somebody has put one out here to thaw, on a stone by the fire. It has not helped yet.
+  const seat={x:-1.28,z:.62};
+  put(here,lump(.34,23,.1,2),matte(STONE),seat.x,.03,seat.z).scale.set(1.15,.5,1);
+  cold.freeze(1);
+  cold.speak(.5);
+  cold.group.scale.setScalar(1.35);
+  cold.group.position.set(seat.x,.17,seat.z);
+  cold.group.rotation.y=Math.atan2(-POT.x+X-1+1.3,1);
   const water=put(here,new THREE.CircleGeometry(.455,24).rotateX(-Math.PI/2),matte(0x6fb7b4,{roughness:.1}),0,.8,0);
   water.castShadow=false;
   const puffs=steam(group,phone ? 14 : 24), ground=height(POT.x,POT.z);
@@ -223,17 +240,20 @@ function bath({group,height,sound}: Stage) {
     });
     guest.group.visible=scene ? scene.since("in")<.95 || scene.since("lid")>=0 : false;
     water.visible=Boolean(scene);
+    cold.group.visible=isFrozen() && (!scene || scene.since("in")<.02);
+    says.hush();
     lid.position.set(0,POT.rim+.02,0);
     lid.rotation.set(0,.4,0);
     if (!scene) { said=false; return; }
     const {group:body}=guest, put=scene.since("in"), up=scene.through("lid",.45), soak=scene.through("soaks",2.2), ends=1-scene.ending(1.6), turn=Math.atan2(now.focus.x-POT.x,now.focus.z-POT.z);
     // In it goes, as hard as a glass, and rings on the rim. Then the lid goes on.
-    const open=1-rise(1.2,1.8,put), drop=rise(.2,.75,put), rattle=scene.through("warms",3)*(1-up);
+    const open=1-rise(1.35,1.9,put), over=rise(0,.55,put), drop=rise(.35,.9,put), rattle=scene.through("warms",3)*(1-up);
     guest.freeze(1-scene.through("warms",4));
     body.scale.setScalar(1.55);
     body.rotation.set(-.32*soak,turn+(up ? .75*Math.sin(Math.max(0,scene.since("lid")-1)*1.5)*(1-soak) : 0),0);
     const sits=up*(1-ends);
-    body.position.set(0,1.9-1.62*drop+sits*(.44-.17*soak)+.018*Math.sin(time*2.2)*sits,0);
+    // Up from its stone, over the rim, and in.
+    body.position.set(seat.x*(1-over),(up>0 ? 1.9 : .17+1.73*over+.25*Math.sin(Math.PI*over))-1.62*drop+sits*(.44-.17*soak)+.018*Math.sin(time*2.2)*sits,seat.z*(1-over));
     if (up>0 && ends<1) {
       // It wears the lid as a hat, and does not take it off in the bath.
       lid.position.set(-.1*soak*Math.sin(turn),body.position.y+.66*(1-.02*soak)+.35*Math.sin(Math.PI*Math.min(1,up))*(up<1 ? 1 : 0),-.1*soak*Math.cos(turn));
@@ -243,22 +263,27 @@ function bath({group,height,sound}: Stage) {
       lid.position.set(.62*open,POT.rim+.02+.5*open+.035*rattle*Math.abs(Math.sin(time*13)),.2*open);
       lid.rotation.set(.09*rattle*Math.sin(time*17),.4,-.7*open+.09*rattle*Math.sin(time*21));
     }
-    const near=1-rise(6,40,away), clack=Math.floor(time*(3+6*rattle));
+    const asks=scene.since("lid")-.5, which=asks<2.4 ? 0 : asks<4 ? 1 : 2;
+    if (asks>0 && asks<7.6) { says.object.position.set(0,body.position.y+1.25,0); says.say(which,asks-[0,2.4,4][which]!,now.camera); }
+    // One hears it as far as one can see it, and that is most of the way to the lake.
+    const near=1-rise(14,110,away), clack=Math.floor(time*(3+6*rattle));
     if (rattle>.2 && clack!==clacks) { clacks=clack; sound.tone(700+260*speck(clack,1),.05,.035*near*rattle,"triangle",420); }
     if (put>.7 && put<1 && clacks!==-1) { clacks=-1; sound.tone(2600,.6,.07*near,"sine",2580); sound.rustle(.3,.12*near,1200); }
+    if (asks>0 && asks<7 && (asks<2 || asks>4) && Math.floor(asks*3.1)!==Math.floor((asks-now.dt)*3.1)) { const deep=250+70*speck(Math.floor(asks*3.1),6); sound.tone(deep,.13,.2*near,"sawtooth",deep*1.5); sound.rustle(.06,.1*near,1400); }
     if (scene.since("lid")>.1 && !said) { said=true; sound.tone(240,.14,.12*near,"sawtooth",330); sound.tone(300,.2,.12*near,"sawtooth",470,.24); sound.tone(620,.5,.05*near,"triangle",610); }
   };
 }
 
 // ---- A hill that is nearer than last year ----
 
-/** Whoever keeps an eye on it puts in a stake where its snow ends, once a year. `mound` in thaw.rt says where it is then. */
+/** Whoever keeps an eye on it puts in a stake beside it, once a year. `mound` in thaw.rt says where it is then. In the sixth year it goes back, and takes them with it. */
 const STAKES=["IT IS HERE","NO, HERE","HERE","HERE NOW","HM","HELLO"] as const, EYE={x:X+392,z:8};
 function stakes({group,height}: Stage) {
-  const posts=new THREE.Group(), EDGE=4.6;
+  // To the right of it, for whoever stands on the stone, so that none is ever in front of its face.
+  const posts=new THREE.Group(), ASIDE=5.9;
   STAKES.forEach((word,i)=>{
-    const c=i/(STAKES.length-1), hx=X+427-9*c, hz=-36+10*c, turn=Math.atan2(EYE.x-hx,EYE.z-hz), aside=i%2 ? .45 : -.45;
-    const x=hx+EDGE*Math.sin(turn)+aside*Math.cos(turn), z=hz+EDGE*Math.cos(turn)-aside*Math.sin(turn), post=new THREE.Group();
+    const c=i/(STAKES.length-1), hx=X+427-9*c, hz=-36+10*c, turn=Math.atan2(EYE.x-hx,EYE.z-hz);
+    const x=hx+ASIDE*Math.cos(turn), z=hz-ASIDE*Math.sin(turn), post=new THREE.Group();
     put(post,limb([[0,-.4,0],[.02,.7,0],[0,1.5,0]],.05,.04,6,3),matte(WOOD));
     const board=writing([word],{wide:1.15,high:.4,paper:"#d8bd90",seed:50+i});
     board.position.set(0,1.28,.055);
@@ -268,7 +293,10 @@ function stakes({group,height}: Stage) {
     posts.add(post);
   });
   group.add(posts);
-  return ({focus}: Now)=>{ posts.visible=Math.hypot(focus.x-EYE.x,focus.z-EYE.z)<90; };
+  return ({focus,there}: Now)=>{
+    posts.visible=Math.hypot(focus.x-EYE.x,focus.z-EYE.z)<90;
+    posts.children.forEach((post,i)=>{ post.visible=i/(STAKES.length-1)<(there.dials[3] ?? 0)+.02; });
+  };
 }
 
 /** A flat stone to stand on, worn in two places the size of feet. */
@@ -278,6 +306,34 @@ export const flatStone: Model=()=>{
   for (const x of [-.2,.2]) put(one,new THREE.CylinderGeometry(.11,.11,.012,16).scale(1,1,1.7),matte(0x7c828b),x,.225,0).castShadow=false;
   return faceWest(one);
 };
+
+// ---- A strap in eleven colors ----
+
+/** The mask at the bottom of the Blue Crack has a strap that somebody made longer each year, to have something to mend. One sees it from the edge. */
+function strap({group,height}: Stage) {
+  const at={x:X-236,z:-51}, floor=height(at.x,at.z)-7+.02, parts=new THREE.Group(), WIDE=.085;
+  const way=new THREE.CatmullRomCurve3([[0,.1],[.5,.5],[1.1,.1],[1.5,.7],[.9,1.3],[.1,1.1],[-.6,1.6],[-1.3,1.2],[-1.7,.3],[-1.1,-.4]].map(([x,z])=>new THREE.Vector3(x,0,z)));
+  [0xd8452f,0xf0b93a,0x2f86a8,0x5da23c,0xe07a98,0xf4ead0,0x8a4f24,0x3a55c0,0xf07a26,0x8a48a8,0x6fcaa0].forEach((color,i,all)=>{
+    const spots: number[]=[], faces: number[]=[], CUTS=9;
+    for (let k=0;k<=CUTS;k++) {
+      const t=(i+k/CUTS)/all.length, on=way.getPointAt(t), ahead=way.getTangentAt(t), wide=WIDE*(1-.35*rise(.8,1,Math.abs(2*k/CUTS-1)));
+      for (const side of [-1,1]) spots.push(on.x-side*ahead.z*wide,.02+.03*speck(k+i*9,side+2),on.z+side*ahead.x*wide);
+      if (k) { const b=2*k; faces.push(b-2,b-1,b, b-1,b+1,b); }
+    }
+    const shape=new THREE.BufferGeometry();
+    shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
+    shape.setIndex(faces);
+    shape.computeVertexNormals();
+    const cloth=matte(color,{roughness:1,side:THREE.DoubleSide,emissive:color,emissiveIntensity:.35});
+    put(parts,shape,cloth);
+    // A knot where one ends and the next begins.
+    const knot=way.getPointAt(i/all.length);
+    put(parts,lump(.06,i+3,.3,1),cloth,knot.x,.045,knot.z).scale.y=.7;
+  });
+  parts.position.set(at.x,floor,at.z);
+  group.add(parts);
+  return ({focus,there}: Now)=>{ parts.visible=Math.hypot(focus.x-at.x,focus.z-at.z)<60 && there.caches.some(cache=>cache.ledge==="old-mask"); };
+}
 
 // ---- Ten thousand flowers ----
 
@@ -358,16 +414,27 @@ function flowers({group,height,sound}: Stage) {
 const BOOMS=[0,3.4,5.9,7.7,8.9,9.7,10.2,10.6,10.9] as const;
 /** The ice answers itself, faster and faster, and with each boom the cracks in all of it light up. */
 function booming({sound}: Stage) {
-  let heard=0;
+  let heard=0, next=6, rings=9;
+  /** One long note that falls, as when somebody throws a stone over new ice, and the deep one under it. */
+  const boom=(high: number,loud: number)=>{ sound.tone(74+3*high,1.5,.17*loud,"sine",30); sound.tone(520-30*high,.6,.045*loud,"sine",85,.05); sound.rustle(.3,.05*loud,2200,.02); };
+  /** All winter it sings, now and then. The nearer the end, the more often: whoever listens knows how late it is. */
+  const sings=({focus,dt}: Now)=>{
+    if (!isFrozen()) { next=4; rings=9; return; }
+    const left=(BREAK-season.minute+YEAR)%YEAR, near=1-rise(70,300,Math.hypot(focus.x-LAKE.x,focus.z-LAKE.z));
+    rings+=dt;
+    next-=dt;
+    if (next<=0) { const luck=speck(Math.round(season.minute*600),3); next=(2.4+2.1*left)*(.7+.6*luck); rings=0; if (near>0) boom(7*luck,near); }
+    season.strain.value=Math.max(season.strain.value,.9*Math.exp(-rings*2.2));
+  };
   return (now: Now)=>{
     const scene=playing(now,"hauler-3");
-    if (!scene) { heard=0; return; }
+    if (!scene) { heard=0; sings(now); return; }
     const since=scene.since("booms"), near=1-rise(50,170,Math.hypot(now.focus.x-LAKE.x,now.focus.z-LAKE.z));
     let flash=0;
     BOOMS.forEach((at,i)=>{ const t=since-at; if (t>0) flash=Math.max(flash,Math.exp(-t*1.9)*(.55+.05*i)); });
     if (isFrozen()) season.strain.value=Math.max(season.strain.value,1.7*flash*scene.ending(2));
     const said=BOOMS.filter(at=>since>at).length;
-    if (said>heard && near>0) { sound.tone(74+3*said,1.5,.17*near,"sine",30); sound.tone(520-30*said,.6,.045*near,"sine",85,.05); sound.rustle(.3,.05*near,2200,.02); }
+    if (said>heard && near>0) boom(said,near);
     heard=said;
   };
 }
@@ -411,6 +478,6 @@ function cups(stage: Stage) {
 }
 
 export function secrets(stage: Stage) {
-  const all=[question(stage),signature(stage),bath(stage),stakes(stage),flowers(stage),booming(stage),cups(stage)];
+  const all=[question(stage),signature(stage),bath(stage),stakes(stage),flowers(stage),booming(stage),cups(stage),strap(stage),tucks(stage)];
   return (now: Now)=>{ for (const one of all) one(now); };
 }

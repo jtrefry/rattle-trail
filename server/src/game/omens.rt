@@ -27,6 +27,14 @@ use super::worlds::{of, Walls};
 const FIRST_MS: f64 = 100_000.0;
 /// From the end of one to the next one there, and up to two minutes more.
 const REST_MS: f64 = 270_000.0;
+/// Thaw's event is one more change of season, in a year that has plenty of
+/// them. It comes at most once in a winter, and leaves the rest of it alone.
+const THAW_REST_MS: f64 = 1_500_000.0;
+/// An event does not begin when the end of a world's story could, within this
+/// long. Nobody should have to choose, or look at one through the other.
+const CLEAR_MS: f64 = 240_000.0;
+/// Then it is somebody else's turn, and this world asks again after so long.
+const LATER_MS: f64 = 30_000.0;
 /// A star is caught from this near, and falls no nearer to anybody.
 const NO_NEARER: f64 = 3.0;
 /// Whoever is back this soon was never away.
@@ -293,7 +301,10 @@ impl Game {
         let around: Vec<(Pt, bool)> = there.iter().filter(|(world, _, _)| *world == here).map(|(_, at, gently)| (*at, *gently)).collect();
         let pick = usize::try_from(self.luck.draw(around.len() as u32)).unwrap_or(0);
         let Some((near, gently)) = around.get(pick).copied() else { return };
-        if self.an_end_is_on(near) {
+        if self.an_end_is_on(near) || self.an_end_may_begin(near, CLEAR_MS) {
+            if let Some(rest) = self.rests.iter_mut().find(|rest| rest.world == here) {
+                rest.due = now + LATER_MS;
+            }
             return;
         }
         // Never the same event twice running, where there is another.
@@ -402,8 +413,9 @@ impl Game {
     fn end_omen(&mut self, won: bool) {
         let here: Vec<Key> = self.keys().into_iter().filter(|key| self.omen_near(*key).is_some() && self.omen_calls(*key)).collect();
         let Some(omen) = self.omen.take() else { return };
-        let due = self.now + REST_MS + self.luck.drawf(120_001);
         let world = omen.kind.world();
+        let rest = if world == "thaw" { THAW_REST_MS } else { REST_MS };
+        let due = self.now + rest + self.luck.drawf(120_001);
         match self.rests.iter_mut().find(|rest| rest.world == world) {
             Some(rest) => rest.due = due,
             None => self.rests.push(Rest { world, due, seen: self.now }),

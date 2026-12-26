@@ -40,9 +40,28 @@ pub fn edge() -> impl Iterator<Item = Pt> {
     sides.chain(round)
 }
 
+/// Somebody small came this way on two wheels this winter. The page draws the
+/// tracks along the same line, in `stair.ts`.
+static WHEELED: [Pt; 14] = [
+    at(-243.0, 13.0),
+    at(-247.0, 7.5),
+    at(-251.0, 2.0),
+    at(-254.0, -4.0),
+    at(-257.0, -9.5),
+    at(-259.0, -14.0),
+    at(-261.5, -21.0),
+    at(-264.0, -30.0),
+    at(-266.0, -36.5),
+    at(-268.0, -43.0),
+    at(-270.5, -47.5),
+    at(-273.0, -51.5),
+    at(-276.0, -52.8),
+    at(-279.0, -53.5),
+];
+
 /// Where nothing may grow.
 pub fn clear() -> impl Iterator<Item = Pt> {
-    edge().chain((0..12).map(|i| at(-290.0, -22.0 - 3.0 * f64::from(i))))
+    WHEELED.into_iter().chain(edge()).chain((0..12).map(|i| at(-290.0, -22.0 - 3.0 * f64::from(i))))
 }
 
 #[cfg(test)]

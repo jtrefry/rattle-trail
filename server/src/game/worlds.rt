@@ -442,6 +442,7 @@ impl Site {
             }
             Site::Umbra => umbra::tend(game),
             Site::Vesper => vesper::tend(game),
+            Site::Thaw => thaw::tend(game),
             _ => false,
         }
     }
@@ -593,10 +594,12 @@ impl World {
     }
 
     /// Whether a step ends in something that is shut just now. Whoever is in
-    /// there already, because it grew round them, may only walk out.
+    /// there already, because it grew round them, may only walk out, and so
+    /// may whoever was on the ice of a lake when it melted.
     pub fn shuts_out(&self, from: Pt, to: Pt, now: f64) -> bool {
         let deeper = |site: Site| self.far.map_or(false, |far| goes_in(site, far.camp, from, to, now));
-        self.shut_now(to, now) && (!self.shut_now(from, now) || self.site().map_or(false, deeper))
+        let ashore = matches!(self.site(), Some(Site::Thaw)) && thaw::wades(from, to);
+        self.shut_now(to, now) && !ashore && (!self.shut_now(from, now) || self.site().map_or(false, deeper))
     }
 
     /// How far through its year this world is, from 0 to 1.

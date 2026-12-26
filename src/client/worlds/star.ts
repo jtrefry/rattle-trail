@@ -16,12 +16,16 @@ export interface Star {
   object: THREE.Group;
   /** Its length in meters, without the rattle. */
   long: number;
+  /** Whether it is built. */
+  ready: boolean;
   /** Where it is and what it does in this frame. */
   play(doing: Doing,now: Pick<Now,"dt" | "time">): void;
   /** Where its head is, as it was last played. */
   head: THREE.Vector3;
   /** Something small that it has on its head. It stands on y = 0 and looks at +z, in the snake's own size: 1 is as wide as its head. */
   wear(object: THREE.Object3D): void;
+  /** Its eyelids, from 0, which is none, to 1, which is shut. No snake has any, but one that sleeps in a story has to look asleep. */
+  lids(share: number): void;
   /** It has done its part, and will not come back. */
   leave(): void;
 }
@@ -33,7 +37,7 @@ export function star({group}: Pick<Stage,"group">,look: Traits,long=2.4*LONG): S
   const object=new THREE.Group(), posture=makePosture(), head=new THREE.Vector3();
   object.visible=false;
   group.add(object);
-  let pose: ReturnType<typeof puppet> | null=null, left=()=>{}, over=false;
+  let pose: ReturnType<typeof puppet> | null=null, left=()=>{}, over=false, shut=0;
   const crown=new THREE.Group();
   crown.matrixAutoUpdate=false;
   object.add(crown);
@@ -43,12 +47,14 @@ export function star({group}: Pick<Stage,"group">,look: Traits,long=2.4*LONG): S
     left=()=>animal.dispose();
     if (over) left(); else object.add(animal.object);
   }).catch(console.error);
-  const one: Star={object,long,head,wear:worn=>{ crown.add(worn); },leave() { over=true; object.removeFromParent(); left(); },play(doing,{dt,time}) {
+  const one: Star={object,long,head,ready:false,wear:worn=>{ crown.add(worn); },lids:share=>{ shut=share; },leave() { over=true; object.removeFromParent(); left(); },play(doing,{dt,time}) {
     if (!pose) return;
     one.long=pose.long;
+    one.ready=true;
     bear(posture,doing,pose.long,pose.stout);
     head.copy(posture.points[0]!);
     pose.move(posture,doing,dt,time);
+    pose.close(shut);
     crown.matrix.copy(pose.crown);
   }};
   return one;
@@ -63,8 +69,21 @@ function puppet(animal: TrailAnimal) {
   const hinge=(out: THREE.Matrix4,{x,y,z}: THREE.Vector3,turn: number)=>out.makeTranslation(x,y,z).multiply(more.makeRotationAxis(X,turn)).multiply(more.makeTranslation(-x,-y,-z));
   // The middle of the top of its head, from its neck, and how wide it is there.
   const skull=new THREE.Vector3().subVectors(rig.tongueBaseB,rig.v0b), wide=2.3*rig.hwMax, crown=new THREE.Matrix4();
+  const {eyes}=animal.render, lids: THREE.Mesh[]=[];
   return {
     long,stout:rig.hwMax/(HALF*long),crown,
+    /** Half a ball over each eye comes down like the lid of a chest. */
+    close(share: number) {
+      if (share>0 && !lids.length) for (const {userData:{r}} of eyes) {
+        const lid=new THREE.Mesh(new THREE.SphereGeometry(1.13*r,18,8,0,2*Math.PI,0,Math.PI/2).rotateX(Math.PI/2),new THREE.MeshStandardMaterial({color:0xa3b6c6,roughness:.75}));
+        const lash=new THREE.Mesh(new THREE.TorusGeometry(1.13*r,.2*r,6,18,Math.PI).rotateY(-Math.PI/2).rotateZ(Math.PI/2),new THREE.MeshStandardMaterial({color:0x12181d,roughness:.9}));
+        lid.add(lash);
+        lid.matrixAutoUpdate=false;
+        lids.push(lid);
+        animal.object.add(lid);
+      }
+      lids.forEach((lid,i)=>{ lid.visible=share>.02; lid.matrix.copy(eyes[i]!.matrix).multiply(part.makeRotationX(-1.9*(1-share))); });
+    },
     move({points,ups,ahead,up}: ReturnType<typeof makePosture>,{gape=0,rattles=0,looks=null}: Doing,dt: number,time: number) {
       const most=points.length-1, at=(i: number)=>points[Math.max(0,Math.min(most,i))]!;
       joints.forEach((joint,i)=>{

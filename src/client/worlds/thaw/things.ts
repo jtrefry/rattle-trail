@@ -12,6 +12,7 @@ import { flatStone, kettle, relayRock } from "./secrets.ts";
 import { alarm, longBed, spring, straws } from "./shift.ts";
 import { oldestIce, rubble } from "./stair.ts";
 import { sleeper } from "./sleepers.ts";
+import { nightLight } from "./tucked.ts";
 import { bunch, grows, season } from "./seasons.ts";
 
 const STONE=0x7b8088;
@@ -19,7 +20,7 @@ const STONE=0x7b8088;
 export const models: Painter["models"]={
   ...plants,
   "oldest-ice":oldestIce,"old-tracks":()=>new THREE.Group(),log:()=>new THREE.Group(),rubble,
-  sleeper,straws,spring,alarm,kettle,
+  sleeper,"night-light":nightLight,straws,spring,alarm,kettle,
   "long-bed":longBed,"relay-rock":relayRock,"flat-stone":flatStone,
   // It leaves with whoever picks it, so its story draws it.
   "first-flower":()=>new THREE.Group(),

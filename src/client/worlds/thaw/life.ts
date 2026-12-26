@@ -10,6 +10,7 @@ import type { Companion, Creature, Now } from "../painter.ts";
 import { limb, lump, matte, put } from "../props.ts";
 import { playing } from "../scene.ts";
 import { isFrozen, phone } from "./seasons.ts";
+import { spoken } from "./spoken.ts";
 import { coatOf, whole } from "./whole.ts";
 
 /** One frog, without the crowd. It is cut off in the middle of a word whenever it freezes, so its mouth is made to open. */
@@ -86,6 +87,10 @@ export function clink(): Creature {
     object.add(one.group);
     return one;
   });
+  // The first half of a word hangs over it all winter.
+  const half=spoken(["SPRI"],{frozen:true}), rest=spoken(["NG?","OH.","PUT ME BACK, PLEASE."]);
+  half.object.position.y=rest.object.position.y=.98;
+  object.add(half.object,rest.object);
   /** Where whoever this is about stands, as this frog sees it. */
   const guest=(now: Now,scene: { x: number; z: number; mine: boolean },from: THREE.Object3D)=>{
     const {you,view}=now;
@@ -107,9 +112,15 @@ export function clink(): Creature {
       group.rotation.y=home.turn;
     });
     const {group,freeze,speak,look}=frogs[0]!;
+    const near=Math.hypot(now.focus.x-object.position.x,now.focus.z-object.position.z)<26;
+    rest.hush();
+    half.hush();
+    if (hard && near && !(warmed && warmed.since("speaks")>0 && warmed.since("hardens")<1)) half.say(0,9,now.camera);
     if (warmed) {
       // Soft, and it finishes its word. Then the snow, and then you, and then: would you mind.
       const soft=warmed.through("softens",2)*(1-warmed.through("hardens",1.6)), says=warmed.since("speaks"), snow=warmed.through("snow",.5)*(1-warmed.through("you",.4)), sees=warmed.through("you",.5), asks=warmed.through("please",.8);
+      const said=warmed.since("please")>0 ? 2 : warmed.since("snow")>.4 ? 1 : 0, lasts=[2.4,2,3][said]!, age=warmed.since((["speaks","snow","please"] as const)[said]!)-(said===1 ? .4 : 0);
+      if (age>0 && age<lasts) rest.say(said,age,now.camera);
       freeze(1-soft);
       speak(says<0 ? .6 : says<1.5 ? .5+.5*Math.sin(says*11) : says<1.9 ? .5*(1.9-says)/.4 : warmed.since("hardens")>0 ? .55*warmed.through("hardens",.4) : .75*asks*Math.max(0,Math.sin(time*7)));
       const {x,z}=guest(now,warmed,group), away=Math.atan2(x,z), to=THREE.MathUtils.clamp(away,-1.2,1.2);

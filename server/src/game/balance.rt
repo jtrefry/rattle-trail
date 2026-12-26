@@ -184,6 +184,23 @@ mod tests {
         assert!(stride(Some(state), 20_100.0, true, false).running);
     }
 
+    /// Whoever counts their air for the way home may have been bitten.
+    #[test]
+    fn bites_cost_little_of_the_way() {
+        for bites in [1, 2] {
+            let mut rng = Rng::replay(9);
+            let mut foot = Footing { bites, ..Footing::default() };
+            let (mut at, steps) = (pt(0.0, 0.0), 3000);
+            for step in 0..steps {
+                let forward = pt(0.3, 0.0);
+                let moved = foot.sway(None, f64::from(step) * 100.0, &mut rng).map_or(forward, |sway| sway.bend(forward));
+                at = pt(at.x + moved.x, at.z + moved.z);
+            }
+            let part = at.x / (0.3 * f64::from(steps));
+            assert!(part > 0.9 && part < 1.0, "{bites}: {part}");
+        }
+    }
+
     #[test]
     fn sending_moves_faster_buys_no_distance() {
         let distance = |interval: i32| {

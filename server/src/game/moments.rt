@@ -50,6 +50,16 @@ pub struct Moment {
     /// Without a scene, the thing or the creature that a player is looking
     /// at, by its kind. If words say that something happens, it needs a scene.
     pub shown: &'static str,
+    /// For whoever has had it, and can begin it once more for others to see.
+    pub again: Option<Again>,
+}
+
+/// A moment for the second time. It gives nothing.
+pub struct Again {
+    /// The words on the button.
+    pub act: &'static str,
+    /// What they are told then, instead of the whole story.
+    pub says: &'static str,
 }
 
 /// One step of a scene. The page draws it.
@@ -81,6 +91,9 @@ pub enum Does {
     Takes(Option<Pt>),
     /// Said to everybody in the world overhead, who can see it from there.
     Calls(&'static str),
+    /// Said to everybody in this world who is too far away to know what it is.
+    /// Whoever comes into the world later is told the last of these.
+    Says(&'static str),
     /// Whoever is near enough to watch has seen this happen for good. They
     /// have a deed by this name from here on.
     Shows(&'static str),
@@ -111,6 +124,10 @@ pub const fn takes_anybody(name: &'static str, from: f64, beside: Pt) -> Step {
 
 pub const fn calls(name: &'static str, from: f64, words: &'static str) -> Step {
     Step { name, from, does: Does::Calls(words) }
+}
+
+pub const fn says(name: &'static str, from: f64, words: &'static str) -> Step {
+    Step { name, from, does: Does::Says(words) }
 }
 
 pub const fn shows(name: &'static str, from: f64, deed: &'static str) -> Step {
@@ -239,6 +256,7 @@ pub const fn moment(id: &'static str, kind: Kind, at: Pt) -> Moment {
         scene: 0.0,
         steps: &[],
         shown: "",
+        again: None,
     }
 }
 
@@ -288,6 +306,9 @@ const MOST_OWED: usize = 100;
 /// How close to be to see the end of a story well, in meters. `seesAnEnd` in
 /// `src/client/calm.ts` has the same number.
 const WITNESS: f64 = 40.0;
+/// Whoever is farther from a scene than this, in meters, has to be told where
+/// to look.
+const EARSHOT: f64 = 70.0;
 
 /// A name that somebody left in a world.
 #[derive(Clone, FromJson, ToJson)]
@@ -494,7 +515,7 @@ impl Game {
         }
         let wanted = match moment.gives {
             Gives::Ingredient(id) => self.rings_open && player.run.needs(id),
-            _ => !player.knows(&moment.name_in(world)),
+            _ => moment.again.is_some() || !player.knows(&moment.name_in(world)),
         };
         wanted
             && !(moment.scene > 0.0 && self.scenes.iter().any(|scene| scene.is(world, moment.id)))
@@ -628,8 +649,11 @@ impl Game {
             if let Some(SnakeRef::Player(snake)) = self.player(key).and_then(|player| player.carry).filter(|_| moment.takes_a_player()) {
                 whose.push(snake);
             }
-            for key in &whose {
-                self.breathe_easy(moment, *key);
+            // Whoever only watches is in the same air.
+            for key in self.keys() {
+                if self.player(key).map_or(false, |player| of(player.b.at).id == world.id) || whose.contains(&key) {
+                    self.breathe_easy(moment, key);
+                }
             }
             let by = self.player(key).map(|player| player.name.clone()).unwrap_or_default();
             self.scenes.push(Scene { world, moment, at, start: self.now, whose, gone: Vec::new(), by, begun: 0, slid: self.now });
@@ -642,7 +666,7 @@ impl Game {
     }
 
     /// Nobody runs out of air in the middle of an ending, or on the way home
-    /// from it.
+    /// from it. While it goes on, `Game::breathe` uses none up.
     fn breathe_easy(&mut self, moment: &Moment, key: Key) {
         if moment.kind == Kind::Ending {
             self.fill(key, f64::INFINITY);
@@ -662,6 +686,7 @@ impl Game {
         for (world, moment, at, whose, does, until) in due {
             match does {
                 Does::Calls(words) => self.call_over(world, words),
+                Does::Says(words) => self.say_far(world, at, words),
                 Does::Shows(deed) => self.show_all(world, at, deed),
                 _ => {}
             }
@@ -673,7 +698,7 @@ impl Game {
                     continue;
                 }
                 match does {
-                    Does::Nothing | Does::Calls(_) | Does::Shows(_) => {}
+                    Does::Nothing | Does::Calls(_) | Does::Says(_) | Does::Shows(_) => {}
                     Does::Tells => {
                         if !self.slips_away(key, moment) {
                             self.tell_of(key, world, moment, at);
@@ -710,6 +735,17 @@ impl Game {
         self.scenes.iter().any(|scene| scene.moment.kind == Kind::Ending && self.now < scene.until() && seen(scene.world))
     }
 
+    /// Whether somebody could begin the end of the story here within the next
+    /// `ms`. An end that can begin at most times of the year does not count.
+    pub fn an_end_may_begin(&self, at: Pt, ms: f64) -> bool {
+        let world = of(at);
+        let ends = world.moments.iter().filter(|moment| moment.kind == Kind::Ending);
+        ends.flat_map(|moment| moment.when.iter()).any(|when| {
+            let When::Phase(from, to) = *when else { return false };
+            (to - from).rem_euclid(1.0) < 0.1 && (0..=8).any(|part| between(world.phase(self.now + ms * f64::from(part) / 8.0), from, to))
+        })
+    }
+
     /// Everybody who sees `world` in their sky hears of it.
     fn call_over(&mut self, world: &World, words: &str) {
         for key in self.keys() {
@@ -717,6 +753,31 @@ impl Game {
             if above.map_or(false, |above| above.id == world.id) {
                 self.notice(key, words);
             }
+        }
+    }
+
+    /// Everybody in the world who is not beside it hears of it.
+    fn say_far(&mut self, world: &World, at: Pt, words: &str) {
+        for key in self.keys() {
+            if self.player(key).map_or(false, |player| of(player.b.at).id == world.id && dist(player.b.at, at) > EARSHOT) {
+                self.notice(key, words);
+            }
+        }
+    }
+
+    /// Somebody has come into a world where the end of a story is going on.
+    pub fn tell_latecomer(&mut self, key: Key) {
+        let Some(here) = self.player(key).map(|player| of(player.b.at).id) else { return };
+        let mut last = None;
+        for scene in self.scenes.iter().filter(|scene| scene.world.id == here && self.now < scene.until()) {
+            for step in scene.moment.steps.iter().take(scene.begun) {
+                if let Does::Says(words) = step.does {
+                    last = Some(words);
+                }
+            }
+        }
+        if let Some(words) = last {
+            self.notice(key, words);
         }
     }
 
@@ -842,6 +903,9 @@ impl Game {
         let name = moment.name_in(world);
         let mut profile = self.profile(&account);
         let first = !profile.known.contains(&name);
+        if let (Some(again), false) = (&moment.again, first) {
+            return self.say_so(key, moment.title(), again.says, "", false);
+        }
         if first {
             // Whoever finds a nicer version of something puts it on.
             let version = found_in(&name);
@@ -944,9 +1008,11 @@ impl Game {
     pub fn chance_json(&self, player: &Player) -> Option<String> {
         let (_, moment, _) = self.waiting(player.key)?;
         let held = player.run.holding.as_ref().filter(|holding| holding.id == moment.id);
+        let known = player.knows(&moment.name_in(of(player.b.at)));
+        let act = moment.again.as_ref().filter(|_| known).map_or(moment.act, |again| again.act);
         let mut out = Out::new();
         out.str("id", moment.id);
-        out.str("act", moment.act);
+        out.str("act", act);
         if let Some(holding) = held {
             out.num("done", ((self.now - holding.since) / (moment.hold * 1000.0).max(1.0)).min(1.0));
         }
@@ -1157,7 +1223,8 @@ mod tests {
                 let mut game = somebody(world, moment);
                 let mut day = 0;
                 let happened = loop {
-                    if day >= 3000 {
+                    // Some things wait for another year, but for no more than six.
+                    if day >= 18_000 {
                         break false;
                     }
                     day += 1;
@@ -1313,6 +1380,66 @@ mod tests {
                 let trip = game.player(1).unwrap().trip.as_ref().unwrap();
                 assert_eq!(trip.air, trip.most, "{}/{}", world.id, moment.id);
             }
+        }
+    }
+
+    /// Whoever only watches an ending is as safe as whoever began it, also at
+    /// the other end of the world, and also with one breath left.
+    #[test]
+    fn nobody_in_the_world_runs_out_of_air_while_an_ending_goes_on() {
+        for world in WORLDS.into_iter().filter(|world| world.far.is_some_and(|far| far.breathes)) {
+            for moment in world.moments.iter().filter(|moment| moment.kind == Kind::Ending && moment.scene > 0.0) {
+                let mut game = somebody(world, moment);
+                let (at, far) = (game.spot_of(world, moment), world.trails.first().map(|(x, z, _, _)| pt(*x, *z)).unwrap());
+                let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+                game.join(9, "friend", &data, Known::default());
+                game.player_mut(1).unwrap().b.at = at;
+                let friend = game.player_mut(9).unwrap();
+                friend.b.at = far;
+                friend.trip = Some(Trip::new(0.0, 1.8e12));
+                friend.trip.as_mut().unwrap().air = 1.0;
+                game.happen(1, world, moment, at);
+                for second in 0..(moment.scene as i32) {
+                    game.now += 1000.0;
+                    game.play_scenes();
+                    game.breathe(9);
+                    let friend = game.player(9).unwrap();
+                    assert_eq!(of(friend.b.at).id, world.id, "{}: carried home after {second} seconds", world.id);
+                }
+                let trip = game.player(9).unwrap().trip.as_ref().unwrap();
+                assert!(trip.air > trip.most - 5.0, "{}: {} left for the way home", world.id, trip.air);
+            }
+        }
+    }
+
+    /// A bell can be rung once more, for friends. There is no prize the second time.
+    #[test]
+    fn whoever_has_had_it_can_begin_it_again_for_others_and_gets_nothing() {
+        static BELL: Moment = Moment {
+            act: "Ring it",
+            says: "It rang.",
+            gives: Gives::Find("firstdrop"),
+            scene: 10.0,
+            steps: &[tells("told", 5.0)],
+            again: Some(Again { act: "Ring it once more", says: "It rang again." }),
+            ..moment("bell", Kind::Ending, Pt { x: 3000.0, z: 0.0 })
+        };
+        let world = crate::game::worlds::named("gray").unwrap();
+        let mut game = somebody(world, &BELL);
+        let at = pt(3000.0, 0.0);
+        game.player_mut(1).unwrap().b.at = at;
+        let found = |game: &Game| game.player(1).unwrap().run.satchel.len();
+        for (ring, words) in [(0, "It rang."), (1, "It rang again.")] {
+            game.outbox.clear();
+            game.happen(1, world, &BELL, at);
+            for _ in 0..12 {
+                game.now += 1000.0;
+                game.play_scenes();
+            }
+            assert!(game.scenes.is_empty());
+            let told = game.outbox.iter().any(|effect| matches!(effect, crate::game::state::Effect::Send(1, text) if text.contains(words)));
+            assert!(told, "ring {ring}");
+            assert_eq!(found(&game), 1, "ring {ring}");
         }
     }
 

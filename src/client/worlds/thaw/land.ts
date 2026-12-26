@@ -9,6 +9,7 @@ import { hills, noise, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
 import { foliage, limb, lump, matte, painted, put, rock, weld } from "../props.ts";
 import { stairward } from "./crack.ts";
+import { broken } from "./plates.ts";
 import { early, grows, lakeward, phone, rillward, season, SPRING, SPRUNG, SUN, tarnward, X } from "./seasons.ts";
 
 const TWO=THREE.DoubleSide;
@@ -205,16 +206,6 @@ const drift=(seed: number): Model=>model(one=>{
   put(one,shape,snowy).castShadow=false;
 },true);
 
-const ICE=painted({roughness:.1,emissive:0x134a70,emissiveIntensity:.5});
-/** Old ice, pushed up and broken: pale where the air is in it, and blue where it is not. */
-const blueIce=(seed: number): Model=>model(one=>{
-  for (let i=0;i<5;i++) {
-    const tall=.9+1.7*speck(i,seed+2), turn=i*2.2+seed, shape=rock(.6,seed*9+i,{color:0x2f86c4,top:0xe4f6ff,cut:.95,detail:phone ? 1 : 2}).scale(.9,tall,.7);
-    const slab=put(one,shape,ICE,.6*Math.sin(turn),tall*.35,.6*Math.cos(turn));
-    slab.rotation.set(.3*Math.cos(turn),i,-.3*Math.sin(turn));
-  }
-});
-
 export const plants: Record<string, Model | Model[]>={
   // No picture on the website yet: thaw-larch. See NOT_YET in tools/pictures/shots.mjs.
   larch:kinds(larch(1),larch(3),larch(2)),
@@ -226,7 +217,7 @@ export const plants: Record<string, Model | Model[]>={
   fern:[fern(1),fern(5)],
   seedhead:kinds(seedhead(1),seedhead(3),seedhead(2)),
   drift:[drift(1),drift(3)],
-  "blue-ice":[blueIce(1),blueIce(2),blueIce(3)],
+  "blue-ice":[4,5,6].map(seed=>()=>broken(seed,1.15)),
 };
 
 /** Let a layer of cover grow or go by this rule, in place of only by the season. */
@@ -240,7 +231,16 @@ export function cover(): Cover[] {
   const small=(shape: THREE.BufferGeometry): Model=>()=>new THREE.Group().add(new THREE.Mesh(shape,painted()));
   /** Of blades and petals, a phone draws two thirds. */
   const few=(count: number)=>phone ? Math.ceil(count*.62) : count;
-  const land=(x: number,z: number)=>rise(1,1.06,lakeward(x,z))*rise(0,.8,rillward(x,z))*rise(.92,1.08,tarnward(x,z))*rise(3.4,5.4,stairward(x,z))*rise(5,7,Math.hypot(x-SPRING.x,z-SPRING.z));
+  /** Nobody has let anything grow in a bed that they mean to come back to. The beds lie as in `sleepers` in `thaw.rt`. */
+  const beds=(x: number,z: number)=>{
+    if (Math.abs(x-284)<4.9 && Math.abs(z-50)<3) return 0;
+    const out=Math.hypot(x-422,z+30), arc=THREE.MathUtils.clamp(Math.round((out-20)/7.5),0,7), gaps=5+2*arc;
+    let turn=Math.atan2(-z-30,x-422)+Math.PI-.12;
+    if (turn>Math.PI) turn-=2*Math.PI;
+    const along=gaps*(turn/.62+1)/2, one=THREE.MathUtils.clamp(Math.round(along),0,gaps);
+    return rise(.7,.85,Math.hypot(out-20-7.5*arc,out*1.24*(along-one)/gaps));
+  };
+  const land=(x: number,z: number)=>beds(x,z)*rise(1,1.06,lakeward(x,z))*rise(0,.8,rillward(x,z))*rise(.92,1.08,tarnward(x,z))*rise(3.4,5.4,stairward(x,z))*rise(5,7,Math.hypot(x-SPRING.x,z-SPRING.z));
   const walked=(trail: number)=>rise(.9,2.2,trail), shore=(x: number,z: number)=>1-rise(1.1,1.7,tarnward(x,z));
   const grass=(seed: number,tall: number,root: number,tip: number,count=11): Model=>small(blades({count:few(count),tall,wide:.028,spread:.16,lean:.32,root,tip,seed}));
   const bloom=(seed: number,root: number,tip: number,petals: number,tall: number): Model=>model(one=>{

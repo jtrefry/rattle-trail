@@ -460,6 +460,7 @@ impl Game {
             self.deed(key, &[("ring", 1.0)], pay(200.0, 0.0), &format!("First steps {}", on(world)));
         }
         self.tell_omen(key);
+        self.tell_latecomer(key);
         let profile = self.profile(&account);
         self.show_requests(key, &profile);
         self.tip(key, "arrive");
@@ -482,7 +483,8 @@ impl Game {
         }
         let at = player.b.at;
         let hiker = player.hiker();
-        let given = player.given(Gift::Air);
+        // Nobody who watches the end of a story is carried away in the middle.
+        let given = player.given(Gift::Air) || self.an_end_is_on(at);
         let haven = world.haven(at);
         let Some(player) = self.player_mut(key) else { return };
         let finished = player.finished;

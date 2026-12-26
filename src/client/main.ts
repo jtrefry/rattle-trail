@@ -127,7 +127,7 @@ let atRock = false;
 let runStarted = 0;
 let runEnded = 0;
 let resultAfter = 0;
-let routeTarget: Point | null | undefined;
+let routeTarget: Point & { fast?: boolean } | null | undefined;
 const mayStep = makeSteps();
 const ticks = makeTicks();
 let messageUntil = 0;
@@ -1816,6 +1816,8 @@ function frame() {
     }
     // Through the eyes the sides turn, so only a press well up or down walks.
     if (way && eyes && Math.abs(way.y) > .35) dz += Math.sign(way.y);
+    // A scene may set them walking. Any step of their own ends it, as it ends a walk that they pressed for.
+    routeTarget = world?.strolled() ?? routeTarget;
     if (!mayStep(Boolean(you.along),Boolean(dx || dz || routeTarget))) {
       dx = dz = 0;
       routeTarget = null;
@@ -1827,13 +1829,13 @@ function frame() {
     if (realm && !reduced.matches) world!.turn(turnAtEnd(realm, you, world!.yaw(), turnDt));
     if (routeTarget && Math.hypot(routeTarget.x - you.x, routeTarget.z - you.z) < 0.4) routeTarget = null;
     const hiker = you.role === "hiker";
-    const sprint = keys.has("shift") || pad.running();
+    const sprint = keys.has("shift") || pad.running() || Boolean(routeTarget?.fast);
     // Two taps give a snake one burst. It would start another as soon as it could.
     if (!hiker && pad.running() && you.boostUntil! > trailTime()) pad.walk();
     const stepDue = now - lastStepAt >= (hiker ? STEP_MS : 120);
     if (routeTarget && stepDue && !flying) {
       lastStepAt = now;
-      send({type:"move", ...routeTarget, sprint});
+      send({type:"move", x: routeTarget.x, z: routeTarget.z, sprint});
     }
     if ((dx || dz) && stepDue) {
       lastStepAt = now;

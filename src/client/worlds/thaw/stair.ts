@@ -14,13 +14,15 @@ import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { faceWest, noise, rise, speck } from "../painter.ts";
 import type { Model, Now, Stage } from "../painter.ts";
 import { dots } from "../dots.ts";
-import { limb, lump, matte, painted, put, weld } from "../props.ts";
+import { limb, lump, matte, put } from "../props.ts";
 import { playing } from "../scene.ts";
 import { writing } from "../writing.ts";
 import { DOWN, FIRST, FOOT, HALF, middle, MOUTH, OLDEST, POOL, ROOM, STEPS } from "./crack.ts";
+import { falls } from "./falls.ts";
 import { frog } from "./life.ts";
 import { lamplit, phone, season, X } from "./seasons.ts";
 import { CLOUD } from "./oldair.ts";
+import { broken } from "./plates.ts";
 import { steam } from "./steam.ts";
 
 /** Its edge, from the mouth down the west side, round the room, and up the east side: where it is, and which way is in. */
@@ -277,12 +279,8 @@ export function blueStair({group: world,height,sound,solid}: Stage) {
   group.add(sign);
 
   // Water comes over the edge in summer, and stands there all winter as a curtain.
-  const lip={x:ROOM.x-ROOM.wide-.2,z:POOL.z}, curtain=waterfall(lip.x-X,height(lip.x-.5,lip.z)+.12,lip.z,-DOWN-.25);
-  group.add(...curtain.parts);
-  const water=matte(0x1f8fc0,{roughness:.06,transparent:true,opacity:.8,emissive:0x2a86b8,emissiveIntensity:.35}), pool=put(group,new THREE.CircleGeometry(2.45,30).rotateX(-Math.PI/2),water,POOL.x,-DOWN-.09,POOL.z);
-  pool.castShadow=false;
-  const spray=points(phone ? 60 : 150), drips=points(phone ? 24 : 60);
-  group.add(spray.cloud,drips.cloud);
+  const river=falls({group},{x:ROOM.x-ROOM.wide-.2,y:height(ROOM.x-ROOM.wide-.7,POOL.z)+.12,z:POOL.z},{x:POOL.x,y:-DOWN-.09,z:POOL.z,wide:2.6}), drips=points(phone ? 24 : 60);
+  group.add(drips.cloud);
   // Small ice in the light that falls in.
   const beams=Array.from({length:3},(_,i)=>{
     const beam=new THREE.Mesh(new THREE.CylinderGeometry(.7+.3*i,1.6+.4*i,DOWN+3,24,1,true),shaft());
@@ -298,7 +296,7 @@ export function blueStair({group: world,height,sound,solid}: Stage) {
   shell.castShadow=false;
   shell.renderOrder=5;
   const flames=fire(group);
-  const smokes=phone ? 30 : 60, smoke=steam(group,smokes,0xe6dacb);
+  const smokes=phone ? 44 : 100, smoke=steam(group,smokes,0xf3f1ee,.42);
   const fizz=new THREE.InstancedMesh(new THREE.SphereGeometry(1,7,5),new THREE.MeshBasicMaterial({color:0xffe9cc,transparent:true,opacity:.85}),phone ? 24 : 48), bubble=new THREE.Matrix4();
   fizz.frustumCulled=false;
   group.add(fizz);
@@ -310,12 +308,9 @@ export function blueStair({group: world,height,sound,solid}: Stage) {
     if (!group.visible) return;
     const warm=1-season.ice.value, melts=runs.value=season.snow.value<.7 ? (1-rise(.3,.7,season.snow.value))*rise(0,.06,warm) : 0;
     wall.userData.wet.value=ground.userData.wet.value=melts;
-    curtain.follow(time,melts);
-    water.color.setHex(melts>.05 ? 0x1f8fc0 : 0xb5e2f4);
-    pool.position.y=-DOWN-.09+.012*Math.sin(time*2.3)*melts;
-    spray.cloud.visible=drips.cloud.visible=melts>.05;
+    river(time,melts);
+    drips.cloud.visible=melts>.05;
     if (melts>.05) {
-      spray.each((i,set)=>{ const t=(speck(i,1)+time*(.9+.5*speck(i,2)))%1, turn=i*2.4, out=.2+1.5*t*speck(i,3); set(lip.x+1.1+out*Math.sin(turn),-DOWN+.05+(1.1+1.1*speck(i,4))*4*t*(1-t)*.55,lip.z+out*Math.cos(turn)); });
       // Everything drips.
       drips.each((i,set)=>{ const spot=edge[Math.floor(speck(i,8)*edge.length)]!, top=.6+speck(i,6), t=(speck(i,1)+time*(.35+.2*speck(i,2)))%1; set(spot.x+spot.inx*(.05+.5*speck(i,9)),top-(top+DOWN)*t*t,spot.z+spot.inz*(.05+.5*speck(i,9))); });
     }
@@ -332,15 +327,16 @@ export function blueStair({group: world,height,sound,solid}: Stage) {
       const tick=Math.floor(time*(5+9*lit));
       if (tick!==crackles) { crackles=tick; if (speck(tick,2)<.6) sound.tone(1500+2200*speck(tick,3),.03,.05*lit*near,"triangle",2600); if (breath>0 && speck(tick,4)<.35) sound.rustle(.05,.09*near,1700+900*speck(tick,5)); }
     }
-    // One very long old breath. It comes out over the toast, goes round the block and whoever is there, and then up into the daylight.
+    // One very long old breath. It comes out through the crack at the top, winds round itself over the block, and goes up into the daylight.
     smoke.cloud.visible=breath>0;
     if (scene && smoke.cloud.visible) {
       const toward=Math.atan2(now.camera.position.x-OLDEST.x,now.camera.position.z-OLDEST.z);
       smoke.each((i,set)=>{
-        const t=(breath-9*i/smokes)/6.5;
+        const t=(breath-12*i/smokes)/7;
         if (t<=0 || t>=1) return;
-        const turn=toward-.9+4.6*t+.3*Math.sin(i*1.9), out=(.12+1.5*rise(.06,.5,t))*(1+.12*Math.sin(i*2.4)), curl=.05+.22*t;
-        set(OLDEST.x+out*Math.sin(turn)+curl*Math.sin(i*2.4+t*5),-DOWN+1+.85*rise(0,.2,t)+3.1*t*t+curl*Math.cos(i*1.7+t*3),OLDEST.z+out*Math.cos(turn)+curl*Math.cos(i*2.4+t*5),.34+1.1*t,.24*rise(0,.1,t)*(1-rise(.4,1,t))*scene.ending(3));
+        // Every part of it goes the same way as the one before it, so that it is one ribbon, and only its edge is loose.
+        const turn=toward+.5+5.2*t+.25*time, out=.2+.85*rise(.04,.55,t), loose=.03+.16*t;
+        set(OLDEST.x+out*Math.sin(turn)+loose*Math.sin(i*2.4),-DOWN+1.8+1.1*t+4.2*t**2.2+loose*Math.cos(i*1.7),OLDEST.z+out*Math.cos(turn)+loose*Math.cos(i*2.4),.26+1.15*t,.62*rise(0,.05,t)*(1-rise(.45,1,t))*scene.ending(3));
       });
     }
     // Water in summer, and in winter a drop that has thought it over.
@@ -389,64 +385,6 @@ const shaft=()=>new THREE.ShaderMaterial({uniforms:{much:{value:0}},transparent:
   vertexShader:"varying vec3 out_, look; varying float high; void main(){ vec4 at=modelViewMatrix*vec4(position,1.); out_=normalMatrix*normal; look=-at.xyz; high=uv.y; gl_Position=projectionMatrix*at; }",
   fragmentShader:"uniform float much; varying vec3 out_, look; varying float high; void main(){ float through=abs(dot(normalize(out_.xz),normalize(look.xz))); gl_FragColor=vec4(vec3(.55,.82,1.)*much*pow(through,3.)*smoothstep(0.,.35,high)*(.35+.65*high)*(1.-smoothstep(.8,1.,high)),1.); }"});
 
-/** Falling water, or the ice it turns into: a sheet that hangs over the edge, with folds in it. */
-function waterfall(x: number,top: number,z: number,bottom: number) {
-  const winter=new THREE.Group();
-  for (let i=0;i<(phone ? 20 : 34);i++) {
-    // The thick ones reach the floor, and have a foot of their own there.
-    const side=1.55*(2*speck(i,1)-1), thick=i<9, long=(top-bottom)*(thick ? 1 : .3+.6*speck(i,2)), wide=thick ? .16+.13*speck(i,3) : .07+.09*speck(i,3), out=.62+.55*speck(i,4)*(1-.25*side*side);
-    const points: [number, number, number][]=[[-1,.05,side*.8],[-.1,.02,side*.92],[out*.8,-.35,side]];
-    for (let k=1;k<=4;k++) points.push([out+.05*noise(i*3,k*2),-long*k/4+(thick ? 0 : .1),side+.07*noise(i*5,k*3)]);
-    const rod=limb(points,wide,thick ? wide*.8 : .012,phone ? 7 : 10,phone ? 16 : 34), at=rod.attributes.position!, shades=new Float32Array(3*at.count), shade=new THREE.Color();
-    for (let n=0;n<at.count;n++) {
-      const y=at.getY(n), z=at.getZ(n), round=Math.atan2(z-side,at.getX(n)-out), fat=1+.2*noise(y*1.3+i*4,i)+.09*noise(y*5,i*2)+.16*noise(1.5*Math.cos(round)+i*5,1.5*Math.sin(round)+y*.5)+(thick ? 1.3*(1-rise(0,1.1,y+long)) : 0);
-      at.setXYZ(n,out+(at.getX(n)-out)*(y<-.5 ? fat : 1),y,side+(z-side)*(y<-.5 ? fat : 1));
-      shade.set(0x2f8fcb).lerp(new THREE.Color(0xeafaff),.62+.34*noise(2*Math.cos(round)+i*3,2*Math.sin(round)+y*.35+i)-.3*rise(1,8,-y)); shades.set([shade.r,shade.g,shade.b],3*n);
-    }
-    rod.setAttribute("color",new THREE.BufferAttribute(shades,3));
-    rod.computeVertexNormals();
-    put(winter,rod,painted({roughness:.1}));
-  }
-  const ice=lamplit(winter,.38);
-  for (const one of ice.children as THREE.Mesh[]) { (one.material as THREE.MeshStandardMaterial).roughness=.12; one.castShadow=false; }
-  ice.position.set(X+x,top,z);
-  const across=22, down=20, spots: number[]=[], over: number[]=[], faces: number[]=[];
-  for (let j=0;j<=down;j++) for (let i=0;i<=across;i++) {
-    const u=i/across*2-1, v=j/down, wide=1.35+.35*v, fold=.2*Math.sin(u*11)+.12*Math.sin(u*23+2)+.1*noise(u*3,v*5);
-    // It leaves the edge flat, and then it falls.
-    const out=v<.16 ? -1.1+1.9*v/.16 : .8+.5*Math.sqrt(v-.16), y=v<.16 ? top-.1*(v/.16)**2*2 : top-.2+(bottom-top+.2)*((v-.16)/.84)**1.25;
-    spots.push(x+out+fold*rise(.1,.3,v)*(1-.3*u*u),y,z+u*wide);
-    over.push(u,v);
-    if (i && j) { const b=j*(across+1)+i, a=b-1, d=b-across-1, c=d-1; faces.push(c,a,d, a,b,d); }
-  }
-  const shape=new THREE.BufferGeometry();
-  shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
-  shape.setAttribute("uv",new THREE.Float32BufferAttribute(over,2));
-  shape.setIndex(faces);
-  shape.computeVertexNormals();
-  const uniforms={runs:{value:0},flows:{value:0}}, look=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.12,transparent:true,side:THREE.DoubleSide,depthWrite:false,});
-  look.defines={USE_UV:""};
-  look.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,uniforms);
-    shader.fragmentShader=`uniform float runs, flows;
-      float hush(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-      float soft(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hush(i),hush(i+vec2(1,0)),f.x),mix(hush(i+vec2(0,1)),hush(i+vec2(1,1)),f.x),f.y); }\n`+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
-      float rush=soft(vec2(vUv.x*16.,vUv.y*5.-flows*3.2))*.6+soft(vec2(vUv.x*38.,vUv.y*11.-flows*6.))*.4;
-      float pipes=.5+.5*sin(vUv.x*34.+3.*soft(vec2(vUv.x*4.,vUv.y*3.))), edge=1.-smoothstep(.8,1.,abs(vUv.x)+.12*soft(vec2(vUv.y*9.,vUv.x*3.)));
-      vec3 frozen=mix(vec3(.36,.72,.92),vec3(.95,.99,1.),pipes*.8), water=mix(vec3(.45,.78,.92),vec3(1.),smoothstep(.35,.75,rush));
-      diffuseColor.rgb=mix(frozen,water,runs); diffuseColor.a=edge*mix(.86,.35+.6*smoothstep(.3,.7,rush),runs);`).replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*.62;");
-  };
-  const object=put(new THREE.Group(),shape,look,X);
-  object.castShadow=false;
-  object.renderOrder=4;
-  return {parts:[object,ice],follow(time: number,wet: number) {
-    uniforms.runs.value=rise(.3,1,wet); uniforms.flows.value=time;
-    object.visible=wet>.02;
-    // They let go one after the other, but from down here it looks as if they all shrink.
-    ice.visible=wet<1; ice.scale.set(1,1-.75*wet,1);
-  }};
-}
-
 function points(count: number) {
   const shape=new THREE.BufferGeometry(), spots=new Float32Array(count*3), at=new THREE.BufferAttribute(spots,3);
   shape.setAttribute("position",at);
@@ -459,45 +397,53 @@ function points(count: number) {
   }};
 }
 
-/** Two straight lines in this year's snow. They begin nowhere, and stop at the edge. One wheel has a nick in it. */
+/** The way of two small wheels over this year's snow, in meters from the middle of Thaw. It begins nowhere, crosses the trail in front of everybody who comes here, and stops at the edge of the Stair, right over the old one. */
+const WHEELED=[[-243,13],[-251,2],[-259,-14],[-264,-30],[-268,-43],[-273,-51.5],[-278.9,-53.5]] as const;
 export function snowTracks({group,height}: Stage) {
-  const parts=new THREE.Group(), press=matte(0x8ba2bd), long=46, from=ROOM.x+ROOM.wide+1.7;
+  const way=new THREE.CatmullRomCurve3(WHEELED.map(([x,z])=>new THREE.Vector3(x,0,z))), long=way.getLength(), every=phone ? .5 : .3, rows=Math.round(long/every), ACROSS=8, WIDE=.19;
+  const spots: number[]=[], sides: number[]=[], lies: number[]=[], faces: number[]=[];
   for (const side of [-.35,.35]) {
-    const count=long*2, spots: number[]=[], faces: number[]=[];
-    for (let i=0;i<=count;i++) {
-      const x=from+i/2;
-      for (const wide of [-.075,.075]) spots.push(x-X,height(x,ROOM.z+side+wide)+.045,ROOM.z+side+wide);
-      if (i) { const b=2*i; faces.push(b-2,b-1,b, b-1,b+1,b); }
+    const first=spots.length/3;
+    for (let i=0;i<=rows;i++) {
+      const at=way.getPointAt(i/rows), ahead=way.getTangentAt(i/rows), ax=-ahead.z, az=ahead.x;
+      for (let k=0;k<=ACROSS;k++) {
+        const v=2*k/ACROSS-1, x=at.x+ax*(side+v*WIDE), z=at.z+az*(side+v*WIDE);
+        spots.push(x,height(X+x,z)+.03,z);
+        sides.push(ax,0,az);
+        lies.push(v,i*long/rows,side>0 ? 1 : 0);
+        if (i && k) { const b=first+i*(ACROSS+1)+k, a=b-1, d=b-ACROSS-1, c=d-1; faces.push(c,d,a, d,b,a); }
+      }
     }
-    const line=new THREE.BufferGeometry();
-    line.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
-    line.setIndex(faces);
-    line.computeVertexNormals();
-    put(parts,line,press,X).castShadow=false;
-    if (side>0) for (let i=0;i<long/1.9-1;i++) { const x=from+.95+1.9*i, z=ROOM.z+side+.1; put(parts,new THREE.PlaneGeometry(.1,.09).rotateX(-Math.PI/2),press,x,height(x,z)+.046,z).castShadow=false; }
   }
-  const one=weld(parts);
+  const shape=new THREE.BufferGeometry();
+  shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
+  shape.setAttribute("side",new THREE.Float32BufferAttribute(sides,3));
+  shape.setAttribute("lies",new THREE.Float32BufferAttribute(lies,3));
+  shape.setIndex(faces);
+  shape.computeVertexNormals();
+  // It is flat, but the light falls on it as on a groove as deep as a hand is wide, with crumbs along its edges.
+  const look=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3});
+  look.onBeforeCompile=shader=>{
+    shader.vertexShader="attribute vec3 side,lies; varying vec3 side_,lies_;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nside_=normalize(mat3(viewMatrix)*side); lies_=lies;");
+    shader.fragmentShader="varying vec3 side_,lies_; float lean_; "+CLOUD+"\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+      float crumbs=cloud(vec3(lies_.xy*vec2(5.,9.),lies_.z*9.))-.5, v=lies_.x+.16*crumbs, off=abs(v);
+      // A tooth every hand's width, and once for each turn of one wheel, the nick.
+      float tooth=smoothstep(.30,.5,abs(fract(lies_.y/.21)-.5)*2.-.25), nick=lies_.z*(1.-smoothstep(.05,.075,abs(fract(lies_.y/1.9)-.5)*1.9));
+      float floor_=1.-smoothstep(.40,.50,off), wall=smoothstep(.38,.47,off)*(1.-smoothstep(.60,.70,off)), lip=smoothstep(.58,.70,off)*(1.-smoothstep(.78,1.,off));
+      floor_=max(floor_,nick*(1.-smoothstep(.92,1.,off))*step(0.,v));
+      lean_=sign(v)*(wall*1.5*(1.-nick*step(0.,v))-lip*.55)+.35*floor_*(tooth-.5);
+      diffuseColor.rgb=mix(vec3(.93,.95,.985),vec3(.35,.49,.71),floor_*(.82+.18*tooth)+.55*wall);
+      diffuseColor.a=max(max(floor_,wall),lip*.95)*smoothstep(0.,3.5,lies_.y);`)
+      .replace("#include <normal_fragment_maps>","normal=normalize(normal-side_*lean_);");
+  };
+  look.customProgramCacheKey=()=>"wheel tracks";
+  const one=new THREE.Mesh(shape,look);
+  one.position.x=X;
+  one.receiveShadow=true;
+  one.renderOrder=1;
   group.add(one);
   return one;
 }
 
-/** Broken ice along the edge, so that nobody falls in: slabs that were pushed up, and stand as they fell. */
-export const rubble: Model[]=[1,2,3].map(seed=>()=>{
-  const parts=new THREE.Group(), shine=painted({roughness:.22,emissive:0x1d6fa4,emissiveIntensity:.3}), low=new THREE.Color(0x3f9fd0), top=new THREE.Color(0xe4f5fb), shade=new THREE.Color();
-  for (let i=0;i<3;i++) {
-    const tall=(i ? .9 : 1.9)*(.7+.7*speck(i,seed)), wide=.42+.35*speck(seed,i+4), turned=new THREE.BoxGeometry(wide,tall,wide*(.45+.4*speck(i,seed+6)),phone ? 1 : 2,phone ? 2 : 4,phone ? 1 : 2), shape=turned.toNonIndexed(), at=shape.attributes.position!, shades=new Float32Array(3*at.count);
-    for (let n=0;n<at.count;n++) {
-      const x=at.getX(n), y=at.getY(n), z=at.getZ(n), up=y/tall+.5, thin=1-.42*up*speck(i+3,seed);
-      const px=x*thin+.12*noise(y*1.6+seed*5,z*2+i*4)+.2*up*wide*(speck(seed,i)-.5), pz=z*thin+.12*noise(y*1.5+i*7,x*2+seed*3);
-      at.setXYZ(n,px,y+.42*tall+.55*(up>.9 ? x*(speck(i,seed+2)-.3)*2 : 0),pz);
-      shade.copy(low).lerp(top,rise(.1,1,up+.25*noise(x*3+i,y*2+seed))); shades.set([shade.r,shade.g,shade.b],3*n);
-    }
-    shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
-    shape.computeVertexNormals();
-    // On a phone the wall of ice behind it is dark enough.
-    const piece=put(parts,shape,shine,(i ? .55 : 0)*Math.sin(i*2.6+seed),0,(i ? .5 : 0)*Math.cos(i*2.6+seed));
-    piece.castShadow=!phone;
-    piece.rotation.set(.5*(speck(i,seed)-.5),i*1.3+seed,.55*(speck(i,seed+3)-.5));
-  }
-  return weld(parts);
-});
+/** Broken ice along the edge, so that nobody falls in: plates that were pushed up over each other, and stand as they fell. */
+export const rubble: Model[]=[1,2,3].map(seed=>()=>broken(seed,.82));
