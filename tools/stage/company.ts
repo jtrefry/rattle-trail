@@ -5,6 +5,7 @@
 // this page for `company:true`. A test sends somebody to a far world and back
 // here, and counts what the graphics card still holds and what it draws. It
 // can also take the card away, as a driver does that starts again.
+import * as THREE from "three";
 import type { State } from "../../src/client/world.ts";
 import type { Hiker, There } from "../../src/client/api.ts";
 
@@ -19,6 +20,11 @@ for (const name of ["drawArrays","drawElements","drawArraysInstanced","drawEleme
   const draw=WebGL2RenderingContext.prototype[name] as (...how: number[])=>void;
   WebGL2RenderingContext.prototype[name]=function(this: WebGL2RenderingContext,...how: number[]) { calls++; draw.apply(this,how); };
 }
+
+/** Whether to draw also what the camera does not see. */
+let whole=false;
+const {intersectsObject}=THREE.Frustum.prototype;
+THREE.Frustum.prototype.intersectsObject=function(object) { return whole || intersectsObject.call(this,object); };
 
 // With smooth edges, some cards lose the color of a thing now and then while
 // they are busy: it is there, in the color of the sky, for one picture. A test
@@ -49,6 +55,8 @@ const company={
     const you={...common,id:"me",name:"",role:"hiker",x,z,facingX:0,facingZ:1,look:{...LOOK,body:BODIES[0]!},there:id ? there(id,along ? [x+2,z] : null) : null,along:along ? {ride:0,place:0} : null,snake:null,gear:[],collected:[],strikes:{},kit:{hand:"",cuts:0,tools:false,flax:false,rod:false,busy:0,fedUntil:0},guide:{owned:[],earned:[],clues:[],hints:{},pressure:1}};
     world.render({you,view:{type:"view",you,day:.4,hikers,snakes:[],newborns:[],gems:[],food:[],fish:[],tracks:[],dust:[],playing:{hikers:1+many,snakes:0}}} as unknown as State);
   },
+  /** Draw one moment with everything that is there, also behind the camera. What cannot be drawn is among the errors of the page. */
+  whole(id: string | null,x: number,z: number) { whole=true; company.draw(id,x,z,0); whole=false; },
   pictures:()=>pictures.size,
   /** What was asked of the card for the last picture, and that picture as 12 by 8 patches of light, from 0 to 255. Call it right after `draw`. */
   seen() {

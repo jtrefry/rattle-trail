@@ -50,6 +50,9 @@ test("after many rounds of every world, and a lost graphics card, a page draws a
     for (let round=0;round<ROUNDS;round++) for (const [i,id] of PLACES.entries()) {
       await page.go(id);
       await alike(id,`in round ${round}`);
+      // Nobody sees most of it from here, and it is there as well.
+      await page.run(`company.whole(${JSON.stringify(id)},${at(id)})`);
+      assert.deepEqual(page.errors,[],`${id ?? "the valley"} in round ${round}`);
       // Each time in other places, so that in the end every one of them has lost it.
       if (LONG ? i%ROUNDS===round : LOSE.includes(id)) { await page.run("company.lose()"); await alike(id,`after a loss, in round ${round}`); }
       if (LONG ? id : id===RIDE) { await page.draw(id,3,true); await page.go(null); await alike(null,`after a walk with a Tapper on ${id}, in round ${round}`); }
