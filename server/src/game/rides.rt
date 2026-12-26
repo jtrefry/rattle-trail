@@ -744,10 +744,10 @@ mod tests {
     /// Everybody who goes along, from any hour, with any air: what is left is
     /// always enough to walk home, wherever they step out. Whoever had too
     /// little is taken only to where they have enough.
-    #[test]
-    fn nobody_who_rides_ever_has_a_longer_way_home_than_air() {
+    /// The answer is how many of them were taken a part of the way.
+    fn brought_by(kind: &str) -> i32 {
         let mut brought = 0;
-        for (world, _, _, i, ride) in rides() {
+        for (world, _, _, i, ride) in rides().filter(|(_, far, _, _, ride)| far.creatures[ride.which].id == kind) {
             let (mut taken, mut refused) = (0, 0);
             for hour in 0..7 {
                 for more in [-90.0, -45.0, -15.0, 14.0, 40.0, 300.0] {
@@ -792,8 +792,30 @@ mod tests {
             }
             assert!(taken > 0 && refused > 0, "{} {i}: {taken} taken, {refused} refused", world.id);
         }
-        // A Drifter is fast, and does bring some of them home.
-        assert!(brought > 0);
+        brought
+    }
+
+    // One test for each kind, because all four at once take too long on a busy
+    // machine.
+    #[test]
+    fn nobody_who_goes_with_a_pacer_ever_has_a_longer_way_home_than_air() {
+        brought_by("pacer");
+    }
+
+    #[test]
+    fn nobody_who_goes_with_a_drifter_ever_has_a_longer_way_home_than_air() {
+        // It is fast, and does bring some of them home.
+        assert!(brought_by("drifter") > 0);
+    }
+
+    #[test]
+    fn nobody_who_goes_with_a_hauler_ever_has_a_longer_way_home_than_air() {
+        brought_by("hauler");
+    }
+
+    #[test]
+    fn nobody_who_goes_with_a_tapper_ever_has_a_longer_way_home_than_air() {
+        brought_by("tapper");
     }
 
     #[test]
