@@ -1865,8 +1865,10 @@ mod tests {
                         _ => None,
                     };
                     let goal = goal.unwrap_or(pt(num_in(&view, "x"), num_in(&view, "z")));
+                    let now = game.now;
                     let player = game.player_mut(1).unwrap();
                     player.b.at = goal;
+                    player.b.moved_at = Some(now);
                     player.foot.bites = 0;
                 }
                 shown += game.omen_step().len();

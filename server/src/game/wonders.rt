@@ -334,10 +334,7 @@ impl Game {
                 }),
                 Wonder::Seeds => self.touch(omen, *key, |mote, reach| dist(mote.at, *at) < 1.5 && seed(mote, now) < reach),
                 Wonder::Spring => self.touch(omen, *key, |mote, _| now >= mote.lands && dist(mote.at, *at) < 1.7),
-                Wonder::Hum => {
-                    let which = omen.share_of(*key).amount as usize;
-                    f64::from(omen.motes.get(which).map_or(false, |mote| dist(mote.at, *at) < 2.0))
-                }
+                Wonder::Hum => self.find_hum(omen, *key, *at),
                 Wonder::Letters => self.carry_letters(omen, *key, *at),
                 Wonder::Lamps => self.copy_lamps(omen, *key, *at),
                 Wonder::Restart => self.count_to_three(omen, *key, *at),
@@ -397,6 +394,19 @@ impl Game {
             }
         }
         got
+    }
+
+    /// Come to where it hums. It has moved then, and so have they before they
+    /// find it again, also where there is only one place for it.
+    fn find_hum(&self, omen: &mut Omen, key: Key, at: Pt) -> f64 {
+        let share = omen.share_of(key);
+        let here = omen.motes.get(share.amount as usize).map_or(false, |mote| dist(mote.at, at) < 2.0);
+        let came = self.player(key).map_or(false, |player| player.b.moved_at.map_or(false, |moved| moved > share.since));
+        if !here || !came {
+            return 0.0;
+        }
+        omen.share(key, |share| share.since = self.now);
+        1.0
     }
 
     /// Catch letters, and post them. Only what is posted counts.
@@ -609,7 +619,11 @@ mod tests {
     }
 
     fn put(game: &mut Game, key: Key, world: &str, x: f64, z: f64) {
-        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        put_as(game, key, "hiker", world, x, z);
+    }
+
+    fn put_as(game: &mut Game, key: Key, role: &str, world: &str, x: f64, z: f64) {
+        let data = json::from_str(&format!("{{\"role\":\"{role}\",\"start\":1,\"snakeId\":\"local\"}}")).unwrap();
         game.join(key, &format!("player-{key}"), &data, Known::default());
         let world = named(world).unwrap();
         let camp = world.far.map_or(pt(-53.0, 41.0), |far| far.camp);
@@ -765,6 +779,50 @@ mod tests {
                     for key in 1..5 {
                         let share = omen.share_of(key);
                         assert!(!share.paid, "{kind:?} {seed}: {key} did nothing, and won");
+                    }
+                }
+            }
+        }
+    }
+
+    /// The middle of an event, all around it as near as it lets anybody come, and everything there is to get.
+    fn best_places(omen: &Omen) -> Vec<Pt> {
+        let mut places = vec![omen.at];
+        places.extend((0..4).map(|i| {
+            let turn = f64::from(i) * PI / 2.0 + 0.4;
+            pt(omen.at.x + 5.8 * turn.cos(), omen.at.z + 5.8 * turn.sin())
+        }));
+        places.extend(omen.motes.iter().take(10).map(|mote| mote.at));
+        places
+    }
+
+    #[test]
+    fn nobody_wins_an_event_by_standing_in_the_best_place() {
+        for kind in kinds() {
+            for (seed, role) in (1..).zip(["hiker", "snake"]) {
+                // Whoever comes at once, and whoever comes when it is well under way.
+                for comes in [0.0, 25_000.0] {
+                    for which in 0..15 {
+                        let mut game = trail(seed);
+                        put_as(&mut game, 1, role, kind.world(), 14.0, 4.0);
+                        let near = game.player(1).unwrap().b.at;
+                        game.begin_omen(kind, near);
+                        while game.now < game.omen.as_ref().unwrap().began + comes {
+                            game.now += 100.0;
+                            game.omen_step();
+                        }
+                        let Some(place) = best_places(game.omen.as_ref().unwrap()).get(which).copied() else { continue };
+                        let now = game.now;
+                        let player = game.player_mut(1).unwrap();
+                        player.b.at = place;
+                        player.b.moved_at = Some(now);
+                        while let Some(omen) = &game.omen {
+                            assert!(!omen.share_of(1).paid, "{kind:?} {seed} {comes} {which}: a {role} only stood there, and won");
+                            game.now += 100.0;
+                            game.omen_step();
+                        }
+                        let won = game.profile("player-1").tally.get("omen").copied();
+                        assert_eq!(won, None, "{kind:?} {seed} {comes} {which}: a {role} only stood there, and was paid in the end");
                     }
                 }
             }

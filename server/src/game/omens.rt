@@ -44,6 +44,10 @@ const STAG_SECONDS: f64 = 40.0;
 /// Beside the stag, in meters. It waits for whoever is a little behind.
 const BESIDE: f64 = 9.0;
 const KEEPS_UP: f64 = 6.0;
+/// Whoever has stood still for this long walks with nobody. The stag stops for
+/// a moment too, where it turns, and whenever a slow snake falls behind.
+const STANDS_MS: f64 = 3000.0;
+const HALTS_MS: f64 = 1000.0;
 /// Whoever runs this close to it startles it.
 const STARTLES: f64 = 14.0;
 /// How long it trots on after that.
@@ -52,6 +56,8 @@ const SHY_MS: f64 = 2200.0;
 const STAG_WALKS: f64 = 1.9;
 const STAG_TROTS: f64 = 4.4;
 const SCALES: usize = 12;
+/// This many have earned a prize, also if Old Thunder keeps the others.
+const ENOUGH_SCALES: f64 = 3.0;
 const LUNGE_MS: f64 = 1050.0;
 const LUNGE_REACH: f64 = 1.45;
 /// Seconds of air more than the way home, before an event begins near a hiker.
@@ -179,6 +185,8 @@ pub struct Omen {
     shown_at: f64,
     goal: usize,
     ids: u32,
+    /// When the stag last walked with somebody.
+    walked_at: f64,
     /// Until when the stag is startled.
     shy_until: f64,
     /// Who has been told of it.
@@ -387,6 +395,7 @@ impl Game {
             shown_at: 0.0,
             goal,
             ids: 0,
+            walked_at: 0.0,
             shy_until: 0.0,
             told: Vec::new(),
             gone: Vec::new(),
@@ -622,9 +631,17 @@ impl Game {
                 omen.at.x + (goal.x - omen.at.x) / gap * step,
                 omen.at.z + (goal.z - omen.at.z) / gap * step,
             );
+            if !shy {
+                omen.walked_at = now;
+            }
+        }
+        // It waits for as long as somebody likes, but only a walk counts.
+        if now - omen.walked_at > HALTS_MS {
+            return;
         }
         for (key, at, _) in around {
-            if dist(*at, omen.at) > BESIDE {
+            let walks = self.player(*key).map_or(false, |player| player.b.moved_at.map_or(false, |moved| now - moved < STANDS_MS));
+            if !walks || dist(*at, omen.at) > BESIDE {
                 continue;
             }
             let Share { amount: after, paid, .. } = omen.share(*key, |share| share.amount += dt);
@@ -694,8 +711,9 @@ impl Game {
             }
         }
         for (key, at, _) in &close {
-            let down = self.player(*key).map_or(true, |player| player.finished);
-            if down {
+            // One that lies where somebody has stood since before is not gathered.
+            let up = self.player(*key).map_or(false, |player| !player.finished && player.b.moved_at.map_or(false, |moved| moved > omen.began));
+            if !up {
                 continue;
             }
             let before = omen.motes.len();
@@ -711,16 +729,17 @@ impl Game {
         if !omen.motes.is_empty() {
             return false;
         }
-        let helpers: Vec<Key> = omen.shares.iter().map(|share| share.key).collect();
+        // It took the others with it when its time was up. Whoever got enough is
+        // paid all the same, but nobody has them all.
+        let won = now < omen.until;
+        let helpers: Vec<Key> = omen.shares.iter().filter(|share| won || share.amount >= ENOUGH_SCALES).map(|share| share.key).collect();
         for key in helpers {
             match around.iter().find(|(other, _, _)| *other == key) {
                 Some((_, at, _)) => self.thunder_pays(key, *at),
                 None => self.scales_owed.extend(omen.gone.iter().filter(|(_, other)| *other == key).map(|(account, _)| account.clone())),
             }
         }
-        // It took the others with it when its time was up. Whoever got any is
-        // paid all the same, but nobody has them all.
-        now < omen.until
+        won
     }
 
     fn thunder_pays(&mut self, key: Key, at: Pt) {
@@ -824,6 +843,7 @@ mod tests {
             if gap > 3.0 {
                 let step = pace / 10.0 / gap;
                 player.b.at = pt(player.b.at.x + (stag.x - player.b.at.x) * step, player.b.at.z + (stag.z - player.b.at.z) * step);
+                player.b.moved_at = Some(now);
             }
             player.stride = Some(Stride { at: now, ms: 9000.0, locked: false, running: pace > 4.0 && gap > 3.0, scale: 1.0 });
             game.omen_step();
@@ -837,10 +857,43 @@ mod tests {
         let (mut game, got) = follow(3.2, 60);
         assert!(got > STAG_SECONDS, "{got}");
         assert_eq!(game.profile("aa").tally.get("omen"), Some(&1.0));
+        // It waits for a slow snake again and again, and that is a walk too.
+        let (mut game, got) = follow(1.2, 110);
+        assert!(got > STAG_SECONDS, "{got}");
+        assert_eq!(game.profile("aa").tally.get("omen"), Some(&1.0));
+    }
+
+    #[test]
+    fn a_friend_who_walks_with_the_stag_wins_it_for_nobody_else() {
+        let mut game = crate::game::glide::tests::game("hiker", pt(-53.0, 41.0));
+        crate::game::glide::tests::enter(&mut game, 2, "hiker", pt(-53.0, 41.0));
+        game.begin_omen(Kind::Stag, pt(-53.0, 41.0));
+        let from = game.omen.as_ref().unwrap().at;
+        for key in [1, 2] {
+            game.player_mut(key).unwrap().run.first = FirstWalk::default();
+            game.player_mut(key).unwrap().b.at = pt(from.x + 2.0, from.z);
+        }
+        while let Some(stag) = game.omen.as_ref().map(|omen| omen.at) {
+            let now = game.now;
+            let friend = game.player_mut(2).unwrap();
+            if dist(friend.b.at, stag) > 2.5 {
+                friend.b.at = pt(stag.x + 2.0, stag.z);
+                friend.b.moved_at = Some(now);
+            }
+            game.now += 100.0;
+            game.omen_step();
+        }
+        assert_eq!(game.profile("a2").tally.get("omen"), Some(&1.0));
+        assert_eq!(game.profile("a1").tally.get("omen"), None);
     }
 
     /// What the end of Old Thunder says, if somebody gathers so many scales.
     fn thunder_ends(scales: usize) -> (String, bool) {
+        let said = thunder(scales).1;
+        (said.clone(), said.contains("\"won\":true"))
+    }
+
+    fn thunder(scales: usize) -> (Game, String) {
         let mut game = crate::game::glide::tests::game("hiker", pt(-53.0, 41.0));
         game.player_mut(1).unwrap().run.first = FirstWalk::default();
         game.player_mut(1).unwrap().foot.bites = 0;
@@ -854,15 +907,17 @@ mod tests {
             let next = omen.filter(|omen| omen.gathered < scales.min(total)).and_then(|omen| omen.motes.first()).map(|mote| mote.at);
             let away = omen.map(|omen| pt(omen.at.x + 20.0, omen.at.z));
             let Some(at) = next.or(away) else { break };
-            game.player_mut(1).unwrap().b.at = at;
+            let now = game.now;
+            let player = game.player_mut(1).unwrap();
+            player.b.at = at;
+            player.b.moved_at = Some(now);
             game.omen_step();
             said = said.or(game.outbox.iter().find_map(|effect| match effect {
                 crate::game::state::Effect::Send(1, text) if text.contains("omenOver") => Some(text.clone()),
                 _ => None,
             }));
         }
-        let said = said.expect("it ended");
-        (said.clone(), said.contains("\"won\":true"))
+        (game, said.expect("it ended"))
     }
 
     #[test]
@@ -871,6 +926,14 @@ mod tests {
         assert!(!won && said.contains("nobody picked up"), "{said}");
         let (said, won) = thunder_ends(SCALES);
         assert!(won && said.contains("Every scale is gone"), "{said}");
+    }
+
+    #[test]
+    fn a_few_scales_earn_a_prize_and_one_does_not() {
+        for (scales, prizes) in [(1, None), (2, None), (3, Some(1.0)), (SCALES, Some(1.0))] {
+            let mut game = thunder(scales).0;
+            assert_eq!(game.profile("a1").tally.get("omen").copied(), prizes, "{scales}");
+        }
     }
 
     #[test]

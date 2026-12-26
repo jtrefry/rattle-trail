@@ -80,6 +80,8 @@ test("the line about the stag says how to walk with it",()=>{
   assert.match(stag(30),/30 m · Go up to it slowly, and it waits$/);
   assert.match(stag(5),/5 m · Walk with it. It likes company$/);
   assert.match(stag(5,{got:12}),/5 m · Walk with it · 12\/40 s$/);
+  // It stands there, and no time counts.
+  assert.match(stag(7,{got:12}),/7 m · It waits\. Come, walk with it · 12\/40 s$/);
   assert.match(stag(12,{got:12,held:1}),/12 m · It took fright\. Go slowly, and it waits · 12\/40 s$/);
   assert.match(stag(5,{got:40}),/gave you a gift/);
 });

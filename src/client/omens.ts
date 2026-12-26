@@ -9,7 +9,9 @@ import { directionArrow } from "./navigation.ts";
 import { nearest as copy } from "./events/stage.ts";
 import { SIGNS } from "./events/lamps.ts";
 
-/** How near the stag somebody walks beside it, in meters: `BESIDE` in `omens.rt`. */
+/** The stag stops and looks back at whoever is farther behind than this, in meters: `KEEPS_UP` in `omens.rt`. */
+const KEEPS_UP=6;
+/** From here on it is a way to go: `BESIDE` there. */
 const BESIDE=9;
 
 export interface OmenLine {
@@ -46,7 +48,7 @@ function words(omen: Omen,you: You,yaw: number): string {
     case "stag": {
       if (got>=need) return "It gave you a gift. Walk on with it, if you like";
       const far=away(omen.x,omen.z), so=got ? " · "+got+"/"+need+" s" : "";
-      return to(omen.x,omen.z)+(held ? " · It took fright. Go slowly, and it waits" : far>BESIDE ? " · Go up to it slowly, and it waits" : got ? " · Walk with it" : " · Walk with it. It likes company")+so;
+      return to(omen.x,omen.z)+(held ? " · It took fright. Go slowly, and it waits" : far>BESIDE ? " · Go up to it slowly, and it waits" : far>KEEPS_UP ? " · It waits. Come, walk with it" : got ? " · Walk with it" : " · Walk with it. It likes company")+so;
     }
     case "thunder": return place()+" · Scales "+got+"/"+need;
     case "rush": return place()+" · "+(got ? "Gathered "+got : "Gather all you can");
