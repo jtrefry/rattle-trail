@@ -829,10 +829,23 @@ function joinAs(snakeId: string) {
 const RESTART=1012;
 /** The same player has another connection, which has taken over. */
 const ELSEWHERE=4001;
+/** The dialog that the words about a dead connection are over. */
+let under: Element | undefined;
+/** An open dialog covers all the page, so those words go on top of the last one. */
+function raiseUnheard() {
+  const box=$("unheard"), top=box.hidden ? undefined : [...document.querySelectorAll("dialog[open]")].at(-1);
+  if (top===under) return;
+  if (under) box.hidePopover();
+  under=top;
+  if (top) box.showPopover();
+}
 /** What the trail says when it has gone quiet. */
 const line=keepLine({
   playing:()=>!play.hidden && Boolean(you) && !you?.finished,
-  ask:()=>trail?.send({type:"here"}),
+  ask() {
+    trail?.send({type:"here"});
+    if (line.quiet()) raiseUnheard();
+  },
   again() {
     trail?.socket.close();
     joinAs(you?.snake?.id ?? "");
@@ -840,6 +853,7 @@ const line=keepLine({
   show(why) {
     play.classList.toggle("unheard",why!==null);
     $("unheard").hidden=why===null;
+    raiseUnheard();
     if (why===null) return;
     letGo();
     routeTarget=null;

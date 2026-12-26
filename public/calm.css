@@ -10,7 +10,10 @@
 
 /* The trail has gone quiet. Nothing else is news until it is back, and the
    picture is only what was last heard. */
-#unheard { padding:.6rem 1.1rem .7rem; text-align:center; border:1px solid var(--gold); background:#2b2110f2 }
+#unheard { position:static; width:auto; margin:0; padding:.6rem 1.1rem .7rem; text-align:center; color:var(--cream); border:1px solid var(--gold); background:#2b2110f2 }
+#unheard:not([hidden]) { display:block }
+/* Over an open book, map, or bag. */
+#unheard:popover-open { position:fixed; inset:10px auto auto 50%; translate:-50%; width:min(440px,calc(100vw - 20px)); border-radius:8px }
 #unheard strong { display:block; font-size:1.05rem; color:var(--gold) } #unheard span { display:block; font-size:.92rem; line-height:1.4; text-wrap:balance }
 #play.unheard #trail { opacity:.45 } #play.unheard #above>:not(#unheard,#gauge) { display:none!important }
 

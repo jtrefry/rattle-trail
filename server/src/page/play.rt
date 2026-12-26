@@ -45,7 +45,7 @@ pub fn play(page: &mut Html) {
 /// one message at a time. What was just gained is beside them.
 fn news(page: &mut Html) {
     page.element("div", &[("id", "above")], |part| {
-        part.element("div", &[("id", "unheard"), ("role", "alert"), ("hidden", "")], |part| {
+        part.element("div", &[("id", "unheard"), ("role", "alert"), ("popover", "manual"), ("hidden", "")], |part| {
             part.element_text("strong", &[("id", "unheard-why")], "");
             part.element_text("span", &[("id", "unheard-safe")], "");
         });
