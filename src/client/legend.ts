@@ -39,9 +39,9 @@ interface Earned {
 
 const count=(value: number)=>Math.floor(value).toLocaleString("en-US");
 
-interface Tools { audio: Audio; book: Book; atlas: ReturnType<typeof setupAtlas>; turns: Turns; first: Pick<FirstWalk, "keeps" | "early">; playing: () => boolean; waits(runs: Legend["waits"]): void }
+interface Tools { audio: Audio; book: Book; atlas: ReturnType<typeof setupAtlas>; turns: Turns; first: Pick<FirstWalk, "keeps" | "early">; playing: () => boolean; waits(runs: Legend["waits"]): void; /** They have packed something, or taken it out. */ packed(): void }
 
-export function setupLegend({audio,book,atlas,turns,first,playing,waits}: Tools) {
+export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}: Tools) {
   // Nothing here is drawn before the first answer.
   let data: Legend=null!, busy=false, tasks: Contract[]=[], here="valley";
   let earned: Earned={xp:0,amber:0,finds:0,best:null,ranks:0};
@@ -303,6 +303,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits}: Tools)
       await ask({act:what,id});
       if (what==="buy") audio.banked(5);
       if (what==="learn") audio.found(2);
+      if (what==="pack" || what==="unpack") packed();
     } catch (error) {
       book.say((error as Error).message);
     } finally { busy=false; }
@@ -380,14 +381,17 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits}: Tools)
         if (one.kind==="worn") return row(one.name,one.text);
         const free=one.kind==="gear";
         if (one.packed) buttons.push(button("Take out",()=>act("unpack",one.id)));
-        if (one.have>one.packed) buttons.push(button("Pack",()=>act("pack",one.id)));
+        // The case comes and goes with its medicines, so there is nothing to choose.
+        if (one.id==="case") return row(one.name,one.text+(one.packed ? "" : " It comes along with the first one."));
+        if (one.have>one.packed) buttons.push(button(one.fits ? "Pack" : "No room",()=>act("pack",one.id),!one.fits));
         else if (ware && !one.have) buttons.push(button(data.rank<ware.rank ? "Rank "+ware.rank : count(ware.price)+" amber",()=>act("buy",ware.id),data.rank<ware.rank || amber<ware.price));
         const kept=(one.packed ? "Packed"+(one.packed>1 ? " ×"+one.packed : "")+". " : "")+(one.have>one.packed && !free ? "At camp: "+(one.have-one.packed)+". " : "");
         return row(one.name,kept+one.text+(one.have ? "" : one.kind==="medicine" ? " Brewed at a cabin stove." : ""),...buttons);
       };
       const spare=data.goods.sets.flatMap(set=>set.finds).find(({id,rarity})=>id && rarity<=1 && (data.profile.finds[id] ?? 0)>=4);
       const trails=data.goods.wares.filter(ware=>ware.kind!=="charm");
-      const packs=make("p","",used+" of "+slots+" slots packed. What is left holds what you find: three finds to a slot.");
+      const away=items.some(({id})=>id==="tank");
+      const packs=make("p","",used+" of "+slots+" slots packed"+(away ? ", with the two tanks of every trip" : "")+". What is left holds what you find: three finds to a slot."+(!away ? "" : data.profile.picked ? " The Outfitter has this ready for your next trip." : " At the ring, the Outfitter packs what you took to that world last time. Change something here, and they pack this."));
       return [...(playing() && run?.legend ? [...carried(run.legend,items),make("h4","","For the next time that you set out")] : []),packs,
         ...items.map(packable),
         row("Antivenom from the Outfitter",spare ? "Three spares of one common find: "+spare.name!.toLowerCase()+". You keep the best one." : "Bring three spares of one common find. You always keep the best one.",

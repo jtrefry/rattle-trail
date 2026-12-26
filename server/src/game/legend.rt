@@ -31,7 +31,7 @@ use super::next::{also, next, then, Breath, Reader};
 use super::omens::stage;
 use super::out::{array, as_num, num_in, quoted, str_in, text_of, Out};
 use super::outfitter::{kits_in, kits_json};
-use super::pack::{carried_json, ingredient_by, item_by, pack_json, put_in_cases, stow, unstow, vials_json, Use, TONICS};
+use super::pack::{carried_json, ingredient_by, item_by, leave_empty_cases, pack_json, put_in_cases, slots, slots_with, stow, unstow, vials_json, Use, SLOTS, TONICS};
 use super::requests::{asked_by, is_weekly, Errands};
 use super::wear::{version_by, versions_json, Got};
 use super::shapes::Legend;
@@ -185,6 +185,9 @@ pub struct Profile {
     pub fallen: Option<Fallen>,
     /// What went along to each world the last time.
     pub kits: Vec<(String, Vec<String>)>,
+    /// They chose this pack in the journal, and have not left with it yet. So
+    /// it is what the Outfitter packs next, for whichever world.
+    pub picked: bool,
     /// The tips that they have read.
     pub tips: Vec<String>,
     /// Fields that a newer server saved. This one keeps them for it.
@@ -242,6 +245,7 @@ impl Profile {
             pack.push(charm.to_owned());
         }
         put_in_cases(&mut pack);
+        leave_empty_cases(&mut pack);
         Profile {
             xp: amount(value, "xp"),
             amber: amount(value, "amber"),
@@ -275,6 +279,7 @@ impl Profile {
             helped: counts_in(value, "helped"),
             fallen: value.get("fallen").and_then(|fallen| json::from_value(fallen).ok()),
             kits: kits_in(value),
+            picked: value.get("picked") == Some(&Value::Bool(true)),
             tips: list_in(value, "tips"),
             unknown: Profile::unknown_in(value),
         }
@@ -344,6 +349,7 @@ impl Profile {
         out.raw("helped", &counts_json(&self.helped));
         out.raw("fallen", &text_of(&json::to_value(&self.fallen)));
         out.raw("kits", &kits_json(&self.kits));
+        out.bool("picked", self.picked);
         out.raw("tips", &super::out::strings(&self.tips));
         out.finish()
     }
@@ -357,18 +363,29 @@ impl Profile {
             kept += if item == id { 1.0 } else { 0.0 };
             item != id || kept <= left
         });
+        leave_empty_cases(&mut self.pack);
     }
 
-    /// Whether another of this could be packed.
-    fn may_pack(&self, id: &str) -> bool {
+    /// Whether another of this could be packed. Once the rings are open, `far`,
+    /// the tanks of every trip have their two slots here too, as at the ring.
+    pub fn may_pack(&self, id: &str, far: bool) -> bool {
         let Some(item) = item_by(id) else { return false };
         let packed = self.pack.iter().filter(|other| *other == id).count();
         let owned = match item.kind {
-            Use::Gear => packed == 0 || item.several(),
+            // It comes with the first medicine, and by itself it is only a box.
+            _ if id == "case" => false,
+            Use::Gear => (far || !item.far_only()) && (packed == 0 || item.several()),
             Use::Worn => false,
             _ => packed as f64 + 1.0 <= self.stores.get(id).copied().unwrap_or(0.0),
         };
-        owned && stow(&mut self.pack.clone(), id)
+        let mut fuller = self.pack.clone();
+        owned && stow(&mut fuller, id) && (slots(&fuller) == slots(&self.pack) || slots_with(&fuller, far) <= SLOTS)
+    }
+
+    /// They have just changed their pack by hand. A charm is for the run, and
+    /// the Outfitter has no say in it.
+    fn picks(&mut self, id: &str) {
+        self.picked |= item_by(id).map_or(false, |item| !matches!(item.kind, Use::Charm));
     }
 
     /// Put what was brought into the pot, and whatever the collection holds
@@ -1109,7 +1126,7 @@ impl Game {
                 profile.amber -= price;
                 if matches!(ware.kind, Kind::Charm) {
                     *profile.stores.or_insert(id.to_owned(), 0.0) += 1.0;
-                    if profile.may_pack(id) {
+                    if profile.may_pack(id, self.rings_open) {
                         stow(&mut profile.pack, id);
                     }
                 } else {
@@ -1118,13 +1135,16 @@ impl Game {
                 }
             }
             "pack" => {
-                let early = !self.rings_open && item_by(id).map_or(false, |item| matches!(item.kind, Use::Gear) && item.far_only());
-                if early || !profile.may_pack(id) {
+                if !profile.may_pack(id, self.rings_open) {
                     return Err("There is no room for that, or no more of it.");
                 }
                 stow(&mut profile.pack, id);
+                profile.picks(id);
             }
-            "unpack" => unstow(&mut profile.pack, id),
+            "unpack" => {
+                unstow(&mut profile.pack, id);
+                profile.picks(id);
+            }
             "trade" => {
                 let spare = goods::find_by(id).filter(|find| find.rarity <= 1);
                 let count = profile.finds.get(id).copied().unwrap_or(0.0);
@@ -1825,18 +1845,46 @@ mod tests {
         game.store.put(&format!("legend:{THEM}"), &old);
         let profile = game.profile(THEM);
         assert_eq!((profile.pack.len(), slots(&profile.pack)), (9, 5));
-        for id in ["mask", "coat"] {
+        for id in ["mask", "coat", "case"] {
             assert!(game.legend_act(THEM, "pack", id).is_err());
         }
-        for id in ["jar", "rope", "jar"] {
-            assert!(game.legend_act(THEM, "pack", id).is_ok(), "{id}");
-        }
-        assert!(game.legend_act(THEM, "pack", "lamp").is_err());
+        // The tanks of every trip have two of the eight, so one is left.
+        assert!(game.legend_act(THEM, "pack", "jar").is_ok());
+        assert!(game.legend_act(THEM, "pack", "rope").is_err());
         join(&mut game, 2, THEM, "hiker");
         let me = game.player(2).unwrap();
-        for id in ["antivenom", "salve", "coat", "tank", "clover", "jar", "rope", "case"] {
+        for id in ["antivenom", "salve", "coat", "tank", "clover", "jar", "case"] {
             assert!(me.run.packed(id), "{id}");
         }
+    }
+
+    /// The journal and the counter by the ring count the same slots.
+    #[test]
+    fn the_journal_packs_no_more_than_the_ring_lets_through() {
+        for open in [false, true] {
+            let mut game = trail("hiker");
+            game.rings_open = open;
+            let mut packed = 0;
+            while packed < 20 && game.legend_act(ME, "pack", "tank").is_ok() {
+                packed += 1;
+            }
+            assert_eq!(packed, if open { 6 } else { 0 });
+            let shown: Value = json::from_str(&pack_json(&game.profile(ME), open)).unwrap();
+            assert_eq!(num_in(&shown, "used"), if open { 8.0 } else { 0.0 });
+            assert_eq!(game.profile(ME).picked, open);
+        }
+    }
+
+    #[test]
+    fn an_empty_case_from_an_old_save_stays_at_camp() {
+        let old = json::from_str("{\"stores\":{\"wrap\":1},\"pack\":[\"case\",\"coat\"]}").unwrap();
+        assert_eq!(Profile::read(&old).pack, ["coat"]);
+        let old = json::from_str("{\"stores\":{\"wrap\":1},\"pack\":[\"case\",\"wrap\"]}").unwrap();
+        let mut them = Profile::read(&old);
+        assert_eq!(them.pack, ["case", "wrap"]);
+        // And the last medicine takes it along.
+        them.use_up("wrap");
+        assert!(them.pack.is_empty());
     }
 
     #[test]

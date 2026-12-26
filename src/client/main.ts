@@ -196,7 +196,7 @@ const waiting = setupWaiting({
   },
   over:()=>legend.refresh(),
 });
-const legend = setupLegend({audio,book,atlas,turns,first,playing:()=>!play.hidden,waits(runs) { waiting.hear(runs); nameStart(); }});
+const legend = setupLegend({audio,book,atlas,turns,first,playing:()=>!play.hidden,waits(runs) { waiting.hear(runs); nameStart(); },packed:()=>far.repacked()});
 const lessons = setupGuide(turns,send,() => you && view ? {you,view} : null,() => legend.points());
 /** The names of what the player looks at. */
 const names = setupSights({canvas,send,sights:()=>world && you ? world.sights(you,view,legend.landmarks()) : [],at:(point,all,spread)=>world?.sightAt(point,all,spread) ?? null});

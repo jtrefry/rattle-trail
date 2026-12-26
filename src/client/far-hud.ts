@@ -181,6 +181,8 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
     way:doors.way,
     /** What the Outfitter answers. */
     outfit:outfitter.hear,
+    /** Their pack is another one now, by their own hand. */
+    repacked:outfitter.forget,
     /** Follow a new view. */
     watch(you: You,view: View) {
       // A view can say the same air as the last one: that of the last breath.

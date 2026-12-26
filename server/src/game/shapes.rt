@@ -371,6 +371,10 @@ pub struct Outfit {
     first: bool,
     /// This is the last kit for that world, back again.
     again: bool,
+    /// This is what they packed in the journal since their last trip.
+    picked: bool,
+    /// As much of the last kit for that world as there is.
+    took: Vec<String>,
     /// What the Outfitter has to say.
     says: String,
     pack: Vec<String>,
@@ -2077,6 +2081,8 @@ struct Packable {
     kind: ItemKind,
     have: f64,
     packed: f64,
+    /// There is one more of it, and room for it.
+    fits: bool,
 }
 
 #[derive(Schema)]
@@ -2179,6 +2185,8 @@ struct Profile {
     fallen: Option<Fallen>,
     /// What was packed for each world the last time.
     kits: Dict<String, Vec<String>>,
+    /// The pack is new since the last trip.
+    picked: bool,
     /// The tips that they have read.
     tips: Vec<String>,
 }

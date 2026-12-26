@@ -42,14 +42,14 @@ export const atCounter=(you: You)=>{
 
 export function setupOutfitter(send: (message: ToTrail) => void) {
   const sheet=$("outfitter");
-  let shown: Outfit | null=null, last: string[] | null=null;
+  let shown: Outfit | null=null;
   /** What somebody has just asked for, and what of that had no room. */
   let asked="", refused="";
   const count=(pack: string[] | undefined,id: string)=>pack?.filter(one=>one===id).length ?? 0;
   /** Whoever is tied on to this player, and whoever was when the counter was last looked at. */
   let guest="", missed="", rests=0;
   /** What was packed when somebody closed the window without going, so that it is still packed when they come back. */
-  let left: { to: string; pack: string[]; last: string[] | null } | null=null, going=false, back=false;
+  let left: { to: string; pack: string[] } | null=null, going=false;
 
   const named=(id: string)=>shown?.shelf.items.find(one=>one.id===id)?.name ?? (id==="tank" ? "Extra tank" : id);
   /** Ask for another kit. The counter answers with what fits. */
@@ -138,7 +138,7 @@ export function setupOutfitter(send: (message: ToTrail) => void) {
     shown=data;
     $("outfitter-title").textContent="Packing for "+data.name;
     $("outfitter-says").textContent="\u201c"+data.says+"\u201d";
-    $("outfitter-note").textContent=data.first ? "A first trip comes packed. From the next one on, you choose." : data.again ? "This is what you took last time." : "";
+    $("outfitter-note").textContent=data.first ? "A first trip comes packed. "+(data.picked ? "What you chose in the journal is in it too." : "From the next one on, you choose.") : data.picked ? "This is what you packed in the journal." : data.again ? "This is what you took last time." : "";
     $("outfitter-short").hidden=!data.short.length;
     $("outfitter-short").textContent=data.short.length ? "There is no more of this at camp: "+data.short.join(", ")+". Two common finds make one, at a cabin stove." : "";
     $("outfitter-slots").replaceChildren(...slots(data));
@@ -153,7 +153,7 @@ export function setupOutfitter(send: (message: ToTrail) => void) {
     // The one that was just pressed is a new button now.
     const again=focus && ($("outfitter-shelf").querySelector<HTMLElement>(`[data-ware="${focus}"]`) ?? $("outfitter-shelf").querySelector<HTMLElement>(`[data-ware="${focus.replace("+","")}"]`));
     if (again) again.focus({preventScroll:true});
-    $("outfitter-last").hidden=data.first || !last || JSON.stringify([...last].sort())===JSON.stringify([...data.pack].sort());
+    $("outfitter-last").hidden=data.first || !data.took.length || JSON.stringify([...data.took].sort())===JSON.stringify([...data.pack].sort());
     drawRope();
     $("outfitter-others").replaceChildren(...data.others.map(trip));
     $("outfitter-nobody").hidden=data.others.length>0;
@@ -165,25 +165,23 @@ export function setupOutfitter(send: (message: ToTrail) => void) {
     send({type:"setOut",to:shown.to,pack:shown.pack,alone:!guest && Boolean(missed)});
     sheet.close();
   };
-  $("outfitter-last").onclick=()=>{ if (last) ask(last); };
+  $("outfitter-last").onclick=()=>{ if (shown) ask(shown.took); };
   sheet.addEventListener("close",()=>{
     // A page can hear this twice for one window.
-    if (shown) left=!shown.first && !going ? {to:shown.to,pack:shown.pack,last} : null;
-    going=false; shown=null; last=null; missed="";
+    if (shown) left=!shown.first && !going ? {to:shown.to,pack:shown.pack} : null;
+    going=false; shown=null; missed="";
   });
 
   return {
     /** Go to the counter, to pack for a world. */
     visit(to: string) {
-      back=left?.to===to;
-      last=back ? left!.last : null;
-      send({type:"outfit",to,...(back ? {pack:left!.pack} : {})});
+      send({type:"outfit",to,...(left?.to===to ? {pack:left.pack} : {})});
     },
+    /** They have packed something else since, in the journal. */
+    forget() { left=null; },
     /** The counter answers. */
     hear(data: Outfit) {
       if (!sheet.open) {
-        if (!back) last=data.first ? null : data.pack;
-        back=false;
         draw(data);
         sheet.showModal();
         sheet.scrollTop=0;

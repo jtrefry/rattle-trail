@@ -21,6 +21,8 @@ use super::worlds::valley::at_range;
 
 pub const SLOTS: usize = 8;
 pub const FINDS_PER_SLOT: usize = 3;
+/// The first two tanks fill these. They wait at the ring for everybody.
+pub const ALWAYS: usize = 2;
 /// A medicine case holds this many.
 pub const DOSES: usize = 3;
 
@@ -95,6 +97,11 @@ pub fn slots(pack: &[String]) -> usize {
     pack.iter().filter(|id| item_by(id).map_or(true, |item| matches!(item.kind, Use::Charm | Use::Gear))).count()
 }
 
+/// The same, with the two tanks that everybody has on a trip, if it is for one.
+pub fn slots_with(pack: &[String], far: bool) -> usize {
+    slots(pack).saturating_add(if far { ALWAYS } else { 0 })
+}
+
 fn doses(pack: &[String]) -> usize {
     pack.iter().filter(|id| item_by(id).map_or(false, |item| matches!(item.kind, Use::Medicine))).count()
 }
@@ -139,14 +146,19 @@ pub fn unstow(pack: &mut Vec<String>, id: &str) {
             room = room.saturating_sub(usize::from(loose));
             stays
         });
-    } else if item_by(id).map_or(false, |item| matches!(item.kind, Use::Medicine)) {
-        let mut spare = cases(pack).saturating_sub(doses(pack).div_ceil(DOSES));
-        pack.retain(|other| {
-            let goes = other == "case" && spare > 0;
-            spare = spare.saturating_sub(usize::from(goes));
-            !goes
-        });
+    } else {
+        leave_empty_cases(pack);
     }
+}
+
+/// A case leaves with the last medicine in it.
+pub fn leave_empty_cases(pack: &mut Vec<String>) {
+    let mut spare = cases(pack).saturating_sub(doses(pack).div_ceil(DOSES));
+    pack.retain(|other| {
+        let goes = other == "case" && spare > 0;
+        spare = spare.saturating_sub(usize::from(goes));
+        !goes
+    });
 }
 
 // ---- Tonics ----
@@ -329,11 +341,7 @@ impl Game {
     /// Take one item out of a player's pack, and off their shelf at camp.
     pub fn spend(&mut self, key: Key, id: &str) {
         let Some(player) = self.player_mut(key) else { return };
-        if let Some(index) = player.run.pack.iter().position(|item| item == id) {
-            if index < player.run.pack.len() {
-                player.run.pack.remove(index);
-            }
-        }
+        unstow(&mut player.run.pack, id);
         let account = player.account.clone();
         let mut profile = self.profile(&account);
         profile.use_up(id);
@@ -529,12 +537,13 @@ pub fn pack_json(profile: &Profile, far: bool) -> String {
                 _ => profile.stores.get(item.id).copied().unwrap_or(0.0),
             });
             out.num("packed", if matches!(item.kind, Use::Worn) { 1.0 } else { packed as f64 });
+            out.bool("fits", profile.may_pack(item.id, far));
             out.finish()
         })
         .collect();
     let mut out = Out::new();
     out.num("slots", SLOTS as f64);
-    out.num("used", slots(&profile.pack) as f64);
+    out.num("used", slots_with(&profile.pack, far) as f64);
     out.raw("items", &array(&rows));
     out.finish()
 }
