@@ -207,41 +207,46 @@ export const nest: Build=(at,setting)=>{
   object.add(together(lining));
 
   // Two that were left on purpose, at the edge.
-  const pair=[mitten(RED),mitten(RED,{left:true})], places=[new THREE.Vector3(.22,.02,.72),new THREE.Vector3(.52,.02,.56)];
-  pair.forEach((one,i)=>{ one.position.copy(places[i]!); one.rotation.y=i ? .75 : .4; rest(one,.2,.28,.006); object.add(one); });
+  const pair=[mitten(RED),mitten(RED,{left:true})], places=[new THREE.Vector3(-.2,.042,.84),new THREE.Vector3(.14,.042,.76)], OPENS=2.3;
+  // The one that stays is open on the side from which it is looked at.
+  pair.forEach((one,i)=>{ one.position.copy(places[i]!); one.rotation.y=i ? .75 : OPENS; rest(one,.2,.28,.006); object.add(one); });
   const paid=rattle();
   object.add(paid);
   const snake=visitor(setting,{markSeed:417,build:"slender"},{size:.66,floor:(x,z)=>setting.ground(x,z)+.015+.13*(1-THREE.MathUtils.smoothstep(Math.hypot(x-at.x,z-at.z),.34,.62))});
   const from=new THREE.Vector3(at.x+.35,0,at.z-2.1), head=new THREE.Vector3();
   // For what is small enough to miss from behind one's own back.
-  const eye=new THREE.Vector3(at.x-.75,at.y+1.05,at.z+1.7), middle=new THREE.Vector3(at.x+.2,at.y+.12,at.z+.3);
+  const eye=new THREE.Vector3(at.x-.75,at.y+1.05,at.z+1.7), middle=new THREE.Vector3(at.x+.1,at.y+.12,at.z+.3);
+  const nearer=new THREE.Vector3(at.x-.66,at.y+.46,at.z+1.36), payment=new THREE.Vector3(at.x-.22,at.y+.05,at.z+.86);
 
+  let rolled=-1;
   return {object,leave:()=>snake.hide(),move(now) {
     const gift=playing(now,"gift"), end=playing(now,"ending"), here=now.known("gift"), done=now.known("ending");
-    if (now.away<16) snake.ready();
+    if (now.away<40) snake.ready();
     const mine=[gift,end].find(one=>one?.mine);
-    if (mine) now.close(middle,eye,rise(0,1.6,mine.age)*mine.ending(2));
+    if (mine) now.close(end?.mine ? payment : middle,end?.mine ? nearer : eye,rise(0,1,mine.age)*mine.ending(2));
     const laid=gift ? gift.through("lay",.8) : here ? 1 : 0, taken=gift ? gift.since("take") : here ? 99 : -1;
     pair[0]!.visible=laid>0;
     pair[1]!.visible=laid>0 && taken<4.4;
-    pair.forEach((one,i)=>{ one.position.copy(places[i]!); one.position.y=.02+.5*(1-laid); one.position.z+=.25*(1-laid); });
+    pair.forEach((one,i)=>{ one.position.copy(places[i]!); one.position.y=.042+.5*(1-laid); one.position.z+=.25*(1-laid); });
 
     // The rattle is in the one that stayed.
-    const tip=end ? end.through("tip",1) : 0, out=end ? end.through("out",1.2) : 0;
-    pair[0]!.rotation.x=-.5*Math.sin(tip*Math.PI*.8);
+    const tipped=end ? end.through("tip",1)*(1-rise(.8,1.8,end.since("out"))) : 0, out=end ? end.through("out",1.2) : 0;
+    pair[0]!.rotation.x=-.5*tipped;
+    pair[0]!.position.y+=.05*tipped;
     paid.visible=end!==null || done;
-    // It is held up to the light once, turned over, and put down beside the mitten.
-    const held=end ? rise(0,1.5,end.since("out")-.2)*(1-rise(5.6,7.2,end.since("payment"))) : 0;
-    paid.position.copy(places[0]!).add(new THREE.Vector3(.02+.03*held,.02+.36*held,-.08-.14*Math.max(out,!end && done ? 1 : 0)));
-    paid.rotation.set(-1.15*held,2.6+.5*out+(end ? 1.7*held*Math.sin(end.age*1.1) : 0),0);
+    // It slides out, turns its side to whoever looks, rolls to and fro, and lies still.
+    const slid=.05+.17*Math.max(out,!end && done ? 1 : 0), rolls=end ? Math.max(0,end.since("out")-.7) : 0;
+    paid.position.copy(places[0]!).add(new THREE.Vector3(-slid*Math.sin(OPENS),-.012,-slid*Math.cos(OPENS)));
+    paid.rotation.set(0,OPENS-Math.PI+1.5*(slid-.05)/.17,rolls>0 ? 1.3*Math.exp(-1.6*rolls)*Math.sin(9*rolls) : 0);
     paid.scale.setScalar(1.4);
-    if (end && end.since("out")>0 && end.since("out")<.1) setting.sound.rustle(.3,.05,4200);
+    if (end && rolls>0 && rolls<2.2 && Math.floor(rolls*2.9)!==rolled) setting.sound.rustle(.16,.05*Math.exp(-rolls),4200);
+    rolled=end ? Math.floor(rolls*2.9) : -1;
 
     if (!gift || gift.since("come")<0) return snake.hide();
     // Out from behind the leaves, up to the left one, and back with it.
     const come=gift.through("come",3.4), go=THREE.MathUtils.smoothstep(taken,1.2,6.4), goal=places[1]!;
     const x=THREE.MathUtils.lerp(from.x,at.x+goal.x,come)*(1-go)+from.x*go+.25*Math.sin(come*5+go*5)*(1-go)*come*(1-come)*3;
-    const z=THREE.MathUtils.lerp(from.z,at.z+goal.z-.18,come)*(1-go)+(from.z-.8)*go;
+    const z=THREE.MathUtils.lerp(from.z,at.z+goal.z-.02,come)*(1-go)+(from.z-.8)*go;
     snake.show(x,z,go>.02 ? Math.PI : 0,now,{rattling:gift.since("still")>0 && gift.since("come")<.6});
     // First the mitten, and then whoever left it.
     snake.look(taken<1 ? head.set(at.x+goal.x,at.y+goal.y,at.z+goal.z) : taken<2.4 ? now.camera.position : null);
@@ -253,12 +258,14 @@ export const nest: Build=(at,setting)=>{
   }};
 };
 
-/** Seven rings, shed and polished. It lies along z with its small end first. */
+/** Seven rings, shed and polished. It lies along z with its small end first, and each ring sits loosely in the next. */
 function rattle() {
-  const object=new THREE.Group(), horn=new THREE.MeshStandardMaterial({color:0xcfae74,roughness:.28,envMapIntensity:.9});
+  const object=new THREE.Group(), horn=new THREE.MeshStandardMaterial({color:0x9c6f3a,roughness:.3,envMapIntensity:.4}), dark=new THREE.MeshStandardMaterial({color:0x3a2412,roughness:.7,envMapIntensity:.2});
   for (let i=0;i<7;i++) {
-    const wide=.0165+.0021*i, z=-.012*i;
-    put(object,loft([[0,.55],[.002,.92],[.0055,1],[.009,.94],[.0118,.6]].map(([dz,k])=>({at:[0,0,z+dz!],wide:wide*k!,high:wide*.62*k!})),{around:14}),horn);
+    const wide=.0165+.0021*i, z=-.0128*i;
+    // Two swellings and a waist to each ring, as with the real ones.
+    put(object,loft([[0,.6],[.0012,.9],[.003,1],[.005,.97],[.0063,.87],[.0074,.88],[.0088,.84],[.0098,.62]].map(([dz,k])=>({at:[0,0,z+dz!],wide:wide*k!,high:wide*.66*k!,square:1.15})),{around:20}),horn);
+    put(object,loft([[-.004,.55],[.002,.55]].map(([dz,k])=>({at:[0,0,z+dz!],wide:wide*k!,high:wide*.66*k!})),{around:14}),dark);
   }
   rest(object,.07,.12,-.012).position.z=-.03;
   return object;

@@ -84,6 +84,8 @@ static MOMENTS: [Moment; 23] = [
     Moment {
         act: "Leave a pair of mittens",
         range: 1.3,
+        hold: 1.2,
+        stands: Some(BESIDE_NEST),
         when: &[When::After("knitter"), When::After("nest"), When::Phase(0.7, 0.95)],
         says: "You leave two mittens at the edge of the nest, on purpose. Something in the dark goes very still. Then it takes one, and not the other.",
         hint: "Take a pair of mittens to the nest in Bear cave after dark, and leave them there on purpose.",
@@ -94,6 +96,8 @@ static MOMENTS: [Moment; 23] = [
     Moment {
         act: "Look at what is left",
         range: 1.3,
+        hold: 1.2,
+        stands: Some(BESIDE_NEST),
         when: &[When::After("gift"), When::Phase(0.0, 0.4)],
         says: "One mitten is gone. The other is still here, and it is not empty. Inside is a shed rattle, seven rings long, polished. It is payment, and it is more than fair.",
         wobble: "one is enough. we do not have hands",
@@ -312,6 +316,8 @@ pub static THINGS: [Thing; 28] = [
 /// Before the doorstep of the cave, at the top of the climb. From the trail
 /// there is nothing to see.
 const NEST: Pt = Pt { x: 70.6, z: 56.9 };
+/// Beside what is laid down at its edge, and not on it.
+const BESIDE_NEST: Pt = Pt { x: 70.75, z: 56.4 };
 /// Under one stone at each of the three crossings there is a number.
 static FORDS: [Pt; 3] = [Pt { x: 40.0, z: 18.0 }, Pt { x: 40.0, z: 40.0 }, Pt { x: 40.0, z: 62.0 }];
 

@@ -31,6 +31,8 @@ export interface Now extends Stage {
   lamp(x: number,y: number,z: number,color: number,strength: number): void;
   /** Something small happens at `at`. In this frame the view comes this share of the way to `from`, to look at it. */
   close(at: THREE.Vector3,from: THREE.Vector3,share: number): void;
+  /** Something is to be seen over there. Whoever has their back to it is turned round to it, once for each place. */
+  turn(x: number,z: number): void;
 }
 
 /** Where something stands. */

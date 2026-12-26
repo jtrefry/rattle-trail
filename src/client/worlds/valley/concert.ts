@@ -155,8 +155,14 @@ function seats({forest,ground}: Setting,at: THREE.Vector3,{there,burrow}: Layout
   const stand=new THREE.Group(), twigs=carpentry(stand,sawnPine(0x6b4a2d));
   twigs.finish();
   for (const [x,z,lean] of [[-.025,.012,.18],[.025,.012,-.18],[0,-.03,0]] as const) { const leg=put(stand,new THREE.CylinderGeometry(.0028,.004,.2,6),bark,x,.095,z); leg.rotation.z=lean; if (!lean) leg.rotation.x=-.3; }
-  const leaf=put(stand,new THREE.CircleGeometry(.055,20).scale(.8,1.1,1),new THREE.MeshStandardMaterial({color:0xb8743a,side:THREE.DoubleSide,roughness:.8}),0,.2,.012);
+  const edge=new THREE.Shape().moveTo(0,-.066).bezierCurveTo(.05,-.05,.062,.01,0,.074).bezierCurveTo(-.062,.01,-.05,-.05,0,-.066);
+  const leaf=put(stand,new THREE.ShapeGeometry(edge,14),new THREE.MeshStandardMaterial({color:0xa8602c,side:THREE.DoubleSide,roughness:.8}),0,.2,.012), vein=new THREE.MeshStandardMaterial({color:0x6e3a1a,roughness:.9});
   leaf.rotation.x=-.4;
+  put(leaf,new THREE.BoxGeometry(.0022,.15,.0022),vein,0,.012,0);
+  for (let i=0;i<5;i++) for (const side of [-1,1]) {
+    const long=[.03,.036,.034,.026,.015][i]!, one=put(leaf,new THREE.BoxGeometry(long,.0014,.0016),vein,side*long*.42,-.04+i*.021+long*.24,0);
+    one.rotation.z=side*.55;
+  }
   place(stand,50.33,33.86).rotation.y=2.9;
   if (!burrow) return weld(fixed).add(pebbles);
   // The burrow, under the roots of the pine.
@@ -199,9 +205,10 @@ export const concertGround: Build=(place,setting)=>{
   // Under the ground beside the burrow, up to its mouth, and then as the valley is.
   const seatAt=(x: number,z: number)=>chairs.find(({seat,high})=>high && Math.hypot(seat[0]-x,seat[1]-z)<.13)?.high ?? 0;
   const floor=(x: number,z: number)=>ground(x,z)-(burrow && x<46.12 && z>36 ? Math.min(1.1,(46.12-x)*1.25) : 0)+seatAt(x,z);
-  let played=0, was="", waited=0, stirred=0;
+  let played=0, was="", waited=0, stirred=0, near=0;
+  const stood=new V(), middle=new V(), seenFrom=new V();
   const spot=new V(), next=new V(), speed=new V(), eye=new V(), [door,doorZ]=burrow ? there(45.9,37) : there(46,36), [hallX,hallZ]=there(51,33.2), [lookX,lookZ]=there(50.3,36.6);
-  const hide=()=>{ if (was) { for (const one of all.band) if (one) one.object.visible=false; kit.visible=false; } was=""; waited=0; };
+  const hide=()=>{ if (was) { for (const one of all.band) if (one) one.object.visible=false; kit.visible=false; } was=""; waited=near=0; };
   function come() {
     if (all.band.length) return;
     all.band=BAND.map(()=>null);
@@ -235,6 +242,21 @@ export const concertGround: Build=(place,setting)=>{
     if (!scene || Math.hypot(scene.x-log.x,scene.z-log.z)>3) { if (was) hide(); if (!scene) stir(now); return; }
     all.floor=floor;
     const t=scene.age, song=scene.since("play"), home=scene.since("home"), bow=THREE.MathUtils.clamp(scene.since("bow")/1.2,0,1)*(1-rise(2.6,3.6,scene.since("bow"))), beat=song/BEAT, on=song>0 && song<TUNE.length*4*BEAT-1.6;
+    // It is dark under the trees, so a little light finds its way down to them.
+    const lit=rise(-3,0,song)*(1-rise(0,3,home));
+    if (lit>0) now.lamp(hallX,ground(hallX,hallZ)+1.5,hallZ,0xffe2b4,5*lit);
+    // They come from one side, and sit down on another. For the music the view goes to them, until the listener walks.
+    if (was!=="on") stood.set(now.you.x,0,now.you.z);
+    if (scene.mine) {
+      const listens=Math.hypot(now.you.x-stood.x,now.you.z-stood.z)<.4 && home<.5;
+      if (home<0) { if (song>-6) now.turn(hallX,hallZ); else now.turn(door,doorZ); }
+      near+=((listens && song>-1 ? 1 : 0)-near)*(1-Math.exp(-now.dt*1.6));
+      if (near>.01) {
+        const x=now.you.x-hallX, z=now.you.z-hallZ, far=Math.max(.1,Math.hypot(x,z));
+        const atX=hallX+x/far*1.75, atZ=hallZ+z/far*1.75;
+        now.close(middle.set(hallX,ground(hallX,hallZ)+.16,hallZ),seenFrom.set(atX,ground(atX,atZ)+.72,atZ),near);
+      }
+    }
     if (was!=="on") { was="on"; played=NOTES.findIndex(note=>note.at>song); if (played<0) played=NOTES.length; }
     const loud=Math.max(0,1-Math.hypot(hallX-now.you.x,hallZ-now.you.z)/26)**1.4;
     while (played<NOTES.length && NOTES[played]!.at<=song) NOTES[played++]!.play(sound,loud);

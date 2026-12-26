@@ -67,7 +67,7 @@ function row({known,text,wobble,ending}: Piece) {
 /** The leaves of the section on stories. `stamp` is a small drawing of a world. */
 export function storyLeaves(worlds: Planet[],stamp: (at: Planet) => Node): Leaf[] {
   return storiesOf(worlds).map(({id,name,question,worlds: on,pieces: here,overhead})=>{
-    const pieces=[...here,...Array.from({length:overhead},(): Piece=>({known:false}))], have=told(pieces).length, all=have===pieces.length, last=pieces.filter(piece=>piece.ending), sorted=[...pieces.filter(piece=>!piece.ending),...last];
+    const pieces=[...here,...Array.from({length:overhead},(): Piece=>({known:false}))], have=told(pieces).length, all=have===pieces.length, last=pieces.filter(piece=>piece.ending).filter((piece,i)=>!i || piece.known || piece.text), sorted=[...pieces.filter(piece=>!piece.ending),...last];
     const list=(some: Piece[])=>make("ol","story","",...some.map(row));
     return {id,title:name,about:`${names(on.map(at=>at.name))}. ${all ? "All of it" : counted(pieces)}`,
       stamp:()=>stamp(on[0]!),

@@ -526,7 +526,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   /** How far the camera has come round to the side of whoever has both arms full, from 0 to 1. */
   let laden = 0;
   /** From 0 to 1: how far the camera has gone to the side, because something happens right in front of the hiker. */
-  let beside = 0, begun = "";
+  let beside = 0, begun = "", faced = "";
   const happens = new THREE.Vector3();
   const roomEye = new THREE.Vector3();
   const roomFocus = new THREE.Vector3();
@@ -663,6 +663,10 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       if (Math.cos(toward-yaw)<.6) asked=[toward,-.3];
     }
     begun = shows ? own.id : "";
+    // Beside the hiker, and not behind their back.
+    const spot = stories?.turnTo(), place = spot ? spot.x+","+spot.z : "", toSpot = spot ? Math.atan2(focusX-spot.x,focusZ-spot.z) : yaw, off = Math.atan2(Math.sin(toSpot-yaw),Math.cos(toSpot-yaw));
+    if (spot && faced!==place && Math.abs(Math.abs(off)-.55)>.25) asked=[toSpot-(off<0 ? -.5 : .5),-.24];
+    faced = place;
     beside = approach(beside,apart>.4 && apart<5 ? 1 : 0,dt,.6);
     const crouched = you && you.stance === "crouch";
     const hop = self && !self.fallen ? self.up ?? 0 : 0;
