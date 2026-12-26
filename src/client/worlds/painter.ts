@@ -247,6 +247,8 @@ export interface Stage {
   glance(turn: number, up: number, aside?: number): void;
   /** Set the player walking to this place, as if they had pressed there. Any step of their own ends it. `fast` is at a run. */
   stroll(x: number, z: number, fast?: boolean): void;
+  /** Say the name of something that stands here, and its one line, as if the player had looked at it. */
+  name(what: string): void;
   /** Look at something small from close by, `from` here, and be this share of the way there. A world says so again for each frame. */
   close(at: THREE.Vector3, from: THREE.Vector3, share: number): void;
   /** Turn the whole view over, by this much, in radians. A world says so again for each frame. */

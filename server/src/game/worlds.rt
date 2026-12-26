@@ -701,6 +701,17 @@ pub fn named(id: &str) -> Option<&'static World> {
     WORLDS.iter().copied().find(|world| world.id == id)
 }
 
+/// Where somebody at `at` is for whoever looks from `by`. In a world that
+/// comes round to itself, a friend across its seam is a few steps away, and
+/// not a whole round.
+pub fn nearest_image(at: Pt, by: Pt) -> Pt {
+    match of(by).far.and_then(|far| far.loops).filter(|length| *length > 0.0 && of(at).is(of(by))) {
+        Some(length) if at.x - by.x > length / 2.0 => pt(at.x - length, at.z),
+        Some(length) if by.x - at.x > length / 2.0 => pt(at.x + length, at.z),
+        _ => at,
+    }
+}
+
 /// The world a point is in.
 pub fn of(at: Pt) -> &'static World {
     WORLDS.iter().copied().find(|world| world.holds(at)).unwrap_or(&valley::WORLD)

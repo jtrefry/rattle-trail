@@ -504,6 +504,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   /** Where the camera looked last, whether that was far away, and whether a world has said which way to look. */
   let wasX = NaN, wasZ = NaN, arrived = false, told = false;
   let cabinBlend = 0;
+  /** How far the camera has come round to the side of whoever has both arms full, from 0 to 1. */
+  let laden = 0;
   const roomEye = new THREE.Vector3();
   const roomFocus = new THREE.Vector3();
   const headFocus = new THREE.Vector3();
@@ -629,6 +631,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     const cabin = forest.cabins.find(c=>insideCabin(c,focusX,focusZ));
     const reveal = cabin && viewMode !== "eyes";
     cabinBlend = approach(cabinBlend,reveal ? 1 : 0,dt,.16);
+    laden = approach(laden,you.load && viewMode==="follow" ? 1 : 0,dt,.5);
     const crouched = you && you.stance === "crouch";
     const hop = self && !self.fallen ? self.up ?? 0 : 0;
     const swimming = you && you.role !== "snake" && (you.water === "swim" || waterMode(focusX, focusZ) === "swim");
@@ -688,8 +691,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       const farDist = (viewMode === "trail" ? (snakeView ? 9 : 16) : (hatchling ? 0.59 * grown : snakeView ? 1.45 * grown : 4.25) * (1 + .8 * soar)) / zoom;
       const fallView=self?.fallen && !reduceMotion ? THREE.MathUtils.smoothstep(self.fall!.time,0,1.6) : 0;
       // A slight orbit lets the player see past the pack as the knees give.
-      const orbit=yaw-1.03*fallView;
-      const dist = Math.max(minDist, snakeView ? farDist * (1 - close) + 0.045 * grown * close : farDist-.85*fallView);
+      // From a little to one side, everybody sees what is in their own arms.
+      const orbit=yaw-1.03*fallView-.5*laden;
+      const dist = Math.max(minDist, snakeView ? farDist * (1 - close) + 0.045 * grown * close : farDist-.85*fallView-.55*laden);
       const outdoorPitch = viewMode === "trail" ? Math.max(pitch,.55) : you.line ? Math.max(pitch,.4) : self?.fallen ? Math.max(pitch,.12+.18*fallView) : followClose() > .35 ? pitch : Math.max(pitch,0);
       const cabinPitch = viewMode === "trail" ? 1.04 : .52;
       const trailPitch = THREE.MathUtils.lerp(outdoorPitch,Math.max(cabinPitch,pitch),cabinBlend);
@@ -697,7 +701,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       const lift = snakeView ? ((hatchling ? 0.24 : 0.39) * (1 - close) + 0.012 * close) * grown : 0.55 * (1 - near) + 0.02 * near;
       eye.set(
         focus.x + Math.sin(orbit) * dist * Math.cos(trailPitch),
-        focus.y + lift + Math.sin(trailPitch) * dist,
+        focus.y + lift + .22*laden + Math.sin(trailPitch) * dist,
         focus.z + Math.cos(orbit) * dist * Math.cos(trailPitch),
       );
       if (cabin) {
@@ -743,6 +747,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     const floor = surface != null ? surface + (snakeView ? 0.04 : 0.12) : groundHeight(camera.position.x, camera.position.z) + underfoot.dip(camera.position.x, camera.position.z) + clearance;
     if (camera.position.y < floor) camera.position.y = floor;
     const look=viewMode==="eyes" ? eye.clone().add(lookDir) : ahead ? camera.position.clone().add(ahead) : focus.clone();
+    // They still see where they are going.
+    if (viewMode==="follow" && laden>0) { look.x-=.8*laden*Math.sin(yaw); look.z-=.8*laden*Math.cos(yaw); }
     // A snake lies toward the bottom, where the buttons are, so aim under it, but not so far that a hiker loses their head.
     if (snakeView && viewMode === "follow" && !cabin) look.y -= (camera.aspect < 1 ? .14 : .08)*camera.position.distanceTo(focus);
     // Below level the camera stays put behind the player and looks up instead.
@@ -874,6 +880,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     /** Somebody is about to go to this far world. */
     expect: far.expect,
     /** Everything near the player that they could look at. */
+    named:()=>far.named(),
     sights(you: You,view: View,places: Marked[]): Sight[] {
       const snakes=view.snakes.flatMap(({id,size=1,finish,hidden})=>{
         const group=!hidden && id!==you.id && actors.get(id)?.group, wide=size ?? 1;

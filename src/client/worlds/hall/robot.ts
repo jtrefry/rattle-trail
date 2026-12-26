@@ -5,6 +5,7 @@
 // servers left to do. One of them will not stay lit. It is not impressed, and
 // would rather you did not ask.
 import * as THREE from "three";
+import { HANDED } from "../../burden.ts";
 import { trailTime } from "../../clock.ts";
 import { rise, speck } from "../painter.ts";
 import type { Creature, Now, Sound } from "../painter.ts";
@@ -51,7 +52,7 @@ const lightAt=(t: number)=>t>8 && t<13.8 ? "busy" : t>=13.8 && t<18.4 ? "on" : "
 const turnTo=(from: number,to: number)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 
 /** The moments in which it has something to say. */
-const LINES=["hello","hello-again","other-way","hold-this","last-one","who"];
+export const LINES=["hello","hello-again","other-way","hold-this","last-one","who"];
 
 /** How it speaks: a few notes for each word, up at the end of a question. */
 function voice(sound: Sound,line: string,loud: number) {
@@ -73,7 +74,7 @@ export function robot(): Creature {
   const object=new THREE.Group(), rig=robotBody(), body=rig.object, {trunk,arms}=rig, one=rackServer();
   object.add(body,one.object);
   const at={x:0,z:-.4,facing:NORTH}, gone=[0,0], aim=new V(), eye=new V(), hand=new V(), spot=new V(), turn=new Q(), more=new Q(), up=new V(0,1,0), here=new V(), held=new V(), heldTurn=new Q();
-  let work=NaN, yaw=0, pitch=0, tip=0, lift=0, spoke="", clicked="", talk=0, waist=0, lean=0, gave=false, under=0, tray=0, behind=0, whirr=0, shut=0, blinkAt=2;
+  let work=NaN, yaw=0, pitch=0, tip=0, lift=0, spoke="", clicked="", talk=0, waist=0, lean=0, offered=false, under=0, tray=0, behind=0, whirr=0, shut=0, blinkAt=2;
   const gaze: [number, number]=[0,0], open=[1,1] as [number, number];
   let lid=0, brow=0;
 
@@ -91,7 +92,9 @@ export function robot(): Creature {
     const {there,focus,dt,view,you,still}=now, time=trailTime()/1000%100000;
     // What it stands on never turns: all its turning is done by its own tracks.
     object.rotation.set(0,0,0);
-    const ending=playing(now,"slot"), line=LINES.map(id=>playing(now,id)).find(Boolean) ?? null, scene=ending ?? line, id=ending ? "slot" : line ? LINES.find(name=>there.scenes.some(one=>one.id===name))! : "";
+    const ending=playing(now,"slot"), lines=there.scenes.filter(one=>LINES.includes(one.id)).sort((a,b)=>Number(b.mine)-Number(a.mine) || a.age-b.age);
+    // With two people at once it has a word for each, and each sees it turn to them.
+    const id=ending ? "slot" : lines[0]?.id ?? "", scene=ending ?? (id ? playing(now,id) : null);
     if (Number.isNaN(work)) work=time%ROUND;
     const heeds=scene && id!=="other-way";
     // Not every one of them has every step.
@@ -100,7 +103,8 @@ export function robot(): Creature {
       const was=work;
       // Its work waits until it has come back to it.
       if (behind<.5) work=(work+Math.min(dt,.1))%ROUND;
-      gave=false;
+      // Nobody took it, so that one goes back into the rack.
+      if (offered) { offered=false; work=7.2; }
       if (work<was) under=0;
     }
     const away=Math.hypot(focus.x-object.position.x-at.x,focus.z-object.position.z-at.z), loud=Math.max(0,1-away/15)**2, sound=heard;
@@ -123,8 +127,10 @@ export function robot(): Creature {
       if (id==="hold-this" && scene.since("offer")>0) {
         // It comes up to you, as far as it can be bothered to.
         const near=Math.hypot(here.x-at.x,here.z-at.z), step=back>0 ? 0 : Math.max(0,near-.98);
-        x=THREE.MathUtils.clamp(at.x+Math.sin(toward)*step,-1.4,2.6); z=THREE.MathUtils.clamp(at.z+Math.cos(toward)*step,-.5,1.5);
+        x=THREE.MathUtils.clamp(at.x+Math.sin(toward)*step,-3,3.4); z=THREE.MathUtils.clamp(at.z+Math.cos(toward)*step,-.5,2.6);
       }
+      // With its wrench it can only point past its right shoulder.
+      if (id==="who" && point>-1.2 && point<4.4) facing=Math.atan2(NAMED.x-at.x,NAMED.z-at.z)+.35;
       if (id==="slot") {
         const reads=scene.since("name")>.4 && scene.since("nod")<0;
         if (scene.since("name")>.4) { x=READS.x-(scene.since("nod")>0 ? .1 : 0); z=READS.z; }
@@ -157,8 +163,11 @@ export function robot(): Creature {
     if (sound && pace>.05 && loud>.01 && (whirr-=dt)<0) { whirr=.09; sound.tone(72+58*pace,.13,.016*loud*Math.min(1,pace*2.4),"sawtooth",78+62*pace); }
 
     // ---- What it does with its hands ----
-    const offers=id==="hold-this" && scene!.since("offer")>0, given=id==="hold-this" && scene!.since("hands")>0;
-    if (given && !gave) { gave=true; work=41; under=1; }
+    const offers=id==="hold-this" && scene!.since("offer")>0, given=id==="hold-this" && scene!.since("hands")>0 && Boolean(who.load);
+    if (offers) {
+      if (given && offered) { work=41; under=1; one.object.getWorldPosition(HANDED.at); one.object.getWorldQuaternion(HANDED.turn); HANDED.since=trailTime(); }
+      offered=!given;
+    }
     let in_=slidIn(work), down=putDown(work), both=heeds ? in_<.5 && down<.5 : holds(work);
     if (id==="hold-this" && !given) { const out=1-rise(-1.5,-.4,scene!.since("offer")); in_*=out; down*=out; both=scene!.since("offer")>-1.9; }
     if (offers) both=!given || scene!.since("hands")<.5;

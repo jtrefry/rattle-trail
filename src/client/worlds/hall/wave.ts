@@ -12,7 +12,7 @@ export const WIDE=.8;
 /** Where it began, how far it has come, and how much of all this there is, from 0 to 1. */
 export const WAVE={value:new THREE.Vector4(0,0,0,0)};
 /** How far it has run, in meters, this many seconds after it began. Anybody can count the first few racks, and nobody the last. */
-export const reached=(seconds: number)=>Math.max(0,seconds)*(3.5+6*Math.max(0,seconds));
+export const reached=(seconds: number)=>Math.max(0,seconds)*(1.5+3.7*Math.max(0,seconds));
 
 /** For a shader: how bright a place at `x` is. It is brightest where the light has just come. */
 export const SWEEP=`uniform vec4 wave;

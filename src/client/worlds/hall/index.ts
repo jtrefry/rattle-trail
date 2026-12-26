@@ -8,14 +8,17 @@
 // along with them, one bay at a time, and looks the same after each step.
 import * as THREE from "three";
 import { LOAD } from "../../burden.ts";
+import { nearest } from "../../events/stage.ts";
 import { rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
-import { limb, matte, put, swarm, weld } from "../props.ts";
-import { ASKS, drawScreen, drawSlot, HIGH, KINDS, oddRacks, rackLights, rackLook, rackShape, shelfSnake, SLOT_HIGH, stickNotes, takes, TANGLED } from "./racks.ts";
+import { limb, lump, matte, put, swarm, weld } from "../props.ts";
+import { ASKS, drawScreen, drawSlot, HIGH, KINDS, oddRacks, paper, rackLights, rackLook, rackShape, shelfSnake, SLOT_HIGH, stickNotes, takes, TANGLED } from "./racks.ts";
 import { playing } from "../scene.ts";
 import { picture } from "../ink.ts";
-import { hearRobot, robot } from "./robot.ts";
+import { makeLaps, roundOf, STANDS, WARMER } from "./laps.ts";
+import { hearRobot, LINES, robot } from "./robot.ts";
 import { rackServer, SIZE } from "./server.ts";
+import { ready, waking, watching } from "./waking.ts";
 import { reached, swept, WAVE, WIDE } from "./wave.ts";
 import { ACROSS, beat, windowRack } from "./window.ts";
 
@@ -43,7 +46,8 @@ export const hall: Painter={
   camp,
   creatures:{robot},
   // Three racks at a time are close enough, because they all have one name.
-  around:({x})=>[-WALL,WALL].flatMap(z=>[-5,-4,-3,-2,-1,0,1,2,3,4,5].map(i=>["racks",(Math.round(x/3/WIDE)+i)*3*WIDE,z,HIGH,3*WIDE] as const)),
+  around:({x})=>[-WALL,WALL].flatMap(z=>[-5,-4,-3,-2,-1,0,1,2,3,4,5].map(i=>["racks",(Math.round(x/3/WIDE)+i)*3*WIDE,z,HIGH,3*WIDE] as const).filter(([,at])=>!STANDS.some(one=>one[2]===z && Math.abs(one[1]-at)<2.4))),
+  sights:STANDS,
   models:{
     ...oddRacks,
     // Drawn as a creature, because it moves. This is only where not to walk.
@@ -72,8 +76,16 @@ export const hall: Painter={
     },
     box() {
       const one=new THREE.Group(), card=matte(0xb98d5c);
-      put(one,new THREE.BoxGeometry(.8,.5,.6),card,0,.25,0);
-      for (const side of [-1,1]) put(one,new THREE.BoxGeometry(.8,.012,.27),card,0,.53,side*.4).rotation.x=side*.5;
+      // Open, and as empty as somebody could get it: there is always a little sand.
+      const inside=matte(0x8f6a42);
+      for (const side of [-1,1]) { put(one,new THREE.BoxGeometry(.8,.5,.012),card,0,.25,side*.294); put(one,new THREE.BoxGeometry(.012,.5,.6),card,side*.394,.25,0); }
+      put(one,new THREE.BoxGeometry(.78,.012,.58),inside,0,.01,0);
+      put(one,lump(.2,5,.3,2).scale(1.1,.11,.7),matte(0xd9a566),.09,.02,.06);
+      // The flaps are out of the way of the label, and one has come off.
+      put(one,new THREE.BoxGeometry(.28,.012,.58),card,.515,.45,0).rotation.z=-.5;
+      put(one,new THREE.BoxGeometry(.28,.012,.56),card,-.72,.008,-.1).rotation.y=.3;
+      put(one,new THREE.BoxGeometry(.78,.012,.28),card,0,.59,.39).rotation.x=-.75;
+      put(one,new THREE.BoxGeometry(.78,.28,.01),inside,0,.35,-.281);
       const label=picture(640,400,pen=>{
         pen.fillStyle="#f6f4ee"; pen.fillRect(0,0,640,400);
         pen.fillStyle="#26221c"; pen.textBaseline="top";
@@ -89,7 +101,7 @@ export const hall: Painter={
         pen.beginPath(); pen.moveTo(592,350); pen.lineTo(592,196); pen.moveTo(566,224); pen.lineTo(592,192); pen.lineTo(618,224); pen.stroke();
       });
       // It faces the hall.
-      put(one,new THREE.PlaneGeometry(.52,.325),new THREE.MeshStandardMaterial({map:label,roughness:.8}),0,.27,-.303).rotation.y=Math.PI;
+      put(one,new THREE.PlaneGeometry(.6,.375),new THREE.MeshStandardMaterial({map:label,roughness:.8}),0,.26,-.302).rotation.y=Math.PI;
       one.userData.fixed=true;
       return one;
     },
@@ -131,7 +143,8 @@ function strip(parent: THREE.Object3D,wide: number,material: THREE.Material,x: n
   return mesh;
 }
 
-function build({realm,group,sound,phone}: Stage) {
+function build(stage: Stage) {
+  const {realm,group,sound,phone}=stage;
   const room=new THREE.Group();
   group.add(room);
   const tiles=picture(768,1152,pen=>{
@@ -267,9 +280,24 @@ function build({realm,group,sound,phone}: Stage) {
   }
 
   const snake=shelfSnake(), [snakeX,snakeZ]=find("snake-rack"), bed=new THREE.Group();
-  bed.position.set(snakeX,0,snakeZ);
   bed.add(snake.object);
   group.add(bed);
+  const away=new THREE.Group();
+  paper(away,"back soon",{y:1.42,wide:.3,high:.2,size:74,color:"#efe6cf",lean:.05});
+  away.position.set(snakeX,0,snakeZ);
+  group.add(away);
+  const [boxX,boxZ]=find("box"), laps=makeLaps(stage,WALL);
+  /** Somebody who has seen it asleep will not find it there the next time. It moves, as anybody does who knows a warmer place. */
+  function settle(known: readonly string[]) {
+    const round=known.includes("asleep") && !known.includes("hold-this") ? roundOf(known) : 0;
+    // The second time it is far down the hall, and the third time the desert has come to it.
+    away.visible=round>0;
+    bed.rotation.y=round===2 ? -Math.PI/2 : 0;
+    if (round===1) bed.position.set(nearest(middle+WARMER,bedNear),0,-WALL);
+    else if (round===2) bed.position.set(boxX+.2,-.6,boxZ);
+    else bed.position.set(snakeX,0,snakeZ);
+    return round;
+  }
 
   hearRobot(sound);
   // The last one, in the only place there was for it.
@@ -278,7 +306,21 @@ function build({realm,group,sound,phone}: Stage) {
   group.add(last.object);
   const inside=(share: number,at: THREE.Vector3)=>at.set(slotX,SLOT_HIGH,slotZ-SIZE.long+.012+.42*(1-share));
 
-  let bay=NaN, seconds=0, hummed=0, rang=0;
+  const heard=waking(sound), seen=watching(stage,{x:slotX,z:slotZ},{x:snakeX,z:snakeZ});
+  // Whoever stands there while it speaks to them turns to it, once for each line.
+  const robotAt=realm.things.find(one=>one.kind==="robot")!.at[0]!, stood=new THREE.Vector3();
+  let turnedFor="", stands=0;
+  function turnToRobot({there,you,dt}: Now) {
+    stands=Math.hypot(you.x-stood.x,you.z-stood.z)<.02 ? stands+dt : 0;
+    stood.set(you.x,0,you.z);
+    const line=there.scenes.find(one=>one.mine && LINES.includes(one.id));
+    if (!line) { turnedFor=""; return; }
+    if (turnedFor===line.id || stands<.25 || line.age>5) return;
+    turnedFor=line.id;
+    stage.glance(Math.atan2(you.x-robotAt[0],you.z-robotAt[1]),-.06,.42);
+  }
+
+  let bay=NaN, bedNear=0, seconds=0, hummed=0, pushed=0;
   return (now: Now)=>{
     const {focus,dt,there,time}=now;
     const next=Math.round((focus.x-middle)/BAY);
@@ -292,12 +334,18 @@ function build({realm,group,sound,phone}: Stage) {
     drawScreen(now,seconds);
 
     stickNotes(there.known);
+    turnToRobot(now);
     // While you push, it is still in your hands. It is the rack's from the click on.
     const ending=playing(now,"slot"), done=now.you.chance?.id==="slot" ? now.you.chance.done ?? 0 : 0;
-    snake.tick(now,sound,Math.hypot(focus.x-snakeX,focus.z-snakeZ),ending ? ending.through("eye",.6)*ending.ending(1.5) : 0,there.known.includes("slot"));
-    into.share=rise(0,.3,done);
-    inside(.9*rise(.25,1,done),into.at);
-    LOAD.into=done>0 ? into : null;
+    bedNear=focus.x;
+    const moved=settle(there.known);
+    laps(now,moved===1);
+    snake.tick(now,sound,Math.hypot(focus.x-bed.position.x,focus.z-bed.position.z),ending ? ending.through("eye",.6)*ending.ending(1.5) : 0,there.known.includes("slot"));
+    // The server tells of it a few times a second, and nobody pushes in jumps.
+    pushed=done>0 ? Math.max(Math.min(pushed,done),pushed+(done-pushed)*(1-Math.exp(-dt*9))) : 0;
+    into.share=rise(0,.3,pushed);
+    inside(.9*rise(.25,1,pushed),into.at);
+    LOAD.into=pushed>0 ? into : null;
     last.object.visible=ending!==null || there.known.includes("slot");
     inside(ending ? (ending.mine ? .9 : 0)+(ending.mine ? .1 : 1)*rise(0,ending.mine ? .09 : .5,ending.age) : 1,last.object.position);
     last.say(ending && ending.since("lights")<0 ? "off" : "on",time);
@@ -306,16 +354,16 @@ function build({realm,group,sound,phone}: Stage) {
     const runs=ending ? ending.since("lights") : -1;
     WAVE.value.set(slotX,reached(runs),ending ? Math.max(rise(0,.25,ending.age)*ending.ending(3),0) : 0,0);
     drawSlot(ending ? ending.since("name")>0 ? ending.by : "" : there.signed ?? "");
-    if (ending) {
-      const steps=[ending.age,runs,ending.since("name")], notes=[523,698,880,1047,1397];
-      if (rang<1 && steps[0]!>0) { rang=1; sound.tone(150,.09,.16,"square",95); sound.rustle(.05,.2,1300); sound.tone(60,1.1,.1,"sine",31,.05); }
-      // A note for every other rack that lights, as far as anybody can hear them.
-      while (rang>=1 && rang<26 && reached(runs)>(rang-1)*2*WIDE+.01) { const k=rang-1; sound.tone(notes[k%5]!*(k%10>4 ? 2 : 1)/2,.5,.036*(1-k/30),"triangle"); rang++; }
-      if (rang<30 && steps[2]!>0) { rang=30; for (const [i,hz] of [349,440,523,698,880].entries()) sound.tone(hz,1.6,.034,"triangle",hz,.13*i); }
-    } else rang=0;
+    // Whoever has it in their arms will need its sounds before long.
+    if (now.you.load) ready();
+    // Whoever does it looks at what they do, then at who speaks to them, and then at what woke up.
+    const doer=ending && !ending.mine ? now.view.hikers.find(({name})=>name===ending.by) : ending || pushed>0 ? now.you : null;
+    if (doer) stage.cast.push({id:doer.id,faces:ending && ending.since("eye")>.4 ? {x:snakeX,z:snakeZ} : ending && ending.since("nod")>-.3 ? {x:slotX-1.2,z:slotZ+1.4} : {x:slotX,z:slotZ}});
+    heard(now,ending,pushed);
+    seen(now,ending,pushed);
 
     // Four low notes that take turns, each before the last has gone: one even hum.
-    if (seconds-hummed>.6 && !(ending && runs<1)) {
+    if (seconds-hummed>.6 && !(ending && ending.since("name")<0)) {
       hummed=seconds;
       sound.tone([87.3,130.8,87.9,174.6][Math.floor(seconds/.6)%4]!,5,.007,"sine");
     }

@@ -1150,6 +1150,8 @@ struct There {
     wind: (f64, f64),
     /// The last name that somebody left here.
     signed: Option<String>,
+    /// The last few of them, the newest first.
+    plates: Option<Vec<String>>,
     /// Nothing bites here, and the air is free.
     haven: bool,
     /// Where this player's finds lie, from a bad end.

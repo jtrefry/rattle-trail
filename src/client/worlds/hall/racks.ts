@@ -179,14 +179,14 @@ export function rackLights() {
 // ---- The ones that are not like the others ----
 
 /** Something flat on the front of a rack: a screen, or paper, as bright as it was drawn. */
-function panel(parent: THREE.Object3D,map: THREE.Texture,wide: number,high: number,x: number,y: number,z=.012) {
+export function panel(parent: THREE.Object3D,map: THREE.Texture,wide: number,high: number,x: number,y: number,z=.012) {
   const mesh=put(parent,new THREE.PlaneGeometry(wide,high),new THREE.MeshBasicMaterial({map,toneMapped:false}),x,y,z);
   mesh.castShadow=mesh.receiveShadow=false;
   return mesh;
 }
 
 /** A sheet of paper with words on it. */
-function paper(parent: THREE.Object3D,text: string,{x=0,y=1.45,wide=.34,high=.34,size=44,color="#f7e27a",lean=0}={}) {
+export function paper(parent: THREE.Object3D,text: string,{x=0,y=1.45,wide=.34,high=.34,size=44,color="#f7e27a",lean=0}={}) {
   const map=picture(512,Math.round(512*high/wide),pen=>{
     pen.fillStyle=color; pen.fillRect(0,0,512,2000);
     pen.fillStyle="#00000014"; pen.fillRect(0,0,512,46);

@@ -6,11 +6,22 @@
 import * as THREE from "three";
 import type { Actor } from "./actor.ts";
 import { gripAt } from "./bushcraft.ts";
+import { trailTime } from "./clock.ts";
+import { rise } from "./worlds/painter.ts";
 import { rackServer, SIZE } from "./worlds/hall/server.ts";
 
-type Server=ReturnType<typeof rackServer>;
+type Server=ReturnType<typeof rackServer> & { came?: number };
 /** Where this player's load is being pushed to, and how far along it is, from 0 to 1. */
 export const LOAD: { into: { at: THREE.Vector3; turn: THREE.Quaternion; share: number } | null }={into:null};
+
+/** Where the robot held it when somebody took it, and when that was, in milliseconds. */
+export const HANDED={at:new THREE.Vector3(),turn:new THREE.Quaternion(),since:-Infinity};
+/** It takes a moment to get from its hands into theirs: how much of the way is still to go, from 1 to 0. */
+function comes(one: Server) {
+  const now=trailTime();
+  if (!one.object.visible || !one.object.parent) one.came=now-HANDED.since<900 ? now : -Infinity;
+  return 1-rise(0,.7,(now-one.came!)/1000);
+}
 
 const V=THREE.Vector3, hand=new V(), turn=new THREE.Quaternion(), carried=new WeakMap<Actor, Server>();
 
@@ -24,7 +35,7 @@ export function poseBurden(actor: Actor,load: string | null | undefined,time: nu
     }
     return;
   }
-  const one=had ?? rackServer(), {object}=one;
+  const one: Server=had ?? rackServer(), {object}=one, left=comes(one);
   if (!had) { carried.set(actor,one); object.traverse(node=>{ node.castShadow=(node as THREE.Mesh).isMesh; }); }
   if (object.parent!==actor.group) actor.group.add(object);
   object.visible=true;
@@ -36,6 +47,10 @@ export function poseBurden(actor: Actor,load: string | null | undefined,time: nu
   object.position.set(.008*Math.sin(time*5.2)*stride,1-low-.016*Math.abs(Math.sin(time*5.2))*stride+.004*Math.sin(time*1.7),.4);
   object.rotation.set(-.05,0,.025*Math.sin(time*5.2)*stride);
   actor.group.updateMatrixWorld(true);
+  if (left>0) {
+    object.position.lerp(actor.group.worldToLocal(hand.copy(HANDED.at)),left);
+    object.quaternion.slerp(turn.copy(actor.group.quaternion).invert().multiply(HANDED.turn),left);
+  }
   if (mine && into) {
     object.position.lerp(actor.group.worldToLocal(hand.copy(into.at)),into.share);
     object.quaternion.slerp(turn.copy(actor.group.quaternion).invert().multiply(into.turn),into.share);
@@ -52,9 +67,11 @@ const last=new V();
 /** The same, seen through the eyes of whoever carries it. */
 export function burdenInView(scene: THREE.Scene,load: string | null | undefined,eyes: boolean,camera: THREE.PerspectiveCamera,time: number,dt: number) {
   const show=Boolean(load) && eyes;
-  if (held) held.object.visible=show;
-  if (!show) return;
-  if (!held) { held=rackServer(); scene.add(held.object); }
+  if (!show) { if (held) held.object.visible=false; return; }
+  if (!held) held=rackServer();
+  const left=comes(held);
+  if (!held.object.parent) scene.add(held.object);
+  held.object.visible=true;
   const {object}=held, {into}=LOAD, pace=Math.min(1,last.distanceTo(camera.position)/Math.max(dt,.004)/1.4);
   last.copy(camera.position);
   sway+=(pace-sway)*Math.min(1,dt*5);
@@ -63,6 +80,7 @@ export function burdenInView(scene: THREE.Scene,load: string | null | undefined,
   turn.setFromAxisAngle(hand.set(0,1,0),yaw);
   object.position.set(.006*Math.sin(time*5.2)*sway,-.33-.014*Math.abs(Math.sin(time*5.2))*sway,.62).applyQuaternion(turn).add(camera.position);
   object.quaternion.copy(turn);
+  if (left>0) { object.position.lerp(HANDED.at,left); object.quaternion.slerp(HANDED.turn,left); }
   if (into) { object.position.lerp(into.at,into.share); object.quaternion.slerp(into.turn,into.share); }
   held.say("busy",time);
 }

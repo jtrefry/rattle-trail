@@ -13,7 +13,7 @@
 mod tests {
     use crate::game::goods::{find_by, Find};
     use crate::game::height::Lift;
-    use crate::game::moments::{At, Does, Gives, Kind, Moment, When};
+    use crate::game::moments::{At, Gives, Kind, Moment, When};
     use crate::game::pack::{Ingredient, TONICS};
     use crate::game::state::{Cover, Game, Key, SnakeRef, Spot, Stance};
     use crate::game::store::{write_batch, Store};
@@ -233,7 +233,7 @@ mod tests {
             }
             game.follow_moments(1);
             // Then stay, and see it happen.
-            let tells = moment.steps.iter().filter(|step| matches!(step.does, Does::Tells)).map(|step| step.from);
+            let tells = moment.steps.iter().filter(|step| step.does.tells()).map(|step| step.from);
             for _ in 0..tells.fold(0.0, f64::max).ceil() as u32 {
                 game.now += 1000.0;
                 game.play_scenes();

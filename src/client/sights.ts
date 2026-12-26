@@ -73,10 +73,12 @@ interface Tools {
   send(message: ToTrail): void;
   /** What there is near the player, and where it is on the screen. */
   sights(): Sight[];
+  /** What a world wants to name by itself, once. */
+  names(): string | null;
   at(point: Point,sights: Sight[],spread: number): Sight | null;
 }
 
-export function setupSights({canvas,send,sights,at}: Tools) {
+export function setupSights({canvas,send,sights,names,at}: Tools) {
   /** Names that the server has said, in the world that the player is in. */
   const known=new Map<string, { name: string; line: string; more: boolean }>();
   const asked=new Map<string, number>(), named=new Map<string, number>();
@@ -87,6 +89,8 @@ export function setupSights({canvas,send,sights,at}: Tools) {
   /** What the player looks at now, and until when: with the mouse at rest on it, by a tap, or only because it is in front of them. */
   type How="rests" | "taps" | "faces";
   let looking: { what: string; until: number; how: How } | null=null;
+  /** What a world would like to name, as soon as nothing else is up, and since when. */
+  let wants: { what: string; since: number } | null=null;
   /** What was told at the edge of the screen a moment ago. */
   let told={text:"",when:-Infinity};
 
@@ -137,7 +141,11 @@ export function setupSights({canvas,send,sights,at}: Tools) {
     tick(time: number,place: string,from: { x: number; z: number },yaw: number,careful: boolean,reading: boolean,once=false) {
       now=time;
       if (place!==world) { world=place; known.clear(); asked.clear(); named.clear(); looking=faced=null; }
+      const next=names();
+      if (next) wants={what:next,since:now};
       if (careful) { looking=faced=tap=null; return draw(); }
+      if (wants && now-wants.since>STAYS) wants=null;
+      if (wants && !reading && looking?.how!=="rests") { look(wants.what,"faces"); wants=null; }
       if (tap || now-looked>200) {
         looked=now;
         const all=sights();

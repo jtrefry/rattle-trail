@@ -32,6 +32,9 @@ pub struct Moment {
     pub act: &'static str,
     /// Seconds to stay before it happens.
     pub hold: f64,
+    /// Where they stand to do it. Whoever has pressed the button takes the
+    /// last steps by themself.
+    pub stands: Option<Pt>,
     /// All of these must be so.
     pub when: &'static [When],
     /// What the player is told, and what their journal then says.
@@ -85,6 +88,12 @@ pub enum Does {
     /// Told only to those who are down there to see it. The others were late,
     /// and can try again.
     Greets,
+    /// Told only to those who are near enough to take what is held out. It
+    /// waits for the others, who hear these words, and it begins again when
+    /// they come back.
+    Hands(&'static str),
+    /// Said at once to everybody whose scene it is, so that they stay for it.
+    Asks(&'static str),
     /// The snake on their staff goes where the scene needs it, and the page
     /// draws it from here on. With a place, it may also be a player, who is set
     /// down there to watch.
@@ -102,7 +111,7 @@ pub enum Does {
 impl Does {
     /// Whether what the moment says waits for this.
     pub fn tells(self) -> bool {
-        matches!(self, Does::Tells | Does::Greets)
+        matches!(self, Does::Tells | Does::Greets | Does::Hands(_))
     }
 }
 
@@ -264,6 +273,7 @@ pub const fn moment(id: &'static str, kind: Kind, at: Pt) -> Moment {
         range: 3.0,
         act: "",
         hold: 0.0,
+        stands: None,
         when: &[],
         says: "",
         wobble: "",
@@ -353,6 +363,9 @@ const MOST_SIGNED: usize = 50;
 const STILL_MS: f64 = 1200.0;
 /// How close to be to see what comes down, in meters.
 const NEARBY: f64 = 16.0;
+/// How near somebody has to be to take what is held out to them, in meters.
+/// Whoever holds it out comes most of the way.
+const IN_REACH: f64 = 4.6;
 /// A breath is news for this long.
 const BREATH_MS: f64 = 15_000.0;
 
@@ -361,6 +374,24 @@ const BREATH_MS: f64 = 15_000.0;
 pub struct Holding {
     pub id: &'static str,
     pub since: f64,
+    /// When they last moved closer to where they stand for it.
+    went: f64,
+}
+
+/// How long somebody takes for the last steps to where they stand, in
+/// milliseconds.
+const STEP_MS: f64 = 1100.0;
+
+impl Player {
+    /// Go on toward `to`, and be there at `by`.
+    fn step_to(&mut self, to: Pt, by: f64, now: f64) {
+        let Some(holding) = &mut self.run.holding else { return };
+        let (from, left) = (holding.went, (by - holding.went).max(1.0));
+        holding.went = now;
+        let share = ((now - from) / left).max(0.0).min(1.0);
+        self.b.at = pt(self.b.at.x + (to.x - self.b.at.x) * share, self.b.at.z + (to.z - self.b.at.z) * share);
+        self.stale = true;
+    }
 }
 
 impl Moment {
@@ -550,13 +581,31 @@ impl Game {
         if dist(player.b.at, spot) > moment.range {
             return false;
         }
-        let wanted = match moment.gives {
+        !(moment.scene > 0.0 && self.scenes.iter().any(|scene| scene.is(world, moment.id))) && self.still_to_come(player, world, moment, spot)
+    }
+
+    /// Whether it is still to come for this player, and all that it needs is so.
+    fn still_to_come(&self, player: &Player, world: &'static World, moment: &Moment, spot: Pt) -> bool {
+        let new = match moment.gives {
             Gives::Ingredient(id) => self.rings_open && player.run.needs(id),
             _ => moment.again.is_some() || !player.knows(&moment.name_in(world)),
         };
-        wanted
-            && !(moment.scene > 0.0 && self.scenes.iter().any(|scene| scene.is(world, moment.id)))
-            && moment.when.iter().all(|when| self.holds_now(player, world, moment, spot, *when))
+        new && moment.when.iter().all(|when| self.holds_now(player, world, moment, spot, *when))
+    }
+
+    /// Somebody else has just begun what this player has come for, too. They
+    /// are a part of it from here on, and do not have to wait for the next.
+    fn join_in(&mut self, key: Key) {
+        let Some(player) = self.player(key).filter(|player| player.about() && !player.off_the_ground(self.now)) else { return };
+        let open = |scene: &&Scene| {
+            let (moment, by_itself) = (scene.moment, scene.moment.act.is_empty() && scene.moment.hold <= 0.0);
+            let near = scene.world.id == of(player.b.at).id && dist(player.b.at, scene.at) <= moment.range;
+            by_itself && near && self.now < scene.until() && !scene.whose.contains(&key) && moment.steps.iter().any(|step| step.does.tells())
+        };
+        let found = self.scenes.iter().filter(open).find(|scene| self.still_to_come(player, scene.world, scene.moment, scene.at));
+        if let Some((world, moment, at)) = found.map(|scene| (scene.world, scene.moment, scene.at)) {
+            self.happen(key, world, moment, at);
+        }
     }
 
     /// The moment with a button that a player could have now, and where it is.
@@ -572,11 +621,14 @@ impl Game {
         let (world, high) = (of(player.b.at), player.off_the_ground(self.now));
         // What begins by itself waits for what they are looking at, so that
         // nobody has to look at two things at once.
-        let watches = !button && self.scenes.iter().any(|scene| scene.whose.contains(&key) && self.now < scene.until() && dist(player.b.at, scene.at) < WATCHED);
+        let own = |scene: &&Scene| scene.whose.contains(&key) && self.now < scene.until() && dist(player.b.at, scene.at) < WATCHED;
+        let watches = !button && self.scenes.iter().any(|scene| own(&scene));
+        // The end of a story has them all to itself.
+        let ends = !button && self.scenes.iter().any(|scene| own(&scene) && scene.moment.kind == Kind::Ending);
         // What is on the ground waits for whoever is high above it.
         let within = |moment: &Moment| {
             let reached = !high || moment.when.iter().any(|when| matches!(when, When::High(_)));
-            moment.act.is_empty() != button && reached && !(watches && moment.scene > 0.0)
+            moment.act.is_empty() != button && reached && !ends && !(watches && moment.scene > 0.0)
         };
         let mut own = world.moments.iter().filter(|moment| within(moment)).map(|moment| (moment, self.spot_for(player, world, moment)));
         let ready = own.find(|(moment, spot)| self.ready(player, world, moment, *spot));
@@ -591,9 +643,11 @@ impl Game {
         if !self.rings_open && self.player(key).map_or(true, |player| of(player.b.at).far.is_none()) {
             return;
         }
+        self.join_in(key);
         let now = self.now;
         let held = self.player(key).and_then(|player| player.run.holding.as_ref()).map(|holding| holding.id);
         let pressed = self.open_to(key, true).filter(|(_, moment, _)| held == Some(moment.id));
+        let busy = pressed.is_some();
         let found = pressed.or_else(|| self.open_to(key, false));
         let Some(player) = self.player_mut(key) else { return };
         let Some((world, moment, spot)) = found else {
@@ -603,7 +657,7 @@ impl Game {
         let since = match &player.run.holding {
             Some(holding) if holding.id == moment.id => holding.since,
             _ => {
-                player.run.holding = Some(Holding { id: moment.id, since: now });
+                player.run.holding = Some(Holding { id: moment.id, since: now, went: now });
                 now
             }
         };
@@ -617,6 +671,9 @@ impl Game {
                 self.happen(key, world, moment, spot);
             }
         } else {
+            if let Some(to) = moment.stands.filter(|_| busy) {
+                player.step_to(to, since + STEP_MS, now);
+            }
             self.clock = true;
         }
     }
@@ -640,7 +697,7 @@ impl Game {
         let now = self.now;
         let Some((_, moment, _)) = self.waiting(key).filter(|(_, moment, _)| moment.id == id) else { return };
         if let Some(player) = self.player_mut(key) {
-            player.run.holding = Some(Holding { id: moment.id, since: now });
+            player.run.holding = Some(Holding { id: moment.id, since: now, went: now });
         }
         self.follow_moments(key);
     }
@@ -744,6 +801,14 @@ impl Game {
                     Does::Lifts(to, seconds) => self.lift(key, moment, at, (to, seconds), until),
                     Does::Slides(..) => {}
                     Does::Greets => self.greet(key, world, moment, at),
+                    Does::Hands(words) => {
+                        if self.player(key).map_or(false, |player| dist(player.b.at, at) < IN_REACH) {
+                            self.grant(key, world, moment, at);
+                        } else {
+                            self.notice(key, words);
+                        }
+                    }
+                    Does::Asks(words) => self.notice(key, words),
                     Does::Takes(beside) => self.hand_over(key, until, beside),
                 }
             }

@@ -13,7 +13,7 @@ pub mod pages;
 
 use super::{Air, Area, Creature, Door, Far, Ring, Site, Walls, World};
 use crate::game::land::{thing, Thing};
-use crate::game::moments::{moment, step, tells, Gives, Kind, Moment, Step, When};
+use crate::game::moments::{moment, step, tells, Does, Gives, Kind, Moment, Step, When};
 use crate::game::outdoors::CALM;
 use crate::game::state::{Game, Player};
 use crate::game::util::{pt, Pt};
@@ -107,21 +107,23 @@ static MOMENTS: [Moment; 18] = [
     Moment {
         act: "Slide the server in",
         hold: 3.0,
+        stands: Some(at(14.4, -2.95)),
         when: &[When::Hiker, When::After("hold-this")],
         says: "It clicks. One light comes on, and then all of them, and then your name. The robot reads it twice. \"Most people stop at the first planet,\" it says, to the rack. Then: \"Well, go on then.\"",
         wobble: "you met the robot. he never lets me hold the server",
-        hint: "There is one empty slot in all these racks.",
+        hint: "You have a server to put away. It is in your arms in the hallway, and beside the ring there while you are at home. There is one empty slot in all those racks, one along from the robot.",
         gives: Gives::Signature,
         // Your part ends with the click. The rest goes by itself, and anybody can watch it.
-        scene: 26.0,
+        scene: 25.0,
         steps: &[
-            step("click", 0.0),
-            step("lights", 0.7),
-            step("name", 6.4),
-            step("reads", 8.0),
-            step("again", 11.2),
-            tells("nod", 15.4),
-            step("eye", 18.4),
+            // Then you step aside, so that others can see it too.
+            Step { name: "click", from: 0.0, does: Does::Slides(at(15.7, -1.55), 1.7) },
+            step("lights", 1.5),
+            step("name", 6.3),
+            step("reads", 7.4),
+            step("again", 10.6),
+            tells("nod", 14.6),
+            step("eye", 17.6),
         ],
         ..moment("slot", Kind::Ending, SLOT)
     },
@@ -130,7 +132,12 @@ static MOMENTS: [Moment; 18] = [
         hint: "It has not run out of things to say yet. Nor has whoever writes the notes.",
         says: "It looks at you for some time. \"If you're staying, hold this.\" It hands you a server. It is warm, and heavier than it looks. There is an empty slot one rack along.",
         scene: 12.4,
-        steps: &[step("look", 0.2), step("offer", 3.6), tells("hands", 6.2), step("back", 9.6)],
+        steps: &[
+            Step { name: "look", from: 0.2, does: Does::Asks("The robot puts its work down, and looks at you for some time") },
+            step("offer", 3.6),
+            Step { name: "hands", from: 6.2, does: Does::Hands("The robot is still holding a server out to you. It does not throw things") },
+            step("back", 9.6),
+        ],
         ..robot("hold-this", Kind::Story)
     },
     Moment {
@@ -268,6 +275,11 @@ pub fn load(game: &Game, player: &Player) -> Option<&'static str> {
     (player.knows("hall/hold-this") && !set_down()).then(|| "server")
 }
 
+/// What somebody hears who goes home with the server in their arms, and when
+/// they come back for it.
+pub const PUT_DOWN: &str = "You put the server down beside the ring, in the hallway. It will be there, and it will be warm";
+pub const PICKED_UP: &str = "The server is beside the ring, where you put it down. You pick it up again";
+
 /// Cool, clean, and good to breathe.
 pub fn air(_at: Pt, _now: Option<f64>) -> Air {
     Air::Fair
@@ -289,7 +301,7 @@ pub fn creature(_which: usize, _now: f64) -> Pt {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::state::Game;
+    use crate::game::state::{Effect, Game};
     use crate::game::store::Store;
     use crate::game::trail::Known;
     use crate::game::util::{dist, Rng};
@@ -351,6 +363,54 @@ mod tests {
         }
     }
 
+    /// A second player who comes while it is talking hears it too, and has not
+    /// come round for nothing.
+    #[test]
+    fn it_speaks_to_everybody_who_comes_and_throws_nothing() {
+        let mut game = visitor();
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(2, "bb", &data, Known::default());
+        let play = |game: &mut Game, seconds: u32| {
+            for _ in 0..seconds * 4 {
+                game.now += 250.0;
+                game.follow_moments(1);
+                game.follow_moments(2);
+                game.play_scenes();
+            }
+        };
+        let place = |game: &mut Game, key: u32, x: f64| game.player_mut(key).unwrap().b.at = at(x, 0.0);
+        let had = |game: &Game, key: u32, id: &str| game.player(key).unwrap().knows(&format!("hall/{id}"));
+        // One that comes before the words, and one that comes after them.
+        for (late, line) in [(1, "hello"), (4, "hello-again")] {
+            if late == 4 {
+                for key in [1, 2] {
+                    game.player_mut(key).unwrap().run.known.extend(["hall/east-1".to_owned(), "hall/west-1".to_owned()]);
+                }
+            }
+            place(&mut game, 2, 60.0);
+            place(&mut game, 1, 8.0);
+            play(&mut game, late);
+            place(&mut game, 2, 8.0);
+            play(&mut game, 2);
+            assert!(had(&game, 1, line) && had(&game, 2, line), "{line}");
+            place(&mut game, 1, 60.0);
+            place(&mut game, 2, 60.0);
+            play(&mut game, 12);
+        }
+        // Whoever walks on has nothing in their hands, and may come back for it.
+        for id in ["other-way", "east-2", "west-2", "east-3", "west-3"] {
+            game.player_mut(1).unwrap().run.known.extend([format!("hall/{id}")]);
+        }
+        place(&mut game, 1, 8.0);
+        play(&mut game, 2);
+        place(&mut game, 1, 40.0);
+        play(&mut game, 14);
+        assert!(!had(&game, 1, "hold-this"));
+        place(&mut game, 1, 8.0);
+        play(&mut game, 7);
+        assert!(had(&game, 1, "hold-this") && game.load_of(game.player(1).unwrap()).is_some());
+    }
+
     /// It is in your arms from the hand-over to the click. It cannot be
     /// carried off, and nobody has to hold two.
     #[test]
@@ -380,6 +440,48 @@ mod tests {
         assert!(game.load_of(game.player(1).unwrap()).is_none() && !knows(&game, "slot"));
         game.player_mut(1).unwrap().b.at = crate::game::util::pt(-117.0, 38.0);
         assert!(game.load_of(game.player(1).unwrap()).is_none());
+    }
+
+    /// They step up to the slot to push, and aside after it, so that nobody's
+    /// back is in the way of the name.
+    #[test]
+    fn whoever_pushes_it_in_stands_right_in_front_and_then_beside() {
+        let mut game = visitor();
+        game.player_mut(1).unwrap().run.known.extend(["hall/hold-this".to_owned()]);
+        game.player_mut(1).unwrap().b.at = at(16.2, -0.4);
+        game.act_on(1, "slot");
+        let mut went = |game: &mut Game, seconds: f64| {
+            for _ in 0..(seconds * 10.0) as u32 {
+                game.now += 100.0;
+                game.tend_moments();
+                game.play_scenes();
+            }
+            game.player(1).unwrap().b.at
+        };
+        assert!(dist(went(&mut game, 1.5), at(14.4, -2.95)) < 0.05);
+        assert!(game.scenes.is_empty());
+        assert!(dist(went(&mut game, 4.0), at(15.7, -1.9)) < 0.05);
+        assert_eq!(game.scenes.len(), 1);
+    }
+
+    /// Nobody vanishes who goes ahead over the place where the ends meet.
+    #[test]
+    fn a_friend_across_the_seam_is_a_few_steps_away() {
+        let mut game = visitor();
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(2, "bb", &data, Known::default());
+        let (east, west) = (at(LENGTH / 2.0 - 4.0, 0.0), at(5.0 - LENGTH / 2.0, 1.0));
+        for (one, other, way) in [(east, west, 9.0), (west, east, -9.0)] {
+            for (key, at) in [(1, one), (2, other)] {
+                let player = game.player_mut(key).unwrap();
+                player.b.at = at;
+                player.spawn_until = 0.0;
+            }
+            game.outbox.clear();
+            game.send_view(1);
+            let Some(Effect::View(_, view)) = game.outbox.last() else { panic!("no view") };
+            assert!(view.contains(&format!("\"x\":{},\"z\":{}", one.x + way, other.z)), "{view}");
+        }
     }
 
     #[test]

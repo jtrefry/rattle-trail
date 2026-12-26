@@ -162,22 +162,29 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
     /** A scene has something small to show, and how far the view has come to it. */
     get close() { return shown?.close?.share ?? 0; },
     comeClose(camera: THREE.Camera) {
-      const close=shown?.close;
-      if (!close?.share) return;
-      const looks=camera.quaternion.clone();
-      camera.position.lerp(close.from,close.share);
-      camera.lookAt(close.at);
-      camera.quaternion.slerpQuaternions(looks,camera.quaternion.clone(),Math.min(1,close.share*1.6));
+      if (shown?.close?.share) comeClose(camera,shown.close);
     },
     /** Where a scene has just sent the player, once. */
     strolled() { const to=shown?.stroll; if (shown) shown.stroll=undefined; return to; },
     /** Where a scene has just asked the player to look, once. */
     glanced() { const to=shown?.glance; if (shown) shown.glance=undefined; return to; },
+    /** What a world has just named by itself, once. */
+    named() { const what=shown?.names ?? null; if (shown) shown.names=null; return what; },
     realm:()=>shown?.realm ?? null,
     sights:(at: Spot,there: There)=>shown?.sights(at,there) ?? [],
     get ground() { return shown?.ground ?? null; },
     get solid() { return shown?.solid ?? []; },
   };
+}
+
+interface Close { at: THREE.Vector3; from: THREE.Vector3; share: number }
+/** Take the camera this share of the way to something small. */
+function comeClose(camera: THREE.Camera,{at,from,share}: Close) {
+  const looks=camera.quaternion.clone();
+  camera.position.lerp(from,share);
+  camera.lookAt(at);
+  camera.quaternion.slerpQuaternions(looks,camera.quaternion.clone(),Math.min(1,share*1.6));
+  camera.updateMatrixWorld();
 }
 
 interface Part { mesh: THREE.InstancedMesh; herd: Herd; local: THREE.Matrix4 }
@@ -289,7 +296,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) || worn(x,z) ? 0 : land.grows(x,z)*one.where(x,z,trail)})),height,onTrail,(x,z)=>past(x) && !lets || realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
   const cast: Cue[]=[], solid: THREE.Object3D[]=[things,ledges.solid], rooms: Room[]=[], dip=dipping(realm.ledges);
   const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,solid,rooms,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },stroll:(x,z,fast=false)=>{ world.stroll={x,z,fast}; },roll:turn=>{ world.rolled=turn; },
-    close(at,from,share) { world.close={at,from,share}; }};
+    close(at,from,share) { world.close={at,from,share}; },name(what) { world.names=what; }};
   const live=painter.build?.(stage), events=makeEvents(stage), roof=roofing(group,floor,sound);
 
   // ---- The ground, a square at a time ----
@@ -424,7 +431,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     // Whatever is behind the player still throws its shadow, if it has one.
     for (const {mesh,herd} of parts) { herd.settle(spots.length,mesh.castShadow ? near : 0); herd.show(sight); }
   }
-  const tone=new THREE.Color(), part=new THREE.Matrix4(), sight=makeSight();
+  const tone=new THREE.Color(), part=new THREE.Matrix4(), sight=makeSight(), beside=new THREE.PerspectiveCamera();
 
   // ---- Its clock ----
 
@@ -507,7 +514,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     realm, ground, cast, floor,
     dip:(x: number,z: number)=>rooms.reduce((low,{shelf,wide,high,open})=>open && Math.hypot(x-shelf.x,z-shelf.z)<wide+6 ? Math.min(low,high) : low,dip(x,z)),
     get ledges() { return rooms.length ? [...realm.ledges,...rooms] : realm.ledges; },
-    glance:undefined as Painter["gaze"], stroll:undefined as { x: number; z: number; fast: boolean } | undefined, rolled:0, close:undefined as { at: THREE.Vector3; from: THREE.Vector3; share: number } | undefined,
+    glance:undefined as Painter["gaze"], stroll:undefined as { x: number; z: number; fast: boolean } | undefined, rolled:0, close:undefined as Close | undefined, names:null as string | null,
     /** What the camera must not go through. */
     solid,
     group,
@@ -581,7 +588,9 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       sky.position.set(camera.position.x,0,camera.position.z);
       turnOver(there,focus.x);
       lay(focus,reach,tiles.size<9 ? 9 : 1);
-      const turned=sight.follow(camera);
+      // Something small may be seen from close by, and then that is where the camera is.
+      if (world.close?.share) comeClose(beside.copy(camera,false),world.close);
+      const turned=sight.follow(world.close?.share ? beside : camera);
       if (turned) for (const {parts,plain,faint} of crowds) for (const {herd} of [...parts,...plain,...faint]) herd.show(sight);
       place(focus,reach);
       for (const one of stood) one.visible=Math.hypot(nearest(one.position.x,focus.x)-focus.x,one.position.z-focus.z)<reach+20;
