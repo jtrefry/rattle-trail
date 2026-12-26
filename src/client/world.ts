@@ -509,7 +509,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   /** How far the camera has come round to the side of whoever has both arms full, from 0 to 1. */
   let laden = 0;
   /** From 0 to 1: how far the camera has gone to the side, because something happens right in front of the hiker. */
-  let beside = 0;
+  let beside = 0, begun = "";
   const happens = new THREE.Vector3();
   const roomEye = new THREE.Vector3();
   const roomFocus = new THREE.Vector3();
@@ -639,7 +639,13 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     laden = approach(laden,you.load && viewMode==="follow" ? 1 : 0,dt,.5);
     const own = viewMode==="follow" && !snakeView ? you.home?.scenes.find(one=>one.mine && !SITTING.includes(one.id) && one.age<one.lasts-1.5) : undefined;
     const apart = own ? Math.hypot(own.x-focusX,own.z-focusZ) : 0;
-    if (own) happens.set(own.x,0,own.z);
+    if (own) happens.set(own.x,floorHeight(own.x,own.z)+.5,own.z);
+    // Whoever begins something with their back to it is turned round to it, once.
+    if (own && begun!==own.id && apart>.4 && apart<5) {
+      const toward=Math.atan2(focusX-own.x,focusZ-own.z);
+      if (Math.cos(toward-yaw)<.6) asked=[toward,-.3];
+    }
+    begun = own?.id ?? "";
     beside = approach(beside,apart>.4 && apart<5 ? 1 : 0,dt,.6);
     const crouched = you && you.stance === "crouch";
     const hop = self && !self.fallen ? self.up ?? 0 : 0;
@@ -761,7 +767,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     const look=viewMode==="eyes" ? eye.clone().add(lookDir) : ahead ? camera.position.clone().add(ahead) : focus.clone();
     // They still see where they are going.
     if (viewMode==="follow" && laden>0) { look.x-=.8*laden*Math.sin(yaw); look.z-=.8*laden*Math.cos(yaw); }
-    if (viewMode==="follow" && beside>0) { look.x+=.42*beside*(happens.x-look.x); look.z+=.42*beside*(happens.z-look.z); }
+    if (viewMode==="follow" && beside>0) { look.x+=.42*beside*(happens.x-look.x); look.z+=.42*beside*(happens.z-look.z); look.y+=.42*beside*(happens.y-look.y); }
     // A snake lies toward the bottom, where the buttons are, so aim under it, but not so far that a hiker loses their head.
     if (snakeView && viewMode === "follow" && !cabin) look.y -= (camera.aspect < 1 ? .14 : .08)*camera.position.distanceTo(focus);
     // Below level the camera stays put behind the player and looks up instead.

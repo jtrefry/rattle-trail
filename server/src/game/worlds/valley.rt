@@ -132,7 +132,7 @@ static MOMENTS: [Moment; 21] = [
         at: At::Deer,
         range: 13.0,
         hold: 2.5,
-        says: "A deer walks past, stops, and looks at nothing. You have a feeling that it has done that before. It has. It is the same walk each time, to the step.",
+        says: "A deer is out for its walk. You have a feeling that you have seen this before: the same trees, and the same long look at nothing. You have. It is the same walk every time, to the step.",
         shown: "deer",
         ..moment("deer", Kind::Trace, Pt { x: 95.4, z: 37.0 })
     },
