@@ -7,6 +7,7 @@
 // the edge to the sun, and sink. So the whole sky of kites is a clock.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { partLeaves } from "../../part.ts";
 import { rework } from "../../rework.ts";
 import { faceWest, noise, phone, rise } from "../painter.ts";
 import type { Model, Now, Stage } from "../painter.ts";
@@ -158,6 +159,8 @@ export function kiteSkin(flap?: { value: number }) {
   starlit(look,.35);
   // It is drawn as it is, because its shape says more than others do, and the camera goes through it.
   look.userData.alone=look.userData.airy=true;
+  // One that has folded hangs its tail down where somebody stands who holds the thread, and where the camera is behind them.
+  partLeaves(look,"beast");
   look.userData.shadow=rework(new THREE.MeshDepthMaterial({side:THREE.DoubleSide}),free ? "free-kite-shadow" : "kite-shadow",moves(free,flap));
   return look;
 }
