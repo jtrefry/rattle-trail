@@ -1751,7 +1751,8 @@ export async function createPreview(canvas: HTMLCanvasElement) {
     actor.group.rotation.y = angle;
     renderer.render(scene, camera);
   }
-  new ResizeObserver(draw).observe(canvas);
+  // It also hears when somebody comes back to this picture.
+  new ResizeObserver(redraw).observe(canvas);
   canvas.addEventListener("webglcontextrestored",draw);
   canvas.onpointerdown = event => canvas.setPointerCapture(event.pointerId);
   canvas.onpointermove = event => {
@@ -1768,12 +1769,15 @@ export async function createPreview(canvas: HTMLCanvasElement) {
   }
   // On a busy graphics card the first pictures of somebody can miss a part of
   // them, for as long as a minute. So nobody is shown before they are whole,
-  // and the picture is taken again for a while.
+  // and the picture is taken again for a while. But not once they have gone out:
+  // looking at a dot waits for all that the card has to do for the valley too,
+  // and the first minute out there stood still for seconds.
   let again = 0, tries = 0;
   function redraw() {
+    clearTimeout(again);
+    if (!canvas.clientWidth || !actor) return;
     draw();
     if (whole() || tries > 40) canvas.style.opacity = "";
-    clearTimeout(again);
     if (tries++ < 60) again = window.setTimeout(redraw,tries < 8 ? 250 : 1000);
   }
   canvas.style.opacity = "0";

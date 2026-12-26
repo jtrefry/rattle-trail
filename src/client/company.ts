@@ -36,7 +36,7 @@ export const roomBeside=(fore: number)=>Math.min(1.7,4.8-fore,2*(fore+3.4));
 interface Spot { x: number; z: number }
 
 /** A creature that is this much farther off than two seconds of its way, in meters, has not walked there: nobody heard of it for a while. */
-const LOST=8;
+const LOST=5;
 /** A creature's way over the ground: even, although its place comes only a few times a second. */
 export function makeStroll() {
   let x=NaN, z=0, up=0, pace=0;
