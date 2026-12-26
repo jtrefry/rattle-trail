@@ -28,12 +28,27 @@ const LEAFY=`float leafy(vec3 at){
 }
 `;
 
+/** Stones, tents, and creatures share the plain materials of `matte`. What a creature does must not
+ *  happen to a stone, in any world, so all creatures have a copy of their own. */
+const copies=new WeakMap<THREE.Material, THREE.Material>();
+function ownLook(look: THREE.Material) {
+  if (!look.userData.extras) return look;
+  let own=copies.get(look);
+  if (!own) {
+    copies.set(look,own=look.clone());
+    own.onBeforeCompile=look.onBeforeCompile;
+    own.customProgramCacheKey=look.customProgramCacheKey;
+  }
+  return own;
+}
+
 /** A creature that players walk beside is so large that a camera behind them is
  *  often inside it. Then it makes room round the player, and stays whole
  *  everywhere else. */
 export function partCreature(creature: THREE.Object3D) {
   creature.traverse(one=>{
     if (!(one instanceof THREE.Mesh)) return;
+    one.material=Array.isArray(one.material) ? one.material.map(ownLook) : ownLook(one.material);
     for (const look of [one.material].flat() as THREE.Material[]) {
       // Two creatures may share a material.
       if (look instanceof THREE.ShaderMaterial || String(look.userData.reworked).includes("part-")) continue;
@@ -68,7 +83,7 @@ export function partLeaves<T extends THREE.Material>(material: T,what: "leaf" | 
         }`);
     }
     // A creature is always inside the picture of itself, so it keeps to the middle of it.
-    const before=grown ? "(1.-smoothstep(1.,1.5,length((off-uBody.xy)*uBody.zw)))*(1.-smoothstep(uReach-.4,uReach+.05,away))"
+    const before=grown ? "(1.-smoothstep(1.,1.5,length((off-uBody.xy)*uBody.zw)))*(1.-smoothstep(uReach-.12,uReach+.12,away))"
       : "(1.-smoothstep(.2,.42,length(off)))*(1.-smoothstep(uReach-.2,uReach+.9,away))";
     const lens=what==="low" ? "1.-smoothstep(.35,.8,away)" : what==="leaf" ? "1.-smoothstep(1.1,1.8,away)" : grown ? "1.-smoothstep(.45,1.1,away)" : "1.-smoothstep(.7,1.5,away)";
     shader.fragmentShader=`uniform float uReach;uniform vec2 uScreen;${open ? "uniform vec4 uNook;" : ""}${grown ? "uniform vec4 uBody;varying vec3 vLeaf;\n"+LEAFY : ""}\n`+shader.fragmentShader.replace("#include <clipping_planes_fragment>",`#include <clipping_planes_fragment>
