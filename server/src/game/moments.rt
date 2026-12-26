@@ -904,7 +904,7 @@ impl Game {
         let mut profile = self.profile(&account);
         let first = !profile.known.contains(&name);
         if let (Some(again), false) = (&moment.again, first) {
-            return self.say_so(key, moment.title(), again.says, "", false);
+            return self.say_so(key, moment.title(), again.says, "", Said::Asked);
         }
         if first {
             // Whoever finds a nicer version of something puts it on.
