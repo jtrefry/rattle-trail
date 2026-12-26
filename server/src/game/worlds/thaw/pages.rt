@@ -26,6 +26,7 @@ pub static PAGES: Pages = Pages {
     sky: "A small white sun, like a coin on a cloth. It gets bigger. Keep an eye on it.",
     air: "Old air, locked in blue ice. Winter has plenty. Summer has none.",
     danger: "Cold, then thin ice, then no ice, then heat. Something is under the snow.",
+    look: "In the winter they are few, and slow, and some are under something. When it melts, everybody is out at once, and nobody has time to talk. Come for both.",
     hours: &[
         (0.0, "It is deep winter. The lake is a road."),
         (0.4, "It is the end of winter. The booms are getting closer together."),

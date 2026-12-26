@@ -13,9 +13,10 @@ import {ourSnake} from "../../build.mjs";
 const {outputFiles:[code]}=await build({stdin:{resolveDir:fileURLToPath(new URL(".",import.meta.url)),contents:`
   export {changed,measure} from "./measure.ts";
   export {sitter,SMALL} from "./sitters.ts";
+  export {plainly} from "./snakes.ts";
   export {setWorkerFactory} from "procedural-animals";
   export {ImageLoader,Texture,TextureLoader} from "three";`},bundle:true,write:false,format:"esm",platform:"node",logLevel:"error",plugins:[ourSnake]});
-const {changed,ImageLoader,measure,setWorkerFactory,sitter,SMALL,Texture,TextureLoader}=await import("data:text/javascript;base64,"+Buffer.from(code.contents).toString("base64"));
+const {changed,ImageLoader,measure,plainly,setWorkerFactory,sitter,SMALL,Texture,TextureLoader}=await import("data:text/javascript;base64,"+Buffer.from(code.contents).toString("base64"));
 export {SMALL};
 
 // Some models paint their own skin. Nobody looks at it here: this pen moves, and leaves nothing.
@@ -24,6 +25,7 @@ globalThis.document ??= {createElement:()=>({getContext:()=>pen})};
 TextureLoader.prototype.load=()=>new Texture();
 ImageLoader.prototype.load=()=>{};
 setWorkerFactory(()=>null);
+plainly(true);
 
 const drawn=JSON.parse(readFileSync(new URL("drawn.json",import.meta.url),"utf8"));
 

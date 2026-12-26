@@ -21,6 +21,7 @@ pub static PAGES: Pages = Pages {
     sky: "There is a ceiling.",
     air: "Good. Filtered, if anything.",
     danger: "None. It takes a while to get used to.",
+    look: "There are only two. One of them is always busy, and one of them never is.",
     hours: &[(0.0, "It is always this time of day here.")],
     story: ("Somebody has been here just before you", "Who?"),
     wobble: "you met the robot. he never lets me hold the server",

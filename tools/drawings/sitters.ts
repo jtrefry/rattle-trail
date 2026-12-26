@@ -19,9 +19,9 @@ import { FAR_COMPANIONS, PAINTERS } from "../../src/client/worlds/index.ts";
 import type { Now, Painter, Source } from "../../src/client/worlds/painter.ts";
 import { sleeper } from "../../src/client/worlds/hall/sleeper.ts";
 import { season } from "../../src/client/worlds/thaw/seasons.ts";
-import { limb, matte, put, stoneRing } from "../../src/client/worlds/props.ts";
+import { limb, matte, put, rock, stoneRing } from "../../src/client/worlds/props.ts";
 import { pine } from "./pine.ts";
-import { giant, glider, snake } from "./snakes.ts";
+import { giant, glider, made, snake } from "./snakes.ts";
 import { findModel, FIND_IDS } from "../../src/client/finds.ts";
 import { inHand } from "../../src/client/dressings.ts";
 import { lying } from "../../src/client/gear/alone.ts";
@@ -29,6 +29,8 @@ import { CLEAR, VIALS } from "../../src/client/gear/vials.ts";
 import { vial } from "../../src/client/sips.ts";
 import { mouse as deerMouse } from "../../src/client/worlds/valley/bodies.ts";
 import { mitten } from "../../src/client/worlds/valley/wool.ts";
+import { REGULAR, towel } from "../../src/client/worlds/thaw/shift.ts";
+import { frog } from "../../src/client/worlds/thaw/life.ts";
 import { createAnimal } from "procedural-animals";
 import type { Animal } from "procedural-animals";
 
@@ -91,8 +93,8 @@ const PLACE={ground:()=>0,position:new THREE.Vector3(),heading:0} as const;
 const ALIVE: Record<string, () => Promise<Sitter>>={
   mouse:()=>alive(deerMouse({...PLACE,whisker:.01}),1.35,0x2a1a12),
   // The same one that sits in the river.
-  frog:()=>alive(createAnimal("frog",{...PLACE,variant:"bullfrog",seed:804,quality:"high"}),0,0),
-  trout:()=>alive(createAnimal("fish",{...PLACE,variant:"trout",seed:12,quality:"high"}),1.1,0xd8b050),
+  frog:()=>alive(createAnimal("frog",{...PLACE,variant:"bullfrog",seed:804,quality:made}),0,0),
+  trout:()=>alive(createAnimal("fish",{...PLACE,variant:"trout",seed:12,quality:made}),1.1,0xd8b050),
 };
 
 /** Those who are best seen from the side. */
@@ -191,6 +193,27 @@ const POSED: Record<string, (painter: Painter) => Sitter | Promise<Sitter>>={
       one.scale.y*=.6;
     }
     return {object,inner:.8};
+  },
+  /** With the Regular in it, up to the neck. Its rattle is out of the water, and off duty. A frog waits for its turn. */
+  async "thaw/spring"() {
+    const bather=await snake(REGULAR), object=new THREE.Group(), stone=matte(0x8d8a84), guest=frog(), cloth=towel(.12), WATER=.5;
+    put(object,new THREE.CylinderGeometry(1.5,1.7,WATER,48),matte(0xc9824e),0,WATER/2-.02,0);
+    put(object,new THREE.CylinderGeometry(1.36,1.36,.02,48),matte(0x67bfa8),0,WATER,0);
+    // With a gap behind its rattle, which is the way in.
+    for (let i=0;i<15;i++) if (i!==9 && i!==10) {
+      const turn=i*Math.PI*2/15;
+      put(object,rock(.2+.05*((i*7)%4)/3,i+3,{color:0x8d8a84,top:0xb4b0a6,cut:.3,detail:3}),stone,1.55*Math.sin(turn),WATER-.02,1.55*Math.cos(turn));
+    }
+    const hat=towel(.17);
+    hat.position.copy(bather.spine![0]!).add(new THREE.Vector3(.03,.1,.02));
+    cloth.position.set(0,.36,.09);
+    guest.group.add(cloth);
+    guest.freeze(0);
+    guest.group.scale.setScalar(.8);
+    guest.group.position.set(1.32,WATER+.12,.75);
+    guest.group.rotation.y=-1.9;
+    object.add(bather.object,hat,guest.group);
+    return {...bather,object,spine:undefined,eye:new THREE.Vector3(.25,.42,1).normalize()};
   },
   /** Its thread is much longer. */
   "vesper/kite"(painter) {

@@ -2180,6 +2180,8 @@ struct PlanetPage {
     /// How many of its places this player has not been to.
     unseen: f64,
     lives: Vec<Being>,
+    /// Where to look for whoever is not met yet.
+    look: String,
     story: String,
     question: String,
     pieces: Vec<Piece>,

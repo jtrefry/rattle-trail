@@ -41,6 +41,8 @@ pub struct Pages {
     pub sky: &'static str,
     pub air: &'static str,
     pub danger: &'static str,
+    /// Where to look for whoever is not met yet, without saying who that is.
+    pub look: &'static str,
     /// What its clock says, from each share of its year on. The first is at 0.
     pub hours: &'static [(f64, &'static str)],
     /// Its story, and the question it asks.
@@ -554,6 +556,7 @@ fn page(world: &'static World, profile: &Profile) -> Option<String> {
         let lives: Vec<String> =
             pages.lives.iter().filter(|life| world.has(life.model)).map(|life| life_json(world, life, pages.lives, profile)).collect();
         full.raw("lives", &array(&lives));
+        full.str("look", pages.look);
         full.str("story", pages.story.0);
         full.str("question", pages.story.1);
         full.raw("pieces", &entries(world, profile, |kind| matches!(kind, Kind::Story | Kind::Ending)));
@@ -712,7 +715,7 @@ mod tests {
     fn the_words_keep_to_the_rules() {
         let (mut pages_with, mut pages_all) = (0, 0);
         for (world, pages) in all() {
-            let mut texts = vec![pages.line, pages.star, pages.real, pages.bent, pages.sky, pages.air, pages.danger, pages.wobble];
+            let mut texts = vec![pages.line, pages.star, pages.real, pages.bent, pages.sky, pages.air, pages.danger, pages.look, pages.wobble];
             texts.extend(pages.places.iter().map(|(_, line)| *line));
             texts.extend(pages.hours.iter().map(|(_, says)| *says));
             texts.extend(pages.system.iter().map(|body| body.line));

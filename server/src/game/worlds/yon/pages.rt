@@ -29,6 +29,7 @@ pub static PAGES: Pages = Pages {
     sky: "Two suns, and Hither, hanging in the east with rain on it.",
     air: "Gardens from the other side. They are awake when Hither is.",
     danger: "Dry heat on the Mirror. The second shift works nights, and one of them is very large.",
+    look: "There are not many of them, and nobody is in a hurry. Sit down for a while. It is the slow way to meet them, and there is no other.",
     hours: &[
         (0.0, "The suns are going down. Somebody is waking up under every stone."),
         (0.15, "It is the middle of the night. It is noon on Hither, and you can see it from here."),

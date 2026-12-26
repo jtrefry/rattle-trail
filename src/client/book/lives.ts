@@ -81,24 +81,27 @@ function metLeaf(tools: Shown,at: Planet,full: PlanetPage,being: Being): Leaf {
 }
 
 /** All whom this player has not met on one world: outlines, and what the others say of them. */
-function unmetLeaf(at: Planet,{lives}: PlanetPage): Leaf[] {
+function unmetLeaf(at: Planet,{lives,look}: PlanetPage,first: boolean): Leaf[] {
   const left=lives.filter(being=>!being.step);
   if (!left.length) return [];
   const said=lives.flatMap(({name,needs})=>(needs ?? []).filter(need=>!need.id).map(({how})=>make("li","",`${name} ${how} one of them.`)));
   return [{id:at.id+"-unmet",title:"Not met yet",about:`${left.length} more ${inOrOn(at.name)}`,group:at.name,blank:true,
     plate:()=>[make("ul","outlines","",...left.map((being,i)=>make("li","","",outline(being.kind,i),make("span","",KIND[being.kind]))))],
     words:()=>[make("p","lead",`${plural(left.length,"page")} of this book ${left.length===1 ? "is" : "are"} for them, once you have met.`),
-      make("ol","learned","",...STEPS.map((name,i)=>make("li","missing","",make("strong","",name),make("p","",HOW[i])))),
+      make("p","",look),
+      ...(first ? [make("h4","","How somebody gets a page"),make("ol","learned","",...STEPS.map((name,i)=>make("li","missing","",make("strong","",name),make("p","",HOW[i]))))] : []),
       ...(said.length ? [make("h4","","What you know already"),make("ul","notes","",...said)] : [])]}];
 }
 
 /** One leaf for the one that everybody has met somewhere: a line for each world where it was. */
 function regularLeaf(worlds: Planet[],more: boolean): Leaf[] {
-  const there=worlds.flatMap(at=>(at.full?.lives ?? []).filter(being=>being.id===REGULAR && being.step).map(being=>({at,being}))), last=there.at(-1);
+  const there=worlds.flatMap(at=>(at.full?.lives ?? []).filter(being=>being.id===REGULAR && being.step).map(being=>({at,being})));
+  // There is only one place where it has ever stayed for its picture.
+  const bath=there.find(({being})=>being.model==="spring"), last=bath ?? there.at(-1);
   if (!last) return [];
   return [{id:REGULAR,title:last.being.name!,about:"Seen on "+plural(there.length,"world"),group:"Everywhere",
     stamp:()=>portrait(last.at.id,last.being,132,108),
-    plate:()=>[make("div","sitting","",portrait(last.at.id,{...last.being,step:3},560,480)),make("p","tally","Drawn from a polite distance.")],
+    plate:()=>[make("div","sitting","",portrait(last.at.id,{...last.being,step:3},560,480)),make("p","tally",bath ? "Drawn from a polite distance." : "What it left. It had only just gone.")],
     words:()=>[make("p","where","Lives wherever there is a good seat"),
       make("ol","learned","",...there.map(({at,being})=>make("li","","",make("strong","",at.name),make("p","",(being.says?.[0] ?? "").replace(/^On \w+: ./,start=>start.slice(-1).toUpperCase())))),
         ...(more ? [make("li","missing","",make("strong","","Elsewhere"),make("p","","It gets about. Wherever you go next, look for the best view, and then for who is already sitting in front of it."))] : []))]}];
@@ -106,7 +109,9 @@ function regularLeaf(worlds: Planet[],more: boolean): Leaf[] {
 
 /** The leaves of the section on living things. */
 export function lifeLeaves(tools: Shown,worlds: Planet[],more: boolean): Leaf[] {
-  return [...worlds.flatMap(at=>at.full ? [...at.full.lives.filter(being=>being.step && being.id!==REGULAR).map(being=>metLeaf(tools,at,at.full!,being)),...unmetLeaf(at,at.full)] : []),
+  // Only the first world with somebody left says how all of this works.
+  const first=worlds.find(({full})=>full?.lives.some(being=>!being.step));
+  return [...worlds.flatMap(at=>at.full ? [...at.full.lives.filter(being=>being.step && being.id!==REGULAR).map(being=>metLeaf(tools,at,at.full!,being)),...unmetLeaf(at,at.full,at===first)] : []),
     ...regularLeaf(worlds,more)];
 }
 

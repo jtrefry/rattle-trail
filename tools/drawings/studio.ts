@@ -9,6 +9,7 @@ import type { Hand } from "../../src/client/book/ink.ts";
 import { changed, measure } from "./measure.ts";
 import type { Measure } from "./measure.ts";
 import { sitter, SMALL } from "./sitters.ts";
+import { plainly } from "./snakes.ts";
 import type { Sitter } from "./sitters.ts";
 
 const room=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
@@ -31,12 +32,16 @@ function solid(object: THREE.Object3D) {
   });
 }
 
-let who: Sitter | null=null;
-/** Somebody comes in, and is measured. */
+let who: Sitter | null=null, called="";
+/** Somebody is called in, and is measured. They only dress up if they are drawn. */
 async function invite(name: string): Promise<Measure | null> {
   who?.done?.();
-  who=await sitter(name);
-  return who && measure(who);
+  who=null;
+  called=name;
+  plainly(true);
+  const plain=await sitter(name), size=plain && measure(plain);
+  plain?.done?.();
+  return size;
 }
 
 /** Whether there is no ink on the paper, or not even paper. */
@@ -47,8 +52,10 @@ function empty(sheet: OffscreenCanvas): boolean {
 
 /** One drawing of whoever is here, as a WebP file in base64. */
 async function make(hand: Hand,wide: number,high: number,quality: number): Promise<string> {
+  plainly(false);
+  who??=(await sitter(called))!;
   await dressed();
-  solid(who!.object);
+  solid(who.object);
   const sheet=new OffscreenCanvas(wide,high), now=()=>draw(room,who!,hand,sheet);
   // The first drawing of the day may come before its skin does.
   for (let i=0;i<5 && (!i || empty(sheet));i++) {

@@ -174,7 +174,7 @@ export const spring: Model=()=>{
 };
 
 /** A white towel, folded in three, with a red stripe. */
-function towel(size: number) {
+export function towel(size: number) {
   const parts=new THREE.Group();
   for (let i=0;i<3;i++) put(parts,lump(1,7+i,.05,3).scale(.95-.03*i,.2,.72-.02*i),matte(0xfbf8f0,{roughness:1}),.02*i,.16+.24*i,0);
   for (const x of [-.45,.45]) put(parts,new THREE.BoxGeometry(.13,.66,1.24),matte(0xc8392b,{roughness:1}),x,.42,0);
@@ -183,6 +183,8 @@ function towel(size: number) {
   return one;
 }
 
+/** What the Regular looks like, for whoever has ever seen all of it at once. */
+export const REGULAR={palette:"amber",pattern:"diamond",contrast:"high",belly:"cream",build:"stout",headMark:"stripe",markSeed:5,rattleCount:9} as const;
 /** The Regular: up to its chin, with its eyes on whoever comes, and its rattle on the bank, off duty. Three frogs are waiting for their turn. */
 export function regular(stage: Stage) {
   const {group,height,sound}=stage, level=height(SPRING.x,SPRING.z)+WATER, at={x:SPRING.x+1.1,z:SPRING.z-2.7}, LONG=5.6;
@@ -206,7 +208,7 @@ export function regular(stage: Stage) {
   return (now: Now)=>{
     const {focus,time,dt}=now, away=Math.hypot(focus.x-SPRING.x,focus.z-SPRING.z), here=season.snow.value>.5 && away<70;
     if (here && !snake) {
-      snake=star(stage,{palette:"amber",pattern:"diamond",contrast:"high",belly:"cream",build:"stout",headMark:"stripe",markSeed:5,rattleCount:9},LONG);
+      snake=star(stage,REGULAR,LONG);
       snake.wear(hat);
     }
     if (snake) snake.object.visible=here;

@@ -150,7 +150,7 @@ export function setupAtlas(tools: Tools) {
         ...(full.real ? [make("p","","",make("strong","","True. "),new Text(full.real))] : []),...(full.bent ? [make("p","","",make("strong","","Stretched. "),new Text(full.bent))] : []),
         ...bring(at),...folk(book,at,full),...soFar(book,known!.worlds,at),
         ...(full.places.length || full.unseen ? [make("h4","","Where you have been"),make("dl","places","",...full.places.flatMap(({name,line})=>[make("dt","",name),make("dd","",line)])),
-          ...(full.unseen ? [make("p","missing",full.places.length ? plural(full.unseen,"place")+" you have not found." : "Nowhere yet. There "+(full.unseen===1 ? "is 1 place" : "are "+full.unseen+" places")+" to find.")] : [])] : []),
+          ...(full.unseen ? [make("p","missing",full.places.length ? plural(full.unseen,"place")+" you have not found." : (at.id==="valley" ? "Nowhere yet" : "Only as far as the camp")+". There "+(full.unseen===1 ? "is 1 place" : "are "+full.unseen+" places")+" to find.")] : [])] : []),
         ...list("What there is to gather",full.growing,many=>`${many} that you have not gathered.`),
         ...list("Somebody was here",full.traces,many=>`${many} left here, and you have not found ${many.includes("things") ? "them" : "it"}.`),
         ...list("Not in any guide",full.secrets,many=>`${many} that nobody has told you about.`),
@@ -161,7 +161,8 @@ export function setupAtlas(tools: Tools) {
   book.add("worlds",()=>known ? [...known.worlds.map(worldLeaf),
     ...(known.more ? [{id:"beyond",title:"Somewhere else",about:"There is another way through",blank:true,
       plate:()=>[make("div","frontispiece","",drawing("cover-beyond",560,490),make("p","","The stones on the hill. Somebody has cut a rattle into the floor."))],
-      words:()=>[make("p","lead","There is more than this."),make("p","","These stones are a door. It has been shut for a long time, and it opens for whoever brings a vial. The pages about vials say what goes in."),
+      words:()=>[make("p","lead","There is more than this."),make("p","",known!.worlds.some(at=>at.visited && at.id!=="valley") ? "The same stones, and another way through them. Each new vial wakes up one more. The pages about vials say what goes in."
+        : "These stones are a door. It has been shut for a long time, and it opens for whoever brings a vial. The pages about vials say what goes in."),
         button("See the vials",()=>book.open("vials"))]}] : [])] : [],
   ()=>{
     const last=known?.worlds.findLast(at=>at.visited && at.system.length);

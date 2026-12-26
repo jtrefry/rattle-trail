@@ -14,14 +14,19 @@ import type { Sitter } from "./sitters.ts";
 /** One body does for all of them. Its world's finish makes it one of theirs. */
 const LOOK: Traits={palette:"honey",pattern:"diamond",rattleCount:9,markSeed:41,stage:"adult",contrast:"high",headMark:"stripe",eye:"gold"};
 
+/** How finely somebody of flesh is made. */
+export let made: "low" | "high"="high";
+/** Whether they only come to be measured. Then a plain one will do, and it takes a quarter of the time. */
+export function plainly(plain: boolean) { made=plain ? "low" : "high"; }
+
 export async function snake(own: Traits): Promise<Sitter> {
-  const animal=await sit({...LOOK,...own},"high");
+  const animal=await sit({...LOOK,...own},made);
   return {...posed(animal,LOOK),done:()=>animal.dispose()};
 }
 
 /** In the air, from above: long, wide, and flat, with its rattle out behind. */
 export async function glider(finish: string): Promise<Sitter> {
-  const animal=await createTrailSnake({...LOOK,finish,stance:"stand"},{quality:"high",onTrail:true,ground:()=>0,water:()=>null,position:new THREE.Vector3(),heading:0});
+  const animal=await createTrailSnake({...LOOK,finish,stance:"stand"},{quality:made,onTrail:true,ground:()=>0,water:()=>null,position:new THREE.Vector3(),heading:0});
   const actor={animal,targetX:0,targetZ:0} as unknown as SnakeActor;
   for (let i=0;i<160;i++) {
     const way=1.35*Math.sin(i*.075);

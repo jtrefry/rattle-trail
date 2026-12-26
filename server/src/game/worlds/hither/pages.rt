@@ -25,6 +25,7 @@ pub static PAGES: Pages = Pages {
     sky: "Two suns, and a whole world where the Moon should be. It has weather.",
     air: "Gardens, planted by strangers. They breathe out all night, and hold one breath all day.",
     danger: "It is mild, until dark. The first shift of rattlesnakes works days.",
+    look: "It is never quite the same light there, and each kind of light has somebody who likes it best. Stay until you have seen them all. At noon, when it gets dark, somebody has something to say.",
     hours: &[
         (0.0, "The suns are coming up. The day shift is stretching."),
         (0.15, "It is the middle of the day here, and the middle of the night on Yon."),

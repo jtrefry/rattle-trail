@@ -13,6 +13,7 @@ import { inOrOn } from "../names.ts";
 import { drawing, ofTheDay } from "./drawings.ts";
 import { outline } from "./marks.ts";
 import { pictureOf, snakeFacts, snakeName, words } from "../profile.ts";
+import { plural } from "./words.ts";
 import { KINDS } from "./kinds.ts";
 import type { Kind } from "./kinds.ts";
 import type { Book, Leaf } from "./leaf.ts";
@@ -151,17 +152,23 @@ export function addSnakes(book: Book,{owned,data,worlds,notes,patterns}: Known) 
 
   book.add("snakes",()=>{
     const reached=new Set(worlds().map(({id})=>id));
-    return KINDS.filter(kind=>reached.has(kind.world)).map(kind=>data()!.kinds.includes(kind.finish) ? native(kind) : {
-      id:"kind-"+kind.finish, title:"Somebody lives there", group:"On other worlds", blank:true, about:"Not met yet",
-      plate:()=>[make("div","sitting","",outline("snake"))],
-      words:()=>[make("p","missing","There are tracks. Go and see whose.")],
-    });
+    const near=KINDS.filter(kind=>reached.has(kind.world)), met=(kind: Kind)=>data()!.kinds.includes(kind.finish), left=near.filter(kind=>!met(kind));
+    return [...near.filter(met).map(native),...(left.length ? [strangers(left)] : [])];
   });
-  function native(kind: Kind): Leaf {
-    const {finish,world,name,began,became,rattle,cost,note}=kind;
-    const home=worlds().find(({id})=>id===world)!.name;
+  const homeOf=(kind: Kind)=>worlds().find(({id})=>id===kind.world)!.name;
+  /** Everybody who is not met yet, on one leaf. */
+  function strangers(left: Kind[]): Leaf {
     return {
-      id:"kind-"+finish, title:name, group:"On other worlds", about:"Lives on "+home, note,
+      id:"strangers", instead:left.map(({finish})=>"kind-"+finish), title:"Not met yet", group:"On other worlds", blank:true, about:plural(left.length,"more kind"),
+      plate:()=>[make("ul","outlines","",...left.map(kind=>make("li","","",outline("snake"),make("span","",homeOf(kind)))))],
+      words:()=>[make("p","lead","There are tracks. Go and see whose."),
+        make("p","","They do not look like the ones at home. They all have a rattle, and that is how you will know.")],
+    };
+  }
+  function native(kind: Kind): Leaf {
+    const {finish,name,began,became,rattle,cost,note}=kind;
+    return {
+      id:"kind-"+finish, title:name, group:"On other worlds", about:"Lives on "+homeOf(kind), note,
       stamp:()=>drawing(drawnAs(kind)+"-3-small",132,108),
       plate:()=>portrait(drawnAs(kind)+"-3","Each has its own pattern under this, as everywhere."),
       words:()=>([["It began as",began],["What it became",became],["What the rattle is for",rattle],["What it cannot do",cost]] as const)

@@ -29,6 +29,7 @@ pub static PAGES: Pages = Pages {
     sky: "A striped giant over the hills, three sister moons, and, in the dark, a galaxy from one side to the other.",
     air: "Vents in the ground breathe out on a slow beat. Keep the beat.",
     danger: "Whatever makes a noise can be seen. That is you. The ones to worry about are quiet.",
+    look: "Listen first. Whatever makes a noise there can be seen, so stand still until they go on with what they were doing.",
     hours: &[
         (0.0, "The giant is thin, and the sun is up."),
         (0.35, "The sun is on its way to the giant. Look at where things are while you can."),

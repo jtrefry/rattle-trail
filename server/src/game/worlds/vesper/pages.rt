@@ -27,6 +27,7 @@ pub static PAGES: Pages = Pages {
     sky: "One huge red sun, sitting on the horizon. It is not going anywhere.",
     air: "Thin. Breath-bells fill as the light passes over them.",
     danger: "Heat in the west, cold in the east, and a sun with a temper.",
+    look: "Some like it hot, and some like it cold, and very few can make up their minds. Walk toward the sun for the first, and away from it for the others.",
     hours: &[
         (0.0, "The light is on its way east. The bells there are filling."),
         (0.2, "The light is as far east as it goes. The ice is wet."),

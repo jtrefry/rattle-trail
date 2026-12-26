@@ -27,6 +27,7 @@ pub static PAGES: Pages = Pages {
     sky: "Green light, a long way up. There is a sky over it, for those who climb.",
     air: "Foul in the fog on the floor. Above it, you can take your mask off.",
     danger: "The fog comes up when the forest breathes out. So do some of the snakes, and then they come down.",
+    look: "Look up, and then look down, which takes longer. Some of them have never stood on anything in their lives.",
     hours: &[
         (0.0, "The sun is coming up. Everything that floats is going with it."),
         (0.12, "It is morning, and the wind is climbing the trunks."),
