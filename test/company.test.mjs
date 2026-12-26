@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
-import { makeCompany, roomBeside, stepIn, stepOff } from "../src/client/company.ts";
+import { makeCompany, makeStroll, roomBeside, stepIn, stepOff } from "../src/client/company.ts";
 import { makeTread, makeWalk } from "../src/client/worlds/tread.ts";
 
 const flat=()=>0, DT=1/60;
@@ -48,6 +48,23 @@ test("a step in or out is a walk, never a jump, and never takes longer than two 
       assert.ok(Math.abs(was-(to ? away : 0))<1e-6,`${was} after two seconds, from ${away} meters`);
     }
   }
+});
+
+test("a creature walks evenly, and is where it is as soon as somebody hears of it again",()=>{
+  const {step}=makeStroll(), object=new THREE.Group(), pace=1.3, to={x:0,z:0,up:0};
+  let was=0;
+  const walk=(seconds,every)=>{ for (let t=0,next=0,x=to.x;t<seconds;t+=DT) {
+    if (t>=next) { next+=every; Object.assign(to,{x:x+pace*t}); }
+    step(object,{...to},flat,DT);
+    if (t>3) assert.ok(Math.abs(object.position.x-was-pace*DT)<.6*pace*DT,`${(object.position.x-was)/DT} m/s`);
+    was=object.position.x;
+  } };
+  walk(12,.25);
+  assert.ok(Math.abs(object.position.x-to.x)<1,`${to.x-object.position.x} m behind`);
+  // The trail was silent for twenty seconds.
+  to.x+=20*pace;
+  step(object,{...to},flat,DT);
+  assert.equal(object.position.x,to.x);
 });
 
 test("whoever loads the page behind a creature has a place there before it takes a step",()=>{

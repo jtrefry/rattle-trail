@@ -36,6 +36,8 @@ export const roomBeside=(fore: number)=>Math.min(1.7,4.8-fore,2*(fore+3.4));
 
 interface Spot { x: number; z: number }
 
+/** A creature that is this much farther off than two seconds of its way, in meters, has not walked there: nobody heard of it for a while. */
+const LOST=8;
 /** A creature's way over the ground: even, although its place comes only a few times a second. */
 export function makeStroll() {
   let x=NaN, z=0, up=0, pace=0;
@@ -44,7 +46,7 @@ export function makeStroll() {
   return {
     get pace() { return pace; },
     step(object: THREE.Object3D,to: Spot & { up: number },height: (x: number,z: number) => number,dt: number,slow=1) {
-      if (Number.isNaN(x) || Math.hypot(to.x-x,to.z-z)>40) { ({x,z,up}=to); last=to; age=vx=vz=0; }
+      if (Number.isNaN(x) || Math.hypot(to.x-x,to.z-z)>LOST+2*Math.hypot(vx,vz)) { ({x,z,up}=to); last=to; age=vx=vz=0; }
       else if (to.x!==last.x || to.z!==last.z) {
         if (age>.02) { vx+=.4*((to.x-last.x)/age-vx); vz+=.4*((to.z-last.z)/age-vz); }
         last=to;
