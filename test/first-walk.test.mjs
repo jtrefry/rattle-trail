@@ -80,3 +80,27 @@ test("the line about the stag says how to walk with it",()=>{
   assert.equal(stag(12,{got:12,held:1}),"It took fright. Go slowly, and it waits for you · 12/40 s");
   assert.match(stag(5,{got:40}),/gave you a gift/);
 });
+
+test("what is on the screen is still there after the page is opened again, and in the next run",async()=>{
+  const nodes=new Map(), kept=new Map();
+  const node=id=>nodes.get(id) ?? nodes.set(id,{id,later:false,hidden:false,classList:{add() {},remove() {}},closest:()=>null,close() {},toggleAttribute(name,on) { this.later=on; }}).get(id);
+  globalThis.document={getElementById:node};
+  globalThis.sessionStorage={getItem:key=>kept.get(key) ?? null,setItem:(key,value)=>kept.set(key,value)};
+  const {createFirstWalk}=await import("../src/client/first-walk.ts");
+  const view={hikers:[],playing:{hikers:1,snakes:0}}, you={x:0,z:0,bites:0,role:"hiker",legend:{fresh:true,satchel:[],nerve:1}};
+  const open=()=>{ const first=createFirstWalk({tell() {},hint() {}}); first.begin(()=>{}); first.watch(you,view); return first; };
+  const first=open();
+  assert.equal(node("map-btn").later,true);
+  first.knows("m");
+  assert.equal(node("map-btn").later,false);
+  first.begin(()=>{});
+  first.watch(you,view);
+  assert.equal(node("map-btn").later,false);
+  open();
+  assert.deepEqual([node("map-btn").later,node("journal-btn").later],[false,true]);
+  node("menu-all").onclick();
+  open();
+  assert.deepEqual([node("journal-btn").later,node("menu-all").hidden],[false,true]);
+  delete globalThis.document;
+  delete globalThis.sessionStorage;
+});

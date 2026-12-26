@@ -75,6 +75,15 @@ export function soFar(news: News[]): {title: string; detail: string} {
   return {title:ranks.length ? "Rank "+ranks.at(-1)!.rank : "Well walked",detail:(line ? line[0]!.toUpperCase()+line.slice(1)+". " : "")+"Your journal has all of it."};
 }
 
+/** What is on the screen stays there when the page is opened again, for as long as its tab is. */
+const STORE="trail-first-walk", ALL="all";
+function kept(): Set<string> {
+  try {
+    const ids: unknown=JSON.parse(sessionStorage.getItem(STORE) ?? "[]");
+    return new Set(Array.isArray(ids) ? ids.filter(id=>typeof id==="string") : []);
+  } catch { return new Set(); }
+}
+
 interface Tools {
   /** Say it in the middle of the screen. */
   tell(title: string,detail: string): void;
@@ -83,9 +92,9 @@ interface Tools {
 }
 
 export function createFirstWalk({tell,hint}: Tools) {
-  const shown=new Set<string>(), kept: News[]=[], glowing=new Map<string, number>();
-  let known=false, fresh=false, all=false, begun=0, homeAt: number | null=null, snakes=false, walked=0, last: {x: number; z: number} | null=null, next=0;
-  /** Tips that explain what is still kept. */
+  const shown=kept(), waiting: News[]=[], glowing=new Map<string, number>();
+  let known=false, fresh=false, all=shown.has(ALL), begun=0, homeAt: number | null=null, snakes=false, walked=0, last: {x: number; z: number} | null=null, next=0;
+  /** Tips that explain what is still waiting. */
   let tips: Tip[]=[], hear: (tip: Tip) => void=()=>{};
 
   /** Only what is out has a place on the screen. A key works before its button is there. */
@@ -95,8 +104,13 @@ export function createFirstWalk({tell,hint}: Tools) {
     for (const id of new Set(PARTS.flatMap(part=>part.shows))) document.getElementById(id)?.toggleAttribute("data-later",(fresh || !known) && !out.has(id));
     $("menu-all").hidden=!fresh || all;
   }
+  function keep(id: string) {
+    shown.add(id);
+    if (id===ALL) all=true;
+    try { sessionStorage.setItem(STORE,JSON.stringify([...shown])); } catch { /* Then it comes one by one again. */ }
+  }
   function bring(part: Part,now: number) {
-    shown.add(part.id);
+    keep(part.id);
     // On a phone it is in a panel that may be folded.
     const node=document.getElementById(part.shows.at(-1)!), folded=node?.closest(".folded"), where=folded ? folded.id+"-toggle" : node?.id;
     if (where) {
@@ -107,13 +121,13 @@ export function createFirstWalk({tell,hint}: Tools) {
     hint();
   }
   function release() {
-    if (!kept.length) return tips.splice(0).forEach(hear);
-    const {title,detail}=soFar(kept.splice(0));
+    if (!waiting.length) return tips.splice(0).forEach(hear);
+    const {title,detail}=soFar(waiting.splice(0));
     tell(title,detail);
     tips.splice(0).forEach(hear);
   }
   $("menu-all").onclick=()=>{
-    all=true;
+    keep(ALL);
     place();
     hint();
     release();
@@ -121,19 +135,18 @@ export function createFirstWalk({tell,hint}: Tools) {
   };
 
   return {
-    /** A run begins. What waited in the last one is told in the journal. */
+    /** A run begins. What was on the screen in the last one still is, and what waited to be told is in the journal. */
     begin(say: (tip: Tip) => void) {
       hear=say;
-      shown.clear();
-      kept.length=tips.length=0;
-      known=fresh=all=snakes=false;
+      waiting.length=tips.length=0;
+      known=fresh=snakes=false;
       begun=walked=next=0;
       homeAt=null;
       last=null;
       place();
     },
     /** Whether the screen is still that of a newcomer. */
-    on:()=>fresh && !all && shown.size<PARTS.length,
+    on:()=>fresh && !all && PARTS.some(part=>!shown.has(part.id)),
     /** Nothing has been brought home yet, so numbers mean nothing. */
     early:()=>fresh && !all && homeAt===null,
     /** How long nothing new is said after something was, in milliseconds. */
@@ -152,9 +165,9 @@ export function createFirstWalk({tell,hint}: Tools) {
     },
     /** Whether this waits until they have brought something home. */
     keeps(message: ToPlayer): boolean {
-      if (!fresh || all || (homeAt!==null && !kept.length && shown.has("rank"))) return false;
+      if (!fresh || all || (homeAt!==null && !waiting.length && shown.has("rank"))) return false;
       switch (message.type) {
-        case "rank": case "contract": case "feat": case "mastery": kept.push(message); return true;
+        case "rank": case "contract": case "feat": case "mastery": waiting.push(message); return true;
         case "tip":
           if (message.id!=="rank") return false;
           tips.push(message);
@@ -178,7 +191,7 @@ export function createFirstWalk({tell,hint}: Tools) {
       for (const [id,until] of glowing) if (now>until) { document.getElementById(id)?.classList.remove("new-here"); glowing.delete(id); }
       if (all) return;
       // Nobody comes to a far world without knowing all this.
-      if (you.there) { all=true; place(); hint(); return release(); }
+      if (you.there) { keep(ALL); place(); hint(); return release(); }
       const walk={you,view,walked,seconds:(now-begun)/1000,home:homeAt===null ? null : (now-homeAt)/1000,snakes:snakes || you.bites>0};
       if (walk.seconds>LONG && homeAt===null) homeAt=now;
       for (const part of PARTS) {
