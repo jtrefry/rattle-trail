@@ -352,7 +352,7 @@ static MOMENTS: [Moment; 23] = [
         act: "Ring the bell",
         range: 5.0,
         when: &[When::Hiker, When::After("bell"), When::After("long-bed"), minutes(BREAK - 1.0, BREAK)],
-        says: "The Long Mound opens one eye. Then the snow slides off thirty meters of rattlesnake. The bed was fifteen: one grows in one's sleep. It looks at you, and at the sun, and rattles, once, properly, and the whole lake breaks from end to end. Then it sees what it has missed. Forty thousand springs. It is mortified. Everybody up.",
+        says: "The Long Mound opens one eye. Then the snow slides off fifteen meters of rattlesnake. It looks at you, and at the sun, and rattles, once, properly, and the whole lake breaks from end to end. Then it sees what it has missed. Forty thousand springs. It is mortified. Everybody up.",
         wobble: "nobody tell it how long",
         hint: "Be at the bell in the last minute of winter, and ring it. The walk there takes two minutes of air, so do your waiting at the camp.",
         gives: Gives::Find("firstdrop"),
@@ -377,7 +377,7 @@ static MOMENTS: [Moment; 23] = [
         ],
         again: Some(Again {
             act: "Ring the bell again",
-            says: "It opens one eye, and sees that it is you. It gets up all the same. Somebody down there has never seen it done.",
+            says: "It opens one eye, and sees that it is you. It gets up all the same. One does not argue with a bell.",
         }),
         ..moment("wake", Kind::Ending, BELL)
     },
@@ -931,6 +931,31 @@ mod tests {
             assert!((away(year + 1, -13.5) - away(year + 1, 11.0)).abs() < 0.01, "it walks in winter");
         }
         assert!((away(6, 0.0) - away(0, 0.0)).abs() < 0.01, "it does not go back in the sixth");
+    }
+
+    /// On foot, and without hurrying, from the camp down to the oldest ice and
+    /// back. Bites make one sway. They must not make one turn back.
+    #[test]
+    fn somebody_with_two_bites_sees_the_blue_stair_and_comes_home() {
+        let walk = |bites: u32| {
+            let mut game = Game::new(true, WINTER, Rng::replay(7), Store::memory());
+            game.join(1, "a1", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+            let player = game.player_mut(1).unwrap();
+            player.b.at = CAMP;
+            player.foot.bites = bites;
+            let there = [at(-66.0, 4.0), at(-132.0, 18.0), at(-210.0, 2.0), at(-290.0, -20.5), at(-290.0, -29.0), at(-290.0, -46.0), at(-290.0, -56.0)];
+            let back = there.iter().rev().chain(&[CAMP]);
+            for goal in there.iter().chain(back) {
+                while dist(game.player(1).unwrap().b.at, *goal) > 1.5 {
+                    game.now += 125.0;
+                    assert!(game.now < WINTER + 20.0 * MINUTE, "{bites} bites: stuck at {:?} on the way to {goal:?}", game.player(1).unwrap().b.at);
+                    game.move_player(1, *goal, false);
+                }
+            }
+            (game.now - WINTER) / 1000.0
+        };
+        let (well, bitten) = (walk(0), walk(2));
+        assert!(bitten < 1.15 * well && bitten < 300.0, "{well} s, and with two bites {bitten} s");
     }
 
     /// Five trips on one day are not five years.

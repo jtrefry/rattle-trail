@@ -107,12 +107,31 @@ function oldIce(floor: boolean,clear=false) {
 
 // ---- What is in the wall ----
 
-const clear=(opacity: number)=>matte(0xbfe6f7,{roughness:.3,transparent:true,opacity,depthWrite:false,emissive:0x2f7fb0,emissiveIntensity:.25});
+/** The ice in front of something that lies in it: clear in the middle, and nowhere does one see where it begins. */
+function clear() {
+  const look=matte(0xd4f0fb,{roughness:.12,transparent:true,depthWrite:false,emissive:0x3f8fbe,emissiveIntensity:.3}).clone();
+  look.onBeforeCompile=shader=>{
+    shader.vertexShader="varying vec3 lies;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nlies=position;");
+    shader.fragmentShader="varying vec3 lies;\n"+CLOUD+"\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+      float out_=length(lies.xy)+.5*(cloud(lies*2.6+vec3(7.))-.5), vein=1.-smoothstep(0.,.05,abs(cloud(lies*1.7)-.5));
+      diffuseColor.a=(.10+.30*smoothstep(.35,.7,out_)+.35*vein*smoothstep(.3,.6,out_))*(1.-smoothstep(.62,1.05,out_));`);
+  };
+  look.customProgramCacheKey=()=>"window";
+  return look;
+}
 /** Things that lay on the snow, the newest first. Somebody is still looking for the glasses. */
 function kept(): { object: THREE.Object3D; wide: number }[] {
   const petal=new THREE.Group(), glasses=new THREE.Group(), boot=new THREE.Group(), paper=new THREE.Group(), rattle=new THREE.Group(), word=frog();
-  for (let i=0;i<6;i++) put(petal,lump(.15,i+2,.05,2).scale(.62,1.25,.12),matte(0xe8508c),.17*Math.sin(i*1.047),.17*Math.cos(i*1.047),0).rotation.z=-i*1.047;
-  put(petal,new THREE.SphereGeometry(.07,12,8),matte(0xf6c945),0,0,.04);
+  // It was open when the snow came, and it is still open.
+  for (let i=0;i<11;i++) {
+    const back=i>5, turn=back ? (i-5.5)*1.257 : i*1.047, leaf=lump(.15,i+2,.05,2).scale(.62,1.25,.14), at=leaf.attributes.position!, lift=back ? .1 : .36;
+    for (let k=0;k<at.count;k++) at.setZ(k,at.getZ(k)+1.6*at.getX(k)**2+1.1*(at.getY(k)+.18)**2*lift);
+    leaf.translate(0,.17,0).rotateX(lift).rotateZ(-turn);
+    leaf.computeVertexNormals();
+    put(petal,leaf,matte(back ? 0xc23a74 : i%2 ? 0xe8508c : 0xf06ea2),0,0,back ? -.03 : 0);
+  }
+  for (let i=0;i<9;i++) put(petal,new THREE.SphereGeometry(.026,8,6),matte(0xf6c945),i ? .055*Math.sin(i*.785) : 0,i ? .055*Math.cos(i*.785) : 0,i ? .075 : .1);
+  put(petal,limb([[0,0,-.03],[.05,-.2,-.1],[.02,-.42,-.12]],.016,.012,6,5),matte(0x4e7a34));
   // As wide as the head of a Hauler.
   for (const x of [-.24,.24]) { put(glasses,new THREE.TorusGeometry(.19,.03,8,26),matte(0xb8782e),x,0,0); put(glasses,new THREE.CircleGeometry(.18,24),matte(0xe6f6ff,{roughness:.02,transparent:true,opacity:.45}),x,0,.004); put(glasses,limb([[x*1.75,.04,0],[x*1.95,.06,-.1],[x*1.98,.02,-.24]],.022,.018,6,4),matte(0xb8782e)); }
   put(glasses,limb([[-.07,.03,0],[0,.075,.02],[.07,.03,0]],.024,.024,6,4),matte(0xb8782e));
@@ -122,7 +141,7 @@ function kept(): { object: THREE.Object3D; wide: number }[] {
   word.freeze(1); word.speak(.8); word.glow(.5); word.group.scale.setScalar(1.25); word.group.position.y=-.22;
   const held=new THREE.Group().add(word.group);
   // Daylight comes to them through the wall.
-  const seen=(one: THREE.Object3D,wide: number)=>({object:lamplit(one,.5),wide});
+  const seen=(one: THREE.Object3D,wide: number)=>({object:lamplit(one,.3),wide});
   return [{object:held,wide:.42},seen(petal,.44),seen(paper,.4),seen(boot,.42),seen(glasses,.62),seen(rattle,.6)];
 }
 
@@ -263,11 +282,17 @@ export function blueStair({group: world,height,sound,solid}: Stage) {
   group.add(last);
   // On the other side, what fell on the snow in some of them, each behind a window that is a little proud of the wall.
   kept().forEach(({object,wide},i)=>{
-    const z=MOUTH-5.2-i*2.5, pane=new THREE.Group(), glass=put(pane,new THREE.SphereGeometry(1,22,14).scale(wide*1.12,wide*1.02,.26),clear(.3),0,0,-.02);
+    const z=MOUTH-5.2-i*2.5, pane=new THREE.Group(), glass=put(pane,new THREE.SphereGeometry(1,28,18),clear(),0,0,-.02);
+    glass.scale.set(wide*1.5,wide*1.35,.3);
     glass.castShadow=false;
     glass.renderOrder=5;
-    object.rotation.z+=.3*(speck(i,2)-.5);
+    // It lies as it fell, and not as if somebody had hung it up. Its last air went up from it, and did not get far.
+    object.rotation.set(.35*(speck(i,7)-.5),(i%2 ? .5 : -.5)+.3*(speck(i,8)-.5),object.rotation.z+.5*(speck(i,2)-.5));
     pane.add(object);
+    const air=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6),matte(0xeefaff,{roughness:.1,emissive:0x9fd8f0,emissiveIntensity:.35}),phone ? 7 : 14), size=new THREE.Matrix4();
+    for (let k=0;k<air.count;k++) { const wide_=.008+.02*speck(k,i+3)**2; air.setMatrixAt(k,size.makeScale(wide_,wide_*.8,wide_*.6).setPosition(wide*(.9*speck(k,i)-.45),wide*(.35+.75*speck(k,i+1)),.12+.1*speck(k,i+2))); }
+    air.castShadow=false;
+    pane.add(air);
     facing(pane,z,height(middle(z),z)+1.32+.2*(speck(i,5)-.5),1,.02);
   });
 

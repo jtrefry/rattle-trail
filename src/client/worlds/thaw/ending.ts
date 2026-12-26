@@ -7,7 +7,7 @@
 //
 //   ring       rings go out over the snow, and the snow slides off the mound
 //   eye        an eye opens, behind a pane of ice that makes it as large as a door
-//   rises      thirty meters of snake stand up over the bell, and go to the edge
+//   rises      fifteen meters of snake stand up over the bell, and go to the edge
 //   rattles    once, properly
 //   cracks     the ice breaks from the mound to the far shore, and along the lake
 //   everybody  the Sleepers wake, one row after another, and the green comes behind
@@ -31,16 +31,16 @@ import { cues, playing } from "../scene.ts";
 import type { Play } from "../scene.ts";
 import { star } from "../star.ts";
 import type { Star } from "../star.ts";
-import { BREATH, breathes, LIES, LONG, nightcap, RESTS, under } from "./mound.ts";
+import { BREATH, breathes, LIES, LONG, nightcap, raised, RESTS, under } from "./mound.ts";
 import { BRANCH, clearer, early, lakeward, MOUTH, ranTo, rillAt, ROCKS, season, SOUND, split, SPREAD, STROKE, toll, X } from "./seasons.ts";
 import { PACE } from "./sleepers.ts";
 import { steam } from "./steam.ts";
 
 const BELL={x:X+408,z:-18}, CAMP={x:X,z:0};
 /** Where it stands: at the edge of the rocks, and over the camp. And the middle of its coil behind each of the two trees. */
-const EDGE=[X+389,-25] as const, STANDS=[X+24,1.5] as const, BEHIND=[X+409.3,-38.6] as const, BEHIND_TOO=[X+21.8,-8.4] as const;
+const EDGE=[X+389,-25] as const, STANDS=[X+16.5,.8] as const, BEHIND=[X+409.3,-38.6] as const, BEHIND_TOO=[X+21.8,-8.4] as const;
 /** The way down to the camp: along the Rill, over the lake, and in by the trail. */
-const DOWN: readonly Stop[]=[[X+397,-41],[X+374,-43],[X+342,-51],[X+312,-47],[X+280,-50],[X+248,-40],[X+216,-42],[X+188,-31],[X+160,-18],[X+128,-8],[X+100,-2],[X+70,2],[X+46,2.5]];
+const DOWN: readonly Stop[]=[[X+397,-41],[X+374,-43],[X+342,-51],[X+312,-47],[X+280,-50],[X+248,-40],[X+216,-42],[X+188,-31],[X+160,-18],[X+128,-8],[X+100,-2],[X+70,2],[X+46,2.5],[X+30,1.8]];
 /** How fast the crack runs, in meters each second. */
 const CRACK=38;
 /** Spring comes early as far as the lake, and no farther. */
@@ -56,7 +56,7 @@ interface Round { way: Way; bed: number; edge: number; tree: number; stands: num
 function plan(height: Stage["height"],from: { x: number; z: number }): Round {
   const lies=LIES.map(([x,z,...coil])=>[from.x+x,from.z+z,...coil] as Stop);
   // It swims, so the lake is as high as its water.
-  const level=(x: number,z: number)=>lakeward(x,z)<1.03 ? Math.max(height(x,z),.05) : height(x,z);
+  const level=(x: number,z: number)=>lakeward(x,z)<1.03 ? Math.max(height(x,z),.05) : height(x,z)+raised(Math.hypot(x-from.x,z-from.z));
   const way=overland(level,[...lies.slice(0,2),[from.x-6,from.z-5.5],[X+411.5,-28.4],[X+402,-26],EDGE,[X+382,-30],[X+386,-41],[X+399,-44],[...BEHIND,"coil",1],
     ...DOWN,STANDS,[X+15,-.5],[X+11,-5],[X+13,-12],[...BEHIND_TOO,"coil",1],[X+30,-3],...[...DOWN].reverse(),[X+406,-48],...lies],LONG/1.2);
   /** Where it goes past a place, after it has been at another. */
@@ -130,8 +130,8 @@ export function nightShift(stage: Stage) {
       sleeper.object.scale.setScalar(1);
       sleeper.play({
         way:round.way,at,
-        neck:8.6*Math.max(looksOut,visits)+7.6*wakes*(1-looksOut)+(4.6+1.1*peeks)*tucked+2.3*goesNow,
-        tail:.4+2.6*Math.max(high,.8*tucked),
+        neck:5.2*Math.max(looksOut,visits)+4.8*wakes*(1-looksOut)+(3+.8*peeks)*tucked+1.5*goesNow,
+        tail:.3+1.4*Math.max(high,.8*tucked),
         looks:high>.4 || tucked>.4 ? aim : null,
         gape:.4*rise(1,2,since("looks"))*(1-rise(7.5,8.5,since("looks")))+.3*rise(20,21,since("camp"))*(1-rise(23,24,since("camp"))),
         rattles,
@@ -192,19 +192,19 @@ export function nightShift(stage: Stage) {
 
   /** It lies on its bed under the moss, and the bed goes up and down with it. */
   function asleep({focus,time,dt}: Now,snake: Star,{way,bed}: Round,[x,z]: readonly number[],away: number) {
-    const seen=away<130, {object}=snake, breathed=breathes(time), high=1+.05*breathed, wide=1+.012*breathed, ground=height(lies.x,lies.z);
+    const seen=away<130, {object}=snake, breathed=breathes(time), high=1+.05*breathed, wide=1+.012*breathed, ground=height(lies.x,lies.z)+raised(0);
     object.visible=breath.cloud.visible=seen;
     if (!seen) return;
     // It grows as it breathes in, about the place where it lies, and walks in its sleep with its bed.
     object.scale.set(wide,high,wide);
     object.position.set(x!-lies.x*wide,ground*(1-high),z!-lies.z*wide);
-    snake.play({way,at:bed,tail:1.1+.12*breathed,rattles:.16*rise(.75,1,breathed)},{time,dt});
+    snake.play({way,at:bed,tail:.6+.08*breathed,rattles:.16*rise(.75,1,breathed)},{time,dt});
     snake.lids(1);
     // Out of its nose it comes in two small clouds, once for each breath.
     const t=(time/BREATH.long)%1, {head}=snake, nose=object.localToWorld(eyes.copy(head));
     breath.each((i,set)=>{
       const age=(t-BREATH.out)*BREATH.long-.11*i, side=i%2 ? 1 : -1;
-      if (age>0 && age<2.6) set(nose.x-.9-.5*age+.16*side,nose.y-.35+.22*age,nose.z-.9-.5*age-.16*side,.25+.75*age,.34*rise(0,.2,age)*(1-rise(.8,2.6,age)));
+      if (age>0 && age<2.6) set(nose.x-.45-.45*age+.09*side,nose.y-.18+.2*age,nose.z-.45-.45*age-.09*side,.16+.6*age,.34*rise(0,.2,age)*(1-rise(.8,2.6,age)));
     });
     // In like a saw, and out like a kettle.
     const loud=1-rise(9,85,away), part=t<BREATH.out ? 0 : 1;
@@ -218,7 +218,7 @@ export function nightShift(stage: Stage) {
 
 /** Where it swims, two long lines of foam run out behind it, and the water between them is rough. */
 function wash({group}: Stage) {
-  const LONGER=34, shape=new THREE.PlaneGeometry(1,1,1,1).rotateX(-Math.PI/2).translate(0,0,-.5), uniforms={time:season.time,much:{value:0}};
+  const LONGER=22, shape=new THREE.PlaneGeometry(1,1,1,1).rotateX(-Math.PI/2).translate(0,0,-.5), uniforms={time:season.time,much:{value:0}};
   const foam=new THREE.Mesh(shape,new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:true,uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),...uniforms},
     vertexShader:`varying vec2 at;
       #include <fog_pars_vertex>
@@ -238,7 +238,7 @@ function wash({group}: Stage) {
         #include <fog_fragment>
         #include <colorspace_fragment>
       }`}));
-  foam.scale.set(17,1,LONGER);
+  foam.scale.set(9.5,1,LONGER);
   foam.renderOrder=4;
   foam.frustumCulled=foam.visible=false;
   group.add(foam);

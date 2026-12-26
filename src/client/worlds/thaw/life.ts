@@ -90,7 +90,9 @@ export function clink(): Creature {
   // The first half of a word hangs over it all winter.
   const half=spoken(["SPRI"],{frozen:true}), rest=spoken(["NG?","OH.","PUT ME BACK, PLEASE."]);
   half.object.position.y=rest.object.position.y=.98;
-  object.add(half.object,rest.object);
+  // In summer they go on where they were when the frost came. Who says each line, and when.
+  const talk=spoken(["THIS ONE!","AS I WAS SAYING,","WHERE WERE WE?","AT SPRING."]), TURNS=[[0,.8,4.4],[1,5,2.6],[3,7.8,2.4],[2,10.4,3]] as const;
+  object.add(half.object,rest.object,talk.object);
   /** Where whoever this is about stands, as this frog sees it. */
   const guest=(now: Now,scene: { x: number; z: number; mine: boolean },from: THREE.Object3D)=>{
     const {you,view}=now;
@@ -115,6 +117,7 @@ export function clink(): Creature {
     const near=Math.hypot(now.focus.x-object.position.x,now.focus.z-object.position.z)<26;
     rest.hush();
     half.hush();
+    talk.hush();
     if (hard && near && !(warmed && warmed.since("speaks")>0 && warmed.since("hardens")<1)) half.say(0,9,now.camera);
     if (warmed) {
       // Soft, and it finishes its word. Then the snow, and then you, and then: would you mind.
@@ -139,6 +142,8 @@ export function clink(): Creature {
       group.rotation.y=out>.98 ? turn+Math.PI/2 : Math.atan2(dx,dz);
       speak(.5+.5*Math.sin(time*13));
       look(out>.98 ? 1 : 0,.35);
+      const told=glad.since("round"), line=TURNS.findLastIndex(([,from])=>told>=from), one=TURNS[line];
+      if (one && told<one[1]+one[2]) { const by=frogs[one[0]]!.group; talk.object.position.set(by.position.x,by.position.y+.72*by.scale.y,by.position.z); talk.say(line,told-one[1],now.camera); }
       // The others look up from their own conversation.
       frogs.slice(1).forEach((one,k)=>{ const {x,z}=one.group.worldToLocal(way.set(group.position.x+object.position.x,object.position.y,group.position.z+object.position.z)); one.look(THREE.MathUtils.clamp(Math.atan2(x,z),-1,1),.2); one.speak(Math.max(0,Math.sin(time*9+k*2))); });
     }

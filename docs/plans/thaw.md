@@ -10,30 +10,35 @@ Status: a first draft is built, about half of this page. **All of this page gets
 
 - **The year:** snow, ice, water, flowers, sun, and cold all follow one clock. While it is frozen, the lake is a road. From the Break on, its four deeps are shut, and the way is round the south end. No deep is wider than 8 meters, so whoever is out there when it melts can walk off.
 - **Air:** one breath in each block of old ice, each winter. None in summer. The bubbles are pressed flat and lie in strings, with cracks round them. An empty block is white, low, and has no bubbles.
-- **The Sleepers** are foxes, hares, and marmots, each rolled up with its head on its own tail. The rows show their faces to whoever comes from the straws. Round the mound, they all lie with their noses to it.
+- **Off the lake:** the deeps are shut when the ice has gone, and nobody is ever shut in. Whoever is out there wades on, and goes ashore on any side. `World::way_out` says where that is allowed, and `thaw::wades` where it is on Thaw.
+- **The Sleepers** are foxes, hares, and marmots, each rolled up with its head on its own tail. The rows show their faces to whoever comes from the straws. Round the mound, they all lie with their noses to it. A paper moon on a crook burns over the rows all winter, and one sees it from the trail. Three of the smallest have kicked off their moss, and can be tucked in, by everybody and every winter.
 - **Places:** the Booming Lake, the Sleepers, the Long Mound with Yon's ring, the Warm Spring, and the Blue Stair. Relay Rock is there too, for its secret.
-- **The Blue Stair:** a crack in the ice, eight meters deep, with 24 steps down to a room. One sees into the walls: bubbles in strings, old cracks that healed, and a line of dust for every year. The log is on the left on the way down. On the right is what fell on the snow in some of those years, each at its own height, and one of them is the pair of glasses that a Hauler is still looking for. The room at the bottom has the oldest ice, with a fire in it, and the oldest tracks in its floor. In summer a river falls into it, and in winter that river hangs there.
+- **The Blue Stair:** a crack in the ice, eight meters deep, with 24 steps down to a room. One sees into the walls: bubbles in strings, old cracks that healed, and a line of dust for every year. The log is on the left on the way down. On the right is what fell on the snow in some of those years, each at its own height, and one of them is the pair of glasses that a Hauler is still looking for. The room at the bottom has the oldest ice, with a fire in it, and the oldest tracks in its floor. In summer a river falls into it, and in winter that river hangs there. Two small wheels have crossed the trail to it this winter, so that everybody who goes there steps over their tracks before they see the same ones in the oldest ice.
   - All three of its stories moved down there with it, because they are about the bottom. The server only knows where its walls are, in `thaw/stair.rt`.
 - **Living things:** Haulers, Clinks, and rattlesnakes in their pale winter finish.
   - The Haulers walk on one line all winter, and their footprints stay on it over the ice. Seven beds lie right on that line, on land, and they go round each. *One can see that only beside a bed*, so the second lesson waits until one is near.
   - Whoever walks in its footprints looks at the back of a Hauler for minutes. So that is where most of it moves. The hair swings from the root down, with snow and small snowballs in it, which are burrs in summer. The tail comes along a beat late, and hits the snow off every nine seconds. Its breath stays where it was, and one walks through it. One walks two meters behind the tail, and not one, because from one meter it was a wall of hair.
-- ***The Night Shift*:** five pieces, and the ending in the last minute of winter. All of the ending happens on the hill, and one can walk about in it.
+- ***The Night Shift*:** five pieces, and the ending in the last minute of winter. It begins on the hill, and then it comes to everybody: the giant goes down to the lake, over it, and stands up over the camp, hides behind a tree that is much too thin, and goes home the same way. It takes seven minutes, and whoever comes late still sees most of it.
   - The Long Mound and its bell stand on high rocks, 24 meters up. From there one sees as far as the lake, so one sees the ice break and the green spread.
   - A stream runs from the mound to the lake, so that the great crack starts at one's feet.
   - The eye behind the ice is as large as a door. A snake of fifteen meters has an eye of about five centimeters, but this one lies behind a lump of clear old ice, and that is a lens.
+  - It is as long as its bed, fifteen meters. That is not much from far away, and so it walks.
+  - The bell sends three rings over the snow, 24 meters each second, and the crack runs down the lake at 38. Both can be followed with the eyes from anywhere. In Follow the camera turns once toward each thing that happens, and any touch turns it away again.
+  - While it runs, everybody on Thaw breathes for free, and at the end their tanks are full. Nobody is carried home in the middle of it.
+  - It can be rung again every winter, for a friend. The prize comes once.
   - Its spring comes seven minutes early, and only as far as the lake. By then the real one is there. The ice floes wait for the real one to drift apart.
   - At the end it goes back to bed, so somebody can wake it next year.
   - The bell used to give the ending in one paragraph. Its words now come after everything they tell has been seen.
-- **Secrets:** T1, T4, T6, T7, and T10. T10 counts five visits, and not five different years. All of them can be seen now, and not only read:
+- **Secrets:** T1, T4, T6, T7, and T10. T10 counts five different years in which one stood on the stone. All of them can be seen now, and not only read:
   - The question on Relay Rock is cut in it, under every summer's directions, and one watches the answer being scratched below.
-  - What the lake writes is the player's own name with one letter held a little longer. It is stretched like the words on a road, so it looks upright from where they stand.
+  - What the lake writes is the player's own name with one letter held a little longer. It is stretched like the words on a road, so it looks upright from where they stand. They skate there by themselves, ten seconds along the crack, and then the camera looks back.
   - The kettle is big enough for a bath. Whoever is in it wears the lid.
-  - Somebody puts in a stake where the mound's snow ends, once a year. They stand in a row, and it comes this way.
+  - Somebody puts in a stake beside the mound, once a year. They stand in a row, and it comes this way for five years. In the sixth it is back where it began, and so are the stakes.
 - **To bring home:** six finds, Ping the Clink, the first flower, and Thaw venom.
 
 - **Planting.** Eight beds lie in the meadow behind the camp. Seeds go in while the larches are gold, sleep through the winter, and are up after the Break. They grow only in summer, for a day of real time. Then there is a swing on each, and a Clink on the swing, which has always just got off. The smallest tree there is has the smallest swing there is.
 
-Still to build: Old Slow, the Drift Halls, the Counting Tree, the Threes and the Fives, Dashlings, real skating, and snakes that hunt under the snow.
+Still to build: Old Slow, the Drift Halls, the Counting Tree, the Threes and the Fives, Dashlings, skating where one likes, and snakes that hunt under the snow.
 
 ## The true idea: everything lives at its own speed
 

@@ -17,7 +17,10 @@ The whole year here takes 47 minutes. Half of it is winter, and then everything 
 - `whole.ts`: how an animal of thirty parts becomes one of five, so that a phone can draw the whole pond.
 - `oldair.ts`: the blocks of old ice with a breath in them: flat silver bubbles in strings, each with a crack about it.
 - `sleepers.ts`: everybody who is asleep, and what they do when they are not.
-- `ending.ts`: one mound, a bell, and what happens if you ring it.
+- `tucked.ts`: the three of them who have kicked off their moss, and the lamp that is left on for them.
+- `mound.ts`: a long, low hill with a nightcap. `ending.ts`: a bell, and what happens if you ring it.
+- `falls.ts`: water that falls eight meters, and the same water in winter. `plates.ts`: ice that broke.
+- `spoken.ts`: what a very small voice says, on a very small board.
 - `outlook.ts`: how far one sees from the high rocks.
 - `finds.ts`: six small things to bring home.
 - `server/src/game/worlds/thaw.rt`: what is true here. Start there at `frozen`.

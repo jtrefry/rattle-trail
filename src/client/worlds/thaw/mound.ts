@@ -1,7 +1,7 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// The Long Mound. It is a rattlesnake of thirty meters who lay down for a
+// The Long Mound. It is a rattlesnake of fifteen meters who lay down for a
 // moment, so long ago that moss has grown on it, and every winter the snow
 // comes on top. Whoever looks can see it: the coils, the head on the edge of
 // the bed, a nightcap, and the snow that goes up and down. `ending.ts` says
@@ -11,19 +11,25 @@ import { noise, rise, speck } from "../painter.ts";
 import type { Creature, Now } from "../painter.ts";
 import { LONG as USUAL, overland, widthAt } from "../parade.ts";
 import type { Stop } from "../parade.ts";
-import { grain, limb, lump, matte, painted, put, rock, weld } from "../props.ts";
+import { grain, limb, lump, matte, painted, put, weld } from "../props.ts";
 import { playing } from "../scene.ts";
 import type { Play } from "../scene.ts";
-import { grows, phone, season } from "./seasons.ts";
+import { mossy } from "./land.ts";
+import { plateIce, slab } from "./plates.ts";
+import { phone, season } from "./seasons.ts";
 
-/** Its bed is fifteen. One grows in one's sleep. */
-export const LONG=30;
+/** As long as its bed at the Sleepers. Nobody on any world is longer. */
+export const LONG=15;
 /** From its bed to the bell, and the side on which its head lies, so that whoever stands at the bell sees it from the side. */
 const BELLWARD={x:-.74,z:.67}, HEADWARD={x:-.67,z:-.74};
 /** How it comes to bed and lies down, from the middle of the bed. The same each time, so that its moss still fits. */
-export const LIES: readonly Stop[]=[[-4,-13],[0,0,"coil",1],[9*HEADWARD.x,9*HEADWARD.z]];
+export const LIES: readonly Stop[]=[[-2,-6.5],[0,0,"coil",1],[4.5*HEADWARD.x,4.5*HEADWARD.z]];
 /** How far past the middle of its coil the head goes to rest on the edge, in meters. */
-export const RESTS=5.1;
+export const RESTS=2.55;
+/** So many snows have come and gone here that it lies on a low hill of its own by now. */
+const HILL={high:.95,top:2.1,foot:5};
+/** How much higher the ground is on that hill, this far from its middle. */
+export const raised=(out: number)=>HILL.high*(1-rise(HILL.top,HILL.foot,out));
 
 /** Whether the snake under the moss is built yet. Until then there is no hill, or one could look through it. */
 export const under={it:false};
@@ -38,7 +44,7 @@ export function breathes(time: number) {
 /** Where the body lies in its bed: the middle of each piece of it, and how thick it is there. */
 function coils() {
   const way=overland(()=>0,LIES,LONG/USUAL), head=way.rests[0]!+RESTS, out: { x: number; y: number; z: number; r: number }[]=[];
-  for (let d=1.6;d<LONG;d+=.3) {
+  for (let d=.8;d<LONG;d+=.15) {
     const [x,y,z]=way.steps[Math.max(0,Math.round((head-d)*10))] ?? [0,0,0], r=1.35*widthAt(d/LONG)*LONG/USUAL;
     out.push({x,y:y+.62*r,z,r});
   }
@@ -47,7 +53,7 @@ function coils() {
 
 /** The moss on it. It lies over the coils like a blanket that is too small: one sees a flank all round, and a few holes. */
 function blanket() {
-  const body=coils(), round=phone ? 56 : 104, rows=phone ? 15 : 30, WIDE=5.2, spots: number[]=[], faces: number[]=[], tops: number[]=[];
+  const body=coils(), round=phone ? 56 : 104, rows=phone ? 15 : 30, WIDE=2.65, spots: number[]=[], faces: number[]=[], tops: number[]=[];
   const point=(row: number,k: number)=>{ const out=WIDE*row/rows, turn=2*Math.PI*k/round; return [out*Math.sin(turn),out*Math.cos(turn)] as const; };
   for (let row=0;row<=rows;row++) for (let k=0;k<round;k++) {
     const [x,z]=point(row,k);
@@ -59,7 +65,7 @@ function blanket() {
   for (let row=0;row<=rows;row++) for (let k=0;k<round;k++) {
     const [x,z]=point(row,k), near=[at(row+1,k),at(Math.max(0,row-1),k),at(row,k+2),at(row,k-2)], fills=near.reduce((sum,y)=>sum+y,0)/near.length;
     // It fills the grooves a little, and no more: the coils have to be seen through it.
-    spots.push(x,Math.max(at(row,k),fills-.22)+.05+.05*noise(x*2.3,z*2.3),z);
+    spots.push(x,Math.max(at(row,k),fills-.11)+.03+.03*noise(x*2.3,z*2.3),z);
     if (row<rows) { const a=row*round+k, b=row*round+(k+1)%round, c=a+round, d=b+round; faces.push(a,c,b, b,c,d); }
   }
   const shape=new THREE.BufferGeometry();
@@ -69,10 +75,27 @@ function blanket() {
   return shape;
 }
 
+/** The hill that it lies on: moss, and in winter the snow on that. The snow is thickest in the middle, so in spring it goes from its edge inward. */
+function ground(white: boolean) {
+  const round=phone ? 40 : 72, rows=phone ? 9 : 18, WIDE=HILL.foot+.9, spots: number[]=[], rims: number[]=[], faces: number[]=[];
+  for (let row=0;row<=rows;row++) for (let k=0;k<round;k++) {
+    const out=WIDE*row/rows, turn=2*Math.PI*k/round, far=out*(1+.2*noise(1.6*Math.sin(turn)+9,1.6*Math.cos(turn))*rise(2.2,4.5,out)), x=far*Math.sin(turn), z=far*Math.cos(turn), bump=rise(1.2,2.4,out)*(1-rise(HILL.foot-1,WIDE,out));
+    spots.push(x,raised(out)+bump*(.13*noise(x*1.1,z*1.1)+.05*noise(x*3.1,z*3.1))+(white ? .1 : 0)-.28*rise(HILL.foot-.3,WIDE,out),z);
+    rims.push(.1+.9*(1-rise(HILL.foot-1.6,WIDE-.3,out))+.14*noise(x*1.4+5,z*1.4));
+    if (row<rows) { const a=row*round+k, b=row*round+(k+1)%round, c=a+round, d=b+round; faces.push(a,c,b, b,c,d); }
+  }
+  const shape=new THREE.BufferGeometry();
+  shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
+  shape.setAttribute("rim",new THREE.Float32BufferAttribute(rims,1));
+  shape.setIndex(faces);
+  shape.computeVertexNormals();
+  return white ? shape : mossy(shape);
+}
+
 /** How far a place on it is from the edge of the moss, in meters. Below zero there is none, and one sees scales. */
 function covered(x: number,z: number) {
-  const out=Math.hypot(x,z), edge=3.55+.5*noise(x*.8+3,z*.8)+.22*noise(x*2.9,z*2.9);
-  return Math.min(edge-out,1.6*(.46-noise(x*.62+11,z*.62-4)));
+  const out=Math.hypot(x,z), edge=1.8+.26*noise(x*1.5+3,z*1.5)+.12*noise(x*4.4,z*4.4);
+  return Math.min(edge-out,.85*(.46-noise(x*1.2+11,z*1.2-4)));
 }
 
 /** A hill that is a little nearer than last year. */
@@ -82,7 +105,7 @@ export function mound(): Creature {
   for (let i=0;i<at.count;i++) {
     // Cushions of moss, with a little earth between them.
     const x=at.getX(i), y=at.getY(i), z=at.getZ(i), tuft=noise(x*2.3+y,z*2.3-y), fine=noise(x*6,z*6+y*3);
-    tone.copy(tones[0]).lerp(tones[1],rise(-.5,.3,tuft)).lerp(tones[2],.8*rise(.1,.7,tuft+.4*fine)).lerp(tones[3],.8*rise(-.35,-.75,tuft));
+    tone.copy(tones[0]).lerp(tones[1],rise(-.5,.3,tuft)).lerp(tones[2],.8*rise(.1,.7,tuft+.4*fine)).lerp(tones[3],.8*(1-rise(-.75,-.35,tuft)));
     shades.set([tone.r,tone.g,tone.b],3*i);
     rims[i]=covered(x,z);
   }
@@ -96,22 +119,26 @@ export function mound(): Creature {
     shader.fragmentShader="uniform sampler2D grain;uniform float torn;varying float in_;varying vec3 lies,faces;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
       // Seen from three sides, so that it is not drawn out where the hill is steep.
       vec3 side=faces*faces/dot(faces,faces);
-      float tuft=side.y*texture2D(grain,lies.xz*.55).r+side.x*texture2D(grain,lies.zy*.55).r+side.z*texture2D(grain,lies.xy*.55).r, inside=in_-.24*(tuft-.35)-1.5*torn;
+      float tuft=side.y*texture2D(grain,lies.xz*.55).r+side.x*texture2D(grain,lies.zy*.55).r+side.z*texture2D(grain,lies.xy*.55).r, inside=in_-.15*(tuft-.35)-.8*torn;
       if (inside<0.) discard;
       // It is thin at its edge, and dark where one looks under it.
-      diffuseColor.rgb*=mix(.42,1.,smoothstep(0.,.16,inside))*(.62+.76*tuft);`);
+      diffuseColor.rgb*=mix(.42,1.,smoothstep(0.,.1,inside))*(.62+.76*tuft);`);
   };
   turf.customProgramCacheKey=()=>"turf";
   put(hill,moss,turf);
+  hill.position.y=HILL.high;
   // The snow on it lies in slabs, each with a crack round it.
   const crisp=slabSnow();
+  put(object,ground(false),painted({roughness:1})).castShadow=false;
+  put(object,ground(true),crisp).castShadow=false;
   const slabs=Array.from({length:9},(_,i)=>{
     const turn=i<8 ? 2*Math.PI*i/8 : 0, top=i===8, shape=cap(moss,turn,top), mesh=put(hill,shape,crisp);
     return {mesh,way:new THREE.Vector3(top ? .4 : Math.sin(turn),0,top ? .3 : Math.cos(turn)),begins:top ? .5 : 1.3+.42*((i*5)%8)};
   });
   object.add(hill);
   const window_=pane();
-  window_.object.position.set(4.35*HEADWARD.x+1.75*BELLWARD.x,.25,4.35*HEADWARD.z+1.75*BELLWARD.z);
+  window_.object.position.set(2.2*HEADWARD.x+1.5*BELLWARD.x,HILL.high-.2,2.2*HEADWARD.z+1.5*BELLWARD.z);
+  window_.object.scale.setScalar(.8);
   window_.object.rotation.y=Math.atan2(BELLWARD.x,BELLWARD.z);
   object.add(window_.object);
   return {object,move(now) {
@@ -125,11 +152,11 @@ export function mound(): Creature {
     torn.value=.5*open;
     hill.position.x=play && !up ? .05*Math.sin(now.time*31)*play.through("eye",3) : 0;
     slabs.forEach(({mesh,way,begins})=>{
-      const t=play ? Math.max(0,play.age-begins) : 0, gone=Math.min(8,.5*3.2*t*t);
-      mesh.position.set(way.x*gone,-3.1*rise(.3,5.6,gone),way.z*gone);
+      const t=play ? Math.max(0,play.age-begins) : 0, gone=Math.min(6,.5*2.6*t*t);
+      mesh.position.set(way.x*gone,-1.6*rise(.2,2.4,gone)-HILL.high*rise(1,4.4,gone),way.z*gone);
       mesh.rotation.set(.1*gone*way.z,0,-.1*gone*way.x);
-      mesh.scale.setScalar(1-rise(5.4,8,gone));
-      mesh.visible=gone<8 && season.snow.value>.02;
+      mesh.scale.setScalar(1-rise(3.8,6,gone));
+      mesh.visible=gone<6 && season.snow.value>.02;
     });
     window_.show(now,play);
     window_.object.visible&&=under.it;
@@ -142,8 +169,8 @@ function cap(under: THREE.BufferGeometry,turn: number,top: boolean) {
   /** Neighbors ask the same question, so there is never a gap between two of them. */
   const inside=(n: number)=>{
     p.fromBufferAttribute(at,n);
-    const out=Math.hypot(p.x,p.z), from=Math.atan2(p.x,p.z)+.16*noise(p.x*.8+7,p.z*.8)-turn, edge=1.7+.3*noise(p.x*.9,p.z*.9);
-    return Math.min(covered(p.x,p.z)+.12,top ? edge-out : Math.min(out-edge,(Math.PI/8-Math.abs(Math.atan2(Math.sin(from),Math.cos(from))))*out));
+    const out=Math.hypot(p.x,p.z), from=Math.atan2(p.x,p.z)+.16*noise(p.x*1.6+7,p.z*1.6)-turn, edge=.85+.15*noise(p.x*1.8,p.z*1.8);
+    return Math.min(covered(p.x,p.z)+.07,top ? edge-out : Math.min(out-edge,(Math.PI/8-Math.abs(Math.atan2(Math.sin(from),Math.cos(from))))*out));
   };
   for (let i=0;i<faces.count;i+=3) {
     const corners=[0,1,2].map(k=>faces.getX(i+k)), rim=corners.map(inside);
@@ -151,8 +178,8 @@ function cap(under: THREE.BufferGeometry,turn: number,top: boolean) {
     corners.forEach((n,k)=>{
       p.fromBufferAttribute(at,n);
       // Thick, soft, and a little uneven, and thin where it ends.
-      const thick=.06+.2*rise(-.05,.4,rim[k]!);
-      spots.push(p.x*1.02,p.y+thick+.05*noise(p.x*1.7,p.z*1.7),p.z*1.02);
+      const thick=.04+.14*rise(-.03,.22,rim[k]!);
+      spots.push(p.x*1.02,p.y+thick+.04*noise(p.x*1.7,p.z*1.7),p.z*1.02);
       ways.push(way.getX(n),way.getY(n)+.3,way.getZ(n));
       rims.push(rim[k]!);
     });
@@ -192,17 +219,16 @@ function slabSnow() {
 
 /** Clear old ice, as large as a door and as thick as a lens. Whatever lies behind it looks enormous. */
 function pane() {
-  const object=new THREE.Group(), wall=new THREE.Group(), wide=.78, high=1.12, uniforms={open:{value:0},gaze:{value:new THREE.Vector2()},pupil:{value:.05},frost:{value:1},time:season.time};
-  const frame=grows(season.snow,{vertexColors:true,roughness:.2,emissive:0x1a5078,emissiveIntensity:.35});
+  const object=new THREE.Group(), wall=new THREE.Group(), wide=.78, high=1.12, uniforms={solid:{value:0},open:{value:0},gaze:{value:new THREE.Vector2()},pupil:{value:.05},frost:{value:1},time:season.time};
   // It stands in what is left of a wall of ice.
-  for (const [x,y,w,h,lean] of [[-.98,.62,.42,1.05,.16],[.96,.5,.46,.86,-.2],[-.72,1.72,.34,.62,.5],[.86,1.5,.3,.7,-.34],[.18,2.2,.62,.26,-.12],[-1.35,.28,.4,.5,.3],[1.42,.24,.42,.42,-.3],[-.1,.06,1.1,.24,0]] as const)
-    put(wall,rock(1,Math.round(90+x*20),{color:0x6fb4de,top:0xf4fbff,cut:.75,detail:3}).scale(w,h,.42).rotateZ(lean).translate(x,y,-.12),frame);
+  for (const [x,y,wide_,lean] of [[-1.02,.5,.62,.2],[1.0,.45,.58,-.26],[-.86,1.35,.4,.42],[.92,1.2,.36,-.4],[-1.5,.2,.42,.5],[1.5,.16,.4,-.55],[-.35,-.02,.5,1.2],[.4,-.04,.46,-1.3]] as const)
+    put(wall,slab(wide_,.2,Math.round(90+x*20)).rotateZ(lean),plateIce,x,y,-.16);
   object.add(weld(wall));
-  const bulge=new THREE.SphereGeometry(1,40,28,0,Math.PI).scale(wide,high,.3), glass=new THREE.MeshStandardMaterial({roughness:.06,metalness:0});
+  const bulge=new THREE.SphereGeometry(1,40,28,0,Math.PI).scale(wide,high,.3), glass=new THREE.MeshStandardMaterial({roughness:.06,metalness:0,transparent:true});
   glass.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
     shader.vertexShader="varying vec3 at;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nat=position;");
-    shader.fragmentShader=`varying vec3 at;uniform float open,pupil,frost,time;uniform vec2 gaze;
+    shader.fragmentShader=`varying vec3 at;uniform float solid,open,pupil,frost,time;uniform vec2 gaze;
       float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5);}
       float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
       vec3 shine=vec3(0.);\n`+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
@@ -228,7 +254,11 @@ function pane() {
       color=mix(color,vec3(.35,.68,.90),.14+.5*rim);
       float feather=soft(at.xy*7.)+.5*soft(at.xy*21.)+.25*soft(at.xy*53.);
       float white=smoothstep(-.12,.12,feather/1.75-1.15+1.35*frost+.55*rim*frost);
-      diffuseColor.rgb=mix(color,vec3(.74,.86,.98)*(.62+.38*feather),white); shine*=1.-white;`)
+      diffuseColor.rgb=mix(color,vec3(.74,.86,.98)*(.62+.38*feather),white); shine*=1.-white;
+      // While it sleeps one looks right through the middle of the ice, and sees who it is.
+      float ferns=clamp(.16+.62*smoothstep(.25,.95,rim+.55*(feather-.8))+.25*smoothstep(1.1,1.5,feather),0.,1.);
+      diffuseColor.rgb=mix(mix(vec3(.50,.76,.92),vec3(.88,.95,1.),ferns),diffuseColor.rgb,solid);
+      diffuseColor.a=mix(ferns,1.,solid);`)
       .replace("#include <roughnessmap_fragment>","float roughnessFactor=mix(.05,.7,white);")
       .replace("#include <emissivemap_fragment>","totalEmissiveRadiance+=shine;");
   };
@@ -247,6 +277,8 @@ function pane() {
     const t=play ? play.since("eye") : -1, broke=play ? play.since("rises") : -1;
     object.visible=season.snow.value>.05 && broke<6;
     lens.visible=!(broke>0);
+    uniforms.solid.value=play ? rise(0,1.8,play.age) : 0;
+    wall.scale.setScalar(Math.max(.01,rise(.05,.6,season.snow.value)));
     uniforms.frost.value=play ? .66-.66*rise(-2.5,1.2,t) : .66+.02*Math.sin(time*.6);
     uniforms.open.value=rise(.9,2,t)*(1-.75*rise(2.6,2.75,t)*(1-rise(2.8,3.1,t)));
     // Bright, after so long: the slit goes from wide to very narrow.
