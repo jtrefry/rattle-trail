@@ -252,10 +252,22 @@ export function cover(): Cover[] {
   });
   /** Frost grows on everything that stands still, a feather at a time. */
   const feathers=(seed: number): Model=>small(blades({count:few(14),tall:.17,wide:.035,spread:.16,lean:.55,droop:.1,root:0x9cc0e4,tip:0xffffff,seed}));
+  /** A whole tree, as high as the top of a boot. The wind has pushed its crown to one side. Its twigs are red all year, and `leafing` keeps the leaves in until it is warm. */
   const willow=(seed: number): Model=>model(one=>{
-    // A willow as tall as a boot. Its twigs are red all winter.
-    for (let i=0;i<few(7);i++) { const turn=i*2.4+seed, long=.3+.3*speck(i,seed); one.add(new THREE.Mesh(limb([[0,0,0],[.4*long*Math.sin(turn),.5*long,.4*long*Math.cos(turn)],[.7*long*Math.sin(turn),long,.7*long*Math.cos(turn)]],.012,.005,3,3),matte(i%3 ? 0xa8442c : 0xc87838))); }
+    const add=(shape: THREE.BufferGeometry,look: THREE.Material)=>one.add(new THREE.Mesh(shape,look)), top=[.05,.17,.01*(seed%3)] as const;
+    add(limb([[-.03,-.04,.02],[.035,.05,-.02],[-.005,.11,.015],top as [number, number, number]],.036,.02,phone ? 4 : 6,phone ? 3 : 6),matte(0x54402f));
+    for (let i=0;i<few(9);i++) {
+      const turn=i*2.4+seed, long=.13+.08*speck(i,seed), x=top[0]+.05+long*(.55+Math.cos(turn)), z=top[2]+long*Math.sin(turn), y=top[1]+.08+.09*speck(i,seed+3);
+      add(limb([[...top],[(top[0]+x)/2,top[1]+.6*(y-top[1])+.02,(top[2]+z)/2],[x,y,z]],.011,.005,3,3),matte(i%3 ? 0xb0432a : 0xc87838));
+      for (const [far,size] of [[.62,.075],[1,.085]] as const) add(leaves({count:phone ? 2 : 3,long:size,wide:.6*size,rise:.45,belly:.5,root:0x3f7a2f,tip:i%4 ? 0x86ba4c : 0xb4d468,seed:i+seed}).translate(top[0]+(x-top[0])*far,top[1]+(y-top[1])*far,top[2]+(z-top[2])*far),painted());
+    }
   });
+  /** Whatever is greener than it is red is a leaf. In winter it is folded away in the foot of the trunk. */
+  const leafing: Cover["also"]=shader=>{
+    shader.uniforms.early=early;
+    shader.uniforms.bloom=season.bloom;
+    shader.vertexShader="uniform float bloom;\nconst vec2 MIDDLE=vec2("+X+".,0.);\n"+SPRUNG+shader.vertexShader.replace("transformed*=grown*","if (color.g>color.r) transformed*=max(bloom,sprung(root.xz-MIDDLE,10.));\n      transformed*=grown*");
+  };
   const stones=(seed: number): Model=>model(one=>{ for (let i=0;i<3;i++) one.add(new THREE.Mesh(rock(.13-.03*i,seed+i,{color:0x74767e,top:0xb8bab8,detail:i ? 0 : 1}).translate(.2*Math.sin(i*2.1+seed),.03,.2*Math.cos(i*2.1+seed)),painted())); });
   const lichen=(seed: number,dark: number,bright: number): Model=>small(foliage(.2,seed,dark,bright,{flat:.45,cards:few(9),long:.25,detail:phone ? 0 : 1}));
   const hummock=(seed: number): Model=>small(lump(.3,seed,.2,phone ? 0 : 1).scale(1.5,.32,1)), white=(one: Model): Model=>()=>{ const made=one(); for (const node of made.children) (node as THREE.Mesh).material=matte(0xf2f8ff); return made; };
@@ -265,7 +277,7 @@ export function cover(): Cover[] {
   return [
     // ---- All year ----
     {is:"hay",models:kinds(grass(1,.42,0x8a6a40,0xe0c890),grass(2,.6,0x7a5c3a,0xd0b070),grass(5,.3,0x94784e,0xf0dca8)),apart:.85,reach:32,sway:.35,sizes:[.6,1.6],where:(x,z,trail)=>land(x,z)*walked(trail)*Math.max(.75*rise(-.1,.5,patch(x,z,8,0)),.9*shore(x,z))},
-    {is:"willow",models:[willow(1),willow(5)],apart:1.7,reach:32,sizes:[.7,1.8],where:(x,z,trail)=>.6*land(x,z)*walked(trail)*rise(0,.45,patch(x,z,10,40))},
+    {is:"willow",models:[willow(1),willow(5)],fixed:true,also:leafing,apart:1.5,reach:26,sizes:[.85,1.15],where:(x,z,trail)=>.6*land(x,z)*walked(trail)*rise(0,.45,patch(x,z,10,40))},
     {is:"pebbles",models:[stones(1),stones(7)],apart:1.5,reach:24,sizes:[.6,2],where:(x,z,trail)=>.45*land(x,z)*rise(.6,1.3,trail)},
     // ---- Winter ----
     {is:"hoar",models:kinds(feathers(1),feathers(4),feathers(9)),apart:.62,reach:24,glow:.18,...winter,sizes:[.6,1.9],where:(x,z,trail)=>.8*rise(0,.8,rillward(x,z))*rise(3.4,5.4,stairward(x,z))*rise(5.6,6.6,Math.hypot(x-SPRING.x,z-SPRING.z))*rise(.7,1.8,trail)*rise(-.15,.5,patch(x,z,6,-30)+.3*noise(x*1.3,z*1.3))},
