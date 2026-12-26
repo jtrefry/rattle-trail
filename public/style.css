@@ -542,6 +542,6 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 .aloud { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 
 /* Somebody is short of air. That button comes first, and shines alone: a finger has no letter to go by. */
-#guide:has(#acts .urgent) { display:flex; flex-direction:column } #guide:has(#acts .urgent) #acts { order:1 } #guide:has(#acts .urgent) :is(#actions,#doors,#field-tools,#fangs,#snake-controls) { order:2 }
+#guide:has(#acts .urgent) { display:flex; flex-direction:column; gap:8px } #guide:has(#acts .urgent) #acts { order:1 } #guide:has(#acts .urgent) :is(#actions,#doors,#field-tools,#fangs,#snake-controls) { order:2 }
 #acts .urgent { order:-1; color:#19221c; background:var(--gold); border:0; font-weight:800 } #acts .urgent:hover { background:#ffd086 }
 #guide:has(#acts .urgent) #actions button { color:inherit; background:#112b29e8; border:1px solid var(--line); font-weight:650 }

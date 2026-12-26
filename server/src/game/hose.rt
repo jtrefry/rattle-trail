@@ -79,7 +79,12 @@ impl Game {
         if self.hose_of(player.key).is_some() {
             return None;
         }
-        let beside = |other: &&Player| other.key != player.key && dist(other.b.at, player.b.at) <= JOIN && self.hose_of(other.key).is_none();
+        // Both stand, or the same creature takes both along. If only one of
+        // them went along, the hose would come off at once.
+        let with = |one: &Player| one.ride().map(|ride| ride.which);
+        let beside = |other: &&Player| {
+            other.key != player.key && dist(other.b.at, player.b.at) <= JOIN && with(other) == with(player) && self.hose_of(other.key).is_none()
+        };
         let mut best = None;
         let mut most = WORTH / 2.0;
         for other in self.players.iter().filter(beside) {

@@ -6,9 +6,10 @@
 const shown=(what: string)=>document.querySelector<HTMLElement>(what);
 
 /** Somebody who is short of air comes before everything. What is happening
- *  right now is next, and then a friend's air before anything that only lies
- *  here: a tank or a jar can wait. */
-export const onF=()=>shown("#acts .urgent") ?? shown("#fish:not([hidden]), #chance:not([hidden])") ?? shown("#acts .shares")
+ *  right now is next, and a creature that passes, because it does not wait.
+ *  Then a friend's air, and last what only lies here: a leaf, a tank, or a jar
+ *  is still there in a minute. */
+export const onF=()=>shown("#acts .urgent") ?? shown("#fish:not([hidden]), #chance:not([hidden])") ?? shown("#acts .passes") ?? shown("#acts .shares")
   ?? shown("#actions button:not([hidden]), #acts button, #doors .along");
 
 /** Put the letter on that button, and take it off the others. */

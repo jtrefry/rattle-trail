@@ -748,6 +748,22 @@ mod tests {
     }
 
     #[test]
+    fn air_is_shared_by_two_who_stand_or_by_two_who_go_along() {
+        for (id, phase) in [("vesper", 0.0), ("thaw", 0.04), ("umbra", 0.6), ("plume", 0.3)] {
+            let (mut game, _) = beside(id, 0, phase);
+            game.player_mut(2).unwrap().trip.as_mut().unwrap().air = 200.0;
+            let offered = |game: &Game| [1, 2].map(|key| game.player(key).and_then(|player| game.hose_act(player)).is_some());
+            assert_eq!(offered(&game), [true, true], "{id}");
+            say(&mut game, 1, ALONG);
+            assert!(game.player(1).unwrap().along.is_some(), "{id}");
+            assert_eq!(offered(&game), [false, false], "{id}");
+            say(&mut game, 2, ALONG);
+            assert!(game.player(2).unwrap().along.is_some(), "{id}");
+            assert_eq!(offered(&game), [true, true], "{id}");
+        }
+    }
+
+    #[test]
     fn a_jump_ends_a_walk_with_a_creature_and_is_a_jump() {
         for (id, phase) in [("vesper", 0.0), ("thaw", 0.04), ("umbra", 0.6)] {
             let (mut game, _) = beside(id, 0, phase);
