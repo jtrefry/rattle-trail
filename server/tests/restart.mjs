@@ -172,7 +172,7 @@ try {
   assert.deepEqual(out.ends.slice(-4),[4001,4001,4001,undefined]);
   console.log("one medicine and four connections: still one medicine");
   // Nobody holds this one any more, so nobody breathes.
-  out.say({type:"here"});
+  out.say({type:"here",drawn:true});
   await until("an answer",()=>out.notes.some(note=>note.type==="heard"));
   const air=out.you.there.gauge.air;
   await pause(12000);

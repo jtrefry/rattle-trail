@@ -772,6 +772,8 @@ async function start() {
   joinAs(snake ?? $("snake-choice").value);
 }
 
+/** Whether whoever plays can see the trail yet. */
+let drawn = false;
 /** Join the trail, as `snakeId` if this is a snake. */
 function joinAs(snakeId: string) {
   let mine: NonNullable<typeof trail>;
@@ -793,6 +795,9 @@ function joinAs(snakeId: string) {
       snakeId,
     };
     mine.send(join);
+    // Building the world can take seconds, and nobody holds the controls yet.
+    if (play.hidden) drawn=false;
+    mine.send({type:"here",drawn});
     clearInterval(heartbeat);
     let ping=0;
     heartbeat=setInterval(()=>{
@@ -843,7 +848,7 @@ function raiseUnheard() {
 const line=keepLine({
   playing:()=>!play.hidden && Boolean(you) && !you?.finished,
   ask() {
-    trail?.send({type:"here"});
+    trail?.send({type:"here",drawn});
     if (line.quiet()) raiseUnheard();
   },
   again() {
@@ -1704,6 +1709,13 @@ function covered(you: You) {
   return size !== "" && drawn;
 }
 
+/** The next picture comes only when the first one is on the screen. */
+function nowDrawn() {
+  if (drawn || !running) return;
+  drawn = true;
+  send({type:"here",drawn});
+}
+
 function frame() {
   if (!running) return;
   if (!you?.look && !you?.snake) {
@@ -1773,5 +1785,6 @@ function frame() {
   }
   if (you?.role) say(you);
   if (world && you?.role && !covered(you)) drawView(world,you);
+  if (!drawn) requestAnimationFrame(nowDrawn);
   frameId = requestAnimationFrame(frame);
 }

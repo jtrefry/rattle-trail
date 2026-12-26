@@ -32,6 +32,8 @@ pub const WAITS_MS: f64 = 10.0 * 60_000.0;
 /// A page that is there says so every second. After this long without it,
 /// nobody is holding the controls: they do not breathe, and nothing bites.
 const SILENT_MS: f64 = 3000.0;
+/// So it is while a page builds the world, up to this long.
+const BUILDS_MS: f64 = 60_000.0;
 /// Everybody gets some safe seconds, to load a world in. Whoever had them this
 /// lately has it loaded, or could rejoin instead of dodging a snake.
 const EASE_AGAIN_MS: f64 = 5.0 * 60_000.0;
@@ -43,6 +45,8 @@ const ELSEWHERE: u16 = 4001;
 pub struct Contact {
     /// When the page last spoke, if it is one that does so every second.
     heard_at: Option<f64>,
+    /// Since when their page has been building the world, with no picture yet.
+    builds_since: Option<f64>,
     /// When they last got safe seconds.
     pub eased_at: f64,
     /// They went on with a run, so there is one to keep, whatever they do now.
@@ -56,11 +60,10 @@ impl Contact {
         Contact { eased_at: now, ..Contact::default() }
     }
 
-    /// Any message will do, from a page that speaks every second.
-    pub fn heard(&mut self, now: f64) {
-        if self.heard_at.is_some() {
-            self.heard_at = Some(now);
-        }
+    /// Whether nobody is holding the controls just now.
+    fn silent(&self, now: f64) -> bool {
+        let long = |since: Option<f64>, ms: f64| since.map(|at| now - at > ms);
+        long(self.builds_since, BUILDS_MS) == Some(false) || long(self.heard_at, SILENT_MS) == Some(true)
     }
 }
 
@@ -78,7 +81,27 @@ pub struct Absent {
 impl Player {
     /// Whether nobody is holding the controls just now.
     pub fn silent(&self, now: f64) -> bool {
-        self.contact.heard_at.map_or(false, |at| now - at > SILENT_MS)
+        self.contact.silent(now)
+    }
+
+    /// Somebody does something, so they are there, and have a picture. Any
+    /// message will do, from a page that speaks every second.
+    pub fn heard(&mut self, now: f64) {
+        // Until now, no time has passed for them.
+        if self.silent(now) {
+            self.hold_breath(now);
+        }
+        if let Some(since) = self.contact.builds_since.take() {
+            // Safe seconds are for looking round, and there was nothing to see.
+            for until in [&mut self.safe_until, &mut self.spawn_until] {
+                if *until > since {
+                    *until += now - since;
+                }
+            }
+        }
+        if self.contact.heard_at.is_some() {
+            self.contact.heard_at = Some(now);
+        }
     }
 
     /// Whether they are now what they were then: a hiker, or that same snake.
@@ -102,10 +125,16 @@ impl Game {
     // ---- A connection ----
 
     /// The page says that it is there, and hears that the trail is too.
-    pub fn answer(&mut self, key: Key) {
+    /// One that has no picture yet says that as well.
+    pub fn answer(&mut self, key: Key, drawn: bool) {
         let now = self.now;
         if let Some(player) = self.player_mut(key) {
-            player.contact.heard_at = Some(now);
+            if drawn {
+                player.heard(now);
+                player.contact.heard_at = Some(now);
+            } else if player.contact.heard_at.is_none() && player.contact.builds_since.is_none() {
+                player.contact.builds_since = Some(now);
+            }
             let mut out = Out::new();
             out.str("type", "heard");
             self.send(key, out.finish());
@@ -136,8 +165,10 @@ impl Game {
     /// Keep the run of somebody who drops out. True if there was one.
     pub fn keep_run(&mut self, key: Key) -> bool {
         let (now, legends) = (self.now, self.legends);
-        // They were there until now.
-        self.breathe(key);
+        // They were there until now, if they were.
+        if !self.player_mut(key).map_or(false, |player| player.silent(now) && player.hold_breath(now)) {
+            self.breathe(key);
+        }
         let Some(player) = self.player_mut(key) else { return false };
         let far = of(player.b.at).far.is_some();
         let worth = far || (legends && !player.contact.over && player.has_begun() && player.foot.bites < 3);
@@ -348,6 +379,9 @@ mod tests {
     use crate::game::util::{dist, pt, Pt, Rng};
 
     const MINUTE: f64 = 60_000.0;
+
+    const HERE: &str = "{\"type\":\"here\",\"drawn\":true}";
+    const NO_PICTURE: &str = "{\"type\":\"here\",\"drawn\":false}";
 
     fn join(game: &mut Game, key: Key, role: &str) {
         game.join(key, "Ann", &json::from_str(&format!("{{\"role\":\"{role}\",\"start\":1}}")).unwrap(), Known::default());
@@ -602,7 +636,7 @@ mod tests {
         }
         assert!(air(&game) < full - 15.0);
         assert!(!game.player(1).unwrap().sheltered(game.now));
-        ask(&mut game, 1, "{\"type\":\"here\"}");
+        ask(&mut game, 1, HERE);
         assert!(told(&game, 1, "\"heard\""));
         let before = air(&game);
         for _ in 0..12 {
@@ -611,15 +645,57 @@ mod tests {
         assert!(air(&game) > before - 6.0, "{} of {before}", air(&game));
         assert!(game.player(1).unwrap().sheltered(game.now));
         // As soon as they are heard again, it goes on.
-        ask(&mut game, 1, "{\"type\":\"here\"}");
+        ask(&mut game, 1, HERE);
         assert!(!game.player(1).unwrap().sheltered(game.now));
         let before = air(&game);
         for _ in 0..5 {
             wait(&mut game, 1.0);
-            ask(&mut game, 1, "{\"type\":\"here\"}");
+            ask(&mut game, 1, HERE);
         }
         wait(&mut game, 1.0);
         assert!(air(&game) < before - 3.0);
+    }
+
+    #[test]
+    fn a_page_that_builds_the_world_costs_no_air_and_no_safe_seconds() {
+        let mut game = far();
+        let air = |game: &Game| game.player(1).unwrap().trip.as_ref().unwrap().left();
+        let full = air(&game);
+        game.leave(1);
+        join(&mut game, 1, "hiker");
+        let safe = game.player(1).unwrap().safe_until.max(game.player(1).unwrap().spawn_until) - game.now;
+        assert!(safe > 0.0);
+        for _ in 0..20 {
+            ask(&mut game, 1, NO_PICTURE);
+            // This only keeps the place, and brings the first view.
+            ask(&mut game, 1, "{\"type\":\"heartbeat\"}");
+            wait(&mut game, 1.0);
+            assert!(game.player(1).unwrap().sheltered(game.now));
+        }
+        ask(&mut game, 1, HERE);
+        assert!(air(&game) > full - 1.0, "{} of {full}", air(&game));
+        let left = game.player(1).unwrap().safe_until.max(game.player(1).unwrap().spawn_until) - game.now;
+        assert!((left - safe).abs() < 1.0, "{left} of {safe}");
+        // Once there is one, it can no longer say that there is none.
+        game.player_mut(1).unwrap().safe_until = 0.0;
+        game.player_mut(1).unwrap().spawn_until = 0.0;
+        ask(&mut game, 1, NO_PICTURE);
+        assert!(!game.player(1).unwrap().sheltered(game.now));
+
+        // Whoever walks has a picture, whatever their page says.
+        game.leave(1);
+        join(&mut game, 1, "hiker");
+        ask(&mut game, 1, NO_PICTURE);
+        assert!(game.player(1).unwrap().silent(game.now));
+        let to = at(&game, 1);
+        ask(&mut game, 1, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", to.x + 1.0, to.z));
+        assert!(!game.player(1).unwrap().silent(game.now));
+        // Nor does anybody stand there for good.
+        game.leave(1);
+        join(&mut game, 1, "hiker");
+        ask(&mut game, 1, NO_PICTURE);
+        game.now += 61_000.0;
+        assert!(!game.player(1).unwrap().silent(game.now));
     }
 
     #[test]

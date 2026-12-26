@@ -881,10 +881,13 @@ impl Game {
         if !player.finished {
             player.seen_at = now;
         }
-        player.contact.heard(now);
         if kind == "here" {
-            return self.answer(key);
+            return self.answer(key, data.get("drawn").and_then(Value::as_bool) != Some(false));
         }
+        if kind == "heartbeat" && player.silent(now) {
+            return self.send_view(key);
+        }
+        player.heard(now);
         if kind == "depart" {
             return self.depart(key);
         }

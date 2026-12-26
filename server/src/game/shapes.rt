@@ -58,7 +58,7 @@ pub enum ToTrail {
     join(Join),
     heartbeat(Nothing),
     /// The page is there. It says so every second, and hears `heard`.
-    here(Nothing),
+    here(Present),
     /// Leave for good. Whoever only drops out can come back to their run.
     depart(Nothing),
     r#move(Move),
@@ -132,6 +132,13 @@ pub enum ToTrail {
 struct Looking {
     /// What the page draws there, or a place as `place/ID`.
     what: String,
+}
+
+/// The page is there. It says so every second.
+#[derive(Schema)]
+struct Present {
+    /// Whether it has a picture yet. Until then nobody breathes, and nothing bites.
+    drawn: bool,
 }
 
 #[derive(Schema)]
