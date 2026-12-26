@@ -154,15 +154,21 @@ try {
     return now;
   }
 
-  /** The name of every great event, and what to do in it, on every width. */
+  /** The name of every great event, and what to do in it, on every width. All of them in one go, because there are many. */
   async function events(where) {
     for (const [width,height,touch] of [...SIZES,[1224,800],[1100,760],[900,700],[801,640],[768,1024,true],[360,740,true]]) {
       await page.resize(width,height,touch);
-      for (const one of EVENTS) for (const camp of where==="valley" || width<=800 ? [""] : ["",CAMP]) {
-        const name=`${where} at ${width} by ${height}, ${one.name}${camp && ", at camp"}`;
-        await change(BUSY+camp+event(one));
-        await until(one.name,()=>page.run(`document.getElementById("omen-name").textContent.startsWith(${JSON.stringify(one.name)}) && document.getElementById("gauge").hidden===${where==="valley" || Boolean(camp)}`));
-        apart(await see(),width,height,name,await page.run(`document.getElementById("omen").innerText`));
+      for (const camp of where==="valley" ? [""] : ["",CAMP]) {
+        const seen=await page.run(`(async()=>{
+          const seen=[], $=id=>document.getElementById(id);
+          for (const [name,change] of [${EVENTS.map(one=>`[${JSON.stringify(one.name)},view=>{ ${BUSY+camp+event(one)} }]`).join()}]) {
+            window.change=change;
+            while (!$("omen-name").textContent.startsWith(name) || $("gauge").hidden!==${where==="valley" || Boolean(camp)}) await new Promise(done=>setTimeout(done,30));
+            seen.push([name,(${boxes})(),$("omen").innerText]);
+          }
+          return seen;
+        })()`);
+        for (const [name,all,text] of seen) apart(all,width,height,`${where} at ${width} by ${height}, ${name}${camp && ", at camp"}`,text);
       }
     }
   }

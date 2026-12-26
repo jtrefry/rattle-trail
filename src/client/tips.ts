@@ -19,9 +19,9 @@ type True = (now: Moment) => boolean;
 const hiker: True=({you})=>you.role==="hiker", away: True=({you})=>Boolean(you.there), carries: True=({you})=>Boolean(you.legend?.satchel.length);
 /** Where nothing can bite: at a far camp, or under a cabin. */
 const safe: True=({you})=>Boolean(you.there?.haven || you.cellar);
-/** As far as anybody hears a rattle, in meters, and how long one is news, in milliseconds. */
-const HEARD=16, NEWS=6000;
-const rattles: True=({you,view,waited})=>waited<NEWS || view.snakes.some(one=>one.rattled && !one.carriedBy && Math.hypot(one.x-you.x,one.z-you.z)<HEARD);
+/** As far as anybody hears a rattle, and as near as a quiet snake matters, in meters. How long a rattle is news, in milliseconds. */
+const HEARD=16, NEAR=8, NEWS=6000;
+const rattles: True=({you,view,waited})=>waited<NEWS || view.snakes.some(one=>!one.carriedBy && Math.hypot(one.x-you.x,one.z-you.z)<(one.rattled ? HEARD : NEAR));
 /** As far as somebody sees one, in meters. The server speaks of it from a little closer. */
 const SEEN=20;
 const glints: True=({you})=>Boolean(you.legend?.glints.some(([,x,z])=>Math.hypot(x-you.x,z-you.z)<SEEN));

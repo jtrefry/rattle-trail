@@ -733,8 +733,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     const floor = surface != null ? surface + (snakeView ? 0.04 : 0.12) : groundHeight(camera.position.x, camera.position.z) + underfoot.dip(camera.position.x, camera.position.z) + clearance;
     if (camera.position.y < floor) camera.position.y = floor;
     const look=viewMode==="eyes" ? eye.clone().add(lookDir) : ahead ? camera.position.clone().add(ahead) : focus.clone();
-    // A snake lies toward the bottom, where the buttons are, so aim under it.
-    if (snakeView && viewMode === "follow" && !cabin) look.y -= (camera.aspect < 1 ? .14 : .2)*camera.position.distanceTo(focus);
+    // A snake lies toward the bottom, where the buttons are, so aim under it, but not so far that a hiker loses their head.
+    if (snakeView && viewMode === "follow" && !cabin) look.y -= (camera.aspect < 1 ? .14 : .08)*camera.position.distanceTo(focus);
     // Below level the camera stays put behind the player and looks up instead.
     if (viewMode === "follow" && !ahead && pitch < 0 && followClose() <= .35 && !cabin)
       look.y += Math.hypot(look.x-camera.position.x,look.z-camera.position.z)*Math.tan(-pitch);

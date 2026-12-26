@@ -408,10 +408,11 @@ impl Game {
             Some(rest) => rest.due = due,
             None => self.rests.push(Rest { world, due, seen: self.now }),
         }
+        // The name is over it already.
         let text = match (omen.kind, won) {
-            (Kind::Thunder, true) => "Old Thunder settles, lighter by a dozen scales.",
-            (Kind::Thunder, false) => "Old Thunder slides back under the hills.",
-            (Kind::Stag, _) => "The Ghost Stag fades into the trees.",
+            (Kind::Thunder, true) => "It settles, lighter by a dozen scales.",
+            (Kind::Thunder, false) => "It slides back under the hills.",
+            (Kind::Stag, _) => "It fades into the trees, and leaves no prints.",
             (Kind::Starfall, _) => "The last star has cooled.",
             (Kind::Rush, _) => "The roots have closed over the amber.",
             (Kind::Far(wonder), _) => {

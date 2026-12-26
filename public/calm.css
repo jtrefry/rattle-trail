@@ -38,6 +38,8 @@
 /* In one line where there is room for the longest there is. Elsewhere the name is over what to do. */
 @media(min-width:1225px) and (min-height:501px) { #omen { display:flex; align-items:baseline; gap:.7em; max-width:min(620px,calc(100vw - 620px)); white-space:nowrap } }
 #omen strong { display:block; font-size:.9rem; color:#ecd4ff } #omen span { font-size:.82rem; color:#d8cdea } #omen-note { white-space:pre-wrap }
+/* Beside a message only the way is left of what to do, and that goes in the same line if it fits. */
+@media(max-width:1224px),(max-height:760px) { :where(#play:has(:is(#moment,#tip,#biter):not([hidden]))) #omen { display:flex; flex-wrap:wrap; justify-content:center; align-items:baseline; gap:0 .6em; white-space:normal } }
 /* Its first message says the same, and more. */
 #above:has(#moment.omen:not([hidden])) #omen { display:none }
 #omen.danger { background:#7c1d12; border-color:#ff7a5a }
@@ -126,8 +128,8 @@
   /* Nothing else is at the bottom here, so what to do now can be lower. */
   #play.far #guide:not(:has(#doors:not([hidden]))) { bottom:clamp(10px,2vw,24px) }
 }
-/* In the valley too, if there is room between the keys and the views. */
-@media(min-width:1360px) and (not (pointer:coarse)) { #play:not(.far) #guide { bottom:clamp(10px,2vw,24px) } }
+/* A snake lies there itself, so its buttons are as low as they can be between the keys and the views. */
+@media(min-width:1360px) and (not (pointer:coarse)) { #guide:has(#snake-controls:not([hidden])):not(:has(#doors:not([hidden]))) { bottom:clamp(10px,2vw,24px) } }
 /* Here the valley's buttons are in one row as well, and the menu has the others. Its panel is wide. */
 @media(min-width:801px) and (max-width:1224px) and (min-height:501px) { #players-btn,#leave,#morph-btn { display:none } }
 /* A torch takes the room of two that are in the menu as well. */

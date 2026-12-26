@@ -86,7 +86,7 @@ export function createTurns() {
     /** Every frame. While it is `held`, only the words of a story are shown, and in `peril` only what helps. What was up comes back later. Until `quiet`, nothing new begins that could wait. */
     tick(now: number,held: boolean,peril=false,quiet=-Infinity) {
       danger=peril;
-      const may=(one: Message)=>(danger ? one.helps : !held || one.now || one.helps) && one.when?.()!==false;
+      const may=(one: Message)=>(danger ? one.helps : !held || one.now) && one.when?.()!==false;
       const begins=(one: Message)=>may(one) && (now>=quiet || one.now || one.soon || one.helps);
       seen+=Math.max(0,Math.min(LONGEST,now-last));
       last=now;
