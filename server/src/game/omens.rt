@@ -262,16 +262,16 @@ impl Game {
         if now < self.next_omen_at {
             return;
         }
-        let around: Vec<Pt> = self.players.iter().filter(|p| may_begin(p, now)).map(|p| p.b.at).collect();
+        let around: Vec<(Pt, bool)> = self.players.iter().filter(|p| may_begin(p, now)).map(|p| (p.b.at, p.starts_gently())).collect();
         let pick = usize::try_from(self.luck.draw(around.len() as u32)).unwrap_or(0);
-        let Some(near) = around.get(pick).copied() else { return };
+        let Some((near, gently)) = around.get(pick).copied() else { return };
         if self.an_end_is_on(near) {
             return;
         }
         // Never the same event twice running, where there is another.
         let last = self.last_omen;
         let here = stage(near);
-        let mut choices: Vec<Kind> = kinds().filter(|kind| kind.world() == here).collect();
+        let mut choices: Vec<Kind> = kinds().filter(|kind| kind.world() == here && !(gently && matches!(kind, Kind::Thunder))).collect();
         if choices.len() > 1 {
             choices.retain(|kind| Some(*kind) != last);
         }

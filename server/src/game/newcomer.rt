@@ -65,7 +65,14 @@ impl Player {
 
     /// Whether a great event may begin beside them.
     pub fn ready_for_events(&self, now: f64) -> bool {
-        self.knows_the_way(now) && now - self.run.first.since > ARRIVED_MS
+        let first = &self.run.first;
+        self.knows_the_way(now) && now - first.since > ARRIVED_MS && (!first.new || now >= first.busy_until)
+    }
+
+    /// Whether what begins beside them must be a gentle one. The first great
+    /// event of anybody is not a rattlesnake as long as a barn.
+    pub fn starts_gently(&self) -> bool {
+        self.run.first.new
     }
 
     /// Whether they have come up to a great event by themselves.
@@ -180,6 +187,33 @@ mod tests {
         wait(&mut game, 30);
         assert!(game.omen.is_none());
         wait(&mut game, 30);
+        assert!(game.omen.is_some());
+    }
+
+    #[test]
+    fn the_first_great_event_is_a_gentle_one_and_not_right_after_a_bite() {
+        let mut game = trail(&[(1, -53.0)]);
+        game.player_mut(1).unwrap().run.first.banked_at = START;
+        game.now += 200_000.0;
+        let giants = |game: &mut Game| {
+            let begun = (0..40).filter(|_| {
+                game.omen = None;
+                game.next_omen_at = game.now;
+                game.omen_due();
+                matches!(game.omen.as_ref().unwrap().kind, Kind::Thunder)
+            });
+            begun.count()
+        };
+        assert_eq!(giants(&mut game), 0);
+        game.player_mut(1).unwrap().run.first.new = false;
+        assert!(giants(&mut game) > 0);
+        game.player_mut(1).unwrap().run.first.new = true;
+        game.omen = None;
+        game.next_omen_at = game.now;
+        game.keep_busy(1);
+        wait(&mut game, 45);
+        assert!(game.omen.is_none());
+        wait(&mut game, 10);
         assert!(game.omen.is_some());
     }
 
