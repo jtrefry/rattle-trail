@@ -119,7 +119,7 @@ export function addSnakes(book: Book,{owned,data,worlds,notes,patterns}: Known) 
     const name=snakeName(snake), story=stories.get(snake.id), page=story?.page;
     return {
       id:"own-"+snake.id, title:name, group:"Your own", note:page?.wobble,
-      about:snake.epic ? "Epic "+words(snake.epic) : snake.rare ? "Rare "+words(snake.rare) : words([snake.palette,snake.pattern].filter(Boolean).join(" ")),
+      about:snake.epic ? "Epic "+words(snake.epic) : snake.rare ? "Rare "+words(snake.rare) : capital(words([snake.palette,snake.pattern].filter(Boolean).join(" "))),
       ...(pictureOf(snake) ? {stamp:()=>{ const small=make("img"); small.src=pictureOf(snake)!; small.alt=""; small.loading="lazy"; return small; }} : {}),
       plate:()=>[...plate.lay(shade.snake===snake.id && shade.to ? `As it was ${inOrOn(page?.worlds.find(({id})=>id===shade.world)?.name ?? "")}, in the ${shade.to>0 ? "heat" : "cold"}.` : "In its own colors."),traits(snake)],
       opened() {

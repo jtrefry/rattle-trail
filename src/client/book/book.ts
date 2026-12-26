@@ -135,7 +135,8 @@ export function createBook(): Book {
     setText($("journal-message"),"");
     opened();
     // With a key, somebody goes to the page. With a button, they stay to press it again, and hear where they are.
-    if (asked==="key") spread.querySelector("h3")!.focus({preventScroll:true});
+    // Some browsers give no focus to a button that is clicked. The keys must still find the book.
+    if (asked==="key" || !book.contains(document.activeElement)) spread.querySelector("h3")!.focus({preventScroll:true});
     else setText($("journal-aloud"),`${title}. ${$("journal-place").textContent}`);
   }
 
@@ -176,6 +177,8 @@ export function createBook(): Book {
     return Boolean(sheet);
   }
 
+  // A click on bare paper leaves the keys with the book.
+  book.tabIndex=-1;
   book.addEventListener("keydown",event=>{
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key.toLowerCase()==="j") { event.stopPropagation(); return book.close(); }

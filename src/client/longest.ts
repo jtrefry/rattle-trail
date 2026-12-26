@@ -4,6 +4,7 @@
 // The boards for the longest time out on each far world, in the journal.
 import type { LongestBoard } from "./api.ts";
 import { clock } from "./gauge.ts";
+import { within } from "./names.ts";
 
 function make(tag: string,name: string,text: string,...children: Node[]) {
   const node=document.createElement(tag);
@@ -27,7 +28,7 @@ export function longestRules(boards: LongestBoard[]): HTMLElement[] {
 
 /** One board for each world that this player has seen and somebody has a time on. */
 export function longestBoards(boards: LongestBoard[]): HTMLElement[] {
-  const empty=boards.filter(board=>!board.rows.length).map(board=>board.name), last=empty.at(-1);
+  const empty=boards.filter(board=>!board.rows.length).map(board=>within(board.name)), last=empty.at(-1);
   const names=empty.length>1 ? empty.slice(0,-1).join(", ")+" or "+last : last;
   return [
     ...boards.filter(board=>board.rows.length).map(({name,yours,rows})=>make("section","board longest","",
