@@ -206,20 +206,22 @@
   /* However long its lines get, the panel ends where the news begins. */
   #play #stats,#play.far #stats { max-width:calc(50vw - 173px - clamp(10px,2vw,24px)) }
   #play #toasts { margin-top:62px }
-  #play.aside:has(:is(#moment,#tip):not([hidden])) #care-acts button:nth-child(n+2) { display:none }
   #play.aside :is(#moment,#tip:not([hidden])) { top:54px; padding:.25rem .6rem .35rem } #play.aside #tip span,#play.aside #moment.tale>span,#play.aside #moment .wobble { font-size:.8rem; line-height:1.3 }
   /* A friend's offer, and what stands above the stones, share a row. */
   #doors.many .along:first-child { grid-area:1/2/2/-1 } #doors.many .along:first-child+p { grid-area:1/1/2/2 }
   #doors.many .along small { position:absolute; width:1px; height:1px; overflow:hidden } #doors.many p { margin:0; font-size:.82rem; align-self:center }
   #doors button { padding:4px 10px; font-size:.86rem } #doors small { font-size:.66rem }
   .toast:nth-child(n+3) { display:none }
-  /* What to do is between the two thumbs. The medicine is over the right one, and what ails somebody over the left. */
+  /* What to do is between the two thumbs. The medicine is over the left one, or in its place what ails somebody. The news is on the right. */
   #play #guide { bottom:8px; left:230px; right:230px; width:auto; max-width:none; transform:none } #play #status { margin-bottom:6px }
-  #care-acts { position:absolute; left:calc(100% + 24px); bottom:121px; width:190px; justify-content:flex-end } #care-acts button { min-height:44px; padding:5px 11px; font-size:.86rem }
-  #ails { position:absolute; left:-214px; bottom:174px; width:290px; justify-content:flex-start } #ails .ail:not(:only-child) em { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) } #ails .ail:not(:only-child) { padding:4px 11px 7px 8px } #ails .ail:not(:only-child) svg { width:20px }
+  #care-acts { position:absolute; left:-214px; bottom:174px; width:210px; justify-content:flex-start } #care-acts button { min-height:44px; padding:5px 11px; font-size:.86rem } #care:has(#care-acts button) #ails { display:none } .careful #care-acts { width:190px }
+  /* Two of them stand side by side, or the second would reach up to the panel. They may take three lines, so the pack makes way. */
+  #play:has(#care-acts button:nth-child(2)) #slots { display:none }
+  #play:not(.careful) #care-acts:has(button:nth-child(2)) button { flex:0 1 calc(50% - 4px); padding:4px 6px; font-size:.78rem; line-height:1.2; white-space:normal }
+  #ails { position:absolute; left:-214px; bottom:174px; width:210px; justify-content:flex-start } #ails .ail:not(:only-child) em { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) } #ails .ail:not(:only-child) { padding:4px 11px 7px 8px } #ails .ail:not(:only-child) svg { width:20px }
   /* The words about what ails somebody have the place of the panel too, for as long as they take to read. */
   #play:not(.careful):has(#ails .ail:only-child:not(.brief)>i):not(:has(#care-acts button)) #stats { visibility:hidden }
-  .right-pad #care-acts { left:auto; right:calc(100% + 24px); justify-content:flex-start } .right-pad #ails { left:auto; right:-214px; justify-content:flex-end }
+  .right-pad :is(#care-acts,#ails) { left:auto; right:calc(100% + 24px); bottom:121px; width:190px }
   .careful #care-now { position:absolute; left:calc(100% + 24px); bottom:121px; min-width:0; width:190px; padding:6px 12px 10px } .right-pad.careful #care-now { left:auto; right:calc(100% + 24px) }
   #play:has(#care:not([hidden])) .toast:nth-child(n+2) { display:none }
   #play.careful:not(.far) #stats>:is(#balance,#protection,#meters) { display:none }
@@ -239,24 +241,25 @@
   /* The ring for walking is as high as the news, so on the right it needs a column. */
   #play.right-pad #above { grid-template-columns:min(245px,38vw) minmax(0,1fr) 160px } #play.right-pad.aside :is(#moment,#tip) { width:calc(156px - clamp(10px,2vw,24px)) }
   /* The medicine is over the ring for walking, in place of what it is for and of the pack. It ends where the news begins. */
-  #play:has(#care-acts button) #slots,#play:has(#doors.many:not([hidden])) #omen-note { display:none }
+  #play:has(#care-acts button,#ails .ail) #slots,#play:has(#doors.many:not([hidden])) #omen-note { display:none }
   #doors.many button { padding:4px 7px; font-size:.8rem } #doors.many small { font-size:.62rem }
   #play #guide { left:165px; right:213px } #play.right-pad #guide { left:213px; right:165px }
-  #play #care-acts,#play.careful #care-now { left:-152px; right:auto; bottom:152px; width:min(204px,38vw - 17px) } #play #care-acts { justify-content:flex-start } #care:has(#care-acts button) #ails { display:none }
+  #play #care-acts,#play.careful #care-now { left:-152px; right:auto; bottom:152px; width:min(200px,38vw - 17px) }
+  #play:not(.careful) #care-acts:has(button:nth-child(2)) button { padding:4px 2px }
   /* Without a medicine, what ails them has its place. */
-  #play #ails { left:-152px; right:auto; bottom:152px; width:min(204px,38vw - 17px); justify-content:flex-start } #play.right-pad #ails { left:-200px; bottom:115px }
+  #play #ails { left:-152px; right:auto; bottom:152px; width:min(200px,38vw - 17px); justify-content:flex-start } #play.right-pad #ails { left:-200px; bottom:115px }
   #ails .ail:not(:has(>i)) em { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
   /* What somebody looks at can wait until that is done, or read. */
   #play:has(#care-acts button,#ails .ail:not(.brief)) #sight { display:none }
-  /* Two of them stand side by side, or the second would reach up to the panel. */
-  #play:not(.careful) #care-acts:has(button:nth-child(2)) button { flex:0 1 min(97px,50% - 4px); padding:4px 6px; font-size:.78rem; line-height:1.2; white-space:normal }
   #play.careful :is(#care-acts,#care-now) { width:150px } .careful #care-acts button { font-size:.8rem; line-height:1.25 }
   /* With the ring for walking on the right, that is still on the left, over Say: there is no room beside the news. */
   #play.right-pad #care-acts,#play.right-pad.careful #care-now { left:-200px; bottom:115px }
 }
 /* With the browser's own bars a phone on its side is lower still. Beside a card an event is its name, its time, and the way, and whatever has more to say takes its place for a while. */
 @media(max-height:345px) and (max-width:760px),(max-height:500px) and (max-width:560px) { #play:has(.toast) #omen-note,#play:has(:is(#moment,#tip,#biter):not([hidden]),.toast.note) #omen:not(.danger) { display:none } }
-@media(max-height:345px) and (max-width:760px) { #play:not(.far):has(#ails .ail) #stats>:is(#balance,#protection) { display:none } }
+/* On the lowest phones the lines of a long story are closer, so that it ends before the pad, and the panel before the medicine. The choices at a ring have the room of an event. */
+@media(max-height:345px) and (max-width:760px) { #play:has(#doors.many:not([hidden])) #omen:not(.danger) { display:none } #play #stats,#play.far #stats { padding-block:4px } #moment:not(.tale) span { font-size:.78rem; line-height:1.25 } #play.aside #moment.tale>span { line-height:1.18 } }
+@media(max-height:345px) and (max-width:760px) { #play:not(.far):has(#ails .ail) #stats>:is(#balance,#protection) { display:none } #play #ails .ail:not(:only-child) { padding:2px 9px 4px 7px } #play #ails .ail:not(:only-child) svg { width:16px } }
 /* In the smallest window the air takes two lines, and what is at the side begins under them. */
 @media(max-height:500px) and (max-width:560px) { #play.far.aside:has(#gauge:not([hidden])) :is(#moment,#tip:not([hidden])) { top:80px } #play.aside #moment small { letter-spacing:0; text-transform:none; overflow-wrap:anywhere } }
 /* It has no room between the thumbs, and needs none. So a name is as wide as the news, over the views. */

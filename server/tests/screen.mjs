@@ -28,6 +28,8 @@ const first=`{ const Real=WebSocket; window.WebSocket=class extends Real {
   constructor(...address) { super(...address); window.trail=this; this.addEventListener("message",event=>{
     if (event.own) return;
     const message=JSON.parse(event.data);
+    // A real event may begin at any time. The test tells its own.
+    if (["omen","omenOver"].includes(message.type)) event.stopImmediatePropagation();
     if (message.type!=="view") return;
     window.view=message;
     if (!window.change) return;
@@ -38,7 +40,7 @@ const first=`{ const Real=WebSocket; window.WebSocket=class extends Real {
   }); }
 }; }
 /** The page's own clock, which can be hurried. */
-{ const real=performance.now.bind(performance); window.ahead=0; performance.now=()=>real()+window.ahead; }
+{ const real=performance.now.bind(performance); let last=real(), now=last; window.ahead=0; window.pace=1; performance.now=()=>{ const at=real(); now+=(at-last)*window.pace; last=at; return now+window.ahead; }; }
 window.tell=message=>{ const event=new MessageEvent("message",{data:JSON.stringify(message)}); event.own=true; window.trail.dispatchEvent(event); };`;
 
 const over=(a,b)=>a.left<b.right-1 && b.left<a.right-1 && a.top<b.bottom-1 && b.top<a.bottom-1;
@@ -71,6 +73,8 @@ const NEWS=[
   {type:"tale",title:"Letters",text:"You sit. You do not move, not even your nose. The forest breathes in, and for a moment nothing here weighs anything at all, and neither do you. Then it breathes out, slowly, and everybody looks at somebody else, as if that was them. The ground is faintly warm, and it hums, and it stops when you look down.",wobble:"we knew. you held on to the right rock",asked:true},
   // This one comes by itself, when it happens.
   {type:"tale",title:"Diamondbacks",text:"It knows the shape of you now, and has decided that you are weather."},
+  // No event begins with more words than this one.
+  {type:"omen",kind:"sails",name:"Loose Sails",text:"The wind has torn a row of black sails loose, and is blowing them toward the light. The tear still glows. They outrun you, so get in front of them, and catch five."},
   {type:"contract",text:"Every bell has its own air, says the Outfitter, who never gets out. Breathe from 2, and compare.",xp:60,amber:15},
   {type:"tip",id:"vesper",title:"The sun stays where it is",text:"West of here you burn, and east of here you freeze. Everything alive is in the strip between, and so should you be."},
   // It helps while the snake is there, and only then.
@@ -79,7 +83,7 @@ const NEWS=[
   ...Array.from({length:6},()=>({type:"gain",why:"Sail caught",xp:18,amber:5})),
 ];
 /** How many of these take turns in one place. */
-const MESSAGES=7;
+const MESSAGES=8;
 /** These run in the page, and change what the server says. Somebody is out on a full screen: a bite, finds, an event, and in the valley a torch. */
 const BUSY=`const you=view.you, at=you.legend;
   you.bites=1;
@@ -125,7 +129,7 @@ try {
   const see=()=>until("a card that is still",()=>page.run(`["moment","tip","biter"].some(id=>document.getElementById(id).getAnimations().some(one=>one.playState==="running")) ? null : (${boxes})()`));
   const wait=ms=>new Promise(done=>setTimeout(done,ms));
   // What somebody gains, and a story, belong to the world that they are on.
-  const tell=message=>page.run(`tell({${["gain","tale"].includes(message.type) ? `world:view.you.there?.id ?? "valley",` : ""}...${JSON.stringify(message)}})`);
+  const tell=message=>page.run(`tell({${["gain","tale","omen"].includes(message.type) ? `world:view.you.there?.id ?? "valley",` : ""}...${JSON.stringify(message)}})`);
   /** Every view is changed by this from now on. */
   const change=code=>page.run(`void (window.change=view=>{ ${code} })`);
   const danger=on=>until(on ? "danger" : "calm",()=>page.run(`document.getElementById("play").classList.contains("careful")===${on}`));
@@ -227,6 +231,8 @@ try {
       await page.resize(width,height,touch);
       await change(BUSY);
       await danger(false);
+      // No message goes by while the test looks, however busy the computer is.
+      await page.run("window.pace=.02");
       for (const news of NEWS) await tell(news);
       await until("one message",async()=>messages(await see()).length===1);
       // By then somebody has read how to help what ails them.
@@ -262,10 +268,11 @@ try {
         await wait(100);
         busy=await see();
       }
+      const waits=await page.run(`(window.pace=1,JSON.stringify([document.getElementById("play").className,(view.you.there ?? view.you.home)?.scenes.filter(one=>one.ending),document.getElementById("doors").childElementCount]))`);
       // On a small screen what was gained has waited for them.
       if (width<=800 || height<=500) await until("what was gained",()=>page.run("window.gained>0"));
       apart(await see(),width,height,name,"after the last message");
-      assert.ok(told.size>=MESSAGES,`${name}: only ${told.size} messages came`);
+      assert.ok(told.size>=MESSAGES,`${name}: only ${told.size} messages came: ${[...told].join(" | ")} ${waits}`);
       if (where!=="valley") {
         // The first message at camp, where there is no gauge over it.
         await change(BUSY+CAMP);
