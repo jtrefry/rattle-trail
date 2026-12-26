@@ -188,9 +188,9 @@ export function panel(parent: THREE.Object3D,map: THREE.Texture,wide: number,hig
   return mesh;
 }
 
-/** A sheet of paper with words on it. */
+/** A sheet of paper with words on it. Somebody else may have written `below` them, along the foot, with a pen of their own. */
 const HAND="'Segoe Print','Comic Sans MS',cursive,sans-serif";
-export function paper(parent: THREE.Object3D,text: string,{x=0,y=1.45,wide=.34,high=.34,size=44,color="#f7e27a",lean=0}={}) {
+export function paper(parent: THREE.Object3D,text: string,{x=0,y=1.45,wide=.34,high=.34,size=44,color="#f7e27a",lean=0,below=""}={}) {
   const map=picture(512,Math.round(512*high/wide),pen=>{
     pen.fillStyle=color; pen.fillRect(0,0,512,2000);
     pen.fillStyle="#00000014"; pen.fillRect(0,0,512,46);
@@ -202,10 +202,19 @@ export function paper(parent: THREE.Object3D,text: string,{x=0,y=1.45,wide=.34,h
     for (;tall>24;tall-=3) {
       pen.font=tall+"px "+HAND;
       const fits=text.split(/\s/).every(word=>pen.measureText(word).width<450);
-      if (fits && write(pen,text,34,66,450,tall*1.28)<512*high/wide-14) break;
+      if (fits && write(pen,text,34,66,450,tall*1.28)<512*high/wide-(below ? 120 : 14)) break;
     }
     pen.globalAlpha=1;
     write(pen,text,34,66,450,tall*1.28);
+    if (!below) return;
+    // Thick, round, and not quite level, as with something that has no fingers.
+    pen.translate(150,512*high/wide-92);
+    pen.rotate(-.06);
+    pen.fillStyle=pen.strokeStyle="#b3322a";
+    pen.lineWidth=3;
+    pen.font="italic 700 62px 'Segoe Print','Comic Sans MS',cursive,serif";
+    pen.fillText(below,0,0);
+    pen.strokeText(below,0,0);
   });
   const sheet=panel(parent,map,wide,high,x,y);
   sheet.rotation.z=lean;
@@ -322,7 +331,7 @@ export const oddRacks={
   },
   "measure-rack"() {
     const rack=plain(2);
-    paper(rack,"Giant snake:\n15 m.\nDecimal point??\n\nHe can stay.",{size:50,lean:.05});
+    paper(rack,"Giant snake:\n15 m.\nDecimal point??",{size:62,lean:.05,below:"He can stay."});
     return rack;
   },
   "east-notes"() {

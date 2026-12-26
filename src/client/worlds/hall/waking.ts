@@ -30,14 +30,17 @@ function dull(share: () => number,from: number) {
   return (i: number)=>held+=(2*speck(i,from)-1-held)*share();
 }
 
+/** How the steel of a rack rings: how high, how loud, and how soon it ends. */
+const RINGS=[[212,.2,12],[347,.2,13],[561,.3,14],[934,.32,16],[1487,.27,20],[2310,.18,27]] as const;
 /** A rack that comes on: a switch as big as a hand, and the floor under it. */
 function thud(far: boolean) {
-  const noise=dull(()=>far ? .06 : .4,far ? 31 : 11), echo=new Float32Array(Math.round(WORKED_RATE*.19));
+  const noise=dull(()=>far ? .06 : .7,far ? 31 : 11), echo=new Float32Array(Math.round(WORKED_RATE*.19));
   return work(far ? 2.2 : .9,(t,i)=>{
     // A low note that falls as it goes out.
     const low=round(38*t+(far ? 2.2 : 3.4)*(1-Math.exp(-t*17)))*Math.exp(-t*(far ? 3.2 : 6));
-    const click=noise(i)*(far ? .9*Math.exp(-t*20) : Math.exp(-t*90)+.35*Math.exp(-Math.abs(t-.035)*150));
-    const metal=far ? 0 : (.12*round(212*t)+.08*round(347*t)+.05*round(561*t))*Math.exp(-t*16);
+    // Then the switch itself, twice, and the breath of the first air. A small speaker plays no low note, so this part has to carry it alone there.
+    const click=noise(i)*(far ? .9*Math.exp(-t*20) : 2.1*Math.exp(-t*70)+1.6*Math.exp(-Math.abs(t-.052)*90)+.5*rise(.05,.22,t)*Math.exp(-t*5));
+    const metal=far ? 0 : RINGS.reduce((sum,[hz,loud,ends])=>sum+loud*round(hz*t)*Math.exp(-t*ends),0);
     // The hall gives it back, a little duller each time.
     const k=i%echo.length, back=echo[k]!, one=low+click+metal;
     echo[k]=one*.3+back*(far ? .55 : .34);
@@ -59,11 +62,11 @@ function out() {
 /** And they all start again, from far below. */
 function up() {
   let comes=0, turns=0;
-  const noise=dull(()=>.012+.1*comes,23);
+  const noise=dull(()=>.02+.34*comes,23);
   return work(8,(t,i)=>{
     comes=rise(0,4.6,t);
     turns+=(29+58.3*comes)/WORKED_RATE;
-    return (.75*round(turns)+.4*round(turns*1.5)+.2*round(turns*2)+1.1*noise(i))*(.12+.88*comes)*(1-rise(5.4,8,t));
+    return (.75*round(turns)+.4*round(turns*1.5)+.2*round(turns*2)+.26*round(turns*6)+.22*round(turns*9.02)+.16*round(turns*12.03)+1.1*noise(i))*(.12+.88*comes)*(1-rise(5.4,8,t));
   });
 }
 

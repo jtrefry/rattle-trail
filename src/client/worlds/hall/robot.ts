@@ -194,7 +194,7 @@ export function robot(): Creature {
     const ease=1-Math.exp(-dt*(both ? 16 : 7)), inTrunk=(point: THREE.Vector3)=>trunk.worldToLocal(object.localToWorld(point));
     let points: THREE.Vector3 | null=null, tool=false;
     if (heeds) {
-      if (id==="hello" && point>0 && point<3.4) points=RING;
+      if (id==="hello" && point>0 && point<8) points=RING;
       if (id==="who" && point>-1.2 && point<4.4) { points=NAMED; tool=true; }
       if (id==="last-one" && point>0 && point<3) points=SLOT;
       if (id==="slot" && scene!.since("nod")>.9 && scene!.since("nod")<3.4) points=RING;
@@ -272,7 +272,7 @@ export function robot(): Creature {
     } else {
       sees=here; wide=1.1;
       if (scene.age<.9) { wide=1.25; brow=-.5; }
-      if (id==="hello" && point>.1 && point<1.7) sees=RING;
+      if (id==="hello" && (point>.1 && point<1.7 || point>4.6 && point<5.4)) sees=RING;
       if (id==="hello-again") { sees=point<0 ? here : point<1 ? RING : point<1.9 ? here : point<3 ? spot.set(here.x+(here.x>at.x ? 9 : -9),1.5,0) : here; tired=point>3 ? .45 : 0; frown=point>3 ? .4 : -.2; }
       if (id==="last-one" && point>.1 && point<2) { sees=SLOT; tired=.4; }
       if (id==="who" && point>-.2 && point<2.4) { sees=NAMED; tired=.55; }

@@ -156,6 +156,9 @@ static MOMENTS: [Moment; 19] = [
     Moment {
         says: "A robot is putting a server into a rack. It looks up. \"You're not supposed to be here. How did you get back?\" It points at the ring. \"Well, go on then.\"",
         hint: "Something is working in the hallway.",
+        // It points for as long as it takes to read, and nobody has gone yet.
+        scene: 17.0,
+        steps: &[step("look", 0.2), tells("speak", 1.6), step("point", 6.0), step("back", 14.5)],
         ..robot("hello", Kind::Story)
     },
     Moment {
