@@ -26,7 +26,7 @@ use super::ground::{blocked, in_water, on_trail, Role};
 use super::lasting::Shown;
 use super::moments::Holding;
 use super::names::within;
-use super::next::{also, next, Reader};
+use super::next::{also, next, then, Breath, Reader};
 use super::omens::stage;
 use super::out::{array, as_num, num_in, quoted, str_in, text_of, Out};
 use super::outfitter::{kits_in, kits_json};
@@ -1012,9 +1012,13 @@ impl Game {
             far: self.rings_open,
             here: player.map_or(&HOME, |player| of(player.b.at)),
             snake: player.map_or(false, |player| !player.hiker()),
+            air: player.filter(|player| player.hiker()).and_then(|player| {
+                player.trip.as_ref().map(|trip| Breath { at: player.b.at, left: trip.left(), spare: trip.spare(), kit: player.kit() })
+            }),
         };
         let step = next(&reader);
         out.str("next", &step.text(&reader));
+        out.opt_str("then", then(&reader).as_deref());
         let also = also(&profile, self.rings_open);
         if !also.is_empty() {
             out.str("also", also);

@@ -47,11 +47,11 @@ pub fn trailhead(id: &str) -> bool {
 
 /// The place that is nearest to one they know, and that one, of those that
 /// they have not found and that somebody `wants` to send them to.
-pub fn unfound(world: &World, profile: &Profile, wants: impl Fn(&str) -> bool) -> Option<(Spot, Spot)> {
+pub fn unfound(world: &World, profile: &Profile, wants: impl Fn(&Spot) -> bool) -> Option<(Spot, Spot)> {
     let all = places(world, profile);
     let mut known: Vec<Spot> = all.iter().filter(|(_, found)| *found).map(|(spot, _)| *spot).collect();
     known.extend(beginnings(world));
-    let left = all.iter().filter(|(spot, found)| !*found && wants(spot.id)).map(|(spot, _)| *spot);
+    let left = all.iter().filter(|(spot, found)| !*found && wants(spot)).map(|(spot, _)| *spot);
     let pairs = left.filter_map(|to| {
         let others = known.iter().filter(|from| from.id != to.id);
         others.min_by(|a, b| dist(a.at, to.at).total_cmp(&dist(b.at, to.at))).map(|from| (to, *from))

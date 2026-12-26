@@ -176,7 +176,9 @@ Every open stone shows the star map first, with the way through in hand: on the 
 
 ## Say what to do next
 
-`next.rt` goes through what a player could do, from the first find to the last ending, and stops at the first that is left. It asks who is reading, and where they stand. A snake has steps of its own, and is told when one needs hands. Whoever is away hears that they have to go home first. A place comes with the way to it, from one that they know.
+`next.rt` goes through what a player could do, from the first find to the last ending, and stops at the first that is left. It asks who is reading, and where they stand. A snake has steps of its own, and is told when one needs hands. A place comes with the way to it, from one that they know.
+
+On a far world `around()` comes first: something to do there, with the air that the reader has. `Reader::reaches` counts the walk to it and the whole way home. When everything that is left is too far, the step is to go back to the camp for air. Only when nothing is left there does it say to go home first. What waits at home is said in one smaller line below, by `then()`.
 
 `Next::page()` is the leaf that says more about it, as `section/leaf`, or `map`, and becomes the button *Show me*. Tests play from a new player to a finished one, as a hiker and as a snake, and there is a next step at each point on the way.
 

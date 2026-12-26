@@ -244,6 +244,11 @@ impl Land {
         if self.blocked(at, 1.2) { worst * 1.6 } else { worst }
     }
 
+    /// Seconds of air to walk to a place, and from there home, never too few.
+    pub fn there_and_home(&self, from: Pt, to: Pt, kit: Kit) -> f64 {
+        dist(from, to) * OFF_TRAIL * HARSH + self.home(to, kit)
+    }
+
     /// Seconds of air to walk home from `at`, never too few.
     pub fn home(&self, at: Pt, kit: Kit) -> f64 {
         let Some(field) = KITS.iter().position(|other| *other == kit).and_then(|i| self.home.get(i)) else { return f64::INFINITY };

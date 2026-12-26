@@ -267,9 +267,10 @@ export function drawRealm(canvas: HTMLCanvasElement,world: Realm,you: You,known:
   const [west,east,north,south]=world.ground as [number, number, number, number];
   const xs=world.trails.flatMap(([a,,b])=>[a,b]).concat(you.x,world.camp.x), zs=world.trails.flatMap(([,a,,b])=>[a,b]).concat(you.z,world.camp.z);
   const left=Math.max(west,Math.min(...xs)-60), right=Math.min(east,Math.max(...xs)+60), top=Math.max(north,Math.min(...zs)-60), low=Math.min(south,Math.max(...zs)+60);
-  const scale=1280/Math.max(right-left,1);
-  canvas.width=1280;
-  canvas.height=Math.max(320,Math.min(1100,(low-top)*scale));
+  // Half as wide on a phone, so that everything on it is twice as large.
+  const wide=innerWidth<700 ? 640 : 1280, scale=wide/Math.max(right-left,1);
+  canvas.width=wide;
+  canvas.height=Math.max(wide/4,Math.min(1100,(low-top)*scale));
   const ctx=drawOn(canvas), x=(value: number)=>(value-left)*scale, z=(value: number)=>(value-top)*scale;
   ctx.fillStyle="#17211f";
   ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -291,8 +292,10 @@ export function drawRealm(canvas: HTMLCanvasElement,world: Realm,you: You,known:
   for (const ring of world.rings) {
     const [px,pz]=ring, home=ring===homeRing(world);
     ctx.strokeStyle=home ? "#ffb656" : "#cfb4ff";
-    ctx.setLineDash(home ? [] : [7,6]);
-    ctx.beginPath(); ctx.arc(x(px),z(pz),12,0,7); ctx.stroke();
+    // Round ends would close the gaps again.
+    ctx.lineCap="butt";
+    ctx.setLineDash(home ? [] : [10,8.85]);
+    ctx.beginPath(); ctx.arc(x(px),z(pz),12,0,2*Math.PI); ctx.stroke();
   }
   ctx.setLineDash([]);
   ctx.fillStyle="#ffb656";

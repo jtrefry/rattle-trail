@@ -1827,6 +1827,8 @@ pub struct Legend {
     next: String,
     /// The journal's page that says more of it, as `section/leaf`.
     nextPage: Option<String>,
+    /// On a far world, what waits after that, at home or elsewhere.
+    then: Option<String>,
     /// What somebody who has been to the end can do for others.
     also: Option<String>,
     /// Notes that somebody has written in it, in answer to what they did.

@@ -277,7 +277,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
     next() {
       const [section,leaf]=(data.nextPage ?? "").split("/"), open=data.contracts.filter(task=>task.world===here && task.count<task.need);
       const page=sections().find(({id})=>id===section), show=page ? ()=>book.open(page.id,leaf ?? "") : section==="map" && playing() ? ()=>{ book.close(); $("map-btn").click(); } : null;
-      return [make("h4","","Next"),make("div","next","",make("p","",data.next),...(show ? [button(section==="map" ? "Show me on the map" : "Show me",show)] : [])),...(data.also ? [make("p","also",data.also)] : []),...pages.now(),
+      return [make("h4","","Next"),make("div","next","",make("p","",data.next),...(show ? [button(section==="map" ? "Show me on the map" : "Show me",show)] : [])),...[data.then,data.also].flatMap(more=>more ? [make("p","also",more)] : []),...pages.now(),
         ...(data.omen.now && here==="valley" ? [make("p","",`Happening in the valley now: ${data.omen.now}.`)] : []),
         make("h4","","Today's requests"),
         ...(open.length ? [make("ul","notes","",...open.slice(0,4).map(task=>make("li","","",new Text(task.text+" "),make("b","",share(count(task.count),count(task.need))))))] : [make("p","","All answered. The board is grateful, in its way.")]),
