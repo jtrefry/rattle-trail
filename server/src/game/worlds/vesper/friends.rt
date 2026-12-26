@@ -74,10 +74,16 @@ impl Friends {
     pub fn crossed(&self) -> bool {
         self.ice && self.sand
     }
+    /// The same, on a clock that somebody has set back: nothing of it can have
+    /// happened later than now.
+    fn by(self, now: f64) -> Friends {
+        let later = [self.beside, self.looked, self.shadow, self.left, self.coat, self.drank].iter().any(|when| *when > now && when.is_finite());
+        if later { Friends::default() } else { self }
+    }
     /// All of that at once, for as long as a test takes.
     #[cfg(test)]
     pub fn all() -> Friends {
-        Friends { beside: f64::MAX, ice: true, sand: true, shadow: 1.0, coat: 1.0, drank: f64::MAX, ..Friends::default() }
+        Friends { beside: f64::INFINITY, ice: true, sand: true, shadow: 1.0, coat: 1.0, drank: f64::INFINITY, ..Friends::default() }
     }
 }
 
@@ -103,7 +109,7 @@ pub fn tend(game: &mut Game) -> bool {
     let mut busy = false;
     for key in game.keys() {
         let Some(player) = game.player_mut(key).filter(|player| is_out(player)) else { continue };
-        let (at, was) = (player.b.at, player.friends);
+        let (at, was) = (player.b.at, player.friends.by(now));
         let known = player.knows("vesper/carvings");
         let still = player.along.is_some() || player.b.moved_at.map_or(true, |moved| now - moved > STILL_MS);
         let runs = player.trip.as_ref().map_or(false, |trip| trip.running);
@@ -319,6 +325,17 @@ mod tests {
         tend(&mut game);
         assert!(!me(&mut game).friends.shadowed(), "it knows about the flare");
         assert!(marks(&game, 1).iter().all(|mark| mark.kind != "shadeling" && mark.kind != "points"));
+    }
+
+    #[test]
+    fn a_clock_that_is_set_back_leaves_nothing_behind() {
+        let mut game = game("hiker", at(0.0, 0.0));
+        game.now = hour(0.12);
+        let now = game.now;
+        me(&mut game).friends = Friends { shadow: now + 60_000.0, ice: true, ..Friends::default() };
+        tend(&mut game);
+        assert!(!me(&mut game).friends.shadowed());
+        assert!(marks(&game, 1).is_empty());
     }
 
     #[test]

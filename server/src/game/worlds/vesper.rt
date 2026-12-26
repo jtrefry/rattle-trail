@@ -32,7 +32,7 @@ use super::{near_line, Act, Air, Area, Creature, Den, Door, Far, Mark, Mulberry,
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::lasting::{sort, Sort, Spots};
-use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
+use crate::game::moments::{moment, step, tells, Again, At, Gives, Kind, Moment, When};
 use crate::game::outdoors::{Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::shadow::Sun;
@@ -642,6 +642,10 @@ static MOMENTS: [Moment; 38] = [
         hint: "When somebody lives in your shadow, say hello.",
         scene: 9.0,
         steps: &[step("waves", 0.0), step("late", 2.6), tells("told", 5.0)],
+        again: Some(Again {
+            act: "Wave to your shadow again",
+            says: "It waves back. It is still the wrong hand, but this time it was nearly in time.",
+        }),
         ..moment("late-wave", Kind::Secret, CAMP)
     },
 ];

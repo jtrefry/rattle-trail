@@ -299,7 +299,8 @@ export function shadelings(stage: Stage) {
       });
       // ---- The wave ----
       waves.visible=Boolean(scene);
-      cue(scene,"waves",()=>{ if (scene?.mine) glance(Math.atan2(-AWAY.x,-AWAY.y),-.34); },.02);
+      // From behind, somewhat to the side and from above: else their own legs hide the shadow.
+      cue(scene,"waves",()=>{ if (scene?.mine) glance(Math.atan2(-AWAY.x,-AWAY.y)+.6,-.5,.12); },.02);
       cue(scene,"late",()=>{ sound.tone(520,.14,.04,"sine",700); sound.tone(700,.2,.035,"sine",560,.17); });
       if (scene) {
         const who=scene.mine ? now.you : (now.view.hikers ?? []).reduce<{ id: string; x: number; z: number } | null>((best,one)=>!best || Math.hypot(one.x-scene.x,one.z-scene.z)<Math.hypot(best.x-scene.x,best.z-scene.z) ? one : best,null);
