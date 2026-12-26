@@ -6,7 +6,7 @@
 // `server/src/game/worlds/vesper.rt` says what is where.
 import * as THREE from "three";
 import { board, chalk } from "../board.ts";
-import { hills, noise, rise, speck } from "../painter.ts";
+import { hills, noise, phone, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage, Stand } from "../painter.ts";
 import { lump, matte, put, venomCup } from "../props.ts";
 import { AIR, HEAVEN } from "../haze.ts";
@@ -16,12 +16,14 @@ import { beetles } from "./beetles.ts";
 import { breathBell, hour, wildBell } from "./bells.ts";
 import { cache, caches } from "./caches.ts";
 import { carvings } from "./carvings.ts";
-import { campLamp, campLife, campOf, trodden } from "./camp.ts";
+import { campLamp, campLife, campOf, FIRE, trodden } from "./camp.ts";
 import { rolls } from "./clearings.ts";
 import { dance } from "./dance.ts";
 import { drift } from "./drift.ts";
+import { dusk } from "./dusk.ts";
 import { coats, embers } from "./embers.ts";
 import { finds } from "./finds.ts";
+import { blooms } from "./flowers.ts";
 import { kite, kites } from "./kites.ts";
 import { knot, stake } from "./knot.ts";
 import { BOWL, bowl, hollow, inBowl, petal } from "./hollow.ts";
@@ -32,6 +34,7 @@ import { makeMeals } from "./meals.ts";
 import { lostMitten, mittenNest, mittens } from "./mittens.ts";
 import { footStone, nine } from "./nine.ts";
 import { pacer } from "./pacer.ts";
+import { dipper, queue } from "./pool.ts";
 import { CHAIR, mat, referee } from "./referee.ts";
 import { bank, carries, carve, half, iceAt, inTarn, middle, onStone, POOL, SHORES, SPRING, TARN, X } from "./river.ts";
 import { blankStone, shadowDoor } from "./shadow-door.ts";
@@ -42,6 +45,7 @@ import { sounds } from "./sounds.ts";
 import { bleached, brinks, ends, landLeft, landLost } from "./ends.ts";
 import { dent, FINE, polish, seats } from "./seats.ts";
 import { waters } from "./water.ts";
+import { windblown } from "./windblown.ts";
 
 const STAIR={x:X-420,z:-50}, STEPS=9, STEP_WIDE=1.5, ICE={x:X+420,z:60};
 const WOOD={x:X-95,z:45};
@@ -120,6 +124,7 @@ export const vesper: Painter={
     supper:()=>new THREE.Group(),
     carvings:()=>new THREE.Group(),
     beetle:()=>new THREE.Group(),
+    dipper:[dipper(1),dipper(2),dipper(3)],
     petal:[petal(1),petal(2),petal(5),petal(9)],
     kite,
     stone:[stone(1),stone(2),stone(3)],
@@ -171,9 +176,12 @@ export const vesper: Painter={
     "lost-mitten":lostMitten,
   },
   // Nothing grows through the mat under the chair.
-  cover:cover(X,wet,glassy,wood).map(one=>({...one,where:(x,z,trail)=>Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)})),
+  cover:[...cover(X,wet,glassy,wood),...blooms((x,z)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)))*(1-trodden(x,z)))].map(one=>({...one,where:(x,z,trail)=>Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)})),
   source:breathBell,
   camp:campOf,
+  fire:FIRE,
+  // Whoever arrives sees the tent and the fire. On a phone there is only room for the tent, where the shadows play.
+  gaze:phone ? [.68,.02] : [.12,.02],
   creatures:{pacer,embers},
   // Dust is as good as snow. It is frost in the east, and the lake keeps nothing.
   over:(x,z)=>iceAt(x,z,hour.value) ?? -Infinity,
@@ -259,7 +267,7 @@ function build(stage: Stage) {
   makeSpace(stage.realm.things.filter(one=>one.kind==="sail-tree").flatMap(one=>one.at),WOOD);
   const small=drift(stage,wood), drifting=clouds(sky,air,.34);
   // Everybody here who does something of their own.
-  const alive=[chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),makeMeals(stage),carvings(stage),shadelings(stage),coats(stage),beetles(stage),kites(stage),dance(stage),referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),lookPast(stage,{seats:"seats"})];
+  const alive=[chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),shadelings(stage),coats(stage),beetles(stage),kites(stage),dance(stage),referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),lookPast(stage,{seats:"seats"})];
   return (now: Now)=>{
     for (const one of alive) one(now);
     hour.value=now.there.phase;

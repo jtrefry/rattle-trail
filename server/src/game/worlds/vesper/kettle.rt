@@ -16,7 +16,7 @@ use crate::game::util::{dist, Pt};
 use crate::game::worlds::{of, Act, Mark};
 
 /// Where the fire burns, as in `camps.rt`, and how near to it somebody has to be.
-const FIRE: Pt = at(1.6, -3.4);
+const FIRE: Pt = at(1.7, -1.05);
 const REACH: f64 = 2.7;
 /// How long it takes to boil, and until when there is tea. `camp.ts` has the same numbers.
 const BOILS_MS: f64 = 40_000.0;

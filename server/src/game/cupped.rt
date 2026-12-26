@@ -8,6 +8,7 @@
 use super::out::Out;
 use super::state::{Game, Key};
 use super::util::Pt;
+use super::worlds::vesper::queue::Thirst;
 
 /// For how long it is told to the pages.
 const SEEN_MS: f64 = 8000.0;
@@ -25,6 +26,7 @@ pub struct Cups {
     pub cupped: Option<Cupped>,
     /// When they had tea at a camp.
     pub tea: Option<f64>,
+    pub thirst: Thirst,
 }
 
 #[derive(Clone, Copy)]

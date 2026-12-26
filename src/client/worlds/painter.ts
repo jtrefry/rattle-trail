@@ -57,6 +57,8 @@ export interface Painter {
   source?: () => Source;
   /** What is in the middle of the camp. Without one, a tent and a lamp. A part of it with a `name` has words of its own in `looks.rt`. */
   camp?: () => THREE.Object3D;
+  /** Where the fire of the camp burns, from its middle, if it is not where all others have it. */
+  fire?: { x: number; z: number };
   /** A model for each find of the world's own collection, about as wide as a hand is long. */
   finds?: Record<string, () => THREE.Object3D>;
   /** The companions that a full collection brings, by the server's name for them. */
@@ -169,8 +171,22 @@ export interface Light {
   gloom?: number;
   /** A lamp that is lit here, at so many meters from 0: how bright it is, its color, and how much it counts for whoever is this far from it, from 0 to 1. */
   lantern?: { at: readonly [x: number, y: number, z: number]; strength: number; color: number; share: number };
+  /** Where the light ends, if it does. */
+  edge?: Edge;
   /** From 0 to 1, how much of the color has gone out of everything. */
   drain?: number;
+}
+
+/** The edge of the day, for a world where it lies on the ground: see `daylight.ts`. West of it is light. */
+export interface Edge {
+  /** Where it is, how high the ground is there, and how much it counts, from 0 to 1. */
+  x: number; high: number; share: number;
+  /** What the sun gives to ground this many meters on the sunny side, and how much the sky does, from dark to light. At most six of each. */
+  sun: readonly (readonly [meters: number, light: THREE.Color])[];
+  sky: readonly (readonly [meters: number, much: number])[];
+  /** What `sun` and `strength` come to for whoever looks, and `fill`. */
+  given: readonly [r: number, g: number, b: number];
+  fills: number;
 }
 
 export interface Creature {

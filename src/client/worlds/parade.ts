@@ -250,6 +250,8 @@ export function parade({group,phone}: Pick<Stage,"group" | "phone">,looks: reado
   });
   const uniforms={spines:{value:spines},time:{value:0},shine:{value:new THREE.Color(shine ?? 0)},own:{value:shine===undefined ? 1 : 0}}, skin=scaly(uniforms,also), shade=shadowOf(uniforms), root=new THREE.Group();
   root.position.set(middle.x,0,middle.z);
+  // A world that is left gives back every picture that one of its materials has. This one is only in the shader.
+  Object.assign(skin,{spines});
   group.add(root);
   const crowds=[{shape:serpent(44,10,true),room:Math.min(near,most)},{shape:serpent(26,5,false),room:most}].map(({shape,room},far)=>{
     const who=new THREE.InstancedBufferAttribute(new Float32Array(room),1);

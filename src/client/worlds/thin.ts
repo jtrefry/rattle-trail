@@ -33,7 +33,7 @@ export function letThrough<T extends THREE.Material>(material: T,{color,much,sha
       {
         float open_=${share ? "pow(texture2D(throughShare,vMapUv).r,2.)" : "smoothstep(.0,.4,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)))*.97+.03"};
         float toward=max(0.,dot(-geometryViewDir,directLight.direction));
-        reflectedLight.directDiffuse+=mix(directLight.color,directionalLights[0].color,throughHow.y)*throughColor*open_*mix(throughHow.x,1.,pow(toward,throughHow.z));
+        reflectedLight.directDiffuse+=mix(directLight.color,directionalLights[0].color*dayShare.rgb,throughHow.y)*throughColor*open_*mix(throughHow.x,1.,pow(toward,throughHow.z));
       }
       #endif`);
   });

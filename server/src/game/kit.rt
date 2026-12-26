@@ -200,7 +200,7 @@ impl Game {
             _ if aired => Felt { air: Air::Fair, eased: false },
             Air::Hot | Air::Cold if self.mild(at) => Felt { air: Air::Fair, eased: false },
             Air::Foul if player.given(Gift::Air) => Felt { air: Air::Fair, eased: false },
-            Air::Hot if player.friends.cool(self.now) || self.shade_over(player.key).is_some() => Felt { air: Air::Fair, eased: false },
+            Air::Hot if player.friends.cool(self.now) || player.cups.thirst.cool(self.now) || self.shade_over(player.key).is_some() => Felt { air: Air::Fair, eased: false },
             Air::Cold if kettle::warm(player.cups.tea, self.now) => Felt { air: Air::Fair, eased: false },
             Air::Cold if player.given(Gift::Warmth) || self.warmed(player.key, at) => Felt { air: Air::Fair, eased: false },
             Air::Cold => Felt { air, eased: self.light_near(at, WARMS) },

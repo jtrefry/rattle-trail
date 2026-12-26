@@ -29,8 +29,12 @@ const fn part(east: f64, south: f64, wide: f64, tall: f64) -> Part {
 
 /// The fire, and the two halves of the crate.
 const STORES: [Part; 3] = [part(1.6, -3.4, 0.35, 1.0), part(4.0, -2.4, 0.38, 0.6), part(4.4, -2.2, 0.38, 0.6)];
+/// On Vesper people sit round the fire, so it is not beside a stone of the ring.
+const LEAF_STORES: [Part; 3] = [part(1.7, -1.05, 0.5, 1.0), part(4.0, -2.4, 0.38, 0.6), part(4.4, -2.2, 0.38, 0.6)];
 /// What the lantern hangs from.
 const POLE: [Part; 1] = [part(3.4, -3.2, 0.1, 2.8)];
+/// It stands right behind the crate, so that there is no corner between them.
+const LEAF_POLE: [Part; 1] = [part(4.72, -2.72, 0.1, 2.8)];
 
 /// Four rounds under the cloth of a tent, which is turned a little.
 const fn tent(east: f64, south: f64) -> [Part; 4] {
@@ -70,13 +74,17 @@ const TWIN_LAMP: [Part; 2] = [part(7.0, 6.4, 0.55, 2.4), part(6.75, 3.05, 0.1, 1
 pub fn pitched(site: Site, camp: Pt) -> impl Iterator<Item = (Pt, f64, f64)> {
     let (home, lamp): (&[Part], &[Part]) = match site {
         Site::Gray | Site::Plume | Site::Umbra => (&TENT, &POLE),
-        Site::Vesper => (&LEAF_TENT, &POLE),
+        Site::Vesper => (&LEAF_TENT, &LEAF_POLE),
         Site::Thaw => (&SMALL_TENT, &POLE),
         Site::Hither | Site::Yon => (&TWIN_TENT, &TWIN_LAMP),
         Site::Hall => (&[], &[]),
     };
     // The only thing in the hall is behind the racks.
-    let stores: &[Part] = if matches!(site, Site::Hall) { &[] } else { &STORES };
+    let stores: &[Part] = match site {
+        Site::Hall => &[],
+        Site::Vesper => &LEAF_STORES,
+        _ => &STORES,
+    };
     home.iter().chain(lamp).chain(stores).map(move |part| (pt(camp.x + part.east, camp.z + part.south), part.wide, part.tall))
 }
 
@@ -141,6 +149,7 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::detour::get_past;
     use crate::game::ground::{blocked, resolve_move, Role};
     use crate::game::trip::{arrival, STANDS};
     use crate::game::worlds::{named, World, WORLDS};
@@ -211,6 +220,56 @@ mod tests {
                 for i in -40..=40 {
                     for j in -40..=40 {
                         assert!(!free(i, j) || reached[square((i, j))], "{}: {role:?} caught at {:?}", world.id, spot(i, j));
+                    }
+                }
+            }
+        }
+    }
+
+    /// Walk straight to `goal`, one step after another, until it is this near.
+    /// With `blind` they never look again after the first step.
+    fn walks_to(from: Pt, goal: Pt, near: f64, step: f64, blind: bool) -> bool {
+        let (mut at, mut detour, mut now) = (from, None, 1.8e12);
+        let ahead = |at: Pt| pt((goal.x - at.x) / dist(at, goal).max(0.01), (goal.z - at.z) / dist(at, goal).max(0.01));
+        let first = ahead(from);
+        for _ in 0..(3.0 * dist(from, goal) / step) as i32 + 20 {
+            // Whoever does not look again may miss it by a little, and has gone past it.
+            let past = (at.x - from.x) * first.x + (at.z - from.z) * first.z > dist(from, goal) - near;
+            if dist(at, goal) < near || blind && past {
+                return true;
+            }
+            now += 130.0;
+            let way = if blind { first } else { ahead(at) };
+            let to = pt(at.x + way.x * step, at.z + way.z * step);
+            let end = resolve_move(at, to, Role::Hiker, false, false);
+            (at, detour) = get_past(at, to, end, detour, Role::Hiker, now);
+        }
+        false
+    }
+
+    /// Nobody looks for a way there. They see the ring, and walk. Only the tent
+    /// is large enough to stop them.
+    #[test]
+    fn whoever_walks_straight_to_something_at_a_camp_gets_there() {
+        for (world, site, camp) in camps() {
+            let ring = world.rings.iter().map(|ring| ring.at).min_by(|a, b| dist(*a, camp).total_cmp(&dist(*b, camp))).unwrap();
+            let boards = site.things().into_iter().filter(|thing| thing.kind == "board" && dist(thing.at, camp) < 12.0).map(|board| (board.at, 1.6));
+            let (small, large): (Vec<_>, Vec<_>) = pitched(site, camp).filter(|(at, ..)| dist(*at, camp) < 8.0).partition(|(_, wide, _)| *wide < 0.6);
+            let goals: Vec<(Pt, f64)> = small.iter().map(|(at, wide, _)| (*at, wide + 0.9)).chain(boards).chain([(ring, 1.0)]).collect();
+            for (i, j) in (-10..=10).flat_map(|i| (-10..=10).map(move |j| (i, j))) {
+                let from = pt(camp.x + f64::from(i), camp.z + f64::from(j));
+                if !world.holds(from) || blocked(from, Role::Hiker) {
+                    continue;
+                }
+                for (goal, near) in &goals {
+                    let gap = dist(from, *goal).max(0.1);
+                    // How far the tent is from the line between the two.
+                    let tent = large.iter().any(|(at, wide, _)| {
+                        let on = (((at.x - from.x) * (goal.x - from.x) + (at.z - from.z) * (goal.z - from.z)) / (gap * gap)).clamp(0.0, 1.0);
+                        dist(*at, pt(from.x + (goal.x - from.x) * on, from.z + (goal.z - from.z) * on)) < wide + SHOULDERS + 0.3
+                    });
+                    for (step, blind) in [(0.2, false), (0.31, true), (0.5, false)] {
+                        assert!(tent || walks_to(from, *goal, *near, step, blind), "{}: from {i}, {j} to {goal:?} with steps of {step}", world.id);
                     }
                 }
             }

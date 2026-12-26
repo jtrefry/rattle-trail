@@ -65,7 +65,7 @@ export function beetle(care: 0 | 1 | 2) {
 }
 
 /** The sky, turned over and made small. `seen` is a picture of what is behind whoever looks into it, for the one that sits still. */
-function polish(peek?: { seen: { value: THREE.Texture | null }; share: { value: number } }) {
+export function polish(peek?: { seen: { value: THREE.Texture | null }; share: { value: number } }) {
   const look=new THREE.MeshStandardMaterial({color:0x2a2420,roughness:.42,metalness:.2});
   return rework(look,"beetle"+(peek ? "-peek" : ""),shader=>{
     Object.assign(shader.uniforms,peek ?? {});

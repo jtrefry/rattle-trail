@@ -231,7 +231,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   camp.updateWorldMatrix(true,true);
   const pitched=camp.children.map(part=>({what:part.name || "camp",box:new THREE.Box3().setFromObject(part)})).filter(({box})=>!box.isEmpty());
   const flame=makeFlame();
-  stand(flame,realm.camp.x+1.6,realm.camp.z-3.4);
+  const {x:fireX,z:fireZ}=painter.fire ?? {x:1.6,z:-3.4};
+  stand(flame,realm.camp.x+fireX,realm.camp.z+fireZ);
   flame.position.y+=.35;
   const sources: Source[]=realm.sources.map(([x,z])=>{ const source=painter.source?.() ?? airWell(); stand(source.object,x,z); return source; });
   const creatures=realm.creatures.map(id=>{
@@ -482,6 +483,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
           look.dispose();
         }
         if (one instanceof THREE.InstancedMesh) one.dispose();
+        // Where its bones are is a small picture too.
+        if (one instanceof THREE.SkinnedMesh) one.skeleton.dispose();
       });
     },
     move(you: You,there: There,dt: number,pace: number) {

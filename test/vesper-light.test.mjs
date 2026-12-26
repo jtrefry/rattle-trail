@@ -75,11 +75,12 @@ test("the light of Vesper has no step, wherever somebody walks",()=>{
   }
 });
 
+// The edge of the day goes by fast there, and it is no wider than a road.
 test("the light of Vesper has no step while the sunrise plays",()=>{
   let last=null;
   for (let age=0;age<=60;age+=.05) {
     const now=seen(200,0,[{id:"sunrise",age,lasts:60}]);
-    if (last) for (const [name,numbers] of Object.entries(now)) numbers.forEach((number,i)=>assert.ok(Math.abs(number-last[name][i])<.12,`${name} jumps after ${age} seconds`));
+    if (last) for (const [name,numbers] of Object.entries(now)) numbers.forEach((number,i)=>assert.ok(Math.abs(number-last[name][i])<.21,`${name} jumps after ${age} seconds`));
     last=now;
   }
 });

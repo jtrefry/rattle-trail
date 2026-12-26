@@ -20,6 +20,7 @@ pub mod mittens;
 pub mod nine;
 pub mod pacers;
 pub mod pages;
+pub mod queue;
 pub mod river;
 pub mod shadow;
 
@@ -637,11 +638,12 @@ pub fn things() -> Vec<Thing> {
     out.extend(pacers::meals().map(|at| thing("supper", at, 0.0)));
     let (keep, roads) = (keep(), roads(Site::Vesper, &WORLD));
     out.extend(wall(&keep).into_iter().filter(|thing| !in_the_way(&roads, thing)));
+    out.extend(queue::dippers());
     out.extend(hollow::petals(&keep).into_iter().chain(hollow::bells(&keep)).filter(|thing| !in_the_way(&roads, thing)));
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
         let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 4.0);
         for thing in grown {
-            let bare = !hollow::near(thing.at) && !river::near(thing.at, thing.wide + river::BANK);
+            let bare = !hollow::near(thing.at) && queue::line(thing.at) > 5.0 && !river::near(thing.at, thing.wide + river::BANK);
             if bare && !shadow::in_the_light(&thing) && !in_the_way(&roads, &thing) && out.iter().all(|other| !same_light(other, &thing)) {
                 out.push(thing);
             }
@@ -728,7 +730,7 @@ pub struct Kept {
 
 pub fn tend(game: &mut Game) -> bool {
     // All of them, every time.
-    nine::tend(game) | shadow::tend(game) | friends::tend(game) | kites::tend(game)
+    nine::tend(game) | shadow::tend(game) | friends::tend(game) | kites::tend(game) | queue::tend(game)
 }
 
 pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
@@ -738,6 +740,7 @@ pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
     marks.extend(friends::marks(game, key));
     marks.extend(kites::marks(game));
     marks.extend(kettle::marks(game));
+    marks.extend(queue::marks(game));
     marks
 }
 
@@ -747,6 +750,7 @@ pub fn acts(game: &Game, key: Key) -> Vec<Act> {
     acts.extend(friends::acts(game, key));
     acts.extend(kites::acts(game, key));
     acts.extend(kettle::acts(game, key));
+    acts.extend(queue::acts(game, key));
     acts
 }
 
@@ -755,6 +759,7 @@ pub fn play(game: &mut Game, key: Key, what: &str, value: f64) {
         "drink" => friends::drink(game, key),
         "thread" => kites::feel(game, key),
         "kettle" => kettle::play(game, key),
+        "queue" | "pool" => queue::play(game, key, what),
         _ => {}
     }
     shadow::play(game, key, what);

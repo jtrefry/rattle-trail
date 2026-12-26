@@ -6,6 +6,7 @@
 // it. The dome of the sky, the haze on everything, and still water all ask the
 // same few lines of GLSL.
 import * as THREE from "three";
+import { dawns } from "./daylight.ts";
 import { rise } from "./painter.ts";
 import type { Air, Light } from "./painter.ts";
 
@@ -58,7 +59,7 @@ Object.assign(UniformsLib.fog,shared);
 
 const color=new THREE.Color();
 /** The air is like this now. */
-export function breathe({sky,horizon,lee=horizon,glow=0,from,disc=from,mist=0,haze}: Light,air: Air) {
+export function breathe({sky,horizon,lee=horizon,glow=0,from,disc=from,mist=0,haze,edge}: Light,air: Air) {
   shared.airTop.value.set(air.top.value.set(sky));
   shared.airLow.value.set(air.low.value.set(horizon));
   shared.airLee.value.set(color.set(lee));
@@ -66,8 +67,9 @@ export function breathe({sky,horizon,lee=horizon,glow=0,from,disc=from,mist=0,ha
   shared.airSun.value.set({x:disc[0],y:disc[1],z:disc[2]});
   Object.assign(shared.airMist.value,{x:1,y:mist});
   air.haze.value.set(...haze);
+  dawns(edge);
 }
 /** This many meters away the haze has taken everything that is no higher than `high`, counted as `position.y` is. It is the same sum as in the shader. */
 export const lostAt=({haze: [,far],mist=0}: Light,high: number)=>far/(1+mist*(.45-.75*rise(-1,13,high)));
 /** Home again, where the haze is the valley's own. */
-export const breatheHome=()=>{ shared.airMist.value.x=0; };
+export const breatheHome=()=>{ shared.airMist.value.x=0; dawns(undefined); };

@@ -47,7 +47,7 @@ const dim=(...stops: readonly (readonly [meters: number, much: number])[])=>(met
 
 const LOOK={
   sun:ramp([[-70,0xff3a14],[0,0xff6630],[110,0xff8a48],[260,0xffae74],[470,0xffd8ae],[720,0xfff4e4]]),
-  strength:dim([-75,0],[-20,1.3],[60,2.9],[260,3.7],[720,5.6]),
+  strength:dim([-72,0],[-28,.28],[10,1.75],[60,2.9],[260,3.7],[720,5.6]),
   sky:ramp([[-300,0x0b0d1b],[-190,0x141729],[-90,0x18182f],[0,0x231c44],[110,0x3f3058],[270,0x7a5468],[470,0xc09880],[720,0xf6e4cc]]),
   horizon:ramp([[-300,0x0b0d1b],[-190,0x171a2d],[-95,0x2a1520],[-20,0x7c2a20],[70,0xb84a28],[200,0xcf6a34],[330,0xe89a5c],[500,0xffd8a8],[720,0xfffaf0]]),
   lee:ramp([[-300,0x0b0d1b],[-190,0x15182a],[-90,0x17182d],[0,0x17142e],[110,0x2b2140],[270,0x5c4256],[470,0xb0907e],[720,0xf4e4d0]]),
@@ -59,11 +59,17 @@ const LOOK={
   fill:dim([-300,.46],[-190,.52],[-90,1.1],[0,2.6],[110,3.3],[300,3.3],[720,3.6]),
 };
 
-const from=new THREE.Vector3(), at=new THREE.Vector3(), STARLIGHT=new THREE.Color(0x8fa6e0);
+/** The same for the ground, from the dark to the light, so that whoever is on one side sees how it is on the other. */
+const SUNLIT=[-72,-28,10,60,260,720].map(meters=>[meters,LOOK.sun(meters).clone().multiplyScalar(LOOK.strength(meters))] as const), SKYLIT=[-190,-90,0,110,720].map(meters=>[meters,LOOK.fill(meters)] as const);
+/** As long as somebody can see lit ground from the dark, the sun gives at least this much. The ground takes away what it does not get. */
+const LEAST=.3;
+
+const from=new THREE.Vector3(), at=new THREE.Vector3(), lit=new THREE.Color(), STARLIGHT=new THREE.Color(0x8fa6e0);
 export function light(now: Now,middle: number): Light {
-  const meters=sunny(now,middle), strength=LOOK.strength(meters), way=toward(lightHigh(meters),from);
+  const meters=sunny(now,middle), strength=Math.max(LOOK.strength(meters),LEAST*rise(-150,-118,meters)), way=toward(lightHigh(meters),from);
   // Long after the sun has gone, and when it gives no light at all, the stars take its place.
-  const stars=.1*(1-rise(-170,-80,meters));
+  const stars=.1*(1-rise(-215,-150,meters));
+  lit.copy(LOOK.sun(meters)).multiplyScalar(strength);
   return {
     sun:stars>0 ? STARLIGHT : LOOK.sun(meters),
     strength:stars || strength,
@@ -75,6 +81,7 @@ export function light(now: Now,middle: number): Light {
     fill:LOOK.fill(meters),fillColor:LOOK.west(meters),fillFrom:[-1.1*rise(-120,40,meters),1,0],
     haze:[34,142],mist:.6,
     gloom:1-rise(-130,-15,meters),
+    edge:{x:now.focus.x+meters,high:now.focus.y-1.6,share:rise(-150,-125,meters),sun:SUNLIT,sky:SKYLIT,given:[lit.r,lit.g,lit.b],fills:LOOK.fill(meters)},
   };
 }
 /** The colors of the sun's own face, and how many stars can be seen. */

@@ -24,7 +24,13 @@ import { theatre } from "./theatre.ts";
 
 /** The middle of the tent, how it is turned, how long it is, how high, and how wide on each side. As in `camps.rt`. */
 const TENT={x:-4.9,z:-2.5,turn:-.5,long:4.6,high:2.45,wide:1.75};
-const FIRE={x:1.6,z:-3.4};
+/** Where the fire burns, from the middle of the camp, as in `camps.rt`. The rug lies round it. */
+export const FIRE={x:1.7,z:-1.05};
+const RUG=1.9;
+/** The pole stands right behind the crate, also as in `camps.rt`, and the large lantern hangs from its end. */
+const POLE={x:4.72,z:-2.72}, LANTERN={x:POLE.x+.5,y:2.92,z:POLE.z+.28};
+/** Somewhere to sit: flat cushions of old sail, which have seen a great deal of sitting. */
+const SEATS=[[.42,-1.5,.4],[2.4,.32,0],[3.1,-1.3,-.5]] as const;
 /** How many seconds the kettle takes to boil, and how long the tea is hot, as in `kettle.rt`. */
 const BOILS=40, HOT=150;
 
@@ -32,7 +38,7 @@ const BOILS=40, HOT=150;
 const night=({there}: Now)=>1-rise(-45,25,there.dials[0] ?? 0);
 const flickers=(time: number)=>1+.05*Math.sin(time*11)*Math.sin(time*3.7)+.03*Math.sin(time*23);
 /** The light that the fire and the large lantern throw together, from between them. */
-export const campLamp=(now: Now)=>({at:[X+2.7,2.2,-2.5] as const,strength:15*night(now)*flickers(now.time),color:0xffa656,share:night(now)*(1-rise(11,19,Math.hypot(now.focus.x-X,now.focus.z)))});
+export const campLamp=(now: Now)=>({at:[X+3.5,2,-1.8] as const,strength:15*night(now)*flickers(now.time),color:0xffa656,share:night(now)*(1-rise(11,19,Math.hypot(now.focus.x-X,now.focus.z)))});
 
 /** From 0 out in the wild to 1 where everybody sits and walks: at the camp, in the rows, and in the middle of the Hollow. Little grows there. */
 export function trodden(x: number,z: number) {
@@ -46,7 +52,8 @@ const lit={inner:{value:0},play:{value:null as THREE.Texture | null}};
 /** The cloth: leaves of the sail tree, sewn side by side. By day the sun comes through, and at night the lamp does. */
 function cloth(shadows: boolean) {
   return clad("vesper-sail-cut",shadows ? "tent-play" : "tent",map=>{
-    const look=new THREE.MeshStandardMaterial({map,side:THREE.DoubleSide,roughness:.55});
+    const look=new THREE.MeshStandardMaterial({map,roughness:.55});
+    look.side=THREE.DoubleSide;
     letThrough(look,{color:0xff5a22,much:.9,both:.05,round:.4,share:"vesper-sail-share"});
     starlit(look,.3,"vesper-sail-share");
     return rework(look,"lit"+(shadows ? "-play" : ""),shader=>{
@@ -127,6 +134,8 @@ function tent() {
   return one;
 }
 
+/** How far from its middle the rug begins. */
+const HOLE=.7;
 /** A round rug that somebody wove in rings, because rings are what there is to look at here. */
 function rug(wide: number,colors: readonly number[]) {
   const flat=new THREE.Group(), css=colors.map(one=>"#"+one.toString(16).padStart(6,"0"));
@@ -139,8 +148,13 @@ function rug(wide: number,colors: readonly number[]) {
     }
     // Wool, seen from near.
     for (let k=0;k<5200;k++) { const a=2*Math.PI*speck(k,1), r=128*Math.sqrt(speck(k,2)); pen.strokeStyle=k%2 ? "#0000001c" : "#ffffff16"; pen.beginPath(); pen.arc(128,128,r,a,a+6/Math.max(8,r)); pen.stroke(); }
+    // It is dark under whoever sits here, and nobody has cut the hole in the middle: it was a small rug, once, that lay too near.
+    const shade=(x: number,z: number,from: number,to: number,much: number)=>{ const soft=pen.createRadialGradient(x,z,from,x,z,to); soft.addColorStop(0,`rgba(16,8,10,${much})`); soft.addColorStop(1,"rgba(16,8,10,0)"); pen.fillStyle=soft; pen.fillRect(0,0,256,256); };
+    for (const [x,z] of SEATS) shade(128+128*(x-FIRE.x)/wide,128+128*(z-FIRE.z)/wide,.26/wide*128,.5/wide*128,.8);
+    shade(128,128,HOLE/wide*128,(HOLE+.24)/wide*128,.85);
   }),transparent:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-  put(flat,new THREE.CylinderGeometry(wide,wide*1.02,.024,phone ? 24 : 44),top);
+  put(flat,new THREE.RingGeometry(HOLE,wide,phone ? 24 : 44).rotateX(-Math.PI/2),top,0,.012,0);
+  put(flat,new THREE.CylinderGeometry(wide,wide*1.01,.024,phone ? 24 : 44,1,true),matte(colors[1]!));
   const fringe=matte(colors[1]!);
   for (let k=0;k<(phone ? 14 : 30);k++) { const a=2*Math.PI*k/(phone ? 14 : 30); put(flat,new THREE.BoxGeometry(.022,.012,.09),fringe,(wide+.03)*Math.sin(a),-.003,(wide+.03)*Math.cos(a)).rotation.y=a+.3*(speck(k,3)-.5); }
   return flat;
@@ -205,8 +219,8 @@ function hearth() {
 /** The pole that grew like this, with the large lantern on it. */
 function pole() {
   const one=new THREE.Group(), wood=matte(0x5b4238);
-  put(one,limb([[3.4,-.2,-3.2],[3.37,.9,-3.18],[3.44,1.9,-3.22],[3.36,2.75,-3.2],[3.52,3.12,-3.12],[3.8,3.12,-2.98],[3.9,2.94,-2.92]],.068,.026,8,30),wood);
-  for (const [up,turn] of [[1.1,.6],[1.75,3.4],[2.4,1.9]] as const) put(one,limb([[3.4,up,-3.2],[3.4+.11*Math.sin(turn),up+.05,-3.2+.11*Math.cos(turn)],[3.4+.16*Math.sin(turn),up+.12,-3.2+.16*Math.cos(turn)]],.022,.012,5,4),wood);
+  put(one,limb([[0,-.2,0],[-.03,.9,.02],[.04,1.9,-.02],[-.04,2.75,0],[.12,3.12,.08],[.4,3.12,.22],[.5,2.94,.28]],.068,.026,8,30),wood);
+  for (const [up,turn] of [[1.1,.6],[1.75,3.4],[2.4,1.9]] as const) put(one,limb([[0,up,0],[.11*Math.sin(turn),up+.05,.11*Math.cos(turn)],[.16*Math.sin(turn),up+.12,.16*Math.cos(turn)]],.022,.012,5,4),wood);
   // Which way it is to everywhere, by somebody who had been.
   const signs: [string, number, number][]=[["SUN",2.05,-1.62],["STARS",1.76,1.5],["TEA",1.48,-1.9]];
   for (const [word,up,turn] of signs) {
@@ -214,15 +228,13 @@ function pole() {
       pen.fillStyle="#7a5a44"; pen.fillRect(0,0,256,72);
       for (let k=0;k<26;k++) { pen.strokeStyle=k%3 ? "#3a271c40" : "#c8a07a30"; pen.beginPath(); pen.moveTo(0,72*speck(k,1)); pen.lineTo(256,72*speck(k,1)+6*(speck(k,2)-.5)); pen.stroke(); }
       pen.fillStyle="#f1e2c4"; pen.font="bold 44px serif"; pen.textAlign="center"; pen.textBaseline="middle"; pen.fillText(word,128,39);
-    })}),3.4+.3*Math.sin(turn),up,-3.2+.3*Math.cos(turn));
+    })}),.3*Math.sin(turn),up,.3*Math.cos(turn));
     board.rotation.y=turn-Math.PI/2;
     board.rotation.z=.05*(speck(word.length,3)-.5);
   }
+  one.position.set(POLE.x,0,POLE.z);
   return one;
 }
-
-/** Somewhere to sit: flat cushions of old sail, which have seen a great deal of sitting. */
-const SEATS=[[.1,-1.35,.4],[1.75,-.95,0],[3.25,-1.35,-.5]] as const;
 
 export function campOf(): THREE.Object3D {
   const all=new THREE.Group(), still=new THREE.Group(), box=crate();
@@ -235,8 +247,8 @@ export function campOf(): THREE.Object3D {
     shape.computeVertexNormals();
     put(still,shape,matte([0x7a3440,0x3d5560,0x8a6a3a][Math.round(x)%3]!,{roughness:1}),x,0,z).rotation.y=turn;
   }
-  const mat=rug(1.45,[0x5a2a34,0xd0a870,0x274049]);
-  mat.position.set(1.7,.012,-1.35);
+  const mat=rug(RUG,[0x5a2a34,0xd0a870,0x274049]);
+  mat.position.set(FIRE.x,.012,FIRE.z);
   still.add(mat);
   // Wool dries here: one mitten of each pair, and something very long with no arms.
   const from=new THREE.Vector3(-6.9,2.02,-4.2), to=new THREE.Vector3(-9.6,1.9,-1.4), rope=matte(0xd8c9a4), hang=(t: number)=>from.clone().lerp(to,t).setY(2-.42*Math.sin(Math.PI*t)-.06*t);
@@ -260,7 +272,7 @@ export function campOf(): THREE.Object3D {
 // ---- What moves ----
 
 /** The line of small lanterns: from the pole, over the fire, to the tent. */
-const STRING={from:new THREE.Vector3(3.5,3.02,-3.14),to:new THREE.Vector3(-3.78,2.72,-.5),sag:.62,count:phone ? 7 : 9};
+const STRING={from:new THREE.Vector3(POLE.x+.1,3.02,POLE.z+.06),to:new THREE.Vector3(-3.78,2.72,-.5),sag:.62,count:phone ? 7 : 9};
 const MOTHS=phone ? 7 : 12;
 
 /** Everything at the camp that is not still. It is drawn beside `campOf`. */
@@ -269,10 +281,12 @@ export function campLife({group,height,sound}: Stage) {
   whole.position.copy(middle);
   group.add(whole);
   lit.play.value=play?.map ?? null;
+  // A world gives back every picture that hangs somewhere in it. The cloth has this one only in its shader.
+  if (play) put(whole,new THREE.PlaneGeometry(.01,.01),new THREE.MeshBasicMaterial({map:play.map})).visible=false;
 
-  const large=glass(), small=glass(), big=put(whole,lanternBell(.2).translate(0,-.26,0),large,3.9,2.92,-2.92);
+  const large=glass(), small=glass(), big=put(whole,lanternBell(.2).translate(0,-.26,0),large,LANTERN.x,LANTERN.y,LANTERN.z);
   big.castShadow=false;
-  const core=put(whole,new THREE.SphereGeometry(.065,10,8),new THREE.MeshBasicMaterial({color:0xffe2ae}),3.9,2.62,-2.92);
+  const core=put(whole,new THREE.SphereGeometry(.065,10,8),new THREE.MeshBasicMaterial({color:new THREE.Color(0xffd890).multiplyScalar(5)}),LANTERN.x,LANTERN.y-.3,LANTERN.z);
   core.castShadow=false;
   const cord=put(whole,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({length:9},(_,i)=>onString(i/8))),phone ? 16 : 32,.008,3),matte(0x2a2226));
   cord.castShadow=false;
@@ -281,13 +295,13 @@ export function campLife({group,height,sound}: Stage) {
   whole.add(row);
   // The air round each of them shines too.
   const glows=new THREE.BufferAttribute(new Float32Array(3*STRING.count),3), halos=new THREE.Points(new THREE.BufferGeometry().setAttribute("position",glows),dots({size:.95,color:0xff9a48,blending:THREE.AdditiveBlending}));
-  const halo=new THREE.Points(new THREE.BufferGeometry().setAttribute("position",new THREE.Float32BufferAttribute([3.9,2.64,-2.92],3)),dots({size:2.6,color:0xff9a48,blending:THREE.AdditiveBlending}));
+  const halo=new THREE.Points(new THREE.BufferGeometry().setAttribute("position",new THREE.Float32BufferAttribute([LANTERN.x,LANTERN.y-.28,LANTERN.z],3)),dots({size:2.6,color:0xff9a48,blending:THREE.AdditiveBlending}));
   halos.frustumCulled=false;
   whole.add(halos,halo);
   function onString(t: number) { return STRING.from.clone().lerp(STRING.to,t).setY(THREE.MathUtils.lerp(STRING.from.y,STRING.to.y,t)-STRING.sag*4*t*(1-t)); }
 
   // Light on the ground, where a lamp and a doorway throw it. Nothing here costs a light of its own.
-  const pools=[[3.9,-2.6,3.4],[TENT.x+2.6*Math.sin(TENT.turn),TENT.z+3.3*Math.cos(TENT.turn),2.7],[FIRE.x,FIRE.z,3.1]].map(([x,z,wide])=>{
+  const pools=[[LANTERN.x,LANTERN.z+.3,3.4],[TENT.x+2.6*Math.sin(TENT.turn),TENT.z+3.3*Math.cos(TENT.turn),2.7],[FIRE.x,FIRE.z,3.1]].map(([x,z,wide])=>{
     const shape=new THREE.CircleGeometry(wide,28).rotateX(-Math.PI/2), at=shape.attributes.position!, one=new THREE.Mesh(shape,new THREE.ShaderMaterial({
       transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,uniforms:{much:{value:0},wide:{value:wide}},
       vertexShader:"varying vec2 at;void main(){at=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
@@ -366,7 +380,7 @@ export function campLife({group,height,sound}: Stage) {
     // Each goes round the large lantern on a way of its own, and hits it now and then.
     for (let i=0;i<MOTHS;i++) {
       const own=time*(.9+.7*speck(i,2))+i*2.4, out=(.24+.55*speck(i,3))*(1+.45*Math.sin(own*1.31)), show=dark*Number(!still || i<4);
-      spot.set(3.9+out*Math.sin(own),2.62+.34*Math.sin(own*1.7+i)-.1*speck(i,4),-2.92+out*Math.cos(own*.93));
+      spot.set(LANTERN.x+out*Math.sin(own),LANTERN.y-.3+.34*Math.sin(own*1.7+i)-.1*speck(i,4),LANTERN.z+out*Math.cos(own*.93));
       way.set(.5*Math.sin(own*2),own+Math.PI/2,1.1*Math.sin(time*(26+5*speck(i,5))+i));
       moths.setMatrixAt(i,matrix.compose(spot,turn.setFromEuler(way),scale.setScalar(show>.1 ? show : 0)));
     }
