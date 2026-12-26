@@ -14,7 +14,7 @@ import {fileURLToPath} from "node:url";
 import {build} from "esbuild";
 import {ourSnake} from "../../build.mjs";
 import {flare} from "../../src/client/worlds/vesper/flare.ts";
-import {from,openPage,serve} from "../chrome.mjs";
+import {from,openPage,patience,serve} from "../chrome.mjs";
 
 const root=fileURLToPath(new URL("../..",import.meta.url));
 
@@ -53,8 +53,8 @@ export async function openStage({realm,phone=false,width=phone ? 390 : 1440,heig
   while (!await page.run("Boolean(window.stage || window.company)")) await new Promise(resolve=>setTimeout(resolve,50));
   return {...page,
     close() { page.close(); files.close(); },
-    /** Go there, and wait until it can be seen. */
-    async enter(id) { for (let i=0;!await page.run(`stage.enter(${JSON.stringify(id)})`);i++) { if (i>600) throw new Error("no way to "+id); await new Promise(resolve=>setTimeout(resolve,50)); } },
+    /** Go there, and wait until it can be seen. While the computer is busy, that takes a minute and more. */
+    async enter(id) { const late=Date.now()+patience(60000); while (!await page.run(`stage.enter(${JSON.stringify(id)})`)) { if (Date.now()>late) throw new Error("no way to "+id); await new Promise(resolve=>setTimeout(resolve,50)); } },
     /** Twice, because on a busy graphics card the first picture of something new can miss a part of it. */
     async draw(id,look,frames=60) { for (const many of [frames,1]) await page.run(`stage.draw(${JSON.stringify(id)},${JSON.stringify({...look,dials:look.dials ?? DIALS[id]?.(look.phase ?? 0)})},${many})`); }};
 }
