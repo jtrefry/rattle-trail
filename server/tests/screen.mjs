@@ -122,7 +122,8 @@ try {
   // A message slides in, and that is over in no time. In the same breath, so that no other comes in between.
   const see=()=>until("a card that is still",()=>page.run(`["moment","tip","biter"].some(id=>document.getElementById(id).getAnimations().some(one=>one.playState==="running")) ? null : (${boxes})()`));
   const wait=ms=>new Promise(done=>setTimeout(done,ms));
-  const tell=message=>page.run(`tell(${JSON.stringify(message)})`);
+  // What somebody gains, and a story, belong to the world that they are on.
+  const tell=message=>page.run(`tell({${["gain","tale"].includes(message.type) ? `world:view.you.there?.id ?? "valley",` : ""}...${JSON.stringify(message)}})`);
   /** Every view is changed by this from now on. */
   const change=code=>page.run(`void (window.change=view=>{ ${code} })`);
   const danger=on=>until(on ? "danger" : "calm",()=>page.run(`document.getElementById("play").classList.contains("careful")===${on}`));

@@ -516,7 +516,11 @@ A practice server can start at any moment of any world's year, with `TRAIL_AT="v
 
 - A find goes home by itself. It is in the collection at once, and is paid for, but without the nerve of somebody who carries it out. So it is with the prize of a great event, a find that a story gives, and what comes out of a seam.
 - Anything else waits at camp: a coat that somebody gave them, a medicine from the stove, a sunshade that a friend brought back. With room for it, it is in the pack at once.
-- A glint on the trail, and what lies where somebody fell, are not given yet. They stay where they are, and the page says why.
+- A glint on the trail, what lies where somebody fell, and a medicine that a friend left there are not given yet. They stay where they are, and the page says why. A medicine waits for seven days, and a glint says it once for each visit.
+
+Players give each other air from the hose, a tank or a medicine left on the trail, a medicine put on by hand, shade, light, and a sunshade that the wind took. Nobody can hand over a find.
+
+A pack is full with everything in it: what somebody packed, the mask and the first two tanks on a far world, and what they found. `Player::stows` counts all of it.
 
 So give a find with `pick_up`, and a thing for the pack with `give_item`. Both tell the player where it went.
 
