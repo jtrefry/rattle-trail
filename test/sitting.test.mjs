@@ -10,7 +10,7 @@ import { openStage } from "../tools/stage/stage.mjs";
 
 const MIDDLES={gray:3000,vesper:6000,plume:9000,thaw:12000,umbra:15000,hither:18000,yon:21000};
 /** A world with only its ground, its sky, what grows by itself, and one Tapper to walk with. */
-const realm=id=>({id,name:id,ground:[MIDDLES[id]-640,MIDDLES[id]+640,-240,240],year:1e6,camp:{x:MIDDLES[id],z:0},breathes:false,trails:[],rings:[],sources:[],places:[],creatures:["tapper"],rides:[{which:0,says:"With a Tapper",places:[[2,-.6]],hangs:false,gives:["light"]}],scenes:[],gravity:1,things:[],ledges:[]});
+const realm=id=>({id,name:id,ground:[MIDDLES[id]-640,MIDDLES[id]+640,-240,240],year:1e6,camp:{x:MIDDLES[id],z:0},breathes:false,trails:[],rings:[],sources:[],places:[],creatures:["tapper"],rides:[{which:0,says:"With a Tapper",places:[[2,-.6]],hangs:false,follows:false,way:[],gives:["light"]}],scenes:[],gravity:1,things:[],ledges:[]});
 const nap=()=>new Promise(resolve=>setTimeout(resolve,50));
 const PLACES=[null,...Object.keys(MIDDLES)];
 /** With ROUNDS=4 it sits there all evening, and every place loses its card. Otherwise a few of them stand for the rest. */
