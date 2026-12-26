@@ -45,7 +45,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
   // Nothing here is drawn before the first answer.
   let data: Legend=null!, busy=false, tasks: Contract[]=[], here="valley";
   let earned: Earned={xp:0,amber:0,finds:0,best:null,ranks:0};
-  let lastTell=0, event=0;
+  let lastTell=0, event=0, told=0;
   const refused=createRefused();
   /** The run as it was last seen, for the journal. */
   let run: You | null=null;
@@ -108,9 +108,10 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
   }
 
   /** Something bigger, for the middle of the screen, when there is time for it. */
-  function moment(kind: string,small: string,title: string,detail: string,still?: () => boolean,world?: string) {
+  function moment(kind: string,small: string,title: string,detail: string,still?: () => boolean,world?: string,told?: () => void) {
     turns.say({
       draw() {
+        told?.();
         $("moment").className=kind;
         $("moment").replaceChildren(make("small","",small),...(title ? [make("strong","",title)] : []),make("span","",detail));
         $("moment").hidden=false;
@@ -120,6 +121,8 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
       ms:Math.max(4500,1800+55*(small.length+title.length+detail.length)),
       still,
       world,
+      // Whatever has somebody to tell of it goes on right now, so it does not wait for a calm moment.
+      soon:Boolean(told),
     });
   }
 
@@ -209,12 +212,12 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
     case "omen": {
       audio.omen();
       const mine=++event;
-      moment("omen","Great event",message.name,message.text,()=>mine===event,message.world);
+      moment("omen","Great event",message.name,message.text,()=>mine===event,message.world,()=>{ told=mine; });
       return true;
     }
     case "omenOver":
-      event++;
-      toast("omen",message.name,message.text,undefined,message.world);
+      // How it ended means nothing to somebody new who never heard that it had begun.
+      if (told===event++ || first.has("all")) toast("omen",message.name,message.text,undefined,message.world);
       return true;
     }
     return false;

@@ -94,6 +94,12 @@ impl Profile {
     pub fn may_be_asked(&self, job: &Contract) -> bool {
         job.deed != "bite" || !self.is_learning() || has(&self.met, "snake")
     }
+
+    /// Before they have made anything, a find that glows is a find like any
+    /// other, and nobody speaks to them of jars.
+    pub fn knows_of_jars(&self) -> bool {
+        !self.is_learning() || has(&self.met, "craft")
+    }
 }
 
 impl Player {
@@ -262,6 +268,18 @@ mod tests {
         for rest in game.rests.iter_mut() {
             rest.due = now;
         }
+    }
+
+    #[test]
+    fn nobody_speaks_of_jars_before_the_first_craft() {
+        let mut game = trail(&[(1, -53.0)]);
+        game.rings_open = true;
+        let account = game.player(1).unwrap().account.clone();
+        let mut profile = game.profile(&account);
+        assert!(!profile.knows_of_jars());
+        profile.met.push("craft".to_string());
+        game.keep_profile(&account, &profile);
+        assert!(game.profile(&account).knows_of_jars());
     }
 
     #[test]

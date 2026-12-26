@@ -338,7 +338,9 @@ impl Game {
         let id = glint.find.id;
         let wanted = self.rings_open && lives(id) && self.player(key).map_or(false, |player| player.hiker() && player.run.needs(id));
         let Some(account) = self.player(key).map(|player| player.account.clone()).filter(|_| wanted) else { return false };
-        !self.profile(&account).finds.contains_key(id) && self.goes_out(key, id)
+        let profile = self.profile(&account);
+        let wants_a_jar = profile.knows_of_jars() && !profile.finds.contains_key(id);
+        wants_a_jar && self.goes_out(key, id)
     }
 
     /// Put what lives or glows in a jar, for the pot.

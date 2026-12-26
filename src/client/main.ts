@@ -1545,7 +1545,16 @@ function fieldAction(you: You, world: World, now: number) {
     if (Math.abs(you.x-40)<10) return "Face open water from the bank";
   }
   if (!kit.rod && BANKS.some(b=>Math.hypot(you.x-b.willow.x,you.z-b.willow.z)<8))
-    return !kit.tools ? "A willow like this makes a fishing rod. Look for the axe on a stump" : kit.cuts<3 ? "Find the willow with two gold bands" : "Look for blue flax near the river";
+    return beside(!kit.tools ? "A willow like this makes a fishing rod. Look for the axe on a stump" : kit.cuts<3 ? "Find the willow with two gold bands" : "Look for blue flax near the river");
+}
+
+/** What a place says to whoever comes to it. It does not go on saying it while they stay. */
+const besides={words:"",since:0,seen:0};
+function beside(words: string) {
+  const now=performance.now();
+  if (words!==besides.words || now-besides.seen>40000) Object.assign(besides,{words,since:now});
+  besides.seen=now;
+  return now-besides.since<9000 ? words : undefined;
 }
 
 function guide(you: You, world: World) {
