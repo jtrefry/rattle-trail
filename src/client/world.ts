@@ -58,6 +58,7 @@ import { valleyStories } from "./worlds/valley/index.ts";
 import { createForest, groundHeight, inTheDark, nearestTrunk } from "./forest.ts";
 import type { Marked } from "./worlds/valley/sights.ts";
 import { valleySights } from "./worlds/valley/sights.ts";
+import { shadowGap } from "./shadow.ts";
 import { sightAt } from "./sights.ts";
 import type { Sight } from "./sights.ts";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
@@ -229,8 +230,6 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   sun.shadow.camera.right = 22;
   sun.shadow.camera.top = 22;
   sun.shadow.camera.bottom = -22;
-  // No picture on the website yet: plume-glider. See NOT_YET in tools/pictures/shots.mjs.
-  sun.shadow.bias = -0.0008;
   scene.add(sun);
   scene.add(sun.target);
   const ambient=new THREE.HemisphereLight(0xdaebff, 0x957150, 1.25);
@@ -747,6 +746,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     }
     sun.position.set(focus.x + 25, 19, focus.z - 13);
     sun.target.position.copy(focus);
+    shadowGap(sun);
     sun.target.updateMatrixWorld();
     const outside=!indoor && !you.there;
     marvels.update({you,view:state.view,dt,frame,focus,outside,at(id) {

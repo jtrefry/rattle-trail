@@ -20,6 +20,7 @@ flowchart LR
 | `src/client/calm.ts` | When there is danger, whose turn it is, and the cards at the side |
 | `src/client/far-panel.ts` | The panel on a far world |
 | `server/src/game/tips.rt` | Every tip, when it matters, and who has read it |
+| `src/client/shadow.ts` | How close a shadow comes to whoever throws it, for a high sun and a low one |
 | `src/client/sights.ts` | What somebody looks at: under the mouse, under a finger, or in front of them |
 | `server/src/game/looks.rt` | Its name, and one line about it |
 | `src/client/told.ts` | The words of a story, one part after another |

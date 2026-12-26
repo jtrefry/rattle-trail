@@ -50,7 +50,8 @@ function ask(name: string): Held {
   }).catch(()=>{
     // A picture that does not come is missed, and is no reason to keep somebody out of a world.
     console.error("No picture "+name);
-    if (!bump && held.get(name)?.map===map) { map.image=plainGray(); map.needsUpdate=true; }
+    // Where there is no page there is nothing to draw the gray on, and nobody to see it.
+    if (!bump && "document" in globalThis && held.get(name)?.map===map) { map.image=plainGray(); map.needsUpdate=true; }
   });
   const one={map,loaded,clads:new Map()};
   held.set(name,one);

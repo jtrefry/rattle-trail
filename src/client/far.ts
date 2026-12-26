@@ -25,6 +25,7 @@ import { buildLedges, dipping, holes, ledgePictures, levelled, nearLedge } from 
 import { growCover } from "./worlds/cover.ts";
 import { herd, makeSight } from "./worlds/herd.ts";
 import type { Herd } from "./worlds/herd.ts";
+import { shadowGap } from "./shadow.ts";
 import type { Sight } from "./sights.ts";
 import { makeEvents } from "./events/index.ts";
 import { campTent } from "./worlds/camp.ts";
@@ -357,6 +358,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     sun.color.set(light.sun);
     sun.intensity=light.strength;
     sun.position.set(...light.from).normalize().multiplyScalar(34).add(focus);
+    shadowGap(sun);
     if (light.fillColor===undefined) ambient.color.set(light.sky).lerp(tint.set(0xffffff),.35); else ambient.color.set(light.fillColor);
     ambient.position.set(...light.fillFrom ?? [0,1,0]);
     ambient.groundColor.set(light.bounce);

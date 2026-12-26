@@ -243,7 +243,6 @@ export const flora: Record<string, Model | Model[]>={
       for (let k=0;k<6;k++) { const turn=k*2.4+i, out=wide*(.2+.12*k); put(one,new THREE.SphereGeometry(.05*wide+.02,6,4),pale(0xfff0cc),aside+out*Math.sin(turn),up-.36*wide+.55*Math.sqrt(wide*wide-out*out),out*Math.cos(turn)); }
     });
   })),
-  // No picture on the website yet: plume-vine. See NOT_YET in tools/pictures/shots.mjs.
   vine:whistleVine,
   // No picture on the website yet: plume-comb. See NOT_YET in tools/pictures/shots.mjs.
   comb:plainer((one,near)=>{
