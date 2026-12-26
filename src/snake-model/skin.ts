@@ -45,7 +45,7 @@ export function places({ joints, bones, pos, tint, nV }: Shape) {
   const neck = joints.v0[2], nose = joints.nose, bone = (name: string) => bones.findIndex(one => one.name === name);
   let end = Infinity;
   for (let i = 0; i < nV; i++) if (Math.round(tint[i * 4 + 3]) === MAT.skin) end = Math.min(end, pos[i * 3 + 2]);
-  return { neck, long: nose[2] - neck, nose: nose[1], end, real: neck - end, head: bone("head"), jaw: bone("jaw"),
+  return { neck, long: nose[2] - neck, nose: nose[1], end, real: neck - end, head: bone("head"), jaw: bone("jaw"), first: bone("spine0"),
     last: bones.findLastIndex(one => /^spine\d+$/.test(one.name)) };
 }
 export type Places = ReturnType<typeof places>;
@@ -80,7 +80,34 @@ export function sort(shape: Shape, at: Places, look: Traits, finish?: Wash) {
     // The map goes around the snake as it was built, also when its ribs spread later.
     coat[i * 4 + 2] = x;
   }
+  hang(shape, at);
   softCorner(shape, at);
+}
+
+/** Lets the back of the lower jaw follow the neck as much as the skin beside it does. Without this
+ * a raised head, which looks ahead from a neck that stands upright, would have a hole behind its jaw. */
+function hang({ pos, tint, skinIndex, skinWeight, nV }: Shape, { neck, long, jaw, head, first }: Places) {
+  const PLACES = 12, REACH = .4, follow = new Float64Array(PLACES + 1), all = new Float64Array(PLACES + 1);
+  const at = (i: number) => (pos[i * 3 + 2] - neck) / long / REACH * PLACES;
+  for (let i = 0; i < nV; i++) {
+    const place = Math.round(at(i));
+    if (place < 0 || place > PLACES || pos[i * 3 + 1] > .21 * long || Math.round(tint[i * 4 + 3]) !== MAT.skin) continue;
+    for (let k = 0; k < 4; k++) {
+      const bone = skinIndex[i * 4 + k], weight = skinWeight[i * 4 + k];
+      if (bone === first) follow[place] += weight;
+      if (bone === first || bone === head) all[place] += weight;
+    }
+  }
+  // Where no skin is, it is as it was a little farther back. Behind the head is only neck.
+  let last = 1;
+  const share = follow.map((sum, k) => last = all[k] ? sum / all[k] : last);
+  for (let i = 0; i < nV; i++) {
+    if (skinIndex[i * 4] !== jaw || at(i) >= PLACES) continue;
+    const from = Math.max(0, at(i)), place = Math.floor(from);
+    skinWeight[i * 4 + 1] = share[place] + (share[place + 1] - share[place]) * (from - place);
+    skinWeight[i * 4] = 1 - skinWeight[i * 4 + 1];
+    skinIndex[i * 4 + 1] = first;
+  }
 }
 
 /** Ties the skin at the corner of the mouth to both jaws, so it stretches

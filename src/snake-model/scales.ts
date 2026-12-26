@@ -186,7 +186,7 @@ const FANGS = `
       float out_ = (uFang.y - vRest.z) / uRowsAt.w, t = clamp((out_ - 0.08) / 0.2, 0.0, 1.0), edge = out_ - 0.083 - 0.014 * (vnoise(vRest / uRowsAt.w * 70.0) - 0.5);
       if (edge < 0.0) {${MOUTH}        alb *= 1.0 - 0.45 * smoothstep(-0.02, 0.0, edge);
       } else {
-        vec3 to = reflect(-V, Nw); float line = streak(vRest, vec3(0.0, 0.0, 1.0), 420.0 / uRowsAt.w * 0.05, 9.0), rim = pow(1.0 - max(dot(Nw, V), 0.0), 2.0), root = smoothstep(0.035, 0.0, edge);
+        vec3 to = reflect(-V, Nw); float line = streak(vRest, vec3(0.0, 0.0, 1.0), 420.0 / uRowsAt.w * 0.05, 9.0), rim = pow(max(0.0, 1.0 - max(dot(Nw, V), 0.0)), 2.0), root = smoothstep(0.035, 0.0, edge);
         float sky = smoothstep(0.05, 0.95, to.y), low = smoothstep(-0.05, -0.8, to.y), glint = smoothstep(0.88, 1.0, to.y);
         alb = mix(vec3(0.74, 0.55, 0.30), vec3(0.90, 0.86, 0.76), smoothstep(0.0, 0.45, t)) * (0.90 + 0.20 * line);
         gRough = 0.24; gCoat = 0.35; gWrap = 0.2; gSSS = alb * vec3(0.9, 0.75, 0.55); gTrans = 0.4;

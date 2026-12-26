@@ -24,7 +24,8 @@ const CUTS: readonly Cut[] = [
   ["  if (uPaintEyes > 0.5) {", "  if (mat < 2.5) {", "  // eyes\n"],
   ["  } else if (mat < 3.5) {", "  } else if (mat < 4.5) {"],
   ["    // keratin (hoof, horn, beak, claw)", "  } else if (mat < 6.5) {", "    // horn\n"],
-  ["    } else if (uDenticle > 0.0) {", "  } else if (mat < 7.5) {", "    } else {\n    // scales\n    }\n"],
+  // Its belly plates too: they are as small on a giant as on a newborn. Ours grow with the snake (scales.ts).
+  ["    if (surf.z < -0.5) {", "  } else if (mat < 7.5) {", "    {\n    // scales\n    }\n"],
   ["  } else if (mat < 7.5) {", "  if (gHair < 0.5) N = normalize(", "  }\n"],
   ["  else if (uShellsOn < 0.5) N = normalize(", "#endif"],
   ["  // ---------- hair lighting frame", "  gN = N; gNc ="],
