@@ -24,7 +24,7 @@ import { placeTracks } from "./tracks.ts";
 import { preyIn } from "./prey.ts";
 import { addWaymarks } from "./waymarks.ts";
 import { insideCabin, cabinCamera } from "./cabin-view.ts";
-import { approach, turnToward, dragPitch } from "./motion.ts";
+import { approach, crawlFrom, turnToward, dragPitch } from "./motion.ts";
 import { balanceBones, restoreBalance, showStagger } from "./stagger.ts";
 import { poseCrouch, restoreCrouch } from "./crouch.ts";
 import { runClip } from "./run.ts";
@@ -78,7 +78,7 @@ import { createTrailSnake, disposeTrailSnake, poseTrailSnake, snakeHeadFocus, sn
 import { CLAIM, dangerSign, floatHeart, friendSign, overSigns, placeSign, removeSign, showWindup } from "./signs.ts";
 import type { Sign } from "./signs.ts";
 import { isGiant } from "./giant.ts";
-import { letShow, lieThrough, logOf } from "./hiding.ts";
+import { letShow, lieThrough, logFloor, logOf } from "./hiding.ts";
 import { MISSES, carryHead, closeUp, jolt, latched, leapHeight, openMouth } from "./lunge.ts";
 import type { Leap } from "./lunge.ts";
 import { trailTime } from "./clock.ts";
@@ -1277,8 +1277,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       if (actor.animal) {
         // Keep the displayed pose independent of the ground solver while held.
         if (person.carriedBy && actor.seated) {
-          actor.crawlX=actor.guideX=person.x;
-          actor.crawlZ=actor.guideZ=person.z;
+          crawlFrom(actor,person.x,person.z);
           return;
         }
         actor.seated=Boolean(person.carriedBy);
@@ -1293,12 +1292,15 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
           const strike=bite && {jumping:true,jumpUntil:bite.since+BITES,prey:bite.at.clone().setY(bite.at.y+(isGiant(actor.animal) ? 1.05 : .5))};
           if (reaches || !latched(actor.leap,performance.now(),reduceMotion)) {
             const {animal}=actor, log=person.self ? null : logOf(person);
-            const head=log && lieThrough(Object.assign(actor,{animal}),log,person.facingX ?? 1);
-            if (head) [actor.targetX,actor.targetZ,actor.crawlX,actor.crawlZ]=[head.x,head.z,head.x,head.z];
-            else actor.through=null;
-            poseTrailSnake(actor,{...person as SnakePose,...strike,calm:reduceMotion},dt);
+            const head=log && lieThrough(Object.assign(actor,{animal}),log,person.x);
+            if (head) {
+              [actor.targetX,actor.targetZ]=[head.x,head.z];
+              crawlFrom(actor,head.x,head.z);
+            } else actor.through=null;
+            // In there it looks along the log, wherever it looked when it slipped in.
+            poseTrailSnake(actor,{...person as SnakePose,...head && {facingX:head.facingX,facingZ:head.facingZ},...strike,calm:reduceMotion},dt);
             // It bites from its real place.
-            if (head) [actor.crawlX,actor.crawlZ]=[person.x,person.z];
+            if (head) crawlFrom(actor,person.x,person.z);
           }
         }
       }
@@ -1655,7 +1657,7 @@ function ensureTrailSnake(programs: Programs, scene: THREE.Scene, actor: Drawn, 
   createTrailSnake(look, {
     quality: snakeQuality(person, Boolean(person.self)),
     first: Boolean(person.self),
-    ground: (x, z) => actor.swims ? 0 : actor.deck ?? snakeGround(x, z),
+    ground: (x, z) => actor.swims ? 0 : actor.deck ?? logFloor(x, z, groundHeight) ?? snakeGround(x, z),
     water: (x, z) => actor.swims || actor.deck != null ? null : snakeWater(x, z),
     position: new THREE.Vector3(person.x, 0, person.z),
     heading: Math.atan2(person.facingX || 0, person.facingZ ?? 1),

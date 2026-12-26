@@ -21,6 +21,8 @@ export interface SnakeRig extends SnakeMotion {
   spine: THREE.Bone[];
   sig: ArrayLike<number>;
   bodyLen: number;
+  /** How much it bends to and fro where it is put down. */
+  restCurl: number;
   /** Half its width where it is widest. */
   hwMax: number;
   bHead: THREE.Bone;

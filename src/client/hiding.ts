@@ -8,7 +8,7 @@
 // and whoever runs past does not.
 import * as THREE from "three";
 import { clearing, PEEKS } from "./part.ts";
-import { HOLLOW_LOGS } from "../layout.ts";
+import { HOLLOW_LOGS, inRiver } from "../layout.ts";
 import type { TrailAnimal } from "./animal.ts";
 import type { SnakeSeen, You } from "./api.ts";
 
@@ -49,15 +49,30 @@ export function letShow(animals: Iterable<TrailAnimal>,camera: THREE.Perspective
 export const logOf=({x,z,hidden,stance}: Pick<SnakeSeen, "x" | "z"> & Partial<Pick<SnakeSeen, "hidden" | "stance">>) =>
   hidden && stance==="crawl" ? HOLLOW_LOGS.find(log => Math.abs(log.z-z)<.3 && Math.abs(log.x-x)<1.3) ?? null : null;
 
-/** How far out of the end of a log a crown reaches. The rest of the snake is a little longer than the log. */
-const OUT=1.47;
+/** Half the length of a log, how high its middle is over the ground, how far down from there the wood in a hollow one is, and how far before its mouth a body comes down to the ground. */
+const HALF=1.3, MIDDLE=.31, WOOD=.2, SLOPE=.4;
+type Height=(x: number,z: number) => number;
+/** How high the middle of a log on land is, and how steeply it lies. It is straight, whatever the ground under it does. */
+export const bedOf=({x,z}: {x: number; z: number},height: Height) =>
+  ({high:height(x,z)+MIDDLE,steep:(height(x+HALF,z)-height(x-HALF,z))/(2*HALF)});
+/** How high a snake lies in a hollow log, or right before one. Nothing anywhere else. */
+export function logFloor(x: number,z: number,height: Height) {
+  const log=HOLLOW_LOGS.find(log => Math.abs(log.z-z)<.3 && Math.abs(log.x-x)<HALF+SLOPE && !inRiver(log.x,log.z));
+  if (!log) return null;
+  const {high,steep}=bedOf(log,height), along=x-log.x, wood=high-WOOD+steep*THREE.MathUtils.clamp(along,-HALF,HALF), ground=height(x,z);
+  return Math.max(ground,THREE.MathUtils.lerp(wood,ground,THREE.MathUtils.smoothstep(Math.abs(along),HALF,HALF+SLOPE)));
+}
 
-/** Lay a snake through its log, so that it looks out of the end it faces, and its rattle lies in the other. Says where its head is. */
-export function lieThrough(actor: {animal: TrailAnimal; through?: number | null},log: {x: number; z: number},facingX: number) {
-  const way=facingX<0 ? -1 : 1, head={x:log.x+way*OUT,z:log.z};
+/** Lay a snake through the middle of its log, so that it looks out of the end that it bites from, which is the one it is nearer to, and its rattle lies in the other. A young one just fills it. Says where its head is, and which way that looks. */
+export function lieThrough(actor: {animal: TrailAnimal; through?: number | null},log: {x: number; z: number},x: number) {
+  const way=x<log.x ? -1 : 1, {motion}=actor.animal, head={x:log.x+way*motion.bodyLen/2,z:log.z,facingX:way,facingZ:0};
   if (actor.through!==way) {
     actor.through=way;
-    actor.animal.motion.reset(new THREE.Vector3(head.x,0,head.z),way*Math.PI/2);
+    // On open ground a body is put down in a bend, which would leave its rattle beside the log.
+    const bend=motion.restCurl;
+    motion.restCurl=0;
+    motion.reset(new THREE.Vector3(head.x,0,head.z),way*Math.PI/2);
+    motion.restCurl=bend;
   }
   return head;
 }

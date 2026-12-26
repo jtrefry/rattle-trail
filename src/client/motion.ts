@@ -87,8 +87,7 @@ export function followCrawl(actor: Crawler, dt: number, instant: boolean) {
   const {targetX:x,targetZ:z} = actor;
   const first = actor.crawlX == null;
   if (instant || first || Math.hypot(x-actor.crawlX!,z-actor.crawlZ!)>8) {
-    actor.guideX=actor.crawlX=x;
-    actor.guideZ=actor.crawlZ=z;
+    crawlFrom(actor,x,z);
   } else {
     actor.guideX=approach(actor.guideX!,x,dt,.07);
     actor.guideZ=approach(actor.guideZ!,z,dt,.07);
@@ -96,6 +95,9 @@ export function followCrawl(actor: Crawler, dt: number, instant: boolean) {
     actor.crawlZ=approach(actor.crawlZ!,actor.guideZ,dt,.07);
   }
 }
+
+/** Be here at once. All four numbers go together: with only half of them, the next step leads nowhere. */
+export const crawlFrom=(actor: Partial<Crawler>,x: number,z: number) => { actor.guideX=actor.crawlX=x; actor.guideZ=actor.crawlZ=z; };
 
 interface Coiler { motion: SnakeMotion; play(posture: string): unknown }
 
