@@ -36,13 +36,14 @@ flowchart LR
 - **In danger the middle is clear.** Danger is air of less than 20 seconds more than the way home takes, a snake within 8 meters, or one that rattles or is about to lunge within 12. A snake player is busy while a hiker is within 8 meters. It lasts a second and a half longer than its cause. The middle is the middle half of the width and the middle third of the height.
 - **A tip about a world is only shown there.** Somebody who leaves before they have read it is told again when they come back.
 - **A phone names no key.** The key of a button is in a `kbd`, which the style leaves out there, and a line that needs one has other words for a finger (`src/client/keys.ts`). Whatever a key does has a button: Jump and Crouch are beside Say, for the thumb that does not walk.
+- **Only what can be done is offered.** `src/client/legs.ts` knows what the legs of a hiker can do at this moment, for the buttons and for the line of keys. The server says when they have nothing to do up there (`aloft`).
 - **Nobody is told of what is not there.** A snake hears of the practice hiker only while they are near, with the way to them (`src/client/ambush.ts`).
 - **Who has no name is called by where they are.** "Give the hiker beside you some air" says who, and "Give hiker some air" does not (`called` in `server/src/game/names.rt`).
 - **Nothing hides the hiker.** Leaves and trunks between the camera and them open, no wider than they are, and with an edge like that of a bush (`partLeaves` in `src/client/part.ts`). Only a wall or a rock brings the camera closer.
-- **Whoever arrives can see.** The camera turns to where there is room behind them (`roomy` in `src/client/world.ts`).
+- **Whoever arrives can see.** The camera turns to where there is room behind them, and no trunk before either shoulder (`roomy` in `src/client/world.ts`).
 - **At a ring on a phone, messages wait too.** The choices need the room. With one choice there is room for both.
 - **How to make a find safe is said in one place.** `how_to_bank` in `server/src/game/legend.rt` says it, for a hiker or a snake, at home or away. The panel, the journal, and a full pack all repeat its words.
-- **The words of a story do not wait.** They are about what somebody is looking at, so they come there and then: before all other messages, and also in danger, at the end of a story, and at a ring on a phone. There they are at the side, or on an upright phone in a strip under the gauge. A long story comes in parts of at most 120 letters, and the journal has all of it (`src/client/told.ts`). The next thing somebody reads takes their place, and they come back after it only to whoever is still there. A small note about a creature waits eight seconds at most.
+- **The words of a story do not wait.** They are about what somebody is looking at, so they come there and then: before all other messages, and also in danger, at the end of a story, and at a ring on a phone. There they are at the side. On a phone they always are: a story is about what somebody sees, so on an upright one it is a strip under the gauge, in place of the event. A long story comes in parts of at most 120 letters, and the journal has all of it (`src/client/told.ts`). The next thing somebody reads takes their place, and they come back after it only to whoever is still there. A small note about a creature waits eight seconds at most.
 - **Nothing covers the end of a story.** The server says which scene is one (`ending`). For whoever is part of it, or within 40 meters, or on the world under it, the cards, the tips, and the event wait until it is over, and the gauge is there only when it matters.
 - **What somebody began goes first.** While a scene of their own goes on, for 40 seconds at most, news of anything else waits (`watches` in `src/client/calm.ts`).
 - **A dead connection says so.** After three seconds the page says that the trail cannot be heard, above everything but the panel. The picture goes dark, as it only shows what was last heard, and all other messages wait. It also says what is safe. Over an open book, map, or bag it goes on top (`raiseUnheard` in `src/client/main.ts`).
@@ -54,6 +55,8 @@ flowchart LR
 - **The same news twice is one card** with a number on it. Everybody who speaks has one card.
 - **If too many cards come at once,** a note about a creature goes first, then a few points or old words. The card of a find stays.
 - **The sprint bar is there only while it fills,** in the valley and away.
+- **The name of an event is over what to do in it,** and beside it only where there is room for the longest of them. `screen.mjs` tries the name of every event on every width.
+- **What somebody carries has names.** The panel shows how rare each find is, and the bag and the page about the pack say what it is (`src/client/found.ts`).
 - **On a far world the panel has three things:** the place, the bites, and the pack, slot by slot. The first page of the journal has the rest: what the finds are worth, points, rank, amber, and the time out.
 - **On a far world all of it together covers less than a sixth of a screen of 1000 by 625.**
 

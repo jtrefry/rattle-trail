@@ -744,6 +744,8 @@ struct You {
     jumpUntil: f64,
     /// Meters above the ground, if it is not a jump.
     up: Option<f64>,
+    /// So high up that the legs have nothing to do.
+    aloft: Option<bool>,
     along: Option<Along>,
     hose: Option<Hose>,
     flight: Option<Flight>,
@@ -1473,6 +1475,8 @@ struct Standing {
     nerve: f64,
     /// The rarity of each find carried.
     satchel: Vec<f64>,
+    /// What each of them is called, in the same order.
+    carried: Option<Vec<String>>,
     room: f64,
     /// How they make their finds safe where they are, in so many words.
     bank: String,

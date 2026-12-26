@@ -657,8 +657,14 @@ function addSections(scene: THREE.Object3D, sections: Instances[], source: Insta
 
 /** Every tree of the valley, for whoever looks for a clear view. */
 let standing: Plant[] = [];
-/** How far it is from here to the nearest trunk. */
-export const nearestTrunk = (x: number, z: number) => standing.reduce((least, tree) => Math.min(least, Math.hypot(tree.x - x, tree.z - z)), Infinity);
+/** How far the nearest trunk is from the straight way between two places. */
+export const nearestTrunk = (x: number, z: number, toX: number, toZ: number) => {
+  const dx = toX - x, dz = toZ - z, long = dx * dx + dz * dz || 1;
+  return standing.reduce((least, tree) => {
+    const part = Math.max(0, Math.min(1, ((tree.x - x) * dx + (tree.z - z) * dz) / long));
+    return Math.min(least, Math.hypot(tree.x - x - part * dx, tree.z - z - part * dz));
+  }, Infinity);
+};
 
 function addForest(scene: THREE.Object3D, maps: WorldMaps) {
   const layout = forestLayout(), beyond = growBeyond(), { rocks, brush, grass } = layout;

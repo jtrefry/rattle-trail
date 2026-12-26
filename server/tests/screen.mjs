@@ -6,6 +6,7 @@
 //   node tests/screen.mjs http://localhost:8787 [folder for pictures]
 //   node tests/screen.mjs path/to/trail_server
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {open,serve,stop,until} from "./browser.mjs";
 
 const [target,pictures]=process.argv.slice(2);
@@ -96,6 +97,17 @@ const RING=`you.ring=["Vesper","Plume","Thaw","Umbra","Hither","Yon"].map((name,
   you.company={id:"friend",name:"Juniper Wells",part:"guide",tied:false};`;
 /** The end of a story, before their eyes. */
 const END=`(you.there ?? (you.home ??= {known:[],scenes:[]})).scenes.push({id:"the end",x:you.x,z:you.z,age:1,lasts:90,mine:true,by:"",ending:true});`;
+/** At camp, with full tanks: there is no gauge. */
+const CAMP=`you.there.haven=true;`;
+/** Every great event there is, by its kind, its name, and how much of it there is to do. */
+const EVENTS=(()=>{
+  const read=name=>readFileSync(new URL("../src/game/"+name,import.meta.url),"utf8"), valley=[...read("omens.rt").matchAll(/Kind::(\w+) => "([^"]+)"/g)];
+  const near=["starfall","stag","thunder","rush"].map(kind=>({kind,name:valley.find(([,one,words])=>one.toLowerCase()===kind && words!==kind)?.[2],need:40}));
+  const far=[...read("wonders.rt").matchAll(/id: "(\w+)",\n +world: "\w+",\n +name: "([^"]+)",[^]*?need: (\d+)/g)].map(([,kind,name,need])=>({kind,name,need:Number(need)}));
+  return [...near,...far];
+})();
+/** One of them, far away, with the longest words it has. */
+const event=({kind,name,need})=>`view.omen=${JSON.stringify({kind,name,left:599000,got:need-1,need,held:3,tells:[]})}; Object.assign(view.omen,{x:you.x+120,z:you.z-90,motes:[[1,you.x+120,you.z-90,0,0]]});`;
 const messages=all=>all.filter(({name})=>/^(moment|tip|biter)$/.test(name));
 
 let errors=()=>[];
@@ -137,6 +149,19 @@ try {
     return now;
   }
 
+  /** The name of every great event, and what to do in it, on every width. */
+  async function events(where) {
+    for (const [width,height,touch] of [...SIZES,[1224,800],[1100,760],[900,700],[801,640],[768,1024,true],[360,740,true]]) {
+      await page.resize(width,height,touch);
+      for (const one of EVENTS) for (const camp of where==="valley" ? [""] : ["",CAMP]) {
+        const name=`${where} at ${width} by ${height}, ${one.name}${camp && ", at camp"}`;
+        await change(BUSY+camp+event(one));
+        await until(one.name,()=>page.run(`document.getElementById("omen-name").textContent.startsWith(${JSON.stringify(one.name)}) && document.getElementById("gauge").hidden===${where==="valley" || Boolean(camp)}`));
+        apart(await see(),width,height,name,await page.run(`document.getElementById("omen").innerText`));
+      }
+    }
+  }
+
   /** Look at one place on every screen, in calm and in each of its dangers. */
   async function measure(where,dangers,most=1) {
     for (const [width,height,touch] of SIZES) {
@@ -172,6 +197,9 @@ try {
         if (width>=1000) for (const box of messages(busy)) assert.ok(box.bottom<=height*.4,`${name}: this covers the hiker, down to ${box.bottom}: ${text}`);
         // On a phone the lower half is for what somebody is doing.
         if (width<=800 && height>500) for (const box of messages(busy)) assert.ok(box.bottom<=height*.45,`${name}: the news comes down to ${box.bottom}: ${text}`);
+        // A story is about what they see, so there it stays at the edge.
+        if (touch && await page.run(`!document.getElementById("moment").hidden && document.getElementById("moment").className==="tale"`))
+          assert.deepEqual(messages(busy).filter(box=>over(box,middle)).map(({name})=>name),[],`${name}: a story covers what it is about: ${text}`);
         await page.run("window.ahead+=1400");
         await wait(100);
         busy=await see();
@@ -181,6 +209,14 @@ try {
       apart(await see(),width,height,name,"after the last message");
       assert.ok(told.size>=MESSAGES,`${name}: only ${told.size} messages came`);
       if (where!=="valley") {
+        // The first message at camp, where there is no gauge over it.
+        await change(BUSY+CAMP);
+        await until("no gauge",()=>page.run(`document.getElementById("gauge").hidden`));
+        await tell({...NEWS[1],name:"Ten thousand steps "+width});
+        await until("a message at camp",async()=>messages(await see()).length===1);
+        apart(await see(),width,height,name+", at camp");
+        await page.run("window.ahead+=20000");
+        await until("nothing more",async()=>messages(await see()).length===0);
         await change(BUSY+FAR);
         await until("the way to a friend",()=>page.run(`document.getElementById("meters").textContent.includes("Juniper")`));
         apart(await see(),width,height,name+", far from a friend");
@@ -223,6 +259,8 @@ try {
   await until("a view",()=>page.run("Boolean(window.view)"));
   // A card is gone again soon, and a busy machine may not look in time.
   await page.run(`void new MutationObserver(all=>{ window.gained+=all.reduce((sum,one)=>sum+one.addedNodes.length,0); }).observe(document.getElementById("toasts"),{childList:true})`);
+  assert.ok(EVENTS.length>=11 && EVENTS.every(({name})=>name),"every event has a name");
+  await events("valley");
   await measure("valley",{snake:SNAKE});
 
   // On foot to the ring, and through the gray to the evening.
@@ -238,6 +276,7 @@ try {
   await go(-114,45.4,"gray");
   await go(3000,-4,"vesper");
   await page.run(`document.querySelectorAll("dialog[open]").forEach(dialog=>dialog.close())`);
+  await events("vesper");
   await measure("vesper",{snake:SNAKE,"little air":LOW},1/6);
   assert.deepEqual(page.errors,[]);
   console.log("nothing covers anything else, and the middle stays clear in danger");

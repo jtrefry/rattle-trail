@@ -42,7 +42,7 @@ As a juvenile or adult snake, swim close to a bobber and press **F** to latch on
 
 ## Trail bag and walking stick
 
-Press **I** or select **Bag** to inspect supplies. Select a tool to equip it or select the equipped tool to stow it. The bag stays live. The walking stick starts in hand. Fishing and crafting use the right tools automatically. The pickaxe and torch stay stowed after you leave a mine.
+Press **I** or select **Bag** to inspect supplies. Select a tool to equip it or select the equipped tool to stow it. It also names everything you have found and not yet brought to safety. The bag stays live. The walking stick starts in hand. Fishing and crafting use the right tools automatically. The pickaxe and torch stay stowed after you leave a mine.
 
 With the walking stick equipped, press **Q** within two meters of a coiled snake. A snake that waits for one second at the edge of a refuge can also be lifted from the safe side. Carry it to the cup by a cabin stove and press **Q**. This fictional dose heals one bite, or stays ready at the cup until you need it. You get one dose per crossing. Elsewhere **Q** releases the snake. A held snake has one **Space** attempt every ten seconds when the fangs flash. An early press spends that attempt. The snake escapes after 34 seconds.
 

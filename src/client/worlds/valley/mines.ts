@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { DecalGeometry } from "three/addons/geometries/DecalGeometry.js";
 import { carpentry } from "../../cellar.ts";
 import { sawnPine } from "../../timber.ts";
+import { dot } from "../dots.ts";
 import { picture } from "../ink.ts";
 import { cord, loft } from "../loft.ts";
 import type { Ring } from "../loft.ts";
@@ -237,7 +238,7 @@ export const seam: Build=(at,{forest,sound})=>{
   const blink=new THREE.Mesh(new THREE.CircleGeometry(.011,12),new THREE.MeshBasicMaterial({color:0x6dff9c,toneMapped:false,transparent:true}));
   const motes=48, spots=new Float32Array(3*motes), dust=new THREE.BufferGeometry();
   dust.setAttribute("position",new THREE.BufferAttribute(spots,3));
-  const air=new THREE.Points(dust,new THREE.PointsMaterial({color:0xdcecff,size:.013,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending}));
+  const air=new THREE.Points(dust,new THREE.PointsMaterial({map:dot(),color:0xdcecff,size:.017,transparent:true,opacity:.6,depthWrite:false,blending:THREE.AdditiveBlending}));
   air.frustumCulled=false;
   const world=new THREE.Group();
   world.add(blink,air);

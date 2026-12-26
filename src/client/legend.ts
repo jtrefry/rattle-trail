@@ -21,7 +21,8 @@ import { curtainLeaves } from "./book/curtain.ts";
 import { firstToFind, question } from "./book/firsts.ts";
 import { sections } from "./book/leaf.ts";
 import type { setupAtlas } from "./book/atlas.ts";
-import { RARITY, setupTreasures } from "./book/treasures.ts";
+import { setupTreasures } from "./book/treasures.ts";
+import { RARITY } from "./found.ts";
 import { plural, share } from "./book/words.ts";
 
 type Audio = ReturnType<typeof createAudio>;

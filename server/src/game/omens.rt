@@ -5,7 +5,8 @@
 //!
 //! One runs at a time in the whole game, near somebody who is playing, and
 //! each works for one player or for twenty. It belongs to the world it is in,
-//! and nobody anywhere else hears of it. Nobody can take another player's
+//! and nobody anywhere else hears of it. Each world waits for its own next
+//! one, so what happens elsewhere keeps nobody waiting for long. Nobody can take another player's
 //! share: stars and amber lie there for each player, and Old Thunder pays
 //! everyone who helped. The valley's are here, and the rest in `wonders.rt`.
 //!
@@ -22,8 +23,14 @@ use super::util::{dist, pt, round, Pt};
 use super::wonders::Wonder;
 use super::worlds::{of, Walls};
 
+/// From the start of the trail, or from when somebody comes to a far world.
 const FIRST_MS: f64 = 100_000.0;
+/// From the end of one to the next one there, and up to two minutes more.
 const REST_MS: f64 = 270_000.0;
+/// A star is caught from this near, and falls no nearer to anybody.
+const NO_NEARER: f64 = 3.0;
+/// Whoever is back this soon was never away.
+const AWAY_MS: f64 = 20_000.0;
 /// How long the stag asks a player to walk beside it, in seconds.
 const STAG_SECONDS: f64 = 40.0;
 /// Beside the stag, in meters. It waits for whoever is a little behind.
@@ -232,6 +239,14 @@ fn clear_ground(at: Pt) -> bool {
         && !blocked(at, Role::Hiker)
 }
 
+/// When a world may have its next event.
+pub struct Rest {
+    world: &'static str,
+    pub due: f64,
+    /// When somebody was last there.
+    seen: f64,
+}
+
 impl Game {
     fn spot_around(&mut self, center: Pt, least: f64, most: f64) -> Option<Pt> {
         for _ in 0..12 {
@@ -252,17 +267,30 @@ impl Game {
             return;
         }
         let now = self.now;
-        if self.next_omen_at == 0.0 {
-            self.next_omen_at = now + FIRST_MS;
+        let there: Vec<(&str, Pt, bool)> = self.players.iter().filter(|p| may_begin(p, now)).map(|p| (stage(p.b.at), p.b.at, p.starts_gently())).collect();
+        if self.rests.is_empty() {
+            self.rests.push(Rest { world: "valley", due: now + FIRST_MS, seen: now });
+        }
+        for (world, _, _) in &there {
+            match self.rests.iter_mut().find(|rest| rest.world == *world) {
+                Some(rest) => {
+                    // Nobody makes one come sooner by going out and in.
+                    if *world != "valley" && now - rest.seen > AWAY_MS {
+                        rest.due = rest.due.max(now + FIRST_MS);
+                    }
+                    rest.seen = now;
+                }
+                None => self.rests.push(Rest { world, due: now + FIRST_MS, seen: now }),
+            }
         }
         if self.omen.is_some() {
             self.clock = true;
             return;
         }
-        if now < self.next_omen_at {
-            return;
-        }
-        let around: Vec<(Pt, bool)> = self.players.iter().filter(|p| may_begin(p, now)).map(|p| (p.b.at, p.starts_gently())).collect();
+        // Whoever has waited longest is next.
+        let waits = self.rests.iter().filter(|rest| rest.due <= now && there.iter().any(|(world, _, _)| *world == rest.world));
+        let Some(here) = waits.min_by(|a, b| a.due.total_cmp(&b.due)).map(|rest| rest.world) else { return };
+        let around: Vec<(Pt, bool)> = there.iter().filter(|(world, _, _)| *world == here).map(|(_, at, gently)| (*at, *gently)).collect();
         let pick = usize::try_from(self.luck.draw(around.len() as u32)).unwrap_or(0);
         let Some((near, gently)) = around.get(pick).copied() else { return };
         if self.an_end_is_on(near) {
@@ -270,7 +298,6 @@ impl Game {
         }
         // Never the same event twice running, where there is another.
         let last = self.last_omen;
-        let here = stage(near);
         let mut choices: Vec<Kind> = kinds().filter(|kind| kind.world() == here && !(gently && matches!(kind, Kind::Thunder))).collect();
         if choices.len() > 1 {
             choices.retain(|kind| Some(*kind) != last);
@@ -329,7 +356,10 @@ impl Game {
         if let Kind::Far(wonder) = kind {
             self.lay_out(wonder, &mut omen);
         }
-        self.last_omen = Some(kind);
+        // Every other world has only one.
+        if kind.world() == "valley" {
+            self.last_omen = Some(kind);
+        }
         self.omen = Some(omen);
         self.clock = true;
         for key in self.keys() {
@@ -372,7 +402,12 @@ impl Game {
     fn end_omen(&mut self, won: bool) {
         let here: Vec<Key> = self.keys().into_iter().filter(|key| self.omen_near(*key).is_some() && self.omen_calls(*key)).collect();
         let Some(omen) = self.omen.take() else { return };
-        self.next_omen_at = self.now + REST_MS + self.luck.drawf(120_001);
+        let due = self.now + REST_MS + self.luck.drawf(120_001);
+        let world = omen.kind.world();
+        match self.rests.iter_mut().find(|rest| rest.world == world) {
+            Some(rest) => rest.due = due,
+            None => self.rests.push(Rest { world, due, seen: self.now }),
+        }
         let text = match (omen.kind, won) {
             (Kind::Thunder, true) => "Old Thunder settles, lighter by a dozen scales.",
             (Kind::Thunder, false) => "Old Thunder slides back under the hills.",
@@ -420,7 +455,9 @@ impl Game {
                     omen.next = now + 6500.0;
                     let pick = usize::try_from(self.luck.draw(called.len() as u32)).unwrap_or(0);
                     if let Some(at) = called.get(pick) {
-                        if let Some(at) = self.spot_around(*at, 9.0, 24.0) {
+                        // Never into the lap of somebody who has not moved.
+                        let falls = self.spot_around(*at, 9.0, 24.0);
+                        if let Some(at) = falls.filter(|spot| around.iter().all(|(_, other, _)| dist(*spot, *other) > NO_NEARER)) {
                             omen.drop_mote(at, now + 2600.0, now + 52_000.0);
                         }
                     }
@@ -680,8 +717,12 @@ impl Game {
     pub fn omen_forecast(&self) -> String {
         match &self.omen {
             Some(omen) if omen.kind.world() == "valley" => format!("{{\"now\":{}}}", quoted(omen.kind.name())),
-            Some(omen) => format!("{{\"next\":{}}}", round((omen.until + REST_MS - self.now).max(0.0))),
-            None => format!("{{\"next\":{}}}", round((self.next_omen_at - self.now).max(0.0))),
+            other => {
+                let due = self.rests.iter().find(|rest| rest.world == "valley").map_or(self.now, |rest| rest.due);
+                // One at a time in the whole game.
+                let free = other.as_ref().map_or(self.now, |omen| omen.until);
+                format!("{{\"next\":{}}}", round((due.max(free) - self.now).max(0.0)))
+            }
         }
     }
 }

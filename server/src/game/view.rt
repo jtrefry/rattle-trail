@@ -412,6 +412,7 @@ impl Game {
         out.bool("climbing", now < p.climb_until);
         out.num("jumpUntil", p.b.jump_until);
         height(&mut out, &p.b, now);
+        out.flag("aloft", p.legs_idle(now));
         along_json(&mut out, p);
         if let Some(hose) = self.hose_json(p) {
             out.raw("hose", &hose);

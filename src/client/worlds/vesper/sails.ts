@@ -92,8 +92,16 @@ function drinking(map: THREE.Texture) {
   letThrough(leaf,{color:0xff4a18,much:1.2,both:.015,round:.5,narrow:5,share:"vesper-sail-share"});
   return partLeaves(starlit(leaf,1,"vesper-sail-share"));
 }
-/** For one that the wind has torn off. */
-export const loose=()=>clad("vesper-sail-cut","loose",drinking);
+/** Runs along the torn edge of a loose sail, in seconds. */
+export const smolder={value:0};
+/** For one that the wind has torn off. What light it drank runs out along the tear, so it can be seen against a black sky. */
+export const loose=()=>clad("vesper-sail-cut","loose",map=>rework(drinking(map),"loose",shader=>{
+  shader.uniforms.smolder=smolder;
+  shader.vertexShader="attribute float rim;varying vec3 vTear;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvTear=vec3(position.yz,rim);");
+  shader.fragmentShader="uniform float smolder;varying vec3 vTear;\n"+shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+    float ragged=.5+.25*sin(vTear.x*9.+smolder*1.7)+.25*sin(vTear.y*13.-vTear.x*5.-smolder*2.3),tear=smoothstep(.72-.16*ragged,1.,vTear.z);
+    totalEmissiveRadiance+=vec3(1.,.27+.3*tear*tear,.05+.12*tear*tear)*tear*(1.4+2.2*tear*ragged);`);
+}));
 const canvas=()=>clad("vesper-sail-cut","sail",map=>{
   const leaf=rework(drinking(map),"sail",sailing);
   // It is drawn as one shape, and the camera goes through it.
@@ -128,8 +136,16 @@ function sail(one: Sail,across: number,up: number): THREE.BufferGeometry {
   return shape;
 }
 
-/** One leaf by itself, with its middle at the middle. */
-export const looseSail=(tall: number,which: number)=>sail({at:[0,-tall/2,0],tall,wide:.74*tall,which},6,6);
+/** One leaf by itself, with its middle at the middle. `rim` is 1 at its edge, and 0 along its middle. */
+export function looseSail(tall: number,which: number): THREE.BufferGeometry {
+  const many=6, shape=sail({at:[0,-tall/2,0],tall,wide:.74*tall,which},many,many), rim=new Float32Array((many+1)**2);
+  for (let i=0;i<rim.length;i++) {
+    const out=Math.abs(2*(i%(many+1))/many-1), row=Math.floor(i/(many+1));
+    rim[i]=row===0 || row===many ? 1 : out;
+  }
+  shape.setAttribute("rim",new THREE.BufferAttribute(rim,1));
+  return shape;
+}
 
 /** The point this far along a limb of so many straight pieces, where it is drawn, and not where its curve would be. What grows there is joined to it. */
 function along(points: Spot[],steps: number,share: number): Spot {

@@ -9,7 +9,8 @@ import { rework } from "../rework.ts";
 import { rise } from "./painter.ts";
 
 let round: THREE.DataTexture | null=null;
-function dot() {
+/** The picture of one dot, for whatever has a material of its own. */
+export function dot(): THREE.DataTexture {
   if (round) return round;
   const side=32, dots=new Uint8Array(side*side*4);
   for (let i=0;i<side*side;i++) {

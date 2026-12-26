@@ -3,7 +3,7 @@
 
 import { api, connect } from "./api.ts";
 import type { Connection, Home, Join, Leaders, Life, Look, Progress, Ranked, RankedSnake, Rankings, Role, Snake, NewbornSeen, SnakeSeen, Status, ToPlayer, ToTrail, View, You } from "./api.ts";
-import { $, button, make } from "./dom.ts";
+import { $, button, make, setText } from "./dom.ts";
 import type { Cell } from "../mines.ts";
 import type { Point } from "../layout.ts";
 import { passkeysWork, setupAccount } from "./account.ts";
@@ -24,7 +24,7 @@ import { setupPanels } from "./panels.ts";
 import { BANKS, CAST_MS, castPoint, gathering, nearFishing } from "../fishing.ts";
 import { fissureAt } from "../passages.ts";
 import { tools, cabinName, nearHatch } from "../pack.ts";
-import { cabinZone, sweepZone, gateRefuge, logMouth, CABINS, atRange, refuge, STARTS, FINISHES } from "../layout.ts";
+import { cabinZone, sweepZone, gateRefuge, logMouth, CABINS, atRange, nearClimb, refuge, STARTS, FINISHES } from "../layout.ts";
 import { VEINS, MINES, MINE_HITS, RAIL_END, mineAt, entranceAt, nearExit, veinAt } from "../mines.ts";
 import { setupAtlas } from "./book/atlas.ts";
 import { createBook } from "./book/book.ts";
@@ -42,6 +42,7 @@ import { createCalm, createTurns, inDanger, seesAnEnd, watches } from "./calm.ts
 import { drawFarPanel } from "./far-panel.ts";
 import { setupTalk } from "./talk.ts";
 import { hands, keyed, setupMoves } from "./keys.ts";
+import { footKeys } from "./legs.ts";
 import { hunted } from "./ambush.ts";
 import { setupPad } from "./pad.ts";
 import { nameHand, useHand } from "./press.ts";
@@ -1131,8 +1132,8 @@ function applyView(data: View) {
   if (changed) takeForm(you);
   // The first view, or another form.
   if (previous?.x===undefined || changed || previous.snake?.id!==you.snake?.id) rememberForm(you.snake?.id);
+  refreshHint();
   if (lifted(previous)!==lifted(you)) {
-    refreshHint();
     // A phone has no room for the hint.
     if (you.flight && !previous?.flight && flights++<2 && matchMedia("(pointer:coarse)").matches) notice("Lean with the round control, and pull it back to slow down. You land where your shadow is");
   }
@@ -1661,7 +1662,8 @@ function setView(mode: ViewMode) {
 function refreshHint() {
   const mode = world ? world.view() : "eyes";
   const snake = role === "snake", wing = you?.flight?.wing;
-  $("hint").textContent = wing === "leaf" ? "A D lean. S slows you down. You land where your shadow is. Drag to look."
+  const climbs = Boolean(you) && !you!.there && nearClimb(you!.x,you!.z);
+  setText($("hint"), wing === "leaf" ? "A D lean. S slows you down. You land where your shadow is. Drag to look."
     : wing === "ribs" ? "A D lean. You land where your shadow is. Drag to look."
     : wing ? "Down you go. Nobody gets hurt here."
     : you?.climbed != null ? (you.climbed < 1 ? "Up. Drag to look." : "Space steps off. Drag to look.")
@@ -1672,11 +1674,8 @@ function refreshHint() {
         ? "W S crawl. A D or left right arrows turn. C coil. Space bite. Drag to look."
         : "WASD crawl. Shift burst. C coil. Space bite. Drag to look.")
     : mode==="follow" && first.legs()<2 ? (first.legs() ? "WASD walk. Shift runs. Space jumps. Drag to look." : "WASD walk. Drag to look.")
-    : (mode === "trail"
-      ? "WASD or click to walk. Shift sprint. C crouch. Space jump. E climb. Right-drag to look."
-      : mode === "eyes"
-        ? "W S walk. A D turn. Shift sprint. C crouch. Space jump. E climb. Drag to look."
-        : "WASD walk. Shift sprint. C crouch. Space jump. E climb. Drag to look.");
+    : mode === "trail" ? footKeys("WASD or click to walk.","Right-drag to look.",you ?? {role:"hiker"},climbs)
+    : footKeys(mode === "eyes" ? "W S walk. A D turn." : "WASD walk.","Drag to look.",you ?? {role:"hiker"},climbs));
 }
 
 function onCanvasClick(event: MouseEvent) {
@@ -1726,11 +1725,12 @@ function say(you: You) {
   const held=danger || (small.matches && !$("doors").hidden && $("doors").childElementCount>1), aside=held || end;
   play.classList.toggle("careful",danger);
   play.classList.toggle("finale",end);
-  play.classList.toggle("aside",aside);
   // Somebody new hears one thing at a time, and then has a while to look about.
   const rest=first.rest(), said=legend.free(now), quiet=rest ? Math.max(turns.free(now),said)+rest : undefined;
   // A card that is up is read to the end.
   turns.tick(now,aside || watches(you) || (rest>0 && said===now),quiet);
+  // A phone has room for a story only at the edge, whatever goes on.
+  play.classList.toggle("aside",aside || (small.matches && !$("moment").hidden && $("moment").className==="tale"));
   // There a message has the room of the cards as well, so they wait for it, and a name waits for them all.
   // What a story says is at the side while the rest waits, and that is where the cards are on a wide screen.
   const told=!$("moment").hidden, message=told || !$("tip").hidden || !$("biter").hidden;

@@ -404,7 +404,7 @@ This is the reason to come back. The rules are in `server/src/game/legend.rt`, t
 | Snake mastery | Each snake keeps the experience earned as it, up to level 20 |
 | Legends | This week's and all-time boards, by username |
 
-**Great events** come about 5 to 7 minutes after the last one ends, near somebody who is playing. Each works alone or in a crowd, and nobody can take another player's share.
+**Great events** come about 5 to 7 minutes after the last one ends, near somebody who is playing. Each works alone or in a crowd, and nobody can take another player's share. Nobody wins one by standing still.
 
 | Event | What to do |
 |---|---|
@@ -413,11 +413,11 @@ This is the reason to come back. The rules are in `server/src/game/legend.rt`, t
 | Old Thunder | Gather a giant rattler's 12 scales, and leave the ground that glows red |
 | Amber Rush | Gather as much as you can in two minutes |
 
-There is one at a time in the whole game, where somebody is. A far world has its own, and only those who are there are told. Each could happen nowhere else:
+There is one at a time in the whole game, where somebody is. A far world has its own, and only those who are there are told. Every world waits for its own next one, so an event elsewhere keeps nobody waiting for more than its own few minutes. On a far world the first may come 100 seconds after somebody arrives. Each could happen nowhere else:
 
 | World | Event | What to do |
 |---|---|---|
-| Vesper | Loose Sails | The wind blows black sails into the sun. Stand in front of them, and catch five |
+| Vesper | Loose Sails | The wind blows black sails into the sun, and the tear in each still glows. They outrun you, so get in front of them, and catch five |
 | Plume | Everything Lets Go | Seeds fall up, and wait a moment overhead. Jump, and catch five |
 | Thaw | A Lost Season | A round of the other season runs in circles. Run with it, and pick eight of its flowers before they close. It is mild inside |
 | Umbra | Something Is Humming | Each note is a ring on the ground. Follow the rings back to where they begin, four times |

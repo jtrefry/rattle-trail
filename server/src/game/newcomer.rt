@@ -165,6 +165,17 @@ mod tests {
         }
     }
 
+    /// Nothing goes on, and everything has waited long enough.
+    fn next_is_due(game: &mut Game) {
+        // The first look at a world only begins to count.
+        game.omen_due();
+        game.omen = None;
+        let now = game.now;
+        for rest in game.rests.iter_mut() {
+            rest.due = now;
+        }
+    }
+
     #[test]
     fn no_great_event_begins_beside_somebody_who_has_brought_nothing_home() {
         let mut game = trail(&[(1, -53.0)]);
@@ -183,7 +194,6 @@ mod tests {
         let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
         game.join(1, "player-1", &data, Known::default());
         assert!(!game.player(1).unwrap().run.first.new);
-        game.next_omen_at = game.now;
         wait(&mut game, 30);
         assert!(game.omen.is_none());
         wait(&mut game, 30);
@@ -197,8 +207,7 @@ mod tests {
         game.now += 200_000.0;
         let giants = |game: &mut Game| {
             let begun = (0..40).filter(|_| {
-                game.omen = None;
-                game.next_omen_at = game.now;
+                next_is_due(game);
                 game.omen_due();
                 matches!(game.omen.as_ref().unwrap().kind, Kind::Thunder)
             });
@@ -208,8 +217,7 @@ mod tests {
         game.player_mut(1).unwrap().run.first.new = false;
         assert!(giants(&mut game) > 0);
         game.player_mut(1).unwrap().run.first.new = true;
-        game.omen = None;
-        game.next_omen_at = game.now;
+        next_is_due(&mut game);
         game.keep_busy(1);
         wait(&mut game, 45);
         assert!(game.omen.is_none());

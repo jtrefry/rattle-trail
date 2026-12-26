@@ -304,7 +304,7 @@ impl Game {
             board_changed: false,
             omen: None,
             last_omen: None,
-            next_omen_at: 0.0,
+            rests: Vec::new(),
         };
         if let Some(world) = game.store.get::<World>("world") {
             game.newborns = world.newborns;
@@ -1041,7 +1041,8 @@ impl Game {
                     self.check_ambush(key);
                 }
             }
-            "crouch" if player.hiker() => {
+            // Up there is nothing to crouch on. Whoever did it before may still get up.
+            "crouch" if player.hiker() && (matches!(player.b.stance, Stance::Crouch) || !player.legs_idle(now)) => {
                 player.b.stance =
                     if matches!(player.b.stance, Stance::Crouch) { Stance::Stand } else { Stance::Crouch };
                 self.follow_moments(key);

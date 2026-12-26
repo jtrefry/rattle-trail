@@ -13,6 +13,7 @@ import * as THREE from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { faceWest, noise, rise, speck } from "../painter.ts";
 import type { Model, Now, Stage } from "../painter.ts";
+import { dots } from "../dots.ts";
 import { limb, lump, matte, painted, put, weld } from "../props.ts";
 import { playing } from "../scene.ts";
 import { writing } from "../writing.ts";
@@ -449,7 +450,7 @@ function waterfall(x: number,top: number,z: number,bottom: number) {
 function points(count: number) {
   const shape=new THREE.BufferGeometry(), spots=new Float32Array(count*3), at=new THREE.BufferAttribute(spots,3);
   shape.setAttribute("position",at);
-  const cloud=new THREE.Points(shape,new THREE.PointsMaterial({size:.05,color:0xf4fcff,transparent:true,opacity:.85,depthWrite:false}));
+  const cloud=new THREE.Points(shape,dots({size:.07,color:0xf4fcff,opacity:.85}));
   cloud.frustumCulled=false;
   cloud.position.x=X;
   return {cloud,each(place: (i: number,set: (x: number,y: number,z: number) => void) => void) {

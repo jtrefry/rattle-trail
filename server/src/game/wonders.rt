@@ -73,8 +73,9 @@ const REACH: f64 = 2.1;
 const STRIKE: f64 = 2.9;
 /// The wind over Vesper, in meters a second. It outruns a walk.
 const WIND: f64 = 3.8;
-/// How far upwind a sail comes from.
+/// How far upwind a sail comes from, and how far to the side it goes past.
 const UPWIND: f64 = 28.0;
+const ASIDE: f64 = 5.0;
 /// A seed takes this long to rise, waits, and goes. In milliseconds.
 const RISES: f64 = 3000.0;
 const WAITS: f64 = 9000.0;
@@ -124,7 +125,7 @@ impl Wonder {
                 id: "sails",
                 world: "vesper",
                 name: "Loose Sails",
-                text: "The wind has torn a row of black sails loose, and is blowing them into the sun. Catch five. It helps to stand in front of them.",
+                text: "The wind has torn a row of black sails loose, and is blowing them into the sun. The tear still glows. They outrun you, so get in front of them, and catch five.",
                 over: "The last of the sails has gone into the sun.",
                 lasts: 110_000.0,
                 need: 5.0,
@@ -352,7 +353,9 @@ impl Game {
         let (now, left) = (self.now, omen.until - self.now);
         match wonder {
             Wonder::Sails if left > 8000.0 => {
-                let start = pt(at.x + UPWIND, at.z + self.luck.drawf(2201) / 100.0 - 11.0);
+                // Never straight at anybody: they have to go and get in front of it.
+                let side = if self.luck.draw(2) == 0 { -1.0 } else { 1.0 };
+                let start = pt(at.x + UPWIND, at.z + side * (ASIDE + self.luck.drawf(601) / 100.0));
                 omen.drop_mote(start, now, now + 2.0 * UPWIND / WIND * 1000.0);
                 1700.0
             }
@@ -379,14 +382,16 @@ impl Game {
     }
 
     /// Take what is in reach, and say how many that was. The rule is told how
-    /// high above the ground this player can reach.
+    /// high above the ground this player can reach. Whoever has only stood
+    /// there since it came gets nothing: this is something that one does.
     fn touch(&self, omen: &mut Omen, key: Key, caught: impl Fn(&Mote, f64) -> bool) -> f64 {
         let Some(player) = self.player(key) else { return 0.0 };
         let hands = if player.hiker() { REACH } else if self.now < player.b.jump_until { STRIKE } else { 0.8 };
         let reach = player.b.up(self.now) + hands;
+        let moved = if self.now < player.b.jump_until { self.now } else { player.b.moved_at.unwrap_or(0.0) };
         let mut got = 0.0;
         for mote in omen.motes.iter_mut() {
-            if !mote.taken.contains(&key) && caught(mote, reach) {
+            if moved > mote.lands - OPENS && !mote.taken.contains(&key) && caught(mote, reach) {
                 mote.taken.push(key);
                 got += 1.0;
             }
@@ -589,6 +594,9 @@ mod tests {
 
     /// A walk off the trail, in meters each second.
     const WALK: f64 = 3.4;
+    /// The least and the most that a world waits for an event, while two more wait for theirs.
+    const FIRST: f64 = 100_000.0;
+    const LONGEST: f64 = 800_000.0;
 
     /// Each seed is another time of every year.
     fn trail(seed: u32) -> Game {
@@ -734,6 +742,80 @@ mod tests {
                     assert_eq!(held.iter().filter(|find| find.id == about.gift).count(), usize::from(!about.gift.is_empty()));
                 }
             }
+        }
+    }
+
+    #[test]
+    fn nobody_wins_an_event_by_standing_still() {
+        for kind in kinds() {
+            let mut most = 0.0f64;
+            for seed in 1..25 {
+                let mut game = trail(seed);
+                for (key, x, z) in [(1, 14.0, 4.0), (2, 9.0, 1.0), (3, 0.0, 3.0), (4, -1.5, 2.0)] {
+                    put(&mut game, key, kind.world(), x, z);
+                    // They have only just come.
+                    let now = game.now;
+                    game.player_mut(key).unwrap().b.moved_at = Some(now);
+                }
+                let near = game.player(1).unwrap().b.at;
+                game.begin_omen(kind, near);
+                while game.omen.is_some() {
+                    game.now += 100.0;
+                    game.omen_step();
+                    let Some(omen) = &game.omen else { break };
+                    for key in 1..5 {
+                        let share = omen.share_of(key);
+                        assert!(!share.paid, "{kind:?} {seed}: {key} did nothing, and won");
+                        most = most.max(share.amount);
+                    }
+                }
+            }
+            println!("{kind:?}: {most} at most for nothing");
+        }
+    }
+
+    #[test]
+    fn each_world_waits_for_its_own_event_and_for_no_other() {
+        for seed in 1..7 {
+            let mut game = trail(seed);
+            for (key, world) in (1..).zip(["valley", "vesper", "umbra"]) {
+                put(&mut game, key, world, 14.0, 0.0);
+            }
+            let from = game.now;
+            let mut ended = [("valley", from), ("vesper", from), ("umbra", from)];
+            let mut seen = 0;
+            while game.now < from + 3_600_000.0 {
+                game.now += 5000.0;
+                game.omen_due();
+                let Some(world) = game.omen.as_ref().map(|omen| omen.kind.world()) else { continue };
+                let last = ended.iter_mut().find(|(id, _)| *id == world).unwrap();
+                let waited = game.now - last.1;
+                assert!(waited >= FIRST && waited < LONGEST, "{seed}: {world} waited {waited}");
+                seen += 1;
+                while game.omen.is_some() {
+                    game.now += 5000.0;
+                    game.omen_due();
+                    game.omen_step();
+                }
+                last.1 = game.now;
+            }
+            assert!(seen >= 15, "{seen}");
+        }
+    }
+
+    #[test]
+    fn going_out_and_in_brings_no_event_sooner() {
+        let mut game = trail(4);
+        put(&mut game, 1, "vesper", 14.0, 0.0);
+        let there = game.player(1).unwrap().b.at;
+        let from = game.now;
+        for step in 0..60 {
+            // A minute here, and a minute there.
+            game.player_mut(1).unwrap().b.at = if step / 12 % 2 == 0 { there } else { pt(-53.0, 41.0) };
+            game.now += 5000.0;
+            game.omen_due();
+            assert!(game.omen.as_ref().map_or(true, |omen| omen.kind.world() == "valley"), "after {}", game.now - from);
+            game.omen = None;
         }
     }
 

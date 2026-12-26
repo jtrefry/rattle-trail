@@ -30,7 +30,7 @@ const note=(more,yaw=0)=>omenLine(event(more),you,yaw).note;
 
 test("the line at the top says which way, what to do, and how much is done",()=>{
   assert.equal(omenLine(event(),you,0).title,"Loose Sails · 1:05");
-  assert.equal(note(),"↓ 8 m · Stand in front of it · Caught 1/5");
+  assert.equal(note(),"↓ 8 m · Get in front of it · Caught 1/5");
   assert.match(note({kind:"seeds",motes:[]}),/^Wait for one to let go/);
   assert.match(note({kind:"spring",x:0,z:-30}),/^↑ 30 m · Catch up with it/);
   assert.match(note({kind:"spring",x:0,z:-3}),/^Keep up with it/);

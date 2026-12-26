@@ -48,6 +48,12 @@ impl Player {
         let jumps = matches!(self.b.lift, Lift::Jump { .. });
         self.b.up(now) > OUT_OF_REACH && !jumps && self.along.is_none() && self.shelf().is_none()
     }
+
+    /// Whether their legs have nothing to do: in the air, on a rope, or under
+    /// something that flies.
+    pub fn legs_idle(&self, now: f64) -> bool {
+        self.airborne() || self.off_the_ground(now) || self.climbs().is_some() || self.ride().map_or(false, |ride| ride.hangs.is_some())
+    }
 }
 
 impl Game {

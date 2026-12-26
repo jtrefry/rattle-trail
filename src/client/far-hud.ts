@@ -12,6 +12,7 @@ import { atCounter, setupOutfitter, smallTalk } from "./outfitter.ts";
 import { setupDoors } from "./doors.ts";
 import { clock, drawGauge, sayOut, worry } from "./gauge.ts";
 import { ringHears } from "./far.ts";
+import { foundLines } from "./found.ts";
 import { nameLeft } from "./lasting.ts";
 import { keyed } from "./keys.ts";
 import { called } from "./names.ts";
@@ -121,7 +122,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
     const pack=you.legend?.pack ?? [], other=friend(), stove=atRange(you) && !you.there;
     const gauge=you.there?.gauge, spare=gauge && gauge.air>gauge.tank+10+gauge.home;
     const ails=(one: Parameters<typeof ailsOf>[0] | undefined)=>one ? ailsOf(one).map(ail=>TROUBLES[ail.kind].medicine) : [];
-    const key=JSON.stringify([pack,you.legend?.bundle,other?.id,ails(you),ails(other),stove,spare,Boolean(you.there)]);
+    const key=JSON.stringify([pack,you.legend?.carried,you.legend?.bank,you.legend?.bundle,other?.id,ails(you),ails(other),stove,spare,Boolean(you.there)]);
     if ($("carried").dataset.key===key) return;
     $("carried").dataset.key=key;
     const rows=[...new Set(pack)].map(id=>{
@@ -164,6 +165,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       note.textContent="For the pot: "+you.legend.bundle.join(", ")+". Bring "+(you.legend.bundle.length>1 ? "them" : "it")+" to a cabin stove.";
       more.unshift(note);
     }
+    more.push(...foundLines(you.legend));
     if (!rows.length && !more.length) more.push(Object.assign(document.createElement("p"),{textContent:"Nothing packed. Fill your pack from the journal, at camp."}));
     $("carried").replaceChildren(...rows,...more);
   }

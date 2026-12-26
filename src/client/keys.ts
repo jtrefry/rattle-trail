@@ -5,6 +5,7 @@
 // and what a key does has a button of its own.
 import type { ToTrail, You } from "./api.ts";
 import { $, make, setText } from "./dom.ts";
+import { legs } from "./legs.ts";
 
 const fingers=matchMedia("(pointer:coarse)");
 
@@ -34,8 +35,10 @@ export function setupMoves(send: (message: ToTrail) => void) {
   press($("jump"),()=>{ send({type:"climb"}); send({type:"jump"}); });
   press($("crouch"),()=>send({type:"crouch"}));
   return (you: You)=>{
-    // In the air, on a branch, and with a line in the water the legs have nothing to do.
-    $("moves").hidden=you.role!=="hiker" || Boolean(you.cellar || you.finished || you.flight || you.line) || you.climbed!=null;
-    setText($("crouch"),you.stance==="crouch" ? "Stand" : "Crouch");
+    const {crouch,jump}=legs(you);
+    $("moves").hidden=!crouch && !jump;
+    $("crouch").hidden=!crouch;
+    if (crouch) setText($("crouch"),crouch);
+    $("jump").hidden=!jump;
   };
 }

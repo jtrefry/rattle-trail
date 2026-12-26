@@ -389,13 +389,18 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       woke up looking at the inside of a pine, or of their own pack. */
   function roomy(from: THREE.Vector3, look: number, reach: number, solid: THREE.Object3D[], trees: boolean) {
     let best = look, most = -1;
-    for (const off of [0, .35, -.35, .7, -.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, Math.PI]) {
+    for (const off of [0, .35, -.35, .7, -.7, 1.1, -1.1, 1.5, -1.5, 1.9, -1.9, 2.3, -2.3, 2.7, -2.7, Math.PI]) {
       const x = Math.sin(look + off), z = Math.cos(look + off);
-      raycaster.set(from, lookDir.set(x, .12, z).normalize());
-      raycaster.far = reach;
-      const clear = (raycaster.intersectObjects(solid, true)[0]?.distance ?? reach) / reach;
-      const room = clear + (trees ? Math.min(1, nearestTrunk(from.x + x * reach * clear, from.z + z * reach * clear) / 2.4) : 1);
+      // Past both shoulders as well: what misses the middle can still hide half of them.
+      const clear = Math.min(...[-.11, 0, .11].map((aside) => {
+        raycaster.set(from, lookDir.set(Math.sin(look + off + aside), .12, Math.cos(look + off + aside)).normalize());
+        raycaster.far = reach;
+        return raycaster.intersectObjects(solid, true)[0]?.distance ?? reach;
+      })) / reach;
+      const atX = from.x + x * reach * clear, atZ = from.z + z * reach * clear;
+      const room = clear + (trees ? Math.min(1, nearestTrunk(atX, atZ, atX, atZ) / 2.4) + Math.min(1, nearestTrunk(from.x, from.z, atX, atZ) / 1.3) : 2);
       if (room > most + .05) { most = room; best = look + off; }
+      if (room > 2.5) break;
     }
     return best;
   }
@@ -655,7 +660,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       lookDir.set(-Math.sin(yaw)*Math.cos(gaze),Math.sin(gaze),-Math.cos(yaw)*Math.cos(gaze));
       camera.position.copy(eye);
     } else {
-      if (Math.hypot(focusX - wasX, focusZ - wasZ) > 9) arrived = !told;
+      // The first time there is nothing to compare with, and that is an arrival too.
+      if (!(Math.hypot(focusX - wasX, focusZ - wasZ) <= 9)) arrived = !told;
       told = false;
       if (arrived && !indoor && !cabin && viewMode === "follow") {
         const solid = you.there ? far.solid : solidBlockers(false);

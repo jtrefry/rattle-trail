@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { CELL, deckHeight, mineFloor, SPAN } from "../mines.ts";
 import type { Rand } from "./maps.ts";
+import { dots } from "./worlds/dots.ts";
 import type { Cell, Mine } from "../mines.ts";
 
 /** Where a lamp hangs, and its color when it is not the usual one. */
@@ -229,7 +230,7 @@ export function heights(mine: Mine,group: THREE.Object3D,lamps: Lamp[],rng: Rand
       spray=new THREE.Float32BufferAttribute(particles.flatMap(([x,y,z])=>[x!,y!,z!]),3);
       const g=new THREE.BufferGeometry().setAttribute("position",spray);
       g.boundingSphere=new THREE.Sphere(new THREE.Vector3(center,3,-42),27);
-      group.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xd3ffff,size:.09,transparent:true,opacity:.7})));
+      group.add(new THREE.Points(g,dots({color:0xd3ffff,size:.12,opacity:.7})));
     }
     particles.forEach(([,top,,seed],i)=>spray.setY(i,top!-(top!+9)*((seed!+t*.61)%1)**2));
     spray.needsUpdate=true;

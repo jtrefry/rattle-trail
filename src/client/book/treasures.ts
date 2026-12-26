@@ -7,10 +7,10 @@ import type { FindSet, Legend, Tonic } from "../api.ts";
 import { button, make } from "../dom.ts";
 import { drawing, ofTheDay } from "./drawings.ts";
 import type { Book, Leaf } from "./leaf.ts";
+import { RARITY } from "../found.ts";
 import { unknown } from "./marks.ts";
 import { plural, share } from "./words.ts";
 
-export const RARITY=["Common","Uncommon","Rare","Epic","Legendary"];
 const count=(value: number)=>Math.floor(value).toLocaleString("en-US");
 
 /** How to tell that a medicine is done. */

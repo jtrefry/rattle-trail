@@ -5,6 +5,7 @@
 // `seasons.ts` has the snow and the lake. `server/src/game/worlds/thaw.rt`
 // says what is where.
 import * as THREE from "three";
+import { dots } from "../dots.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { stairGround, stairUnder, stairward } from "./crack.ts";
@@ -151,14 +152,14 @@ const away=(from: { x: number; z: number },to: { x: number; z: number })=>Math.h
 function points(count: number,size: number,color: number) {
   const shape=new THREE.BufferGeometry();
   shape.setAttribute("position",new THREE.BufferAttribute(new Float32Array(count*3),3));
-  const cloud=new THREE.Points(shape,new THREE.PointsMaterial({size,sizeAttenuation:false,color,transparent:true,opacity:.8,depthWrite:false}));
+  const cloud=new THREE.Points(shape,dots({size,sizeAttenuation:false,color,opacity:.9}));
   cloud.frustumCulled=false;
   return cloud;
 }
 
 /** Small ice in the winter air, pollen in summer, and leaves in the Laying Down. */
 function glitter(group: THREE.Group) {
-  const count=420, wide=26, cloud=points(count,2,0xffffff), color=palette(0xffffff,0xffe9a0,0xf0a23c);
+  const count=420, wide=26, cloud=points(count,3,0xffffff), color=palette(0xffffff,0xffe9a0,0xf0a23c);
   group.add(cloud);
   const wrap=(value: number,by: number)=>by+((value-by)%wide+wide*1.5)%wide-wide/2;
   return ({focus,time}: Now)=>{

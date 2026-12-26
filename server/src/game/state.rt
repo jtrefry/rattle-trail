@@ -685,7 +685,7 @@ pub struct Game {
     pub board_changed: bool,
     pub omen: Option<Omen>,
     pub last_omen: Option<Kind>,
-    pub next_omen_at: f64,
+    pub rests: Vec<super::omens::Rest>,
 }
 
 pub struct Offer {
