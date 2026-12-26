@@ -39,6 +39,9 @@ export const slow=missing || !card && "there is no graphics card here to draw wi
 /** How long a test may take, in milliseconds. It takes a few times as long without a card, and longer again while other programs want the processors. */
 export const patience=ms=>Math.round(ms*(card ? 1 : 4)*Math.max(1,2*loadavg()[0]/availableParallelism()));
 
+/** A page that has not answered for so many milliseconds never will: it may be in a loop without an end. */
+const SILENT=600000*(card ? 1 : 4);
+
 /** Open a page. `run` works something out in it, `picture` takes one, and `errors` has what went wrong. A `phone` is touched, and has no mouse. Without `smooth` edges, no card loses anything while it is busy: see `stage/plain.mjs`. */
 export async function openPage(url,{width=1440,height=900,phone=false,smooth=true,args=[]}={}) {
   const profile=mkdtempSync(join(tmpdir(),"page-"));
@@ -74,7 +77,10 @@ export async function openPage(url,{width=1440,height=900,phone=false,smooth=tru
   await send("Page.navigate",{url});
   return {errors,send,close:stop,
     async run(expression) {
-      const {result,exceptionDetails}=await send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
+      // A test that ran out of time would wait for this browser for ever, and so would everybody who waits for the test.
+      let silent;
+      const late=new Promise((_,fail)=>{ silent=setTimeout(()=>{ stop(); fail(new Error("the page does not answer: "+expression.slice(0,120))); },SILENT); });
+      const {result,exceptionDetails}=await Promise.race([send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true}),late]).finally(()=>clearTimeout(silent));
       if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
       return result.value;
     },

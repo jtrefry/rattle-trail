@@ -41,6 +41,8 @@ const FEW = 8;
 const SHARE = 8, UNSEEN = 6;
 /** After so many milliseconds a round is taken as read, whatever the card says. The page may stand still then, but it goes on. On a very busy computer a round has taken more than one minute. */
 const LATE = 180000;
+/** Whoever has more to ask for and does not come back for so many pictures holds up nobody else. They are not counted in time, because a tool may stop the clock. */
+const GONE = 60;
 /** A program takes most of a megabyte. A phone keeps those of the last two far worlds, which are the gray one and the one behind it. */
 const LANDS = globalThis.matchMedia?.("(pointer: coarse)").matches ? 2 : Infinity;
 
@@ -199,8 +201,9 @@ export function keepPrograms(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
   /** Set behind all that the card was asked for. It may not have come there yet. */
   const card = renderer.getContext() as WebGL2RenderingContext;
   let flag: WebGLSync | null = null;
-  /** Who has more to ask for in this round, and had no time for it yet. */
-  const askers = new Set<object>();
+  /** Who has more to ask for in this round and had no time for it yet, and at which picture that was. */
+  const askers = new Map<object, number>();
+  let picture = 0;
   /** What the page has the settings of. */
   let settled = new WeakSet<Program>();
   let asked = new WeakMap<THREE.Scene, Map<number, WeakMap<THREE.Material, Asked>>>();
@@ -226,6 +229,7 @@ export function keepPrograms(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
       card.deleteSync(flag);
       flag = null;
     }
+    for (const [who, at] of askers) if (picture - at > GONE) askers.delete(who);
     if (askers.size) return true;
     if (now - since < LATE) for (const program of round) if (program.usedTimes > 0 && !program.isReady()) return false;
     for (const program of round) {
@@ -248,7 +252,7 @@ export function keepPrograms(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     return it;
   }
 
-  /** Have the card read what these need, and their shadows, if `settle` allows it. If there is no time for all of it, `who` has to ask again, or the round never ends. */
+  /** Have the card read what these need, and their shadows, if `settle` allows it. If there is no time for all of it, `who` has to ask again soon. */
   function ask(who: object, things: Drawable[], place: THREE.Scene, lights = lightsOf(place)) {
     askers.delete(who);
     const isNew = (thing: Drawable, material: THREE.Material) => !known(material, place, lights.suns.length).kinds.has(kindOf(thing));
@@ -259,7 +263,7 @@ export function keepPrograms(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     for (const { thing, material } of news) {
       if (!isNew(thing, material)) continue;
       if (performance.now() - since > SHARE) {
-        askers.add(who);
+        askers.set(who, picture);
         break;
       }
       const it = known(material, place, lights.suns.length), keeper = keeperOf(thing);
@@ -322,6 +326,7 @@ export function keepPrograms(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     ahead: (place: THREE.Scene, guest: THREE.Object3D) => until(thingsOf(place, guest), place),
     /** Draws a picture, without what the card cannot draw yet. Whether nothing was missing. If it should be `whole`, nothing is drawn until all of it can be. */
     draw(place = scene, whole = false) {
+      picture++;
       const often = whole ? UNSEEN : 1, free = settle(often * SHARE), lamps: THREE.Object3D[] = [], things: Drawable[] = [], own = dark.get(place);
       let suns = 0;
       place.traverseVisible(one => {

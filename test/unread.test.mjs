@@ -193,6 +193,25 @@ test("many new things come in a few at a time, so that no picture takes long",()
   assert.deepEqual(card.pictures.map(one=>one ? one.split(" ").length : 0),[0,8,16,20]);
 });
 
+test("whoever asked for a part of theirs and does not come back holds up nobody else for long",async()=>{
+  const {card,scene,programs}=world(), cellar=new THREE.Scene();
+  for (let i=0;i<9;i++) cellar.add(named("shelf"+i));
+  slow=5;
+  // It asks for two, and would come back for the rest. But the page draws one picture after the other, and lets nobody else do anything.
+  const there=programs.ahead(cellar,named("hiker"));
+  slow=0;
+  scene.add(named("flower"));
+  let pictures=0;
+  while (!programs.draw() && pictures<1000) { card.done(); pictures++; }
+  // When it does come back, it still gets all it needs.
+  const drawing=setInterval(()=>{ card.done(); programs.draw(); },1);
+  await there;
+  clearInterval(drawing);
+  assert.ok(pictures<100,`after ${pictures} pictures`);
+  assert.equal(card.asked.length,11);
+  assert.equal(new Set(card.asked).size,11);
+});
+
 test("the first picture is drawn when all of it can be",()=>{
   const {card,scene,programs}=world();
   scene.add(named("lake"),named("ground"));
