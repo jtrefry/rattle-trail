@@ -227,29 +227,46 @@ mod tests {
         }
     }
 
-    /// Five places near each end of a world, where somebody can stand.
-    fn places(world: &'static World) -> Vec<Pt> {
+    /// Five places near each end of a world, where somebody can stand, and which end it is.
+    fn places(world: &'static World) -> Vec<(Side, Pt)> {
         let ground = &world.ground;
         let mut all = Vec::new();
         for i in 0..5 {
             let share = 0.06 + 0.22 * f64::from(i);
-            // Two of them right at the edge, and the others on the way to it.
-            let away = [1.0, 5.0, 12.0, 20.0, 2.0][i as usize];
+            // Two of them right at the edge, and the others on the way to it. The Hall is so narrow that its middle has to do.
+            let away: f64 = [1.0, 5.0, 12.0, 20.0, 2.0][i as usize];
+            let (across, down) = (away.min((ground.east - ground.west) / 2.0), away.min((ground.south - ground.north) / 2.0));
             let x = ground.west + (ground.east - ground.west) * share;
             let z = ground.north + (ground.south - ground.north) * share;
-            for side in [pt(ground.west + away, z), pt(ground.east - away, z), pt(x, ground.north + away), pt(x, ground.south - away)] {
+            let ends = [
+                (Side::West, pt(ground.west + across, z), pt(1.0, 0.0)),
+                (Side::East, pt(ground.east - across, z), pt(-1.0, 0.0)),
+                (Side::North, pt(x, ground.north + down), pt(0.0, 1.0)),
+                (Side::South, pt(x, ground.south - down), pt(0.0, -1.0)),
+            ];
+            for (end, side, inward) in ends {
                 let free = |at: &Pt| world.holds(*at) && !blocked(*at, Role::Hiker) && world.site().map_or(false, |site| site.air(*at, None) != Air::Shut);
-                let near = (0..40).map(|k| pt(side.x + 0.7 * f64::from(k), side.z)).chain((0..40).map(|k| pt(side.x, side.z + 0.7 * f64::from(k))));
-                all.extend(near.into_iter().find(free));
+                // Along the end first, to one side and the other, and only then further in: the gray world has a drop before its end in the east.
+                let near = (0..16).flat_map(|deep| {
+                    (0..90).map(move |k| {
+                        let (deep, aside) = (1.5 * f64::from(deep), 0.35 * f64::from(if k % 2 == 0 { k } else { -k - 1 }));
+                        pt(side.x + deep * inward.x + aside * inward.z, side.z + deep * inward.z + aside * inward.x)
+                    })
+                });
+                all.extend(near.into_iter().find(free).map(|at| (end, at)));
             }
         }
         all
     }
 
     /// From each of these places in sixteen directions, and then back to camp's
-    /// side again, so that nobody is out, and nobody is stuck.
-    fn nobody_gets_out(world: &'static World, how: How) {
-        for from in places(world) {
+    /// side again, so that nobody is out, and nobody is stuck. `only` tries the places at one end.
+    fn nobody_gets_out(world: &'static World, how: How, only: Option<Side>) {
+        let places = places(world);
+        for side in [Side::West, Side::East, Side::North, Side::South] {
+            assert_eq!(places.iter().filter(|(end, _)| *end == side).count(), 5, "places in the {side:?} of {}", world.id);
+        }
+        for (_, from) in places.into_iter().filter(|(end, _)| only.map_or(true, |only| *end == only)) {
             let mut game = there(how, from);
             for i in 0..16 {
                 put(&mut game, from);
@@ -269,7 +286,7 @@ mod tests {
 
     fn far(how: How) {
         for world in WORLDS.iter().filter(|world| world.far.is_some()) {
-            nobody_gets_out(world, how);
+            nobody_gets_out(world, how, None);
         }
     }
 
@@ -294,11 +311,32 @@ mod tests {
         far(How::Darts);
     }
 
-    #[test]
-    fn nobody_glides_out_of_a_world() {
+    /// Only Plume has air to glide on. A flight takes the longest to try, and
+    /// a test has a minute, so there is one test for each end.
+    fn over(side: Side) {
         let plume = WORLDS.iter().find(|world| world.id == "plume").unwrap();
-        nobody_gets_out(plume, How::Glides);
-        nobody_gets_out(plume, How::Spreads);
+        nobody_gets_out(plume, How::Glides, Some(side));
+        nobody_gets_out(plume, How::Spreads, Some(side));
+    }
+
+    #[test]
+    fn nobody_glides_out_in_the_west() {
+        over(Side::West);
+    }
+
+    #[test]
+    fn nobody_glides_out_in_the_east() {
+        over(Side::East);
+    }
+
+    #[test]
+    fn nobody_glides_out_in_the_north() {
+        over(Side::North);
+    }
+
+    #[test]
+    fn nobody_glides_out_in_the_south() {
+        over(Side::South);
     }
 
     /// Straight on against each end: the pace is gone slowly, the way turns
