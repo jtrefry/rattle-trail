@@ -38,7 +38,7 @@ export function star({group}: Pick<Stage,"group">,look: Traits,long=2.4*LONG): S
   crown.matrixAutoUpdate=false;
   object.add(crown);
   // Only when a scene asks for one, because it needs a whole browser: the lines that others follow do not.
-  import("../snake.ts").then(({createTrailSnake})=>createTrailSnake({...look,stance:"rest",size:long/LONG/2.4},{ground:()=>0,water:()=>null,position:new THREE.Vector3(),heading:0,onTrail:true})).then(animal=>{
+  import("../snake.ts").then(({createTrailSnake})=>createTrailSnake({...look,stance:"rest",size:long/LONG/2.4},{ground:()=>0,water:()=>null,position:new THREE.Vector3(),heading:0,onTrail:true,first:true})).then(animal=>{
     pose=puppet(animal);
     left=()=>animal.dispose();
     if (over) left(); else object.add(animal.object);

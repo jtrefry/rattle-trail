@@ -19,6 +19,7 @@ import { FAR_COMPANIONS, PAINTERS } from "../../src/client/worlds/index.ts";
 import type { Now, Painter, Source } from "../../src/client/worlds/painter.ts";
 import { sleeper } from "../../src/client/worlds/hall/sleeper.ts";
 import { season } from "../../src/client/worlds/thaw/seasons.ts";
+import { deckchair } from "../../src/client/worlds/vesper/referee.ts";
 import { limb, matte, put, rock, stoneRing } from "../../src/client/worlds/props.ts";
 import { pine } from "./pine.ts";
 import { giant, glider, made, snake } from "./snakes.ts";
@@ -122,7 +123,8 @@ const VALLEY: Record<string, () => THREE.Object3D>={
 
 const model=({models}: Painter,name: string)=>{ const kind=models[name], one=Array.isArray(kind) ? kind[0] : kind; return one!(); };
 /** The same chair everywhere, from the side that it is meant to be seen from. */
-const chair=(painter: Painter): Sitter=>({object:model(painter,"deckchair"),eye:new THREE.Vector3(.35,.55,1).normalize()});
+const FROM_ASIDE=new THREE.Vector3(.35,.55,1).normalize();
+const chair=(painter: Painter): Sitter=>({object:model(painter,"deckchair"),eye:FROM_ASIDE});
 /** A creature after it has been at it for a while. Always the same while, so that it can be measured. */
 function busy(painter: Painter,name: string) {
   const one=painter.creatures![name]!();
@@ -133,7 +135,9 @@ function busy(painter: Painter,name: string) {
 }
 
 const POSED: Record<string, (painter: Painter) => Sitter | Promise<Sitter>>={
-  "vesper/deckchair":chair,"plume/deckchair":chair,"yon/deckchair":chair,"hither/deckchair":chair,
+  // Somebody sits in this one, who is drawn on another page.
+  "vesper/deckchair":()=>({object:deckchair(),eye:FROM_ASIDE}),
+  "plume/deckchair":chair,"yon/deckchair":chair,"hither/deckchair":chair,
   // The old one on Plume is mostly garden by now, and its head and its rattle are outside.
   "plume/giant":()=>giant("plume-old"),
   /** It only bends for somebody who is near. Its three stalks lean farther out than they do, or its pods would be one. */

@@ -245,13 +245,17 @@ static MOMENTS: [Moment; 25] = [
         when: &[When::Hiker],
         says: "Hundreds of round hollows in the ground, in neat rows, all facing the sun. They are seats. Somebody saved a place at the front with a pebble.",
         hint: "On the edge of Sail Wood, the ground is dented in rows.",
+        shown: "seats",
         ..moment("seats", Kind::Story, at(-52.0, 32.0))
     },
     Moment {
-        act: "Look closer",
-        says: "A black leaf and a left-hand mitten, tied together in a very careful knot. Somebody from each side has been here, at the same time, and has not mentioned it to anybody.",
+        act: "Try to undo the knot",
+        hold: 1.5,
+        says: "A black leaf and a left-hand mitten, tied together in a very careful knot. You pull, and it only gets tighter. Somebody from each side has been here, at the same time, and has not mentioned it to anybody.",
         wobble: "please do not tell the others",
         hint: "Something red is tied to a stone, a little way into the dark.",
+        scene: 11.0,
+        steps: &[step("pull", 1.0), tells("tighter", 4.4)],
         ..moment("tied", Kind::Story, at(196.0, -14.0))
     },
     Moment {
@@ -273,6 +277,8 @@ static MOMENTS: [Moment; 25] = [
         when: &[When::Hiker],
         says: "Under the deckchair is a whistle, a very small one, and a book of rules with one rule in it: NOBODY MAY LEAVE FIRST. So that is what the Regular is. The referee.",
         hint: "There is a deckchair at Base Camp, and it is facing the wrong way.",
+        scene: 10.0,
+        steps: &[step("bend", 0.0), tells("read", 2.0)],
         ..moment("deckchair", Kind::Story, CHAIR)
     },
     Moment {
@@ -292,8 +298,11 @@ static MOMENTS: [Moment; 25] = [
         act: "Turn the deckchair round",
         hold: 4.0,
         when: &[When::After("deckchair")],
-        says: "You turn it to face the sunset. The Regular looks at the sunset. It looks at you. When you look back, the chair is as it was, and there is a second chair.",
-        scene: 40.0,
+        // The chair goes back when nobody looks at it, and so does the second one.
+        says: "You turn it to face the sunset. The Regular looks at the sunset. Then it looks at you. It says nothing, and takes its time about it.",
+        wobble: "look away for a moment. now look again",
+        scene: 150.0,
+        steps: &[step("turn", 0.0), step("sunset", 3.6), step("you", 8.0), tells("look", 10.5), step("back", 14.0)],
         ..moment("second-chair", Kind::Secret, CHAIR)
     },
     // Far enough east of the sun that a hiker's shadow is as tall as a door.

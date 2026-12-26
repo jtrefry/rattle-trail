@@ -10,15 +10,18 @@ import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { lump, matte, put, venomCup } from "../props.ts";
 import { AIR, HEAVEN } from "../haze.ts";
+import { lookPast } from "../still.ts";
 import { clouds, pool, ranges, SHEER } from "../vista.ts";
 import { breathBell, hour, wildBell } from "./bells.ts";
 import { rolls } from "./clearings.ts";
 import { drift } from "./drift.ts";
 import { finds } from "./finds.ts";
+import { knot, stake } from "./knot.ts";
 import { blankStone, cover, ice, iceTree, kite, redRock, stone } from "./land.ts";
 import { faceOf, light, lightHigh, starry, sunny, sunWay } from "./light.ts";
 import { embers, pacer, shadeling } from "./life.ts";
 import { footStone, nine } from "./nine.ts";
+import { CHAIR, mat, referee } from "./referee.ts";
 import { beside, makeSpace, pose, sailTree } from "./sails.ts";
 import { dent, FINE, polish, seated, seats } from "./seats.ts";
 
@@ -94,17 +97,7 @@ export const vesper: Painter={
     ice:[ice(1),ice(2),ice(3)],
     "ice-tree":[iceTree(1),iceTree(2)],
     seats,
-    tied() {
-      const one=new THREE.Group();
-      put(one,lump(.5,22),matte(0x57505e),0,.2,0);
-      const leaf=put(one,new THREE.CircleGeometry(.26,8),matte(0x17131a,{side:THREE.DoubleSide}),-.12,.72,.2);
-      leaf.scale.y=1.5;
-      const wool=matte(0xc23b2e,{roughness:1});
-      put(one,new THREE.SphereGeometry(.12,10,8),wool,.17,.72,.2).scale.set(.8,1.25,.45);
-      put(one,new THREE.SphereGeometry(.05,8,6),wool,.28,.7,.2).scale.set(1.2,.8,.7);
-      put(one,new THREE.TorusGeometry(.06,.018,6,12),matte(0xe8dcc8),.04,.6,.24);
-      return one;
-    },
+    tied:stake,
     scoreboard() {
       const one=new THREE.Group(), pale=matte(0xe9c9a4);
       put(one,new THREE.BoxGeometry(1.9,1.5,.28),matte(0x7d4a35),0,.9,0);
@@ -128,8 +121,8 @@ export const vesper: Painter={
       }
       return one;
     },
-    // It faces the wrong way: toward the stars.
-    deckchair:()=>deckchair(1),
+    // What stands on it goes round now and then: see `referee.ts`.
+    deckchair:mat,
     board,
     "blank-stone":blankStone,
     "mitten-nest"() {
@@ -154,7 +147,8 @@ export const vesper: Painter={
     cup:venomCup,
     "old-bell":footStone,
   },
-  cover:cover(X,wet,glassy,wood),
+  // Nothing grows through the mat under the chair.
+  cover:cover(X,wet,glassy,wood).map(one=>({...one,where:(x,z,trail)=>Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)})),
   source:breathBell,
   creatures:{pacer,embers},
   // Dust is as good as snow. It is frost in the east, and the lake keeps nothing.
@@ -170,20 +164,6 @@ export const vesper: Painter={
   sights:[["lake",LAKE.x,LAKE.z,.2,46]],
   build,
 };
-
-function deckchair(way: number) {
-  const chair=new THREE.Group(), wood=matte(0x9a6b42);
-  for (const z of [-.32,.32]) {
-    put(chair,new THREE.BoxGeometry(1.25,.05,.05),wood,0,.36,z).rotation.z=.5*way;
-    put(chair,new THREE.BoxGeometry(1.1,.05,.05),wood,0,.3,z).rotation.z=-.55*way;
-  }
-  for (let i=0;i<5;i++) {
-    const strip=put(chair,new THREE.BoxGeometry(1.12,.02,.125),matte(i%2 ? 0xe9dfc4 : 0xb5372c),0,.42,-.25+.125*i);
-    strip.rotation.z=.5*way;
-  }
-  put(chair,new THREE.TorusGeometry(.04,.014,6,12),matte(0xd8b23a,{metalness:.6,roughness:.3}),.25*way,.05,.1).rotation.x=Math.PI/2;
-  return chair;
-}
 
 /** The sun, for the water to have in it, and the dark line of the far shore. */
 const inTheLake=`uniform vec3 face,sunAt;uniform float strength;
@@ -237,10 +217,7 @@ function build(stage: Stage) {
   group.add(lake.mesh,mirror.mesh);
   makeSpace(stage.realm.things.filter(one=>one.kind==="sail-tree").flatMap(one=>one.at),WOOD);
   const small=drift(stage,wood), drifting=clouds(sky,air,.34);
-  // The second chair, for whoever turned the first.
-  const second=deckchair(1);
-  second.position.set(X+6,height(X+6,3.4),3.4);
-  group.add(second);
+  const bet=[referee(stage),knot(stage),lookPast(stage,{seats:"seats"})];
   const marks=chalk(stage,"chalk"), bells=nine(stage);
   return (now: Now)=>{
     marks(now);
@@ -259,6 +236,6 @@ function build(stage: Stage) {
     drifting(now.time);
     small(now,faceOf(meters),rise(-70,30,meters));
     stars.material.opacity=starry(meters);
-    second.visible=now.there.scenes.some(one=>one.id==="second-chair");
+    for (const part of bet) part(now);
   };
 }
