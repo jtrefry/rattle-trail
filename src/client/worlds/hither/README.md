@@ -11,9 +11,10 @@ Each of these two worlds is the other one's sky. This is the wet, blue one. The 
 - `ceiling.ts`: the top step, where the view turns over.
 - `penpals.ts`: how the story ends, on both worlds at once. `window.ts` opens the ring for it, and `lights.ts` puts on the lamps over there.
 - `gardens.ts`: what hikers plant here with seeds from the other world, and a green dot in its sky for each.
-- `lamps.ts`: the big lamp at each camp, and `handle.ts` is what works it. A flash of one is a light in the sky of the other. `places.ts` says where both stand.
+- `lamps.ts`: the big lamp at each camp, and `handle.ts` is what works it. `signal.ts` is the lamp itself, with slats that open. A flash of one is a light in the sky of the other. `places.ts` says where both stand.
 - `neighbor.ts`: whoever does the repairs.
 - `sign.ts`: a shape that is drawn in three places, very far apart.
+- `reading.ts`: whoever reads something here, or on Yon, sees the paper itself from close by.
 - `finds.ts`: six small things, one of each.
 - `server/src/game/worlds/hither.rt`: what is true here. Start there at `height`.
 

@@ -443,7 +443,9 @@ And it may ask something of the view. The player can always look away, and with 
 
 `stage.glance(turn,up,aside)` turns the player's view slowly toward something, once, or a little past it, so that they do not stand in front of it. It stops for whoever looks elsewhere, so nobody loses the view. `stage.roll(turn)` turns the whole view over for this one frame. Give it back at once to anybody who moves, and never turn it slowly for `now.still`. `sound.shake(loud,side,speed)` is one shake of a rattle, from the left or the right.
 
-A scene can be seen from another world too: `overhead` in `worlds.rt` names the one that hangs over this one. Its scenes come as `hither/introduced`, with the same steps. In the rules, `takes("hands",1.5)` is the second when a scene takes the snake that a hiker holds.
+A scene can be seen from another world too: `overhead` in `worlds.rt` names the one that hangs over this one. Its scenes come as `hither/introduced`, with the same steps. In the rules, `takes("hands",1.5)` is the second when a scene takes the snake that a hiker holds. With `takes_anybody("hands",1.5,at)` that snake may be a player, who is set down at `at` to watch. `calls("lights",46.0,"Look up")` tells everybody on the world overhead. `shows("settle",84.0,"pair")` is something that all who are near have seen, whoever began it.
+
+A moment at `At::Any("looker")` happens beside whichever animal of that kind is nearest. A world can say what it wants of a snake that is held somewhere (`Site::wants`), so that somebody who tries too early is told what is missing. While they carry it there, it is calm. A snake that is let go of far from its den crawls home (`homing.rt`). No great event begins while the end of a story goes on, on that world or in its sky.
 
 ## Any moment of any year
 
@@ -453,7 +455,7 @@ A practice server can start at any moment of any world's year, with `TRAIL_AT="v
 
 ## Going there and back
 
-`trip.rt` has the rules of a visit. A hiker carries two tanks, and can pack more. Running takes twice the air, and so does ground that is hot, cold, or foul, unless the pack has the answer. Within 10 meters of a camp or a ring the air is free, nothing bites, and a player can change form.
+`trip.rt` has the rules of a visit. A hiker carries two tanks, and can pack more. Running takes twice the air, and so does ground that is hot, cold, or foul, unless the pack has the answer. Within 10 meters of a camp or a ring the air is free, nothing bites, and a player can change form. The gauge goes by whichever is nearer, the camp or a ring from which the camp is in reach, and says which (`Gauge.to`).
 
 - **Out of air:** you wake in the valley, and the best of your finds is safe. The rest lies where you fell, and can be fetched. If something still lay where you fell before, it lies there too from then on. The words say which of these is so.
 - **Dropped connection:** the trip waits ten minutes, and nobody breathes meanwhile. The bites, the troubles, and what a medicine is doing wait with it, for a hiker and for a snake. The rules are below, under *Whoever drops out*.

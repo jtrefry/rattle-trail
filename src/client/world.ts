@@ -131,6 +131,10 @@ interface Drawn extends Glider {
   aimZ?: number;
   lastMove?: number;
   seated?: boolean;
+  /** On a staff, how much it hangs toward what it wants, from 0 to 1. */
+  drawnTo?: number;
+  /** A scene draws them itself. */
+  gone?: boolean;
   snakePending?: boolean;
   /** When it could not be built. A plain one stands in for it until it is. */
   snakeFailed?: number;
@@ -568,7 +572,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     const self = you && actors.get(you.id);
     if (self) {
       self.group.visible = viewMode !== "eyes" && !self.animal && (!self.snakePending || Boolean(self.snakeFailed));
-      if (self.animal) self.animal.object.visible = viewMode !== "eyes" && !you.hollow && !you.passageUntil;
+      if (self.animal) self.animal.object.visible = viewMode !== "eyes" && !you.hollow && !you.passageUntil && !self.gone;
     }
     // Use the interpolated trail position for the camera. A lunge or a
     // scripted coil moves the animated head independently of the player.
@@ -987,7 +991,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
   for (const cue of cast) {
     const {id,extra}=cue;
     if (extra) people.push({ id, x: extra.x, z: extra.z, look: extra.look, role: "hiker", stance: extra.crouch ? "crouch" : "stand", bites: 0, flungAt: 0, cue });
-    else for (const person of people) if (person.id===id && person.role!=="snake") person.cue=cue;
+    else for (const person of people) if (person.id===id && (person.role!=="snake" || cue.leans || cue.gone)) person.cue=cue;
   }
   const me = state.you?.role === "hiker" ? people[0]! as Patient : null;
   people = sips.follow(people as (Person & Patient)[],me,dt);
@@ -1277,9 +1281,12 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
   for (const s of state.view.snakes || []) {
     const actor=actors.get(s.id);
     if (!actor) continue;
-    const fork=actors.get(s.carriedBy!)?.tool;
+    const fork=actors.get(s.carriedBy!)?.tool, cue=people.find(person=>person.id===s.id)?.cue, leans=cue?.leans;
+    actor.gone=Boolean(cue?.gone);
+    if (actor.animal) actor.animal.object.visible=!actor.gone;
+    actor.drawnTo=approach(actor.drawnTo ?? 0,leans && fork ? 1 : 0,dt,.4);
     const t=(trailTime()-s.flungAt!)/620;
-    if (fork?.name==="staff") bodies.odd.spare(s.id+" on a stick",()=>seatSnake(actor,fork,frame),()=>{});
+    if (fork?.name==="staff") bodies.odd.spare(s.id+" on a stick",()=>seatSnake(actor,fork,frame,leans && {much:actor.drawnTo!,...leans}),()=>{});
     else if (t>=0 && t<1) {
       const root=actor.animal?.object || actor.group;
       actor.restPose={root,pos:root.position.clone(),rotation:root.quaternion.clone()};

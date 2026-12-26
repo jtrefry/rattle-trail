@@ -34,7 +34,7 @@ use super::omens::{Kind, Omen};
 use super::records::{Journal, Life};
 use super::rides::Along;
 use super::shapes::ToPlayer;
-use super::moments::{Scene, Signature};
+use super::moments::{Owed, Scene, Signature};
 use super::morph::Away;
 use super::outfitter::Outing;
 use super::pack::Parcel;
@@ -111,6 +111,8 @@ pub struct Body {
     pub held_at: f64,
     pub flash_at: f64,
     pub attempted: bool,
+    /// Its hiker has heard what it wants, where its story ends.
+    pub leaned: bool,
     pub last_clear: Pt,
     pub flung_at: f64,
     pub fling_from: Pt,
@@ -137,6 +139,7 @@ impl Body {
             held_at: 0.0,
             flash_at: 0.0,
             attempted: false,
+            leaned: false,
             last_clear: at,
             flung_at: 0.0,
             fling_from: at,
@@ -220,7 +223,7 @@ pub struct Actor {
     /// Whose line it is after.
     pub angler: Option<Angler>,
     pub rest_until: f64,
-    /// On its way back up to its branch.
+    /// On its way back to its den, or up to its branch, whoever is near.
     pub homing: bool,
 }
 
@@ -639,6 +642,8 @@ pub struct Game {
     pub rings_open: bool,
     /// What everybody can see happening, and what was left for others.
     pub scenes: Vec<Scene>,
+    /// Ends of stories that somebody had begun when their connection dropped.
+    pub owed: Vec<Owed>,
     /// What players have changed in each far world.
     pub kept: Kept,
     pub parcels: Vec<Parcel>,

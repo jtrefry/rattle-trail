@@ -23,6 +23,7 @@ import { noticeStone } from "./notes.ts";
 import { nestStone, penPals } from "./penpals.ts";
 import { HOOP, SERPENT, ZIGZAG } from "./sign.ts";
 import { lookPast } from "../still.ts";
+import { reading } from "./reading.ts";
 import { camp, GAZE, light, raise } from "./sky.ts";
 
 /** The server's middle of Hither. */
@@ -75,7 +76,7 @@ export const hither: Painter={
     "zigzag-bed":()=>bed(ZIGZAG),
   },
   cover:cover(slate),
-  camp:()=>camp(0x7fa9b8),
+  camp:()=>camp(0x7fa9b8,.62),
   source:()=>garden(0xf0b13c,0xfff0b8),
   creatures:{looker},
   companions:{postsnail:postSnail},
@@ -108,7 +109,11 @@ function build(stage: Stage) {
 
   const sown=crop(stage,SERPENT_BED,SERPENT), bar=handle(stage,{x:X,z:0}), flash=bigLamp(stage,{x:X,z:0},"hither",bar);
   const introduce=penPals(stage,sky.theirs,POST,NEST), lamps=lightLamps(stage,"hither",bar), dots=greenDots(stage,"hither");
-  const sleep=lateShift(stage,CURTAIN), over=ceiling(stage,STAIRS,SEA,GAZE), room=makesRoom(stage), look=lookPast(stage,{complaints:"notes",family:"family-stone"});
+  const sleep=lateShift(stage,CURTAIN), over=ceiling(stage,STAIRS,SEA,GAZE), room=makesRoom(stage), look=lookPast(stage,{family:"family-stone"});
+  const read=reading(stage,[
+    {id:"complaints",at:[X+466.04,1.33,-.2],from:[X+466.04,1.42,1.7]},
+    {id:"curtain",at:[CURTAIN.x-2.05,1.68,CURTAIN.z-.22],from:[CURTAIN.x-2.05,1.74,CURTAIN.z-1.8]},
+  ]);
   return (now: Now)=>{
     sky.follow(now);
     drift(now.time);
@@ -124,5 +129,6 @@ function build(stage: Stage) {
     bar.follow(now);
     room(now);
     look(now);
+    read(now);
   };
 }

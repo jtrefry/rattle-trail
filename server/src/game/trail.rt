@@ -280,6 +280,7 @@ impl Game {
             legends: false,
             rings_open: false,
             scenes: Vec::new(),
+            owed: Vec::new(),
             kept: Kept::default(),
             parcels: Vec::new(),
             adrift: Vec::new(),
@@ -864,6 +865,7 @@ impl Game {
         self.release(Angler::Player(key));
         self.release_latched(SnakeRef::Player(key));
         self.release(Angler::Trainer(key));
+        self.drop_out_of_scenes(key);
         let drill: Vec<Key> = self
             .player(key)
             .map_or(Vec::new(), |player| player.encounters.iter().map(|(_, actor)| *actor).collect());
@@ -1803,6 +1805,7 @@ impl Game {
             if let Some(a) = actor {
                 let b = &a.b;
                 if b.carried_by.is_some()
+                    || a.homing
                     || b.latched.is_some()
                     || a.angler.is_some()
                     || b.jump_until > 0.0
@@ -2498,7 +2501,7 @@ impl Game {
     pub fn fast_tick(&mut self) {
         let now = self.now;
         self.play_scenes();
-        let busy = self.tend_worlds() | self.tend_health() | self.tend_hoses() | self.tend_moments() | self.mind_lifted();
+        let busy = self.tend_worlds() | self.tend_health() | self.tend_hoses() | self.tend_moments() | self.mind_lifted() | self.crawl_home();
         let mut updates: Vec<Key> = self.omen_step();
         for key in self.keys() {
             let Some(player) = self.player(key) else { continue };

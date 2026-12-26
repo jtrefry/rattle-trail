@@ -1,0 +1,394 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! A snake that somebody carried off and let go of knows the way home, and
+//! takes it, in plain sight. So no den stays empty for the next hiker, and no
+//! snake lies for good where nobody may lift it.
+
+use super::moments::{Kind, Moment, When};
+use super::state::{Actor, Game, Key, Player, SnakeRef, Stance};
+use super::swoop::home;
+use super::util::dist;
+use super::worlds::{of, World};
+
+/// How fast it crawls, in meters a second.
+const PACE: f64 = 3.5;
+/// It is home when it is this close, in meters.
+const THERE: f64 = 0.3;
+/// Something may stand in its way for good. After this long, in milliseconds,
+/// it finds a hole of its own.
+const LOST_MS: f64 = 90_000.0;
+
+impl Actor {
+    /// One more step toward its den. True once it is there.
+    fn crawl_home(&mut self, now: f64) -> bool {
+        let dt = self.tick(now);
+        if now < self.b.stun_until {
+            return false;
+        }
+        let home = self.spot.at;
+        self.b.stance = Stance::Crawl;
+        if self.steer(home, PACE, dt) {
+            self.b.moved_at = Some(now);
+        }
+        dist(self.b.at, home) < THERE || now - self.b.held_at > LOST_MS
+    }
+}
+
+impl Game {
+    /// A wild snake is on the ground again after somebody carried it. In the
+    /// valley it stays about, and `balance_wild` sees to it.
+    pub fn send_home(&mut self, wild: Key) {
+        let now = self.now;
+        if self.go_home(wild) {
+            return;
+        }
+        let Some(actor) = self.actor_mut(wild).filter(|actor| of(actor.spot.at).far.is_some()) else { return };
+        actor.homing = true;
+        actor.returning = true;
+        actor.hiding = false;
+        actor.target = None;
+        actor.aim = None;
+        // From here it counts how long it takes.
+        actor.b.held_at = now;
+        self.clock = true;
+    }
+
+    /// Take every snake that is on its way home a step further. True while
+    /// there are any. Those that live on a branch have a way of their own.
+    pub fn crawl_home(&mut self) -> bool {
+        let now = self.now;
+        let (mut busy, mut there) = (false, Vec::new());
+        for (key, actor) in self.actors.iter_mut() {
+            if !actor.homing || home(actor).is_some() || actor.b.carried_by.is_some() {
+                continue;
+            }
+            busy = true;
+            if actor.crawl_home(now) {
+                there.push(*key);
+            }
+        }
+        // Its den shows it again at once, as it always lies there.
+        for key in there {
+            self.remove_actor(key);
+        }
+        busy
+    }
+
+    /// The end of a story that this hiker can have now, if they bring the snake
+    /// on their staff to it.
+    pub fn expected(&self, player: &Player) -> Option<&'static Moment> {
+        let world = of(player.b.at);
+        let wants = |moment: &&'static Moment| {
+            moment.kind == Kind::Ending
+                && moment.when.iter().any(|when| matches!(when, When::Holding(_)))
+                && !player.knows(&moment.name_in(world))
+                && moment.when.iter().all(|when| self.holds_now(player, world, moment, self.spot_of(world, moment), *when))
+        };
+        world.moments.iter().find(wants)
+    }
+
+    /// A wild snake on its way to its own story keeps still. It knows where it
+    /// is going.
+    pub fn is_calm(&self, key: Key) -> bool {
+        self.player(key).map_or(false, |player| matches!(player.carry, Some(SnakeRef::Wild(_))) && self.expected(player).is_some())
+    }
+
+    /// Say what the snake on this staff does, once each time it is brought to
+    /// where its story ends. No try ends in silence.
+    pub fn say_what_it_wants(&mut self, key: Key) {
+        let Some((snake, world)) = self.player(key).and_then(|player| Some((player.carry?, of(player.b.at)))) else { return };
+        if self.body(snake).map_or(true, |body| body.leaned) {
+            return;
+        }
+        let Some(words) = self.player(key).and_then(|player| world.site()?.wants(self, player)) else { return };
+        if let Some(body) = self.body_mut(snake) {
+            body.leaned = true;
+        }
+        self.notice(key, words);
+    }
+
+    /// How a hiker hears that they have lifted a snake.
+    pub fn lifted_words(&self, key: Key, world: &World) -> &'static str {
+        if self.is_calm(key) {
+            "Snake lifted · It keeps quite still. It knows where it is going"
+        } else if world.far.is_some() {
+            "Snake lifted · Let it go, and it finds its own way home"
+        } else {
+            "Snake lifted · Release it, or visit the cabin cup"
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::moments::Scene;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::{pt, Pt, Rng};
+    use crate::game::worlds::{hither, named, yon};
+
+    const RING: Pt = Pt { x: 18460.0, z: 8.0 };
+
+    fn trail() -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        game
+    }
+
+    fn ask(game: &mut Game, key: Key, message: &str) {
+        game.message(key, &json::from_str(message).unwrap());
+    }
+
+    fn arrive(game: &mut Game, key: Key, role: &str, at: Pt) {
+        let data = json::from_str(&format!("{{\"role\":\"{role}\",\"start\":1,\"snakeId\":\"local\"}}")).unwrap();
+        game.join(key, &format!("a{key}"), &data, Known::default());
+        let now = game.now;
+        let player = game.player_mut(key).unwrap();
+        player.b.at = at;
+        player.trip = Some(crate::game::trip::Trip::new(600.0, now));
+        player.spawn_until = 0.0;
+        player.safe_until = 0.0;
+        player.kit.hand = "staff";
+    }
+
+    fn learn(game: &mut Game, key: Key, ids: &[&str]) {
+        let account = format!("a{key}");
+        let mut profile = game.profile(&account);
+        for id in ids {
+            profile.known.push((*id).to_owned());
+        }
+        game.keep_profile(&account, &profile);
+        game.player_mut(key).unwrap().run.known = profile.known.clone();
+    }
+
+    /// Let time go by as the server does.
+    fn pass(game: &mut Game, seconds: f64) {
+        for tenth in 1..=(seconds * 10.0) as u32 {
+            game.now += 100.0;
+            for player in &mut game.players {
+                player.seen_at = game.now;
+            }
+            if tenth % 50 == 0 {
+                game.tick();
+            }
+            if game.clock {
+                game.fast_tick();
+            }
+        }
+    }
+
+    /// Lift the snake that lives by the Post Office.
+    fn lift(game: &mut Game, key: Key) -> SnakeRef {
+        let den = named("hither").unwrap().site().unwrap().land().dens.iter().find(|den| den.id == "hither-den-3").unwrap();
+        game.stir(key, den);
+        game.player_mut(key).unwrap().b.at = pt(den.at.x, den.at.z + 1.6);
+        ask(game, key, "{\"type\":\"staff\"}");
+        game.player(key).unwrap().carry.expect("a snake on the staff")
+    }
+
+    /// Walk in a straight line, a step at a time, at this many meters a second.
+    fn walk(game: &mut Game, key: Key, to: Pt, pace: f64) {
+        loop {
+            let at = game.player(key).unwrap().b.at;
+            let left = dist(at, to);
+            if left < 0.05 {
+                return;
+            }
+            let share = (pace * 0.2 / left).min(1.0);
+            let next = pt(at.x + (to.x - at.x) * share, at.z + (to.z - at.z) * share);
+            game.player_mut(key).unwrap().b.at = next;
+            pass(game, 0.2);
+            ask(game, key, "{\"type\":\"heartbeat\"}");
+            game.follow_moments(key);
+        }
+    }
+
+    fn heard(game: &mut Game, key: Key, words: &str) -> bool {
+        game.outbox.iter().any(|effect| matches!(effect, crate::game::state::Effect::Send(to, text) if *to == key && text.contains(words)))
+    }
+
+    fn ending(game: &Game) -> Option<&Scene> {
+        game.scenes.iter().find(|scene| scene.moment.id == "introduced")
+    }
+
+    const PIECES: [&str; 2] = ["hither/complaints", "hither/family"];
+    const EDGE: Pt = Pt { x: 18457.2, z: 8.0 };
+
+    #[test]
+    fn whoever_has_the_pieces_has_the_ending_on_the_first_visit_however_slowly_they_walk() {
+        let mut game = trail();
+        arrive(&mut game, 1, "hiker", RING);
+        learn(&mut game, 1, &PIECES);
+        lift(&mut game, 1);
+        assert!(heard(&mut game, 1, "It knows where it is going"));
+        // Most of a minute, where one that is not calm lets go after 34 seconds.
+        walk(&mut game, 1, EDGE, 0.7);
+        pass(&mut game, 3.0);
+        assert!(ending(&game).is_some(), "it does not begin");
+        assert_eq!(game.player(1).unwrap().foot.bites, 0);
+        pass(&mut game, 80.0);
+        assert!(!game.player(1).unwrap().knows(hither::MET), "the words lie over the lights");
+        pass(&mut game, 12.0);
+        assert!(game.player(1).unwrap().knows(hither::MET));
+    }
+
+    #[test]
+    fn a_snake_that_was_let_go_crawls_home_while_people_watch() {
+        let mut game = trail();
+        arrive(&mut game, 1, "hiker", RING);
+        let SnakeRef::Wild(snake) = lift(&mut game, 1) else { panic!("a wild one") };
+        walk(&mut game, 1, EDGE, 5.0);
+        ask(&mut game, 1, "{\"type\":\"staff\"}");
+        let (mut before, home) = (game.actor(snake).unwrap().b.at, game.actor(snake).unwrap().spot.at);
+        let mut seconds = 0;
+        while let Some(actor) = game.actor(snake) {
+            let at = actor.b.at;
+            assert!(dist(at, before) < 5.0, "it jumps");
+            before = at;
+            pass(&mut game, 1.0);
+            seconds += 1;
+            assert!(seconds < 40, "it lies at {at:?}");
+        }
+        assert!(dist(before, home) < 5.0, "it was last seen at {before:?}");
+        // And the next hiker finds it there.
+        lift(&mut game, 1);
+    }
+
+    #[test]
+    fn a_snake_on_its_way_home_can_be_lifted_again() {
+        let mut game = trail();
+        arrive(&mut game, 1, "hiker", RING);
+        lift(&mut game, 1);
+        walk(&mut game, 1, pt(18436.0, -2.0), 5.0);
+        ask(&mut game, 1, "{\"type\":\"staff\"}");
+        pass(&mut game, 3.0);
+        let at = game.actors.first().unwrap().1.b.at;
+        game.player_mut(1).unwrap().b.at = pt(at.x + 0.5, at.z);
+        ask(&mut game, 1, "{\"type\":\"staff\"}");
+        assert!(game.player(1).unwrap().carry.is_some());
+    }
+
+    /// Neither where it happens nor under it.
+    #[test]
+    fn no_event_begins_while_the_end_of_a_story_goes_on() {
+        let mut game = trail();
+        arrive(&mut game, 1, "hiker", RING);
+        learn(&mut game, 1, &PIECES);
+        lift(&mut game, 1);
+        walk(&mut game, 1, EDGE, 5.0);
+        pass(&mut game, 5.0);
+        for (at, on) in [(EDGE, true), (yon::WORLD.rings[1].at, true), (pt(0.0, 0.0), false)] {
+            assert_eq!(game.an_end_is_on(at), on, "{at:?}");
+        }
+        pass(&mut game, 100.0);
+        assert!(!game.an_end_is_on(EDGE));
+    }
+
+    #[test]
+    fn a_player_can_be_the_snake() {
+        let mut game = trail();
+        let den = pt(18430.0, -10.0);
+        arrive(&mut game, 1, "hiker", RING);
+        arrive(&mut game, 2, "snake", pt(den.x + 6.0, den.z));
+        learn(&mut game, 1, &PIECES);
+        game.player_mut(2).unwrap().b.stance = Stance::Coil;
+        game.player_mut(2).unwrap().snake.as_mut().unwrap().stage = crate::game::snake::Stage::Adult;
+        game.player_mut(1).unwrap().b.at = pt(den.x + 7.0, den.z);
+        ask(&mut game, 1, "{\"type\":\"staff\"}");
+        assert!(matches!(game.player(1).unwrap().carry, Some(SnakeRef::Player(2))), "not lifted");
+        walk(&mut game, 1, EDGE, 4.0);
+        pass(&mut game, 5.0);
+        assert!(ending(&game).expect("it does not begin").whose.contains(&2));
+        assert!(game.player(2).unwrap().b.carried_by.is_none());
+        pass(&mut game, 95.0);
+        assert!(game.player(1).unwrap().knows(hither::MET));
+        // They have not read the story, so its end is still theirs to have.
+        assert!(!game.player(2).unwrap().knows(hither::MET) && heard(&mut game, 2, "You were there"));
+    }
+
+    #[test]
+    fn no_try_ends_in_silence() {
+        for (known, words) in [
+            (&[][..], "The notes on the flat stone"),
+            (&["hither/complaints"][..], "Tide Stairs"),
+            (&["hither/complaints", "hither/family", hither::MET][..], "They have met"),
+        ] {
+            let mut game = trail();
+            arrive(&mut game, 1, "hiker", RING);
+            learn(&mut game, 1, known);
+            lift(&mut game, 1);
+            walk(&mut game, 1, EDGE, 6.0);
+            assert!(heard(&mut game, 1, words), "{words}");
+            assert!(ending(&game).is_none());
+        }
+        // From the other side, too.
+        let mut game = trail();
+        let post = yon::WORLD.rings[1].at;
+        arrive(&mut game, 1, "hiker", post);
+        let den = yon::WORLD.site().unwrap().land().dens.iter().find(|den| den.id == "yon-den-3").unwrap();
+        game.stir(1, den);
+        game.player_mut(1).unwrap().b.at = pt(den.at.x, den.at.z + 1.6);
+        ask(&mut game, 1, "{\"type\":\"staff\"}");
+        game.player_mut(1).unwrap().b.at = pt(post.x - 4.0, post.z);
+        ask(&mut game, 1, "{\"type\":\"heartbeat\"}");
+        assert!(heard(&mut game, 1, "waits for a knock"));
+    }
+
+    #[test]
+    fn whoever_drops_out_of_the_end_of_a_story_has_it_when_they_come_back() {
+        for (away, says) in [(20.0, "during it"), (120.0, "after it")] {
+            let mut game = trail();
+            arrive(&mut game, 1, "hiker", RING);
+            learn(&mut game, 1, &PIECES);
+            lift(&mut game, 1);
+            walk(&mut game, 1, EDGE, 5.0);
+            pass(&mut game, 10.0);
+            assert!(ending(&game).is_some());
+            game.leave(1);
+            pass(&mut game, away);
+            let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+            game.join(3, "a1", &data, Known::default());
+            pass(&mut game, 100.0);
+            assert!(game.player(3).unwrap().knows(hither::MET), "{says}");
+            assert!(game.owed.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_friend_sees_the_two_settle_and_finds_them_there_after() {
+        let mut game = trail();
+        arrive(&mut game, 1, "hiker", RING);
+        arrive(&mut game, 2, "hiker", pt(18452.0, 12.0));
+        arrive(&mut game, 3, "hiker", pt(18000.0, 0.0));
+        learn(&mut game, 1, &PIECES);
+        lift(&mut game, 1);
+        walk(&mut game, 1, EDGE, 5.0);
+        pass(&mut game, 100.0);
+        let pair = |game: &Game, key: Key| hither::marks(game, key).iter().any(|mark| mark.kind == "pair");
+        assert!(pair(&game, 1) && pair(&game, 2), "the stone is empty");
+        assert!(!pair(&game, 3), "nobody saw it from the camp");
+        assert!(!game.player(2).unwrap().knows(hither::MET));
+    }
+
+    #[test]
+    fn whoever_waits_beside_the_ring_has_their_turn_when_it_is_free() {
+        let mut game = trail();
+        arrive(&mut game, 1, "hiker", RING);
+        arrive(&mut game, 2, "hiker", RING);
+        learn(&mut game, 1, &PIECES);
+        learn(&mut game, 2, &PIECES);
+        lift(&mut game, 1);
+        walk(&mut game, 1, EDGE, 5.0);
+        pass(&mut game, 5.0);
+        lift(&mut game, 2);
+        walk(&mut game, 2, pt(18458.0, 5.6), 5.0);
+        assert!(heard(&mut game, 2, "your turn"));
+        pass(&mut game, 84.0);
+        assert!(game.player(1).unwrap().knows(hither::MET) && game.player(2).unwrap().carry.is_some());
+        pass(&mut game, 100.0);
+        assert!(game.player(2).unwrap().knows(hither::MET));
+    }
+}

@@ -754,6 +754,7 @@ impl Game {
             (None, Some(row)) => self.come_back(key, row),
             (None, None) => self.resume_trip(key),
         }
+        self.back_to_scenes(key);
         self.give_thanks(key);
     }
 

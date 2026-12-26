@@ -181,10 +181,10 @@ function drafts(pen: Pen) {
   const strike=(x1: number,y1: number,x2: number,y2: number)=>{ pen.strokeStyle=INK.red; pen.lineWidth=7; for (const off of [0,11]) { pen.beginPath(); pen.moveTo(x1,y1+off); pen.quadraticCurveTo((x1+x2)/2,y1+off-14,x2,y2+off); pen.stroke(); } };
   paper(pen,0,0,512,512,"#ece2c8"); scrawl(pen,"DEAR SIR OR MADAM",34,92,50,INK.plain); strike(24,74,492,70); lines(pen,40,190,420,3,48,INK.plain,4);
   paper(pen,512,0,512,512,"#e2e6e0"); scrawl(pen,"DEAR NEIGHBOR",552,96,56,INK.plain); strike(540,78,994,74); lines(pen,552,190,420,2,48,INK.plain,6);
-  // The last one is a drawing, mostly. Somebody small looks up at a light.
+  // The last one is the one that is meant. Somebody small looks up at a light.
   paper(pen,0,512,1024,512,"#f8f0da");
-  scrawl(pen,"Dear You.",60,610,78,"#5a4a2a");
-  lines(pen,64,690,470,4,52,"#8a744a",11);
+  scrawl(pen,"Dear You.",50,598,70,"#5a4a2a");
+  scrawl(pen,"It is so bright here when you are up. I have stopped minding. I look for your light first thing.",52,672,42,"#5a4a2a",530);
   at(pen,800,650,1.5,0,()=>planet(pen,INK.hither,true));
   at(pen,640,982,1.25,0,()=>snake(pen,INK.yon));
   heart(pen,720,868,30); heart(pen,752,806,20); heart(pen,766,762,13);

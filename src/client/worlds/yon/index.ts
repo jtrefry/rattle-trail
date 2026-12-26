@@ -8,7 +8,6 @@ import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { layered, matte, painted, put } from "../props.ts";
 import { archShape, pool, ranges } from "../vista.ts";
-import { lookPast } from "../still.ts";
 import { garden, slowPost } from "../hither/life.ts";
 import { bedsOf, greenDots, keepersOf } from "../hither/gardens.ts";
 import { handle } from "../hither/handle.ts";
@@ -17,6 +16,7 @@ import { lightLamps } from "../hither/lamps.ts";
 import { LAMP } from "../hither/places.ts";
 import { noticeStone } from "../hither/notes.ts";
 import { penPals } from "../hither/penpals.ts";
+import { reading } from "../hither/reading.ts";
 import { SERPENT } from "../hither/sign.ts";
 import { camp, GAZE, light, raise } from "../hither/sky.ts";
 import { boxPost, counter, mail, silver, stump } from "./post.ts";
@@ -93,7 +93,7 @@ export const yon: Painter={
     },
   },
   cover:cover(mirror,wet,plateEdge),
-  camp:()=>camp(0xd9a85a),
+  camp:()=>camp(0xd9a85a,.12),
   source:()=>garden(0x4f9fe0,0xe4f6ff),
   creatures:{"slow-post":slowPost},
   // Dry gold over whatever they were born with.
@@ -123,7 +123,10 @@ function build(stage: Stage) {
   const brine=pool(height,{west:X+2,east:X+50,north:-24,south:0,level:BRINE.level,deep:0x4d6a5c,rough:.05,air,
     heavens:sky.heavens.replace("vec3 heavens(","vec3 above(")+behindArch+"vec3 heavens(vec3 from,vec3 way,vec3 color){return arched(from,way,above(from,way,color));}",uniforms:sky.uniforms});
   group.add(brine.mesh);
-  const third=thirdShadow(stage), post=mail(stage,{x:X+463,z:-10.8}), serve=counter(stage), look=lookPast(stage,{replies:"notes",unsent:"stump"});
+  const third=thirdShadow(stage), post=mail(stage,{x:X+463,z:-10.8}), serve=counter(stage), read=reading(stage,[
+    {id:"replies",at:[X+476.04,1.33,-28.2],from:[X+476.04,1.42,-26.3]},
+    {id:"unsent",at:[X+372,.6,-55.08],from:[X+372,1.36,-54.04]},
+  ]);
   silver(stage);
   const introduce=penPals(stage,sky.theirs,POST,null), bar=handle(stage,{x:X,z:0}), flash=bigLamp(stage,{x:X,z:0},"yon",bar);
   const lamps=lightLamps(stage,"yon",bar), dots=greenDots(stage,"yon");
@@ -142,6 +145,6 @@ function build(stage: Stage) {
     third(now);
     post(now);
     serve(now);
-    look(now);
+    read(now);
   };
 }

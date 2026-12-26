@@ -135,3 +135,23 @@ export function opening(group: THREE.Group,at: THREE.Vector3,sky: Heavens): Open
     },
   };
 }
+
+/** A light that stands up out of the open ring, for whoever is too far away to see into it. Whoever is beside it does not have it before their eyes. */
+export function shaft(group: THREE.Group,at: THREE.Vector3) {
+  const high=26, uniforms={lit:{value:0},time:{value:0}};
+  const light=new THREE.Mesh(new THREE.CylinderGeometry(WIDE*1.25,WIDE,high,40,1,true).translate(0,high/2,0),new THREE.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
+    vertexShader:"varying float up,edge;void main(){up=position.y/"+high.toFixed(1)+";vec4 spot=modelViewMatrix*vec4(position,1.);edge=abs(dot(normalize(normalMatrix*normal),normalize(spot.xyz)));gl_Position=projectionMatrix*spot;}",
+    fragmentShader:"uniform float lit,time;varying float up,edge;void main(){float waves=.86+.14*sin(up*22.-time*3.);gl_FragColor=vec4(vec3(1.,.78,.45)*waves,lit*pow(1.-up,1.6)*smoothstep(0.,.8,edge)*.5);\n#include <colorspace_fragment>\n}",
+  }));
+  light.position.copy(at).setY(at.y+SILL);
+  light.visible=false;
+  light.name="the light of the ring";
+  group.add(light);
+  /** How far the ring is open, and how far away the player is, in meters. */
+  return (open: number,away: number,time: number)=>{
+    uniforms.lit.value=open*rise(9,20,away);
+    uniforms.time.value=time;
+    light.visible=uniforms.lit.value>0;
+  };
+}

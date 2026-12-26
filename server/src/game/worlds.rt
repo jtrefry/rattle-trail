@@ -431,6 +431,15 @@ impl Site {
         }
     }
 
+    /// What the snake on this player's staff does where they are, in words.
+    pub fn wants(self, game: &Game, player: &Player) -> Option<&'static str> {
+        match self {
+            Site::Hither => hither::wants(game, player),
+            Site::Yon => yon::wants(game, player),
+            _ => None,
+        }
+    }
+
     /// The world that hangs in the sky of this one. What happens there can be
     /// seen from here.
     pub fn overhead(self) -> Option<&'static World> {

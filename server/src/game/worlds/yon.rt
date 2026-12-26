@@ -8,13 +8,14 @@
 
 pub mod pages;
 
-use super::hither::{filled, gap, height, MERGED, ONE_OF_EACH, YEAR};
+use super::hither::{filled, gap, height, LEANS, MERGED, MET, ONE_OF_EACH, YEAR};
 use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::gardens;
 use crate::game::lasting::Sort;
 use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
 use crate::game::outdoors::{CALM, Ledge, Outdoors};
+use crate::game::state::{Game, Player};
 use crate::game::util::{dist, pt, Pt};
 use crate::game::voices;
 use std::f64::consts::TAU;
@@ -149,6 +150,8 @@ static MOMENTS: [Moment; 8] = [
         says: "A flat stone, covered in notes. The top one says: THANK YOU FOR YOUR LETTER, DOWN THERE. We have checked, and it is you. Please turn your world off in the evenings. Some of us work nights. P.S. Are you eating?",
         hint: "Somebody on Yon answers every letter. Look where the trail ends.",
         shown: "notes",
+        scene: 14.0,
+        steps: &[step("reads", 0.0), tells("told", 1.8)],
         ..moment("replies", Kind::Story, at(476.0, -27.0))
     },
     Moment {
@@ -158,6 +161,8 @@ static MOMENTS: [Moment; 8] = [
         wobble: "those are private",
         hint: "Every tree in the Lean has grown toward Hither. One of them had help.",
         shown: "stump",
+        scene: 14.0,
+        steps: &[step("reads", 0.0), tells("told", 1.8)],
         ..moment("unsent", Kind::Story, at(372.0, -54.0))
     },
     // Secrets.
@@ -256,6 +261,18 @@ fn keep() -> Vec<Pt> {
 pub fn air(at: Pt, now: Option<f64>) -> Air {
     let day = now.map_or(true, |now| height(now) < 0.0);
     if day && dist(at, MIRROR) < MIRROR_WIDE { Air::Hot } else { Air::Fair }
+}
+
+/// What a snake on this player's staff does by the ring. The story ends at the
+/// other side of it.
+pub fn wants(_game: &Game, player: &Player) -> Option<&'static str> {
+    if dist(player.b.at, POST) > LEANS {
+        None
+    } else if player.knows(MET) {
+        Some("It nods at the ring. It has heard from the others. Let it go, and it finds its own way home")
+    } else {
+        Some("It leans toward the ring, and waits for a knock. Somebody would have to bring one of them to the other side, on Hither")
+    }
 }
 
 /// How high the suns are, and how far apart. It is noon here at midnight on

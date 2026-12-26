@@ -74,9 +74,15 @@ pub enum Does {
     /// Told only to those who are down there to see it. The others were late,
     /// and can try again.
     Greets,
-    /// The wild snake on their staff goes where the scene needs it, and the
-    /// page draws it from here on.
-    Takes,
+    /// The snake on their staff goes where the scene needs it, and the page
+    /// draws it from here on. With a place, it may also be a player, who is set
+    /// down there to watch.
+    Takes(Option<Pt>),
+    /// Said to everybody in the world overhead, who can see it from there.
+    Calls(&'static str),
+    /// Whoever is near enough to watch has seen this happen for good. They
+    /// have a deed by this name from here on.
+    Shows(&'static str),
 }
 
 impl Does {
@@ -95,7 +101,19 @@ pub const fn tells(name: &'static str, from: f64) -> Step {
 }
 
 pub const fn takes(name: &'static str, from: f64) -> Step {
-    Step { name, from, does: Does::Takes }
+    Step { name, from, does: Does::Takes(None) }
+}
+
+pub const fn takes_anybody(name: &'static str, from: f64, beside: Pt) -> Step {
+    Step { name, from, does: Does::Takes(Some(beside)) }
+}
+
+pub const fn calls(name: &'static str, from: f64, words: &'static str) -> Step {
+    Step { name, from, does: Does::Calls(words) }
+}
+
+pub const fn shows(name: &'static str, from: f64, deed: &'static str) -> Step {
+    Step { name, from, does: Does::Shows(deed) }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -118,6 +136,7 @@ pub enum At {
     /// Beside a creature, by its place in the world's list.
     With(usize),
     /// Beside the nearest of these, by a name that `Life::model` could use.
+    /// Of two animals of one kind, whichever somebody finds will do.
     Any(&'static str),
 }
 
@@ -151,7 +170,8 @@ pub enum When {
     Vial(&'static str),
     /// They carry this ingredient.
     Carrying(&'static str),
-    /// They hold a snake on the staff, and it looks like this.
+    /// They hold a snake on the staff, and it looks like this. If the scene
+    /// `takes_anybody`, it may be a player who is out where such snakes live.
     Holding(&'static str),
     /// They have less than this many seconds of air.
     AirUnder(f64),
@@ -227,6 +247,8 @@ pub struct Scene {
     pub start: f64,
     /// Whose scene it is: whoever began it, and everybody who could have.
     pub whose: Vec<Key>,
+    /// Whoever dropped out of it, by their account. They may still come back.
+    pub gone: Vec<String>,
     /// The name of whoever began it.
     pub by: String,
     /// How many of its steps have begun.
@@ -248,6 +270,21 @@ impl Scene {
         self.moment.name_from(self.world, seen_from)
     }
 }
+
+/// The end of a story that went on without somebody whose connection dropped.
+/// They are told when they come back.
+pub struct Owed {
+    pub account: String,
+    pub world: &'static World,
+    pub moment: &'static Moment,
+    pub at: Pt,
+}
+
+/// At most this many wait. The oldest goes first.
+const MOST_OWED: usize = 100;
+/// How close to be to see the end of a story well, in meters. `seesAnEnd` in
+/// `src/client/calm.ts` has the same number.
+const WITNESS: f64 = 40.0;
 
 /// A name that somebody left in a world.
 #[derive(Clone, FromJson, ToJson)]
@@ -284,6 +321,17 @@ impl Moment {
     /// looks up at it from another.
     pub fn name_from(&self, world: &World, seen_from: &World) -> String {
         if world.id == seen_from.id { self.id.to_owned() } else { self.name_in(world) }
+    }
+
+    /// Whether the snake in it may be a player.
+    pub fn takes_a_player(&self) -> bool {
+        self.steps.iter().any(|step| matches!(step.does, Does::Takes(Some(_))))
+    }
+
+    /// The end of a story that somebody gave up a snake for. They have done all
+    /// that there is to do, and are told wherever they are by then.
+    fn goes_on_without_them(&self) -> bool {
+        self.kind == Kind::Ending && self.steps.iter().any(|step| matches!(step.does, Does::Takes(_)))
     }
 
     /// What it pays, once. Secrets pay little: they are in the open for
@@ -352,6 +400,19 @@ impl Game {
         }
     }
 
+    /// Where a moment is for this player: beside the nearest animal of its
+    /// kind, if a world has several, and where it always is if not.
+    fn spot_for(&self, player: &Player, world: &'static World, moment: &Moment) -> Pt {
+        let nearest = || {
+            let At::Any(model) = moment.at else { return None };
+            let (far, site) = (world.far?, world.site()?);
+            let same = far.creatures.iter().enumerate().filter(|(_, creature)| creature.id == model);
+            let away = |at: &Pt| dist(*at, player.b.at);
+            same.map(|(which, _)| site.creature(which, self.now)).min_by(|a, b| away(a).total_cmp(&away(b)))
+        };
+        nearest().unwrap_or_else(|| self.spot_of(world, moment))
+    }
+
     pub fn holds_now(&self, player: &Player, world: &'static World, moment: &Moment, spot: Pt, when: When) -> bool {
         let near = || {
             self.players.iter().filter(|other| other.about() && dist(other.b.at, spot) <= moment.range.max(3.0)).count()
@@ -378,7 +439,8 @@ impl Game {
                 Some(SnakeRef::Wild(key)) => {
                     self.actor(key).map_or(false, |actor| of(actor.spot.at).finish_at(actor.spot.at) == finish)
                 }
-                _ => false,
+                Some(SnakeRef::Player(_)) => moment.takes_a_player() && world.finish_at(player.b.at) == finish,
+                None => false,
             },
             When::AirUnder(least) => player.trip.as_ref().map_or(false, |trip| trip.air < least),
             When::Visits(count) => player.run.visits.get(world.id).copied().unwrap_or(0.0) >= count,
@@ -444,7 +506,7 @@ impl Game {
             let reached = !high || moment.when.iter().any(|when| matches!(when, When::High(_)));
             moment.act.is_empty() != button && reached && !(watches && moment.scene > 0.0)
         };
-        let mut own = world.moments.iter().filter(|moment| within(moment)).map(|moment| (moment, self.spot_of(world, moment)));
+        let mut own = world.moments.iter().filter(|moment| within(moment)).map(|moment| (moment, self.spot_for(player, world, moment)));
         let ready = own.find(|(moment, spot)| self.ready(player, world, moment, *spot));
         let (moment, spot) = ready.or_else(|| self.lesson(player, world).filter(|(moment, _)| within(moment)))?;
         Some((world, moment, spot))
@@ -547,12 +609,16 @@ impl Game {
         if moment.scene > 0.0 {
             // Those who are here and could have begun it share it.
             let shares = |player: &&Player| player.key == key || (waits && player.about() && self.ready(player, world, moment, at));
-            let whose: Vec<Key> = self.players.iter().filter(shares).map(|player| player.key).collect();
+            let mut whose: Vec<Key> = self.players.iter().filter(shares).map(|player| player.key).collect();
+            // So does the snake, if it is a player and has a part in it.
+            if let Some(SnakeRef::Player(snake)) = self.player(key).and_then(|player| player.carry).filter(|_| moment.takes_a_player()) {
+                whose.push(snake);
+            }
             for key in &whose {
                 self.breathe_easy(moment, *key);
             }
             let by = self.player(key).map(|player| player.name.clone()).unwrap_or_default();
-            self.scenes.push(Scene { world, moment, at, start: self.now, whose, by, begun: 0, slid: self.now });
+            self.scenes.push(Scene { world, moment, at, start: self.now, whose, gone: Vec::new(), by, begun: 0, slid: self.now });
             self.clock = true;
             self.mark_stale();
         }
@@ -580,28 +646,137 @@ impl Game {
             }
         }
         for (world, moment, at, whose, does, until) in due {
+            match does {
+                Does::Calls(words) => self.call_over(world, words),
+                Does::Shows(deed) => self.show_all(world, at, deed),
+                _ => {}
+            }
             for key in whose {
-                // Only for those who are still there to see it.
-                if !self.player(key).map_or(false, |player| of(player.b.at).id == world.id) {
+                // Only for those who are still there to see it. Whoever has
+                // given up their snake for it has done all that there is to do.
+                let there = self.player(key).map_or(false, |player| of(player.b.at).id == world.id);
+                if !there && !(does.tells() && moment.goes_on_without_them()) {
                     continue;
                 }
                 match does {
-                    Does::Nothing => {}
+                    Does::Nothing | Does::Calls(_) | Does::Shows(_) => {}
                     Does::Tells => {
                         if !self.slips_away(key, moment) {
-                            self.grant(key, world, moment, at);
+                            self.tell_of(key, world, moment, at);
                         }
                     }
                     Does::Lifts(to, seconds) => self.lift(key, moment, at, (to, seconds), until),
                     Does::Slides(..) => {}
                     Does::Greets => self.greet(key, world, moment, at),
-                    Does::Takes => self.hand_over(key, until),
+                    Does::Takes(beside) => self.hand_over(key, until, beside),
                 }
             }
             self.mark_stale();
         }
         self.slide_along();
+        self.end_for_the_gone();
+        let over: Vec<(&'static World, Pt)> = self.scenes.iter().filter(|scene| now >= scene.until()).map(|scene| (scene.world, scene.at)).collect();
         self.scenes.retain(|scene| now < scene.until());
+        // Whoever waited beside it for their own turn has it now.
+        for (world, at) in over {
+            for key in self.keys() {
+                if self.player(key).map_or(false, |player| of(player.b.at).id == world.id && dist(player.b.at, at) < WITNESS) {
+                    self.follow_moments(key);
+                }
+            }
+        }
+    }
+
+    /// Whether the end of a story is going on in the world at `at`, or in its
+    /// sky. No event begins for that long.
+    pub fn an_end_is_on(&self, at: Pt) -> bool {
+        let here = of(at);
+        let above = here.site().and_then(|site| site.overhead());
+        let seen = |world: &World| world.id == here.id || above.map_or(false, |above| above.id == world.id);
+        self.scenes.iter().any(|scene| scene.moment.kind == Kind::Ending && self.now < scene.until() && seen(scene.world))
+    }
+
+    /// Everybody who sees `world` in their sky hears of it.
+    fn call_over(&mut self, world: &World, words: &str) {
+        for key in self.keys() {
+            let above = self.player(key).and_then(|player| of(player.b.at).site()?.overhead());
+            if above.map_or(false, |above| above.id == world.id) {
+                self.notice(key, words);
+            }
+        }
+    }
+
+    /// Everybody near enough to watch has seen it, whoever began it.
+    fn show_all(&mut self, world: &World, at: Pt, deed: &'static str) {
+        for key in self.keys() {
+            if self.player(key).map_or(false, |player| of(player.b.at).id == world.id && dist(player.b.at, at) < WITNESS) {
+                self.deed(key, &[(deed, 1.0)], Pay::default(), "");
+            }
+        }
+    }
+
+    /// It is theirs now, unless they were only carried into it: a snake that has
+    /// not read the story yet can still have the end of it later.
+    fn tell_of(&mut self, key: Key, world: &'static World, moment: &'static Moment, at: Pt) {
+        let led = |player: &Player| {
+            moment.when.iter().all(|when| if let When::After(id) = when { player.knows(&format!("{}/{id}", world.id)) } else { true })
+        };
+        if !moment.takes_a_player() || self.player(key).map_or(false, |player| player.hiker() || led(player)) {
+            self.grant(key, world, moment, at);
+        } else {
+            self.notice(key, "You were there. The rest of the story is still yours to find");
+        }
+    }
+
+    // ---- Whoever drops out ----
+
+    /// Their connection is gone, and the scene goes on.
+    pub fn drop_out_of_scenes(&mut self, key: Key) {
+        let Some(account) = self.player(key).map(|player| player.account.clone()) else { return };
+        for scene in self.scenes.iter_mut().filter(|scene| scene.whose.contains(&key)) {
+            scene.whose.retain(|other| *other != key);
+            scene.gone.push(account.clone());
+        }
+    }
+
+    /// They are back. What still goes on is theirs again, and what they missed
+    /// the end of is told now.
+    pub fn back_to_scenes(&mut self, key: Key) {
+        let Some((account, at)) = self.player(key).map(|player| (player.account.clone(), player.b.at)) else { return };
+        let mut missed = Vec::new();
+        for scene in self.scenes.iter_mut().filter(|scene| scene.world.id == of(at).id && scene.gone.contains(&account)) {
+            scene.gone.retain(|other| *other != account);
+            scene.whose.push(key);
+            if scene.moment.steps.iter().take(scene.begun).any(|step| step.does.tells()) {
+                missed.push((scene.world, scene.moment, scene.at));
+            }
+        }
+        for owed in self.owed.iter().filter(|owed| owed.account == account) {
+            missed.push((owed.world, owed.moment, owed.at));
+        }
+        self.owed.retain(|owed| owed.account != account);
+        for (world, moment, at) in missed {
+            self.tell_of(key, world, moment, at);
+        }
+    }
+
+    /// The end of a story is over, and somebody never came back to it.
+    fn end_for_the_gone(&mut self) {
+        let now = self.now;
+        let ended = |scene: &&Scene| now >= scene.until() && scene.moment.kind == Kind::Ending;
+        let mut owed: Vec<Owed> = Vec::new();
+        for scene in self.scenes.iter().filter(ended) {
+            owed.extend(scene.gone.iter().map(|account| Owed { account: account.clone(), world: scene.world, moment: scene.moment, at: scene.at }));
+        }
+        for one in owed {
+            // They may be somewhere else by now.
+            match self.players.iter().find(|player| player.account == one.account).map(|player| player.key) {
+                Some(key) => self.tell_of(key, one.world, one.moment, one.at),
+                None => self.owed.push(one),
+            }
+        }
+        let extra = self.owed.len().saturating_sub(MOST_OWED);
+        self.owed = self.owed.split_off(extra.min(self.owed.len()));
     }
 
     /// It arrives, and whoever is on the ground there was first.
@@ -958,7 +1133,7 @@ mod tests {
                         if let When::During(id) = when {
                             let during = world.moments.iter().find(|other| other.id == *id).unwrap();
                             game.scenes.clear();
-                            game.scenes.push(Scene { world, moment: during, at: pt(0.0, 0.0), start: game.now, whose: Vec::new(), by: String::new(), begun: 0, slid: game.now });
+                            game.scenes.push(Scene { world, moment: during, at: pt(0.0, 0.0), start: game.now, whose: Vec::new(), gone: Vec::new(), by: String::new(), begun: 0, slid: game.now });
                         }
                     }
                     if moment.when.contains(&When::TipsHat) {
@@ -1042,8 +1217,11 @@ mod tests {
                     world.things().iter().any(here)
                 };
                 let creature = |kind: &str| {
-                    let At::With(which) = moment.at else { return false };
-                    world.far.and_then(|far| far.creatures.get(which)).map_or(false, |creature| creature.id == kind)
+                    match moment.at {
+                        At::With(which) => world.far.and_then(|far| far.creatures.get(which)).map_or(false, |creature| creature.id == kind),
+                        At::Any(model) => model == kind && world.far.map_or(false, |far| far.creatures.iter().any(|creature| creature.id == kind)),
+                        At::Here(_) => false,
+                    }
                 };
                 let there = !moment.shown.is_empty() && (near(moment.shown) || creature(moment.shown));
                 let happens = HAPPENING.iter().find(|word| moment.says.to_lowercase().contains(*word));
@@ -1135,11 +1313,10 @@ mod tests {
         let named = |id: &str| world.moments.iter().find(|moment| moment.id == id).unwrap();
         let (wave, over) = (named("wave"), named("looker-2"));
         let mut game = somebody(world, wave);
-        // Midnight, beside a Looker.
+        // Midnight, beside the Looker that is farther from the camp. Either will do.
         game.now = crate::game::legend::SKY_MS * 1000.75;
         game.player_mut(1).unwrap().run.known.retain(|name| *name != over.name_in(world));
-        let at = game.spot_of(world, over);
-        game.player_mut(1).unwrap().b.at = at;
+        game.player_mut(1).unwrap().b.at = world.site().unwrap().creature(1, game.now);
         game.act_on(1, "wave");
         let (mut moved, mut most) = (None, 0);
         for second in 0..60 {

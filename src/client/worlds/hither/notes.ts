@@ -15,8 +15,13 @@ import { oneSided } from "../ink.ts";
 /** The notice takes the left half of the picture, and eight small notes the right half. */
 const SIDE=1024, NOTICE={wide:512,high:640};
 
-/** The drawing itself, over the words. */
-const DRAWN=540;
+/** How high the drawing is, and how much smaller it is on the notice, so that the words fit over it and under it. */
+const DRAWN=540, SMALLER=.68;
+/** What the notice says, the same on both worlds, from either side of it. */
+const SAYS={
+  hither:{head:"TO WHOM IT MAY CONCERN, UP THERE.",rest:"You are upside down. We thought that somebody should tell you. Please do not get up. Yours, the right way up."},
+  yon:{head:"THANK YOU FOR YOUR LETTER, DOWN THERE.",rest:"We have checked, and it is you. Please turn your world off in the evenings. Some of us work nights. P.S. Are you eating?"},
+};
 /** Two worlds, one over the other, and somebody at home on each. Turn it round, and it is the same drawing. */
 function notice(pen: Pen,ours: string,theirs: string) {
   const {wide}=NOTICE;
@@ -75,9 +80,11 @@ export const noticeStone=(home: boolean)=>()=>{
   const ours=home ? INK.hither : INK.yon, theirs=home ? INK.yon : INK.hither, one=new THREE.Group();
   const map=picture(SIDE,SIDE,pen=>{
     paper(pen,0,0,NOTICE.wide,NOTICE.high);
-    notice(pen,ours,theirs);
-    at(pen,NOTICE.wide-52,NOTICE.high-56,.88,.08,()=>stamp(pen,theirs));
-    scrawl(pen,home ? "UP THERE: you are upside down." : "DOWN THERE: we checked. It is you.",22,DRAWN+34,32,INK.plain,370);
+    const {head,rest}=SAYS[home ? "hither" : "yon"];
+    scrawl(pen,head,20,44,33,INK.red,480);
+    at(pen,14,86,SMALLER,0,()=>notice(pen,ours,theirs));
+    at(pen,NOTICE.wide-72,180,1.1,.08,()=>stamp(pen,theirs));
+    scrawl(pen,rest,20,86+DRAWN*SMALLER+32,26,INK.plain,476);
     for (let i=0;i<8;i++) at(pen,512+256*(i%2),256*Math.floor(i/2),1,0,()=>small(pen,i,ours,theirs,home));
   });
   // The stone, split along its own layers.

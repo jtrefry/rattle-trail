@@ -44,9 +44,17 @@ pub struct Land {
     pub dens: Vec<Spot>,
     ground: Area,
     columns: usize,
-    /// Seconds of air from each cell to the camp, for each [`Kit`].
+    /// Seconds of air from each cell to the nearest full tanks, for each
+    /// [`Kit`]: at the camp, or at a ring from which the camp is in reach.
     home: Vec<Vec<f64>>,
+    /// The same to the camp itself, whatever is nearer.
+    camp: Vec<Vec<f64>>,
 }
+
+/// A ring has full tanks as the camp has, and is as good a place to walk to,
+/// if the camp is no farther from there than this many seconds of air. Whoever
+/// catches a chill on the way needs half as much again.
+pub const ON_FROM_THERE: f64 = 185.0;
 
 /// Nothing passes within `wide` of its middle, and it ends `tall` meters up.
 #[derive(Clone, Copy)]
@@ -141,9 +149,21 @@ impl Land {
         let dens = dens.into_iter().chain(perches).collect();
         let ground = world.ground;
         let columns = ((ground.east - ground.west) / CELL).ceil() as usize;
-        let mut land = Land { things, solid, dens, ground, columns, home: Vec::new() };
+        let mut land = Land { things, solid, dens, ground, columns, home: Vec::new(), camp: Vec::new() };
         if let Some(far) = world.far {
-            land.home = KITS.iter().map(|kit| land.way_home(site, world, far.camp, *kit)).collect();
+            for kit in KITS {
+                let toll = land.tolls(site, world, kit);
+                let camp = land.way_to(far.camp, &toll, vec![f64::INFINITY; toll.len()]);
+                let mut home = camp.clone();
+                for ring in world.rings {
+                    let on = camp.get(land.cell(ring.at)).copied().unwrap_or(f64::INFINITY);
+                    if on > 0.0 && on < ON_FROM_THERE {
+                        home = land.way_to(ring.at, &toll, home);
+                    }
+                }
+                land.home.push(home);
+                land.camp.push(camp);
+            }
         }
         land
     }
@@ -193,15 +213,18 @@ impl Land {
         })
     }
 
-    /// Seconds of air from every cell to `camp`, spreading out from there.
-    /// Ground that is ever shut counts as shut, and slow ground as slow, so
-    /// what this says is never too little.
-    fn way_home(&self, site: Site, world: &World, camp: Pt, kit: Kit) -> Vec<f64> {
+    /// Seconds of air for each meter, cell by cell.
+    fn tolls(&self, site: Site, world: &World, kit: Kit) -> Vec<f64> {
         let rows = ((self.ground.south - self.ground.north) / CELL).ceil() as usize;
-        let count = rows.saturating_mul(self.columns);
-        let toll: Vec<f64> = (0..count).map(|cell| self.toll(site, world, self.middle(cell), kit)).collect();
-        let mut home = vec![f64::INFINITY; count];
-        let first = self.cell(camp);
+        (0..rows.saturating_mul(self.columns)).map(|cell| self.toll(site, world, self.middle(cell), kit)).collect()
+    }
+
+    /// Seconds of air from every cell to `end`, spreading out from there, or
+    /// what `home` says already where that is less. Ground that is ever shut
+    /// counts as shut, and slow ground as slow, so what this says is never too
+    /// little.
+    fn way_to(&self, end: Pt, toll: &[f64], mut home: Vec<f64>) -> Vec<f64> {
+        let first = self.cell(end);
         if let Some(start) = home.get_mut(first) {
             *start = 0.0;
         }
@@ -249,9 +272,18 @@ impl Land {
         dist(from, to) * OFF_TRAIL * HARSH + self.home(to, kit)
     }
 
-    /// Seconds of air to walk home from `at`, never too few.
+    /// Seconds of air to walk from `at` to the nearest full tanks, never too few.
     pub fn home(&self, at: Pt, kit: Kit) -> f64 {
-        let Some(field) = KITS.iter().position(|other| *other == kit).and_then(|i| self.home.get(i)) else { return f64::INFINITY };
+        self.least(&self.home, at, kit)
+    }
+
+    /// Seconds of air to walk from `at` to the camp itself, never too few.
+    pub fn camp(&self, at: Pt, kit: Kit) -> f64 {
+        self.least(&self.camp, at, kit)
+    }
+
+    fn least(&self, fields: &[Vec<f64>], at: Pt, kit: Kit) -> f64 {
+        let Some(field) = KITS.iter().position(|other| *other == kit).and_then(|i| fields.get(i)) else { return f64::INFINITY };
         let here = self.cell(at);
         let pace = OFF_TRAIL * HARSH;
         let mut best = f64::INFINITY;

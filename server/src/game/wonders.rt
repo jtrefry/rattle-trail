@@ -165,7 +165,7 @@ impl Wonder {
                 world: "hither",
                 name: "The Mailbag Bursts",
                 text: "A mailbag has burst, halfway between two worlds. Catch the letters as they come down, and post five of them in the box.",
-                over: "The box is full, and the post has gone.",
+                over: "The box has gone, and the post with it. It will be late. It is always late.",
                 lasts: 140_000.0,
                 need: 5.0,
                 gift: "lateletter",
@@ -190,6 +190,18 @@ impl Wonder {
                 need: 5.0,
                 gift: "",
             },
+        }
+    }
+}
+
+impl Wonder {
+    /// What is said at the end when nobody did any of it. A box that nobody
+    /// put a letter in is not full, and nobody had a good talk.
+    pub fn missed(self) -> Option<&'static str> {
+        match self {
+            Wonder::Letters => Some("The box has gone, with nothing in it. The post between two worlds is always late, so nobody will notice."),
+            Wonder::Lamps => Some("The lamp goes out. Nobody answered it. Whoever is up there will try again."),
+            _ => None,
         }
     }
 }
@@ -745,6 +757,28 @@ mod tests {
             game.omen_step();
             for (key, world) in (1..).zip(worlds) {
                 assert_eq!(told(&mut game, key, "omenOver"), usize::from(world == kind.world()), "{kind:?} on {world}");
+            }
+        }
+    }
+
+    /// Nobody says that it was a good talk when nobody answered.
+    #[test]
+    fn the_end_is_true_for_an_event_that_nobody_joined() {
+        for wonder in Wonder::ALL {
+            for joined in [false, true] {
+                let mut game = trail(3);
+                put(&mut game, 1, wonder.about().world, 14.0, 0.0);
+                let near = game.player(1).unwrap().b.at;
+                game.begin_omen(Kind::Far(wonder), near);
+                if joined {
+                    game.omen.as_mut().unwrap().share(1, |share| share.amount += 1.0);
+                }
+                game.outbox.clear();
+                game.now += 1_000_000.0;
+                game.omen_step();
+                let says = if joined { wonder.about().over } else { wonder.missed().unwrap_or(wonder.about().over) };
+                let said = game.outbox.iter().any(|one| matches!(one, Effect::Send(1, text) if text.contains("omenOver") && text.contains(says)));
+                assert!(said, "{wonder:?} {joined}");
             }
         }
     }

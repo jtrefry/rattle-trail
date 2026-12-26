@@ -120,7 +120,8 @@ export function releasePose(actor: Actor) {
   actor.restPose=null;
 }
 
-export function seatSnake(actor: Actor,fork: THREE.Object3D,time: number) {
+/** `drawn` is how much it hangs toward a place, from 0 to 1, and which. */
+export function seatSnake(actor: Actor,fork: THREE.Object3D,time: number,drawn?: { much: number; x: number; z: number }) {
   const rig=actor.animal;
   const root=rig?.object || actor.group;
   const skull=rig?.attachments.head || root.getObjectByName("snake-head");
@@ -130,6 +131,10 @@ export function seatSnake(actor: Actor,fork: THREE.Object3D,time: number) {
   const back=rig ? new V().setFromMatrixPosition(rig.attachments.back.matrix) : new V();
   const hang=new V(-.46+.055*Math.sin(time*2),-.85,.18).normalize()
     .applyQuaternion(fork.parent!.getWorldQuaternion(new Q()));
+  if (drawn?.much) {
+    const from=fork.getWorldPosition(new V()), way=new V(drawn.x-from.x,0,drawn.z-from.z).normalize();
+    hang.addScaledVector(way,drawn.much*(1.05+.12*Math.sin(time*1.7))).normalize();
+  }
   root.quaternion.setFromUnitVectors(back.sub(head).normalize(),hang);
   const socket=fork.localToWorld(new V(0,.82,.016));
   root.position.copy(socket).sub(head.multiply(root.scale).applyQuaternion(root.quaternion));

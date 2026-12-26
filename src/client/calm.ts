@@ -17,8 +17,11 @@ export function inDanger(you: You,view: View): boolean {
   return view.snakes.some(one=>!one.carriedBy && near(you,one.rattled || one.lungeIn!=null ? 12 : 8,one));
 }
 
-/** Whether the end of a story is going on before their eyes. Whoever is part of it may be far from where it began by now. */
-export const seesAnEnd=(you: You)=>Boolean((you.there ?? you.home)?.scenes.some(one=>one.ending && (one.mine || near(you,40,one))));
+/** Whether the end of a story is going on before their eyes. Whoever is part of it may be far from where it began by now. One on the world overhead, which has that world's name before its own, is in the sky for everybody. */
+export const seesAnEnd=(you: You)=>Boolean((you.there ?? you.home)?.scenes.some(one=>one.ending && (one.mine || one.id.includes("/") || near(you,40,one))));
+
+/** Whether something goes on that this player began, or helped with, and that they should see. News of anything else can wait, but not for ever. */
+export const watches=(you: You)=>Boolean((you.there ?? you.home)?.scenes.some(one=>one.mine && one.age<40));
 
 /** Danger, and the moment after it: a snake that steps back is still a snake. */
 export function createCalm(after=1500) {

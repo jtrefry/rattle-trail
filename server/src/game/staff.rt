@@ -98,7 +98,9 @@ impl Game {
                     if (a.b.hidden && !of(a.b.at).cave) || !free(&a.b) {
                         continue;
                     }
-                    if fits(a.b.at, a.b.hidden, matches!(a.b.stance, Stance::Coil), last_moved(&a.b), range) {
+                    // One on its way home lets itself be lifted again.
+                    let still = a.homing || matches!(a.b.stance, Stance::Coil);
+                    if fits(a.b.at, a.b.hidden, still, last_moved(&a.b), range) {
                         range = dist(at, a.b.at);
                         nearest = Some(Catch::Snake(SnakeRef::Wild(wild)));
                     }
@@ -142,16 +144,31 @@ impl Game {
             b.cooldown_until = b.cooldown_until.max(now + 1300.0);
             b.water = swims(b.at);
         }
+        if let SnakeRef::Wild(wild) = snake {
+            self.send_home(wild);
+        }
     }
 
-    /// A scene needs the wild snake on this staff, and both hands. Its den has
-    /// it again at once.
-    pub fn hand_over(&mut self, key: Key, until: f64) {
-        let Some(p) = self.player_mut(key) else { return };
-        let Some(SnakeRef::Wild(snake)) = p.carry else { return };
-        p.carry = None;
-        p.staff_until = until;
-        self.remove_actor(snake);
+    /// A scene needs the snake on this staff, and both hands. The den of a wild
+    /// one has it again at once. One that is a player watches it all from
+    /// `beside`, and the page draws them in the scene for as long as they stay.
+    pub fn hand_over(&mut self, key: Key, until: f64, beside: Option<Pt>) {
+        let carry = self.player(key).and_then(|player| player.carry);
+        match carry {
+            None => return,
+            Some(SnakeRef::Wild(snake)) => self.remove_actor(snake),
+            Some(SnakeRef::Player(other)) => {
+                self.release_staff(key);
+                if let (Some(player), Some(beside)) = (self.player_mut(other), beside) {
+                    player.b.at = beside;
+                    player.b.stun_until = 0.0;
+                }
+            }
+        }
+        if let Some(player) = self.player_mut(key) {
+            player.carry = None;
+            player.staff_until = until;
+        }
     }
 
     pub fn staff(&mut self, key: Key) {
@@ -225,13 +242,15 @@ impl Game {
             b.held_at = now;
             b.flash_at = now + 10_000.0;
             b.attempted = false;
+            b.leaned = false;
         }
         self.margin(key, "lifted");
         if let SnakeRef::Player(other) = snake {
             self.found_out(other);
             self.story_did(other, "lifted");
         }
-        self.notice(key, "Snake lifted · Release it, or visit the cabin cup");
+        let words = self.player(key).map_or("", |player| self.lifted_words(key, of(player.b.at)));
+        self.notice(key, words);
         self.tell(snake, "Watch the fangs · Strike when they flash");
     }
 
@@ -248,6 +267,8 @@ impl Game {
                 if let Some(actor) = self.actor_mut(key) {
                     actor.b.hidden = false;
                     actor.hiding = false;
+                    actor.returning &= !actor.homing;
+                    actor.homing = false;
                 }
             }
         }
@@ -262,6 +283,8 @@ impl Game {
         let Some(snake) = p.carry else { return };
         let (at, finished, protected) = (p.b.at, p.finished, p.protected(now));
         let played = matches!(snake, SnakeRef::Player(_));
+        self.say_what_it_wants(key);
+        let calm = self.is_calm(key);
         let clear = !blocked(at, Role::Snake);
         let Some(b) = self.body_mut(snake) else {
             if let Some(p) = self.player_mut(key) {
@@ -272,6 +295,11 @@ impl Game {
         b.at = at;
         if clear {
             b.last_clear = at;
+        }
+        if calm {
+            // Both of its clocks begin again when it has no more reason to be.
+            b.held_at = now;
+            b.flash_at = now + 10_000.0;
         }
         if finished || now - b.held_at >= 34_000.0 {
             return self.release_staff(key);

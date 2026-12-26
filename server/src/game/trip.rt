@@ -26,7 +26,7 @@ use super::pack::{ingredient_by, put_in_cases, tonic_by};
 use super::rides::{footing, way_through, Gift};
 use super::state::{Game, Key, Player, Stance};
 use super::util::{dist, pt, round, Pt};
-use super::worlds::{named, of, Act, Air, Door, World, WORLDS};
+use super::worlds::{named, of, Act, Air, Door, Ring, World, WORLDS};
 
 /// Seconds of air in one tank. Everybody sets out with two.
 pub const TANK: f64 = 150.0;
@@ -121,6 +121,11 @@ impl Trip {
         self.used.push((source, now));
     }
 
+    /// The source they breathed from last.
+    pub fn latest(&self) -> Option<usize> {
+        self.used.last().map(|(source, _)| *source)
+    }
+
     /// The sources they have emptied, and when, to save them.
     pub fn emptied(&self) -> Vec<(f64, f64)> {
         self.used.iter().map(|(source, when)| (*source as f64, *when)).collect()
@@ -165,7 +170,8 @@ impl Trip {
 
 impl Player {
     /// Seconds of air to walk home from `at`, as the gauge marks them. It is
-    /// always a little too many.
+    /// always a little too many. Home is wherever there are full tanks: the
+    /// camp, or a ring that is nearer.
     pub fn way_home(&self, at: Pt) -> f64 {
         let Some(site) = of(at).site() else { return 0.0 };
         // Where the air is good at the worst of times, there is nothing to go
@@ -189,6 +195,19 @@ impl Player {
         // cold. The mark counts that before it happens.
         let cold = !kit.coat && !self.health.gentle() && site.land().home(from, Kit { coat: true, ..kit }) + off < need - 0.5;
         need * if self.health.has(Trouble::Chill) || cold { CHILLED } else { 1.0 } * 1.04 + 2.0
+    }
+
+    /// What to call the ring that has full tanks, if one is nearer than the camp.
+    fn nearer_than_camp(&self, at: Pt) -> Option<&'static str> {
+        let world = of(at);
+        let (land, kit) = (world.site()?.land(), self.kit());
+        if land.home(at, kit) > land.camp(at, kit) - 0.5 {
+            return None;
+        }
+        let away = |ring: &&Ring| dist(ring.at, at);
+        let ring = world.rings.iter().min_by(|a, b| away(a).total_cmp(&away(b)))?;
+        let place = world.far?.places.iter().find(|place| dist(place.at, ring.at) < place.range);
+        Some(place.map_or("The ring", |place| place.name))
     }
 
     /// What this player packed against bad air.
@@ -431,7 +450,7 @@ impl Game {
         }
         trip.breathe(now, felt, chilled);
         trip.watch.run(at, ((now - since) / 1000.0).max(0.0).min(10.0), trip.air < before, guided);
-        let mut drank = false;
+        let (mut drank, last) = (false, trip.latest());
         if let Some(site) = world.site() {
             for (i, source) in far.sources.iter().enumerate() {
                 let used = trip.used_at(i);
@@ -444,8 +463,11 @@ impl Game {
         }
         trip.home = mark;
         let drank = drank | self.sip_garden(key);
-        let out = self.player(key).and_then(|player| player.trip.as_ref()).map_or(false, |trip| trip.air <= 0.0);
-        if drank {
+        let trip = self.player(key).and_then(|player| player.trip.as_ref());
+        let (out, other) = trip.map_or((false, false), |trip| (trip.air <= 0.0, trip.latest() != last));
+        // Whoever stays in a garden is not told of every breath, and has
+        // breathed from one garden, not from ten.
+        if drank && other {
             self.notice(key, "You breathe in, and the gauge climbs");
             self.asked(key, "breath", 1.0);
         }
@@ -499,7 +521,7 @@ impl Game {
             player.trip = None;
             player.arrive(home.unwrap_or(at), now);
         }
-        self.recount(key, "You wake in the valley", &format!("Somebody carried you home.{left}"), "");
+        self.recount(key, "You wake in the valley", &format!("Your air ran out. The next thing you know is grass under your boots, and as much air as you like.{left}"), "");
     }
 
     /// Leave most of a satchel where its hiker fell, and bank the best. Returns
@@ -598,9 +620,9 @@ impl Game {
                 if let Some(player) = self.player_mut(key) {
                     player.trade_places();
                 }
-                return self.recount(key, "Your hiker is home", &format!("Your hiker was away for a while, and somebody carried them home.{left}"), "");
+                return self.recount(key, "Your hiker is home", &format!("Your hiker was away for a while, and the air out there did not wait. They are back in the valley.{left}"), "");
             }
-            return self.recount(key, "You wake in the valley", &format!("You were away for a while, and somebody carried you home.{left}"), "");
+            return self.recount(key, "You wake in the valley", &format!("You were away for a while, and the air out there did not wait.{left}"), "");
         }
         self.go_on(key, kept, beside);
     }
@@ -750,6 +772,9 @@ impl Game {
             gauge.place("air", trip.air);
             gauge.num("most", trip.most);
             gauge.place("home", trip.home);
+            if let Some(name) = player.nearer_than_camp(at).filter(|_| trip.home > 0.0) {
+                gauge.str("to", name);
+            }
             gauge.num("tank", TANK);
             gauge.raw("ails", &super::out::strings(&player.health.names()));
             let felt = self.felt(player);
@@ -1132,6 +1157,35 @@ mod tests {
         }
     }
 
+    /// Beside a ring with full tanks nobody is told to turn back, and from
+    /// there the camp is always in reach.
+    #[test]
+    fn a_ring_with_full_tanks_is_as_good_as_home() {
+        let mut nearer = 0;
+        for (world, far, site) in far_worlds().filter(|(_, far, _)| far.breathes) {
+            let land = site.land();
+            for ring in world.rings.iter().filter(|ring| dist(ring.at, far.camp) > 50.0) {
+                for kit in [BARE, WARM] {
+                    let (home, camp) = (land.home(ring.at, kit), land.camp(ring.at, kit));
+                    assert!(home >= 0.0 && home <= camp, "{}", world.id);
+                    if home < camp - 1.0 {
+                        nearer += 1;
+                        assert!(camp < super::super::land::ON_FROM_THERE + 10.0, "{}: {camp}", world.id);
+                    }
+                }
+            }
+        }
+        assert!(nearer >= 4, "{nearer}");
+        let mut game = gray();
+        let post = named("hither").unwrap().rings[1].at;
+        for (x, name) in [(post.x - 24.0, Some("The Post Office")), (18030.0, None)] {
+            let player = game.player_mut(1).unwrap();
+            player.b.at = pt(x, post.z);
+            assert_eq!(player.nearer_than_camp(player.b.at), name);
+            assert!(player.way_home(player.b.at) < 40.0, "{x}");
+        }
+    }
+
     #[test]
     fn the_cold_costs_air_and_a_coat_answers_it() {
         let mut spent = Vec::new();
@@ -1183,10 +1237,10 @@ mod tests {
         let mut game = gray();
         let jay = find_by("jay").unwrap();
         for (x, found, lies, says) in [
-            (2900.0, 0, 0, "Somebody carried you home.\""),
+            (2900.0, 0, 0, "as much air as you like.\""),
             (2900.0, 1, 0, "The best of what you found is safe.\""),
             (2900.0, 4, 3, "The rest is where you fell.\""),
-            (2880.0, 0, 3, "Somebody carried you home.\""),
+            (2880.0, 0, 3, "as much air as you like.\""),
             (2880.0, 4, 6, "The rest is where you fell, with what was left there before.\""),
         ] {
             game.player_mut(1).unwrap().b.at = RING;

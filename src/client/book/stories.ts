@@ -11,15 +11,15 @@ import type { Book, Leaf } from "./leaf.ts";
 import { strokes } from "./marks.ts";
 import { names, plural, share } from "./words.ts";
 
-/** A story, and the worlds that it is on. */
-interface Story { id: string; name: string; question: string; worlds: Planet[]; pieces: Piece[] }
+/** A story, and the worlds that it is on. `overhead` is how many pieces are on one that hangs in the sky there, and that nobody has gone to yet. */
+interface Story { id: string; name: string; question: string; worlds: Planet[]; pieces: Piece[]; overhead: number }
 
 function storiesOf(worlds: Planet[]): Story[] {
   const all: Story[]=[];
   for (const at of worlds) {
-    const {story,question,pieces}=at.full ?? {story:"",question:"",pieces:[]}, same=all.find(({name})=>name===story);
+    const {story,question,pieces,overhead}=at.full ?? {story:"",question:"",pieces:[],overhead:0}, same=all.find(({name})=>name===story);
     if (!pieces.length) continue;
-    if (same) { same.worlds.push(at); same.pieces.push(...pieces); } else all.push({id:at.id,name:story,question,worlds:[at],pieces:[...pieces]});
+    if (same) { same.worlds.push(at); same.pieces.push(...pieces); } else all.push({id:at.id,name:story,question,worlds:[at],pieces:[...pieces],overhead:overhead ?? 0});
   }
   return all;
 }
@@ -30,9 +30,9 @@ const told=(pieces: Piece[])=>pieces.filter(piece=>piece.known);
 export function soFar(book: Book,worlds: Planet[],at: Planet): Node[] {
   const story=storiesOf(worlds).find(one=>one.worlds.includes(at));
   if (!story) return [];
-  const {id,question,pieces}=story, have=told(pieces), last=have.at(-1), all=have.length===pieces.length;
+  const {id,question,pieces,overhead}=story, have=told(pieces), last=have.at(-1), many=pieces.length+overhead, all=have.length===many;
   return [make("h4","","Its story so far"),make("p","question",question),
-    make("p","",all ? "You know all of it." : have.length ? `You have ${share(have.length,pieces.length)} pieces. The last one:` : "You have none of it yet."),
+    make("p","",all ? "You know all of it." : have.length ? `You have ${share(have.length,many)} pieces.${overhead ? ` ${overhead} of them are on the world overhead.` : ""} The last one:` : "You have none of it yet."),
     ...(last?.text && !all ? [make("blockquote","",last.text)] : []),button("Read the story",()=>book.open("stories",id))];
 }
 
@@ -61,13 +61,14 @@ function row({known,text,wobble,ending}: Piece) {
 
 /** The leaves of the section on stories. `stamp` is a small drawing of a world. */
 export function storyLeaves(worlds: Planet[],stamp: (at: Planet) => Node): Leaf[] {
-  return storiesOf(worlds).map(({id,name,question,worlds: on,pieces})=>{
-    const have=told(pieces).length, all=have===pieces.length, last=pieces.filter(piece=>piece.ending), sorted=[...pieces.filter(piece=>!piece.ending),...last];
+  return storiesOf(worlds).map(({id,name,question,worlds: on,pieces: here,overhead})=>{
+    const pieces=[...here,...Array.from({length:overhead},(): Piece=>({known:false}))], have=told(pieces).length, all=have===pieces.length, last=pieces.filter(piece=>piece.ending), sorted=[...pieces.filter(piece=>!piece.ending),...last];
     const list=(some: Piece[])=>make("ol","story","",...some.map(row));
     return {id,title:name,about:`${names(on.map(at=>at.name))}. ${all ? "All of it" : share(have,plural(pieces.length,"piece"))}`,
       stamp:()=>stamp(on[0]!),
       plate:()=>[make("div","frontispiece","",trail(sorted),make("p","",question),make("p","tally",all ? "You know." : share(have,plural(pieces.length,"piece"))))],
       // One that is on two worlds is told world by world, and then as one.
-      words:()=>on.length>1 ? [...on.flatMap(at=>[make("h4","",inOrOn(at.name).replace(/^./,first=>first.toUpperCase())),list(at.full!.pieces.filter(piece=>!piece.ending))]),make("h4","","Between them"),list(last)] : [list(sorted)]};
+      words:()=>on.length>1 ? [...on.flatMap(at=>[make("h4","",inOrOn(at.name).replace(/^./,first=>first.toUpperCase())),list(at.full!.pieces.filter(piece=>!piece.ending))]),make("h4","","Between them"),list(last)]
+        : overhead ? [list(here.filter(piece=>!piece.ending)),make("h4","","Overhead"),make("p","",`${plural(overhead,"piece")} of this story lie on the other world, the one in the sky here.`),make("h4","","Between them"),list(last)] : [list(sorted)]};
   });
 }

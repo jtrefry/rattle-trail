@@ -68,8 +68,8 @@ static TIPS: [Tip; 28] = [
     tip("plume", "arrive", Where::On("plume"), "You weigh half as much here", "You jump twice as high, and come down as if you had time to think about it. Try it. Everybody does."),
     tip("thaw", "arrive", Where::On("thaw"), "Look at it now", "The whole world has winter at once, and then the whole world has summer. Come back to the same place later. It will not be."),
     tip("umbra", "arrive", Where::On("umbra"), "Soon it will be dark", "For six minutes in every 26 the sun goes out. Then you see by sound, so stamp, jump, or say something."),
-    tip("hither", "arrive", Where::On("hither"), "There are people up there", "The world in the sky is close, and it never moves. When it is night here, look at its dark side. Those lights are somebody."),
-    tip("yon", "arrive", Where::On("yon"), "There are people up there", "That is Hither, where you may have just been. When it is night here, look at its dark side. Those lights are somebody."),
+    tip("hither", "arrive", Where::On("hither"), "There are people up there", "The world in the sky is close, and it never moves. When it is day here it is night there, and somebody keeps switching a lamp on and off."),
+    tip("yon", "arrive", Where::On("yon"), "There are people up there", "That is Hither, where you may have just been. When it is day here it is night there, and somebody keeps switching a lamp on and off."),
     tip("hall", "arrive", Where::On("hall"), "Tip 1 of 1", "Please do not unplug anything. If you are not sure whether something is running, it is."),
     tip("gray", "arrive", Where::On("gray"), "Somebody chose this gray", "There is nothing to find here. It is for practice, and it is very good at it."),
     // What each world says where it ends.

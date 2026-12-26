@@ -1,8 +1,8 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// The air a hiker has left. The mark on the bar is what the way home takes,
-// and it never promises too much. The same news is in words, and in how the
+// The air a hiker has left. The mark on the bar is what the way home takes, or
+// to a ring with full tanks if one is nearer, and it never promises too much. The same news is in words, and in how the
 // hiker breathes, so nobody has to see the colors.
 import type { Gauge } from "./api.ts";
 import { $ } from "./dom.ts";
@@ -17,13 +17,13 @@ const HARSH: Record<string, string>={hot:"Hot ground · Air runs twice as fast",
 export const worry=({air,home}: Gauge)=>home ? Math.max(0,Math.min(1,1-(air-home)/90)) : 0;
 
 /** What to do, in words. They change only when it matters, for a screen reader. */
-export function advice({air,home,clear}: Gauge): string {
+export function advice({air,home,to,clear}: Gauge): string {
   const spare=air-home;
   if (clear) return "Good air · Mask off";
   if (!home) return "Free air";
   if (spare<0) return "Too far to walk · Run, or find air";
-  if (spare<20) return "Turn back now";
-  if (spare<60) return "Think about home";
+  if (spare<20) return to ? "Go there now" : "Turn back now";
+  if (spare<60) return to ? "Think about air" : "Think about home";
   return "Air to spare";
 }
 
@@ -44,10 +44,10 @@ export function drawGauge(gauge: Gauge | null | undefined) {
   if ($("gauge-words").textContent!==words) $("gauge-words").textContent=words;
   const over=gauge.over ? "Bad air · Good air "+Math.max(1,Math.ceil(gauge.over))+" m up" : null;
   const relief=RELIEF[gauge.relief ?? ""], trouble=[...gauge.ails.map(ail=>AILS[ail]),over,gauge.harsh && (relief ?? HARSH[gauge.harsh])].find(Boolean);
-  const numbers=trouble || (relief ? relief+" · " : "")+"Air "+clock(air)+" · Home "+clock(home);
+  const numbers=trouble || (relief ? relief+" · " : "")+"Air "+clock(air)+" · "+(gauge.to?.replace(/^The /,"") ?? "Home")+" "+clock(home);
   if ($("gauge-numbers").textContent!==numbers) $("gauge-numbers").textContent=numbers;
   const bar=$("gauge-bar");
   bar.setAttribute("aria-valuemax",String(Math.round(most)));
   bar.setAttribute("aria-valuenow",String(Math.round(air)));
-  bar.setAttribute("aria-valuetext",Math.round(air)+" seconds of air. "+Math.round(home)+" seconds to walk home.");
+  bar.setAttribute("aria-valuetext",Math.round(air)+" seconds of air. "+Math.round(home)+" seconds to walk "+(gauge.to ? "to more, at "+gauge.to+"." : "home."));
 }

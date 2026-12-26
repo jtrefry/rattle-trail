@@ -129,9 +129,10 @@ function tower(parent: THREE.Object3D,seed: number,high: number) {
   for (let i=0;i<7;i++) put(parent,rock(.4+.6*speck(i,seed+5),seed*3+i,{color:0x55666c,top:0x6a9a88,cut:.5,detail:2}),painted(),(3.4+1.6*speck(i,2))*Math.sin(i*2.4+seed),.05,(3.4+1.6*speck(i,2))*Math.cos(i*2.4+seed));
 }
 
+/** None is much wider than the server says that it is (.7), or a snake beside one would have its head in it, and the view with it. */
 const stone=(seed: number): Model=>model(one=>{
-  put(one,rock(.85,seed*5+2,{color:0x5c6c74,top:0x5f9484,cut:.55,detail:3}),painted(),0,.26,0).scale.set([1,1.35,.75][seed-1]!,[.75,.55,1.15][seed-1]!,1);
-  put(one,rock(.34,seed+30,{color:0x52626a,top:0x9ab0ac,detail:2}),painted(),-.95,.08,.35);
+  put(one,rock(.85,seed*5+2,{color:0x5c6c74,top:0x5f9484,cut:.55,detail:3}),painted(),0,.26,0).scale.set([.95,1.02,.75][seed-1]!,[.75,.55,1.15][seed-1]!,[.95,.8,.95][seed-1]!);
+  put(one,rock(.26,seed+30,{color:0x52626a,top:0x9ab0ac,detail:2}),painted(),-.72,.06,.3);
   for (let i=0;i<3;i++) put(one,foliage(.24-.04*i,seed*4+i,0x1c4a44,0x86bc8c,{flat:.45,cards:14,long:.3}),leafy,.75*Math.sin(i*2+seed),.12,.75*Math.cos(i*2+seed)).castShadow=false;
 });
 

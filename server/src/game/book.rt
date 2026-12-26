@@ -560,6 +560,12 @@ fn page(world: &'static World, profile: &Profile) -> Option<String> {
         full.str("story", pages.story.0);
         full.str("question", pages.story.1);
         full.raw("pieces", &entries(world, profile, |kind| matches!(kind, Kind::Story | Kind::Ending)));
+        // Two worlds can have one story between them. Whoever has seen only one
+        // of them is told how much of it is overhead.
+        let above = world.site().and_then(|site| site.overhead()).filter(|above| !profile.has_seen(above.id));
+        if let Some(above) = above.filter(|above| above.pages.map_or(false, |other| other.story.0 == pages.story.0)) {
+            full.num("overhead", above.moments.iter().filter(|moment| matches!(moment.kind, Kind::Story | Kind::Ending)).count() as f64);
+        }
         full.raw("growing", &entries(world, profile, |kind| matches!(kind, Kind::Growing)));
         full.raw("traces", &entries(world, profile, |kind| matches!(kind, Kind::Trace)));
         full.raw("secrets", &entries(world, profile, |kind| matches!(kind, Kind::Secret)));

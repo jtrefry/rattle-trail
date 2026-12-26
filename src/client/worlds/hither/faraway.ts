@@ -113,6 +113,15 @@ export function nearestTo({you,view}: Pick<Now,"you" | "view">,{x,z}: { x: numbe
   return best;
 }
 
+/** Turn toward a Looker, and past it, so that whoever stands before it does not hide it. An upright phone is narrow, and has words above. */
+export function lookBeside({glance}: Pick<Stage,"glance">,{you}: Pick<Now,"you">,{x,z}: { x: number; z: number }) {
+  const upright=innerWidth<innerHeight;
+  glance(Math.atan2(you.x-x,you.z-z),upright ? .13 : -.05,upright ? -.38 : -.6);
+}
+
+/** Whoever began a scene, or whoever is nearest to it if they are gone. */
+export const whose=(now: Pick<Now,"you" | "view">,play: Play)=>(play.mine && now.you.role==="hiker" ? now.you : now.view.hikers?.find(({name})=>name===play.by)) ?? nearestTo(now,play,12);
+
 /** Standing up from behind something, a little too fast. */
 const rises=(age: number)=>age<=0 ? 0 : rise(0,.45,age)*(1+.16*Math.exp(-3*age)*Math.sin(age*11));
 
@@ -128,8 +137,12 @@ export function faraway(page: THREE.Object3D,wide: number,{glance,sound,cast}: S
   // ---- The lamp, and who looks after it ----
   const camp=new THREE.Group(), pool=shine(camp,0xffcf86,false), burst=shine(camp,0xffe0a0);
   pool.mesh.scale.set(8,2.7,1); pool.mesh.position.set(1.8,-.1,0);
-  solid(camp,0x9aa3a8,[grow=>bar(-.75,0,0,2.1,.16,grow),grow=>bar(.75,0,0,2.1,.16,grow),grow=>round(0,2.7,1.7,1.7,grow)]);
-  const flame=piece(camp,round(0,2.7,1.15,1.15),0xffedc4), waves=person(true);
+  // The same lamp as here: a brass bowl with a chimney, on three poles that cross under it.
+  solid(camp,0x7d634a,[grow=>bar(-.8,0,.12,1.9,.15,grow),grow=>bar(.8,0,-.12,1.9,.15,grow),grow=>bar(.05,.05,0,1.8,.13,grow)]);
+  solid(camp,0xc4924a,[grow=>bar(.45,3.3,.5,3.75,.2,grow),grow=>round(0,2.7,1.8,1.8,grow)]);
+  piece(camp,round(0,2.7,1.5,1.5),0x4a3a26);
+  const flame=piece(camp,round(0,2.7,1.4,1.4),0xffedc4), waves=person(true);
+  for (const y of [2.32,2.57,2.82,3.07]) piece(camp,bar(-.6,y,.6,y,.035),0x6b4526);
   waves.object.scale.setScalar(5.2);
   waves.object.position.set(4.4,-.4,0);
   camp.add(waves.object);
@@ -201,11 +214,13 @@ export function faraway(page: THREE.Object3D,wide: number,{glance,sound,cast}: S
       one.wave(time+i*.37,rise(.5,1,age));
       one.blink(Math.sin(time*.7+i*2.1)>.985 ? 1 : 0);
     });
-    if (wave?.mine && just(wave,"beside",2.4)) look(.43,.63);
-    // Whoever stands nearest to the Looker is the one who waved.
+    // First to the Looker, which waves with whoever waved, and then up. The far ones stand below the words.
+    if (wave?.mine && just(wave,"wave",.05)) lookBeside({glance},now,wave);
+    if (wave?.mine && just(wave,"beside",3.3)) look(.6,.76);
+    // Whoever began it waves, and you with them if it is yours too.
     if (wave && here==="hither") {
-      const first=nearestTo(now,wave,12), much=rise(0,.4,wave.age)*wave.ending(1.5)*(wave.age<3.6 || wave.age>6 ? 1 : .82);
-      if (first) cast.push({id:first.id,hand:{x:.52+(still ? 0 : .13*Math.sin(wave.age*7)),y:2.06,z:.1},steady:much});
+      const first=whose(now,wave), other=wave.mine && now.view.hikers?.find(({name})=>name===wave.by && name!==now.you.name), much=rise(0,.4,wave.age)*wave.ending(1.5)*(wave.age<3.6 || wave.age>6 ? 1 : .82);
+      for (const one of [first,other]) if (one) cast.push({id:one.id,hand:{x:.52+(still ? 0 : .13*Math.sin(wave.age*7)),y:2.06,z:.1},steady:much});
     }
     if (wave && just(wave,"there",.1)) [523,659,784].forEach((hz,i)=>sound.tone(hz,.4,.018,"triangle",hz,.45*i));
 
@@ -216,7 +231,7 @@ export function faraway(page: THREE.Object3D,wide: number,{glance,sound,cast}: S
       watcher.wave(0,0);
       // First it answers. After that they do it both at once, as they have every night.
       watcher.blink(Math.max(blinks(looks.since("back")),blinks(looks.since("always")-.8),blinks(looks.since("always")-6)));
-      if (looks.mine && just(looks,"blinks",1.7)) look(.47,.63,-.09);
+      if (looks.mine && just(looks,"blinks",1.7)) look(.57,.72,-.09);
       if (just(looks,"back",.4)) sound.tone(392,.5,.02,"sine",370);
     }
 

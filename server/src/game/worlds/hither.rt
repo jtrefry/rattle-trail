@@ -15,9 +15,9 @@ use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::gardens;
 use crate::game::lasting::Sort;
-use crate::game::moments::{moment, step, takes, tells, At, Gives, Kind, Moment, When};
+use crate::game::moments::{calls, moment, shows, step, takes_anybody, tells, At, Gives, Kind, Moment, When};
 use crate::game::outdoors::{CALM, Ledge, Outdoors};
-use crate::game::state::{Game, Key};
+use crate::game::state::{Game, Key, Player};
 use crate::game::util::{dist, pt, Pt};
 use crate::game::voices;
 use std::f64::consts::TAU;
@@ -33,8 +33,11 @@ const APART: f64 = 15.0;
 const HIDES: f64 = 0.25;
 /// While they are closer than this, they cast one shadow between them.
 pub const MERGED: f64 = 2.0;
-/// A garden breathes out this often while it is awake.
-const BREATH: f64 = 90_000.0;
+/// A garden breathes out this often while it is awake. That is more than
+/// anybody breathes in, so whoever is short of air at night can stay in the
+/// flowers until the gauge is full. Once in 90 seconds was not: the gauge
+/// fell, and two players ran out with their feet in a garden.
+const BREATH: f64 = 15_000.0;
 
 const fn at(x: f64, z: f64) -> Pt {
     Pt { x: X + x, z }
@@ -50,6 +53,17 @@ const STAIRS: Pt = at(372.0, 84.0);
 const POST: Pt = at(460.0, 8.0);
 /// A hollow in the stone beside the ring there, worn by two snakes at once.
 const NEST: Pt = at(455.2, 4.2);
+/// Where a player who is the snake lies meanwhile, beside that stone.
+const BESIDE: Pt = at(454.1, 3.3);
+/// How close to the ring a snake on a staff leans toward it. `LEANS` in
+/// `src/client/worlds/hither/penpals.ts` has the same number.
+pub const LEANS: f64 = 9.0;
+
+/// The ending, as journals remember it, and the deed of whoever only saw it.
+pub const MET: &str = "hither/introduced";
+const PAIR: &str = "pair";
+/// How close to the middle of the ring to hold a snake out over it.
+const REACH: f64 = 3.4;
 
 /// The three beds of stones on the Slate: a ring, a serpent, and a zigzag.
 /// What is sown in them can be read from Yon, so nothing else grows there.
@@ -216,6 +230,8 @@ static MOMENTS: [Moment; 12] = [
         says: "A flat stone, covered in notes. The top one says: TO WHOM IT MAY CONCERN, UP THERE. You are upside down. We thought that somebody should tell you. Please do not get up. Yours, the right way up.",
         hint: "Somebody on Hither writes a lot of letters. Look where the trail ends.",
         shown: "notes",
+        scene: 14.0,
+        steps: &[step("reads", 0.0), tells("told", 1.8)],
         ..moment("complaints", Kind::Story, at(466.0, 1.0))
     },
     Moment {
@@ -224,6 +240,8 @@ static MOMENTS: [Moment; 12] = [
         says: "Two hundred shed skins, sewn into one curtain. On the dark side of it are rows of small round beds. A sign says: DAY SHIFT ASLEEP. THE NEIGHBORS LEAVE THEIR WORLD ON ALL NIGHT.",
         hint: "Near the camp on Hither, somebody has hung up a very long curtain.",
         shown: "curtain",
+        scene: 14.0,
+        steps: &[step("reads", 0.0), tells("told", 1.8)],
         ..moment("curtain", Kind::Story, at(38.0, 17.0))
     },
     Moment {
@@ -236,37 +254,42 @@ static MOMENTS: [Moment; 12] = [
         ..moment("family", Kind::Story, at(365.4, 58.8))
     },
     // Nobody can take a snake through a ring, so nobody goes through. It has no
-    // button, because both hands are on the staff.
+    // button, because both hands are on the staff. It asks for nothing that the
+    // journal does not say: one player had every piece, and nothing happened,
+    // because they had been here only once. The words come last, when there are
+    // no more lights in the sky for them to cover.
     Moment {
-        range: 3.4,
-        hold: 3.0,
-        when: &[When::Hiker, When::Holding("hither"), When::After("complaints"), When::After("family"), When::Visits(2.0)],
-        says: "You did not go through. Only your arms did, and the snake, as far as Yon. Neither of them was upside down. They argued at once, about a rock, and then about whose mother it was. Now there are two snakes on your staff, and neither will let go.",
+        range: REACH,
+        hold: 2.0,
+        when: &[When::Hiker, When::Holding("hither"), When::After("complaints"), When::After("family")],
+        says: "You did not go through. You held a snake out over the ring, and somebody on Yon held out another. They touched noses, argued from both sides, and then neither would let go. The stone by the ring always had room for two. Now there are two in it.",
         wobble: "we have always got on",
-        hint: "Two halves of one family have never met. Visit Yon, come back, and bring somebody from Hither to the ring at the Post Office. A snake cannot go through. It could lean.",
+        hint: "Two halves of one family have never met. Lift somebody from Hither on your staff, and hold them out over the ring at the Post Office. A snake cannot go through. It could lean.",
         gives: Gives::Find("oldpost"),
-        scene: 94.0,
+        scene: 96.0,
         steps: &[
-            step("open", 0.0),
-            takes("hands", 1.5),
+            calls("open", 0.0, "The ring at the Post Office opens by itself. Something rattles, on both sides of it"),
+            takes_anybody("hands", 1.5, BESIDE),
             step("noses", 6.0),
             step("argue", 9.0),
             step("wrap", 20.0),
-            tells("yours", 27.0),
-            step("lights", 40.0),
-            step("settle", 74.0),
+            step("yours", 27.0),
+            calls("lights", 40.0, "Look up at Hither. Somebody is putting lamps on, one by one"),
+            shows("settle", 74.0, PAIR),
+            tells("told", 91.0),
         ],
         ..moment("introduced", Kind::Ending, POST)
     },
     // Secrets.
     Moment {
-        at: At::With(0),
-        act: "Wave at the other world",
+        at: At::Any("looker"),
+        // The button does not say who will wave back.
+        act: "Wave",
         range: 8.0,
         when: &[When::Hiker, When::Dial(0, -1.0, 0.0)],
-        says: "You wave, for no reason, at nobody. Beside you, the Lookers put up a foot each, and wave as well. Then, on the other world, very small, so do theirs.",
-        scene: 18.0,
-        steps: &[step("wave", 0.0), step("beside", 1.2), step("there", 5.0), tells("waved", 11.0)],
+        says: "You wave at a Looker. It does not look round. It only puts up a foot and waves too, at the other world, as if that had been your idea. And on the edge of the other world, very small, five of them stand up and wave back.",
+        scene: 22.0,
+        steps: &[step("wave", 0.0), step("beside", 1.4), step("there", 6.0), tells("waved", 15.0)],
         ..moment("wave", Kind::Secret, CAMP)
     },
     Moment {
@@ -301,14 +324,14 @@ static MOMENTS: [Moment; 12] = [
     },
     // The living things.
     Moment {
-        at: At::With(0),
+        at: At::Any("looker"),
         range: 22.0,
         says: "It is as tall as a door, and it has the roundest eyes you have ever seen. They are not looking at you.",
         shown: "looker",
         ..moment("looker-1", Kind::Life("Lookers", 1), CAMP)
     },
     Moment {
-        at: At::With(0),
+        at: At::Any("looker"),
         range: 5.0,
         hold: 10.0,
         when: &[When::After("looker-1")],
@@ -319,13 +342,13 @@ static MOMENTS: [Moment; 12] = [
         ..moment("looker-2", Kind::Life("Lookers", 2), CAMP)
     },
     Moment {
-        at: At::With(1),
+        at: At::Any("looker"),
         range: 6.0,
         hold: 12.0,
         when: &[When::After("looker-2"), When::Dial(0, -1.0, 0.0)],
         says: "Each one watches one other Looker, on the other world, and that one watches back. They have never missed a night. If you are lost after dark, walk the way they are facing: it is east, and so is the Post Office.",
         wobble: "we asked what they talk about. they said shh",
-        hint: "Find the other Looker at night, and see what it sees.",
+        hint: "Stand beside a Looker at night, and see what it sees.",
         scene: 20.0,
         steps: &[step("blinks", 0.5), step("back", 4.0), step("always", 7.0), tells("told", 11.0)],
         ..moment("looker-3", Kind::Life("Lookers", 3), CAMP)
@@ -405,11 +428,32 @@ pub fn full(_source: usize, used: f64, now: f64) -> bool {
     filled(used, now, 0.5)
 }
 
+/// What a snake on this player's staff does by the ring. There is a word for
+/// every try, also for those that cannot come to anything yet.
+pub fn wants(game: &Game, player: &Player) -> Option<&'static str> {
+    let away = dist(player.b.at, POST);
+    if away > LEANS {
+        return None;
+    }
+    let playing = game.scenes.iter().find(|scene| scene.is(&WORLD, "introduced"));
+    match playing {
+        Some(scene) if scene.whose.contains(&player.key) => None,
+        Some(_) => Some("The ring is taken. It is your turn when they are done"),
+        None if player.knows(MET) => Some("It nods to the two on the stone. They have met. Let it go, and it finds its own way home"),
+        None if !player.knows("hither/complaints") => Some("It leans toward the ring, and listens. The notes on the flat stone here may say to whom"),
+        None if !player.knows("hither/family") => Some("It leans toward the ring. It has family over there. A stone above the Tide Stairs knows which"),
+        None if away > REACH => Some("It leans toward the ring as far as it can. Take it right up to it"),
+        None => None,
+    }
+}
+
 /// What this player has changed here for good.
 pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
     let mut out = Vec::new();
-    if game.player(key).map_or(false, |player| player.knows("hither/introduced")) {
-        // Neither has moved from the other's side since.
+    let met = |player: &Player| player.knows(MET) || player.run.tally.contains_key(PAIR);
+    if game.player(key).map_or(false, met) {
+        // Neither has moved from the other's side since. Whoever stood beside
+        // somebody else's ending saw them settle, and finds them there too.
         out.push(Mark { kind: "pair", which: 0, at: NEST, value: 1.0 });
     }
     out
@@ -453,7 +497,7 @@ mod tests {
                 }
             }
             // The first breath was at dusk, just before this began.
-            assert_eq!((night, day), (8, 0));
+            assert_eq!((night, day), (53, 0));
             // Whoever comes by day finds the last one still there.
             assert!(world(0, 0.0, start + 0.75 * YEAR));
         }

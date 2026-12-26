@@ -1,13 +1,15 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// The handle of the big lamp. Whoever flashes it is seen to pull it, and so
-// nobody has to stand in the light.
+// The handle of the big lamp. Whoever flashes it is seen to pull it, the slats
+// of the lamp open, and so nobody has to stand in the light.
 import * as THREE from "three";
 import { matte, put, weld } from "../props.ts";
 import type { Now, Stage } from "../painter.ts";
 import { nearestTo } from "./faraway.ts";
 import { HANDLE } from "./places.ts";
+import { slats } from "./signal.ts";
+import { TWIN } from "./sky.ts";
 
 export interface Handle {
   /** The knob, for whoever looks at it. */
@@ -25,12 +27,15 @@ export function handle({group,height,cast}: Stage,middle: { x: number; z: number
   put(parts,new THREE.SphereGeometry(.055,12,9),matte(0xb03a2c),-.44,0,0).castShadow=false;
   const bar=weld(parts);
   bar.position.set(at.x,height(middle.x,middle.z)+HANDLE.high,at.z);
-  group.add(bar);
+  const shutter=slats(TWIN);
+  shutter.object.position.add(bar.position.clone().sub({x:HANDLE.x,y:HANDLE.high,z:HANDLE.z}));
+  group.add(bar,shutter.object);
   let most=0, firm=0;
   return {at,grip,
     pull(down,held) { most=Math.max(most,down); firm=Math.max(firm,held); },
     follow(now) {
       bar.rotation.z=-.5+.85*most;
+      shutter.open(most);
       grip.y=1.36-.34*most;
       const who=firm>0 ? nearestTo(now,at,3) : null;
       if (who) cast.push({id:who.id,faces:at,hand:grip,steady:firm});

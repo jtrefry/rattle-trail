@@ -260,6 +260,10 @@ export interface Cue {
   head?: THREE.Matrix4;
   /** How far they have got with the staff or the hand, from 0 to 1. Without this, all the way. */
   steady?: number;
+  /** A snake on a staff hangs toward this place, and not straight down. */
+  leans?: { x: number; z: number };
+  /** The scene draws them itself, as a part of it. They are not drawn a second time. */
+  gone?: boolean;
   /** Once, when they are first drawn: what else they wear and carry. */
   dress?(object: THREE.Object3D): void;
 }

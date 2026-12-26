@@ -52,7 +52,7 @@ fn going(player: &Player, now: f64) -> Pt {
 }
 
 /// Where a snake that comes down through the air belongs.
-fn home(actor: &Actor) -> Option<&'static Spot> {
+pub fn home(actor: &Actor) -> Option<&'static Spot> {
     of(actor.b.at).site()?.land().dens.iter().find(|den| den.perch.is_some() && den.id == actor.spot.id)
 }
 

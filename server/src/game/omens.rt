@@ -240,6 +240,9 @@ impl Game {
         let around: Vec<Pt> = self.players.iter().filter(|p| may_begin(p)).map(|p| p.b.at).collect();
         let pick = usize::try_from(self.luck.draw(around.len() as u32)).unwrap_or(0);
         let Some(near) = around.get(pick).copied() else { return };
+        if self.an_end_is_on(near) {
+            return;
+        }
         // Never the same event twice running, where there is another.
         let last = self.last_omen;
         let here = stage(near);
@@ -336,7 +339,10 @@ impl Game {
             (Kind::Stag, _) => "The Ghost Stag fades into the trees.",
             (Kind::Starfall, _) => "The last star has cooled.",
             (Kind::Rush, _) => "The roots have closed over the amber.",
-            (Kind::Far(wonder), _) => wonder.about().over,
+            (Kind::Far(wonder), _) => {
+                let nobody = omen.shares.iter().all(|share| share.amount <= 0.0);
+                wonder.missed().filter(|_| nobody).unwrap_or(wonder.about().over)
+            }
         };
         let mut out = Out::new();
         out.str("type", "omenOver");

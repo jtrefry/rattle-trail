@@ -1181,6 +1181,9 @@ struct Gauge {
     most: f64,
     /// What it takes to walk home. Never too little.
     home: f64,
+    /// Where that is, if it is not the camp: a ring that is nearer, where the
+    /// tanks are filled as well.
+    to: Option<String>,
     tank: f64,
     /// `burn`, `chill`, or `cough`.
     ails: Vec<String>,
@@ -2256,6 +2259,9 @@ struct PlanetPage {
     story: String,
     question: String,
     pieces: Vec<Piece>,
+    /// How many more pieces of it are on the world overhead, until this player
+    /// has been there.
+    overhead: Option<f64>,
     growing: Vec<Piece>,
     traces: Vec<Piece>,
     secrets: Vec<Piece>,

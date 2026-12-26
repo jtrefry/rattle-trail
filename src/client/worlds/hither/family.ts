@@ -47,10 +47,10 @@ function shed(pen: Pen) {
   pen.fillStyle=edge; pen.fillRect(0,0,wide,high);
 }
 
-/** Bed time, for whoever cannot read: somebody asleep in a mask, and the other world, which is on. */
+/** Bed time, also for whoever cannot read: somebody asleep in a mask, and the other world, which is on. */
 function bedtime(pen: Pen) {
-  pen.fillStyle="#3b2f27"; pen.fillRect(0,0,512,320);
-  pen.fillStyle="#efe3c4"; pen.fillRect(12,12,488,296);
+  pen.fillStyle="#3b2f27"; pen.fillRect(0,0,512,380);
+  pen.fillStyle="#efe3c4"; pen.fillRect(12,12,488,356);
   at(pen,388,104,.92,0,()=>planet(pen,INK.yon,true));
   pen.strokeStyle=INK.red; pen.lineWidth=11; pen.beginPath(); pen.moveTo(316,176); pen.lineTo(462,34); pen.stroke();
   at(pen,140,226,1.75,0,()=>{
@@ -62,7 +62,8 @@ function bedtime(pen: Pen) {
     pen.strokeStyle="#fff"; pen.beginPath(); pen.arc(10,-94,6,.5,2.6); pen.stroke();
   });
   for (const [x,y,tall] of [[236,96,30],[262,66,40],[292,30,52]] as const) scrawl(pen,"z",x,y,tall,INK.plain,1e4,tall);
-  scrawl(pen,"DAY SHIFT ASLEEP",44,284,42,INK.plain);
+  scrawl(pen,"DAY SHIFT ASLEEP.",36,276,42,INK.plain);
+  scrawl(pen,"THE NEIGHBORS LEAVE THEIR WORLD ON ALL NIGHT.",36,316,27,INK.red,470);
 }
 
 /** Two hundred shed skins, to keep the neighbors' light out. Somebody has drawn them aside in the middle, to look in. */
@@ -96,12 +97,12 @@ export function curtain() {
   put(one,mergeGeometries(skins),skin);
   for (const x of [-1,1]) { const cord=put(one,new THREE.TorusGeometry(.17,.02,6,16),string,x*(OPEN+.16),1.03,0); cord.rotation.x=Math.PI/2-.12; cord.scale.set(1.5,.75,1); }
   // The sign hangs where somebody would come in.
-  const board=put(one,new THREE.BoxGeometry(1.02,.64,.04),pole,-2.05,1.62,-.2);
+  const board=put(one,new THREE.BoxGeometry(1.22,.92,.04),pole,-2.05,1.56,-.2);
   board.rotation.z=.05;
-  const face=put(one,new THREE.PlaneGeometry(1,.625),new THREE.MeshStandardMaterial({map:picture(512,320,bedtime),roughness:.9}),-2.05,1.62,-.225);
+  const face=put(one,new THREE.PlaneGeometry(1.18,.876),new THREE.MeshStandardMaterial({map:picture(512,380,bedtime),roughness:.9}),-2.05,1.56,-.225);
   face.rotation.set(0,Math.PI,-.05);
   face.castShadow=false;
-  for (const x of [-.4,.4]) put(one,limb([[-2.05+x,1.93+.05*x,-.2],[-2.05+x*.9,POLE,-.02]],.008,.008,4),string);
+  for (const x of [-.4,.4]) put(one,limb([[-2.05+x,2.01+.05*x,-.2],[-2.05+x*.9,POLE,-.02]],.008,.008,4),string);
   // A bed is grass, wound round and round, and worn hollow.
   BEDS.forEach(({x,z},i)=>{
     for (let k=0;k<2;k++) { const ring=put(one,new THREE.TorusGeometry(.43-.03*k,.05,6,26),matte([0x8d7a4e,0x6f6440,0xa28c58][(i+k)%3]!),x,.04+.05*k,z); ring.rotation.set(Math.PI/2+.04*Math.sin(i+k),0,i+k); }

@@ -494,6 +494,8 @@ export interface PlanetPage {
   story: string;
   question: string;
   pieces: Array<Piece>;
+  /** How many more pieces of it are on the world overhead, until this player has been there. */
+  overhead?: number | null;
   growing: Array<Piece>;
   traces: Array<Piece>;
   secrets: Array<Piece>;
@@ -1615,6 +1617,8 @@ export interface Gauge {
   most: number;
   /** What it takes to walk home. Never too little. */
   home: number;
+  /** Where that is, if it is not the camp: a ring that is nearer, where the tanks are filled as well. */
+  to?: string | null;
   tank: number;
   /** `burn`, `chill`, or `cough`. */
   ails: Array<string>;
@@ -2275,7 +2279,7 @@ const types: Record<string, Shape> = {
   Hour: {"type":"object","properties":{"from":{"type":"number"},"says":{"type":"string"}},"required":["from","says"]},
   Body: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"line":{"anyOf":[{"type":"string"},{"type":"null"}]},"shape":{"$ref":"BodyShape"},"around":{"anyOf":[{"type":"string"},{"type":"null"}]},"away":{"type":"number"},"size":{"type":"number"},"turns":{"type":"number"},"starts":{"type":"number"},"stretch":{"type":"number"},"nearest":{"type":"number"},"locked":{"anyOf":[{"type":"number"},{"type":"null"}]},"day":{"anyOf":[{"type":"array","prefixItems":[{"type":"number"},{"type":"number"}]},{"type":"null"}]},"light":{"type":"string"},"dark":{"type":"string"}},"required":["id","name","shape","away","size","turns","starts","stretch","nearest","light","dark"]},
   BodyShape: {"type":"string","enum":["sun","world","giant","moon"]},
-  PlanetPage: {"type":"object","properties":{"beside":{"type":"array","items":{"$ref":"Beside"}},"star":{"type":"string"},"real":{"type":"string"},"bent":{"type":"string"},"wobble":{"anyOf":[{"type":"string"},{"type":"null"}]},"places":{"type":"array","items":{"$ref":"Seen"}},"unseen":{"type":"number"},"lives":{"type":"array","items":{"$ref":"Being"}},"look":{"type":"string"},"story":{"type":"string"},"question":{"type":"string"},"pieces":{"type":"array","items":{"$ref":"Piece"}},"growing":{"type":"array","items":{"$ref":"Piece"}},"traces":{"type":"array","items":{"$ref":"Piece"}},"secrets":{"type":"array","items":{"$ref":"Piece"}}},"required":["beside","star","real","bent","places","unseen","lives","look","story","question","pieces","growing","traces","secrets"]},
+  PlanetPage: {"type":"object","properties":{"beside":{"type":"array","items":{"$ref":"Beside"}},"star":{"type":"string"},"real":{"type":"string"},"bent":{"type":"string"},"wobble":{"anyOf":[{"type":"string"},{"type":"null"}]},"places":{"type":"array","items":{"$ref":"Seen"}},"unseen":{"type":"number"},"lives":{"type":"array","items":{"$ref":"Being"}},"look":{"type":"string"},"story":{"type":"string"},"question":{"type":"string"},"pieces":{"type":"array","items":{"$ref":"Piece"}},"overhead":{"anyOf":[{"type":"number"},{"type":"null"}]},"growing":{"type":"array","items":{"$ref":"Piece"}},"traces":{"type":"array","items":{"$ref":"Piece"}},"secrets":{"type":"array","items":{"$ref":"Piece"}}},"required":["beside","star","real","bent","places","unseen","lives","look","story","question","pieces","growing","traces","secrets"]},
   Beside: {"type":"object","properties":{"what":{"type":"string"},"here":{"type":"string"},"home":{"type":"string"}},"required":["what","here","home"]},
   Seen: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"line":{"type":"string"}},"required":["id","name","line"]},
   Being: {"type":"object","properties":{"kind":{"$ref":"BeingKind"},"step":{"type":"number"},"id":{"anyOf":[{"type":"string"},{"type":"null"}]},"name":{"anyOf":[{"type":"string"},{"type":"null"}]},"model":{"anyOf":[{"type":"string"},{"type":"null"}]},"says":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"wobble":{"anyOf":[{"type":"string"},{"type":"null"}]},"needs":{"anyOf":[{"type":"array","items":{"$ref":"Need"}},{"type":"null"}]},"hint":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["kind","step"]},
@@ -2392,7 +2396,7 @@ const types: Record<string, Shape> = {
   Mark: {"type":"object","properties":{"kind":{"type":"string"},"which":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"value":{"type":"number"}},"required":["kind","which","x","z","value"]},
   Rope: {"type":"object","properties":{"ledge":{"type":"string"},"look":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["ledge"]},
   Cache: {"type":"object","properties":{"ledge":{"type":"string"},"item":{"type":"string"},"look":{"type":"string"}},"required":["ledge","item","look"]},
-  Gauge: {"type":"object","properties":{"air":{"type":"number"},"most":{"type":"number"},"home":{"type":"number"},"tank":{"type":"number"},"ails":{"type":"array","items":{"type":"string"}},"harsh":{"type":"string"},"out":{"anyOf":[{"type":"number"},{"type":"null"}]},"waits":{"anyOf":[{"type":"string"},{"type":"null"}]},"clear":{"type":"boolean"},"over":{"anyOf":[{"type":"number"},{"type":"null"}]},"relief":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["air","most","home","tank","ails","harsh","clear"]},
+  Gauge: {"type":"object","properties":{"air":{"type":"number"},"most":{"type":"number"},"home":{"type":"number"},"to":{"anyOf":[{"type":"string"},{"type":"null"}]},"tank":{"type":"number"},"ails":{"type":"array","items":{"type":"string"}},"harsh":{"type":"string"},"out":{"anyOf":[{"type":"number"},{"type":"null"}]},"waits":{"anyOf":[{"type":"string"},{"type":"null"}]},"clear":{"type":"boolean"},"over":{"anyOf":[{"type":"number"},{"type":"null"}]},"relief":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["air","most","home","tank","ails","harsh","clear"]},
   HomeNow: {"type":"object","properties":{"scenes":{"type":"array","items":{"$ref":"Scene"}},"known":{"type":"array","items":{"type":"string"}}},"required":["scenes","known"]},
   Omen: {"type":"object","properties":{"kind":{"$ref":"OmenKind"},"name":{"type":"string"},"left":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"got":{"type":"number"},"need":{"type":"number"},"held":{"type":"number"},"motes":{"type":"array","items":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"},{"type":"number"},{"type":"number"}]}},"tells":{"type":"array","items":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"}]}}},"required":["kind","name","left","x","z","got","need","held","motes","tells"]},
   Playing: {"type":"object","properties":{"hikers":{"type":"number"},"snakes":{"type":"number"}},"required":["hikers","snakes"]},

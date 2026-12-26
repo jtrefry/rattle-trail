@@ -147,7 +147,7 @@ static ASKS: [Asks; 7] = [
             &[
                 easy("hither-looker", "The Lookers look at Yon all night, and it has never said thank you. Look with one for 60 seconds.", "by-looker", 60.0),
                 easy("hither-garden", "The gardens make more air than anybody needs. Breathe from 2, so that it is not wasted.", "breath", 2.0),
-                easy("hither-walk", "People on Yon can see your footprints from there, they say. Walk 40 new stretches, and be neat.", "ground", 40.0),
+                easy("hither-walk", "People on Yon say that Hither is only a light, with nothing to stand on. Walk 40 new stretches of it, and be able to say otherwise.", "ground", 40.0),
             ],
             &[
                 steady("hither-post", "The Post Office has a letter for somebody. It may not be you. Go and ask.", "at-hither-post", 1.0),
@@ -221,6 +221,8 @@ const BESIDE: f64 = 12.0;
 /// How far out somebody has to go before coming back counts, and the seconds
 /// of air they must have left.
 const OUT: f64 = 100.0;
+/// This near to the middle of the camp, in meters, is back at camp.
+const BACK: f64 = 18.0;
 const SPARE: f64 = 60.0;
 
 /// What a run remembers, to count what somebody does by being somewhere.
@@ -327,9 +329,11 @@ impl Game {
         let air = player.trip.as_ref().map_or(0.0, |trip| trip.left());
         let errands = &mut player.run.errands;
         let out = errands.farthest;
-        errands.farthest = if haven { 0.0 } else { out.max(dist(at, far.camp)) };
+        // A ring somewhere else has air as well, but it is not camp.
+        let back = haven && dist(at, far.camp) < BACK;
+        errands.farthest = if back { 0.0 } else { out.max(dist(at, far.camp)) };
         let mut counted: Vec<(&'static str, f64)> = Vec::new();
-        if haven && out > OUT && air >= SPARE {
+        if back && out > OUT && air >= SPARE {
             counted.push(("back", 1.0));
         }
         let gone = (now - errands.looked_at) / 1000.0;
@@ -570,5 +574,23 @@ mod tests {
         let now = game.now;
         game.player_mut(1).unwrap().trip = Some(super::super::trip::Trip::new(1.0, now));
         assert_eq!(walk(&mut game, 140.0, 1500.0), 1.0);
+    }
+
+    /// There is air at the Post Office too, but nobody has a bet on that.
+    #[test]
+    fn the_other_ring_is_not_the_camp() {
+        let mut game = trail();
+        let world = named("yon").unwrap();
+        let (camp, post) = (world.far.unwrap().camp, world.rings[1].at);
+        stand(&mut game, camp.x, camp.z);
+        ask(&mut game, "yon-back");
+        let now = game.now;
+        game.player_mut(1).unwrap().trip = Some(super::super::trip::Trip::new(1.0, now));
+        for (at, done) in [(pt(camp.x + 140.0, camp.z), 0.0), (post, 0.0), (camp, 1.0)] {
+            game.now += 1500.0;
+            game.player_mut(1).unwrap().b.at = at;
+            game.follow_requests(1);
+            assert_eq!(count(&mut game, "yon-back"), done, "{at:?}");
+        }
     }
 }

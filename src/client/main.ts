@@ -37,7 +37,7 @@ import { sayWhileLost } from "./lost.ts";
 import { setupGuide } from "./guide.ts";
 import { setupSights } from "./sights.ts";
 import { makeSpare } from "./spare.ts";
-import { createCalm, createTurns, inDanger, seesAnEnd } from "./calm.ts";
+import { createCalm, createTurns, inDanger, seesAnEnd, watches } from "./calm.ts";
 import { drawFarPanel } from "./far-panel.ts";
 import { setupTalk } from "./talk.ts";
 import { hands, keyed, setupMoves } from "./keys.ts";
@@ -1682,7 +1682,7 @@ function say(you: You) {
   play.classList.toggle("careful",danger);
   play.classList.toggle("finale",end);
   play.classList.toggle("aside",aside);
-  turns.tick(now,aside);
+  turns.tick(now,aside || watches(you));
   // There a message has the room of the cards as well, so they wait for it, and a name waits for them all.
   // What a story says is at the side while the rest waits, and that is where the cards are on a wide screen.
   const told=!$("moment").hidden, message=told || !$("tip").hidden || !$("biter").hidden;

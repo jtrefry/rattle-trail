@@ -277,7 +277,7 @@ impl Game {
             player.run.pack = pack;
         }
         if far && !told.is_empty() {
-            self.notice(key, &format!("The Outfitter sent this ahead to the camp: {told}"));
+            self.notice(key, &format!("There is a crate at the camp. In it, for you: {told}"));
         }
     }
 

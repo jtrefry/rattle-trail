@@ -14,10 +14,11 @@ import type { Light, Now, Stage } from "../painter.ts";
 import { limb, matte, put, tent, weld } from "../props.ts";
 import { playing } from "../scene.ts";
 import { SHEER } from "../vista.ts";
-import { HANDLE, LAMP } from "./places.ts";
+import { HANDLE } from "./places.ts";
 import { faraway } from "./faraway.ts";
 import { BLUE, fieldOf, GOLD, oneThenSix } from "./lights.ts";
 import { FRIENDS } from "./sign.ts";
+import { lever, signalLamp } from "./signal.ts";
 
 /** One of the two worlds: how it looks from the other, and the colors of its own sky. */
 interface Look {
@@ -273,28 +274,15 @@ function stars() {
 }
 
 /** Each camp has a tent, a crate, and a lamp large enough to be seen from another planet. */
-export function camp(canvas: number): THREE.Object3D {
-  const all=new THREE.Group(), iron=matte(0x3b4146,{metalness:.5,roughness:.45}), home=tent(canvas);
+export function camp(canvas: number,green: number): THREE.Object3D {
+  const all=new THREE.Group(), iron=matte(0x3b4146,{metalness:.5,roughness:.45}), home=tent(canvas), end=lever(TWIN);
   home.position.set(-4.4,0,-1.4);
   home.rotation.y=.7;
-  all.add(home,stores());
-  // The lamp is a dish and a flame, on three legs, aimed at the neighbors.
-  const lamp=new THREE.Group();
-  for (let i=0;i<3;i++) {
-    const turn=i*2*Math.PI/3+.4, leg=put(lamp,new THREE.CylinderGeometry(.06,.08,1.4,7),iron,.34*Math.sin(turn),.62,.34*Math.cos(turn));
-    leg.rotation.set(-.42*Math.cos(turn),0,.42*Math.sin(turn));
-  }
-  const head=new THREE.Group();
-  put(head,new THREE.SphereGeometry(1,24,12,0,2*Math.PI,0,1.15),matte(0xc9cfcf,{side:THREE.DoubleSide,metalness:.3,roughness:.4})).rotation.x=-Math.PI/2;
-  put(head,new THREE.SphereGeometry(.24,14,10),matte(0xffedc4,{emissive:0xffc766,emissiveIntensity:2.4}),0,0,-.45).castShadow=false;
-  head.position.set(0,LAMP.high,0);
-  head.lookAt(TWIN.clone().multiplyScalar(50).add(head.position));
-  lamp.add(head);
-  lamp.position.set(LAMP.x,0,LAMP.z);
-  all.add(lamp);
+  // Aimed at the neighbors.
+  all.add(home,stores(),signalLamp(TWIN,canvas,green));
   // It is worked from here, by a cord, so that nobody has to stand in the light.
   put(all,new THREE.CylinderGeometry(.05,.07,1.25,8),iron,HANDLE.x,.6,HANDLE.z);
-  put(all,limb([[HANDLE.x,1.2,HANDLE.z],[HANDLE.x+.02,1.12,HANDLE.z+1.4],[LAMP.x-.34,LAMP.high,LAMP.z-.88]],.012,.012,4,12),iron).castShadow=false;
+  put(all,limb([[HANDLE.x,1.2,HANDLE.z],[HANDLE.x+.02,1.1,HANDLE.z+.6*(end.z-HANDLE.z)],[end.x,end.y,end.z]],.012,.012,4,12),iron).castShadow=false;
   // Nothing in it moves, so it is drawn in a few pieces.
   return weld(all);
 }

@@ -18,18 +18,22 @@ import { between, posed, threaded } from "../posed.ts";
 import type { Knot, Line, Posed } from "../posed.ts";
 import { painted, put } from "../props.ts";
 import { REACH } from "../../angler.ts";
-import { playing } from "../scene.ts";
+import { cues, playing } from "../scene.ts";
 import type { Play } from "../scene.ts";
 import { neighbor, SOMEBODY } from "./neighbor.ts";
 import { TWIN } from "./sky.ts";
 import type { Heavens } from "./sky.ts";
-import { opening, SILL } from "./window.ts";
+import { opening, shaft, SILL } from "./window.ts";
 
 const V=THREE.Vector3, UP=new V(0,1,0);
 /** Where a hiker stands to hold something out over the ring, from its middle. */
 const EDGE=2.75;
 /** The staff on its own axis: the fork, and where there is room beside the hands. */
 const FORK=.82, HANDS=.12;
+/** How close to the ring a snake on a staff leans toward it, as in `hither.rt`. */
+const LEANS=9;
+/** Seconds that two in the nest take to make room for the next two. */
+const DOWN=1.1;
 /** The two of them lie this far apart in the nest, and their heads this far from its middle. */
 const PITCH=.15, HEART=.17;
 
@@ -73,7 +77,9 @@ export function penPals(stage: Stage,theirs: Heavens,post: Place,nest: Place | n
   const them=neighbor("neighbor"), staffs=[new THREE.Matrix4(),new THREE.Matrix4()] as const;
   /** From whoever holds the snake toward the ring, and to their right. */
   const toward=new V(1,0,0), across=new V(0,0,1);
-  let ring: ReturnType<typeof opening> | null=null, holder: string | null=null, before=-1, wanted="", stood: Place={x:0,z:0};
+  const beacon=shaft(group,middle), says=cues();
+  /** `guest` is a player who is the snake. The scene draws them as long as they lie where the rules have put them. */
+  let ring: ReturnType<typeof opening> | null=null, holder: string | null=null, guest: string | null=null, before=-1, wanted="", stood: Place={x:0,z:0};
 
   // ---- The two of them ----
 
@@ -150,8 +156,8 @@ export function penPals(stage: Stage,theirs: Heavens,post: Place,nest: Place | n
     return [...neck.slice(0,-1),...coil];
   }
   /** The nest: two arms of one spiral, with a head at the inner end of each. */
-  function arm(which: number,long: number,stir: number): Knot[] {
-    const knots: Knot[]=[], floor=height(nest!.x,nest!.z)+.15;
+  function arm(which: number,long: number,stir: number,sunk=0): Knot[] {
+    const knots: Knot[]=[], floor=height(nest!.x,nest!.z)+.15-sunk;
     let far=0, round=which*Math.PI+.5;
     for (let away=HEART;far<long+.4;) {
       const lifts=.1*(1-rise(.1,.42,far))+.24*rise(long-.34,long,far);
@@ -182,7 +188,14 @@ export function penPals(stage: Stage,theirs: Heavens,post: Place,nest: Place | n
 
   // ---- What can be heard ----
 
-  function hear(play: Play) {
+  function hear(play: Play,far: number) {
+    // Close by, all of it. From farther off, only what calls somebody over.
+    const loud=1-rise(10,60,far);
+    if (far>16) {
+      says(play,"open",()=>sound.tone(110,3.2,.05*loud,"sine",164),.05);
+      for (let i=0;i<9;i++) says(play,"argue",()=>sound.shake(.4*loud,i%2 ? .3 : -.3,i%2 ? .86 : 1.08),.4+1.15*i);
+      return;
+    }
     const at=(step: string,after: number,what: () => void)=>{ const since=play.since(step), was=since-(play.age-before); if (was<after && since>=after) what(); };
     at("open",.05,()=>{ sound.tone(110,3.2,.05,"sine",164); sound.tone(220,2.6,.02,"triangle",330,.3); sound.rustle(2.4,.02,900); });
     at("noses",.15,()=>{ sound.tone(660,.5,.05,"sine",880); sound.tone(990,.7,.03,"sine",990,.12); });
@@ -210,16 +223,25 @@ export function penPals(stage: Stage,theirs: Heavens,post: Place,nest: Place | n
     dress:object=>ring!.through(object),faces:at,
   });
 
+  /** Seconds since the ring began to shut, or below zero. */
+  const closes=(play: Play)=>play.since("lights")+(home ? 2 : -4);
+
   return (now: Now)=>{
-    const play=playing(now,home ? "introduced" : "hither/introduced"), near=Math.hypot(now.focus.x-post.x,now.focus.z-post.z)<70;
-    const settled=home && !play && now.there.marks.some(mark=>mark.kind==="pair");
+    const play=playing(now,home ? "introduced" : "hither/introduced"), away=Math.hypot(now.focus.x-post.x,now.focus.z-post.z), near=away<70;
+    const settled=home && now.there.marks.some(mark=>mark.kind==="pair");
+    beacon(play ? Math.min(1,play.age/2.6)*(1-rise(0,2.4,closes(play))) : 0,away,now.time);
     if (near) prepare();
     const {view,you}=now, people=[{id:you.id,x:you.x,z:you.z,role:you.role},...(view.hikers ?? [])];
-    // A snake on a staff beside the ring might be about to meet somebody.
-    const held=home && (!play || play.since("hands")<0) && (view.snakes ?? []).find(snake=>snake.carriedBy && snake.finish==="hither" && Math.hypot(snake.x-post.x,snake.z-post.z)<9);
-    if (held) meet(held);
+    // A snake on a staff beside the ring might be about to meet somebody, and leans that way.
+    const close=(view.snakes ?? []).filter(snake=>snake.carriedBy && Math.hypot(snake.x-post.x,snake.z-post.z)<LEANS);
+    for (const {id} of close) cast.push({id,leans:post});
+    const begins=({carriedBy}: SnakeSeen)=>play && (carriedBy===you.id ? play.mine : view.hikers.some(one=>one.id===carriedBy && one.name===play.by));
+    const held=home && (!play || play.since("hands")<0) && (close.find(begins) ?? close[0]);
+    // Those in the nest keep their own colors until they have gone.
+    if (held && (!settled || play && play.age>DOWN)) meet(held);
     if (!play || !near || !ring) {
-      before=-1; holder=null;
+      before=-1; holder=null; guest=null;
+      says(null,"open",()=>{});
       ring?.show(0,{camera:now.camera,time:now.time,touched:-1});
       snakes.forEach((snake,which)=>{
         if (!snake) return;
@@ -237,24 +259,29 @@ export function penPals(stage: Stage,theirs: Heavens,post: Place,nest: Place | n
       // Whoever carries a snake here began it. Without them, it comes from where the trail does.
       const carrier=held ? held.carriedBy : null, who=people.find(one=>one.id===carrier);
       holder=who?.id ?? null;
+      // A wild one is home again at once, and only a player still has to be somewhere.
+      guest=held && !held.finish ? held.id : null;
       stood=who ?? {x:post.x-EDGE,z:post.z};
       toward.set(post.x-stood.x,0,post.z-stood.z);
       if (toward.length()<.5) toward.set(1,0,0);
       toward.normalize();
       across.set(-toward.z,0,toward.x);
-      // A little to one side, so that nobody has to look through their own head.
-      if (home && (play.mine || holder===you.id) && play.age<2) stage.glance(Math.atan2(-toward.x,-toward.z),-.42,.5);
+      // Everybody who stands there looks, on both worlds. A little to one side, so that nobody has to look through their own head, and less so from farther off.
+      const back=rise(3,10,away);
+      if (play.age<2 && away<16) stage.glance(Math.atan2(now.focus.x-post.x,now.focus.z-post.z),-.42+.16*back,.5-.22*back);
     }
-    const {age}=play, {time}=now, since=play.since, watching=Math.hypot(now.focus.x-post.x,now.focus.z-post.z)<16;
-    if (before>=0 && watching) hear(play);
+    const {age}=play, {time}=now, since=play.since, watching=away<16;
+    hear(play,away);
+    const lies=guest && since("hands")>=0 && since("settle")<15.5 && (view.snakes ?? []).find(snake=>snake.id===guest);
+    if (lies && nest && Math.hypot(lies.x-nest.x,lies.z-nest.z)<2.4) cast.push({id:lies.id,gone:true});
     const just=(step: string,after=0)=>watching && since(step)>=after && since(step)-(age-before)<after;
     if (just("lights")) stage.glance(Math.atan2(-TWIN.x,-TWIN.z),.2);
     // They are on their way down, and it is worth watching where to.
     if (home && just("settle",4)) stage.glance(Math.atan2(now.focus.x-nest.x,now.focus.z-nest.z),-.36,-.42);
     before=Math.max(before,age);
 
-    const closes=home ? since("lights")+2 : since("lights")-4;
-    ring.show(Math.min(1,age/2.6)*(1-rise(0,2.4,closes)),{camera:now.camera,time,touched:since("noses")});
+    const shuts=closes(play);
+    ring.show(Math.min(1,age/2.6)*(1-rise(0,2.4,shuts)),{camera:now.camera,time,touched:since("noses")});
 
     // ---- Who holds them ----
     const [top,under]=staffs, x=post.x-EDGE*toward.x, z=post.z-EDGE*toward.z, far={x:post.x+EDGE*toward.x,z:post.z+EDGE*toward.z};
@@ -262,7 +289,7 @@ export function penPals(stage: Stage,theirs: Heavens,post: Place,nest: Place | n
     const waits: Cue=home
       ? them.part(far.x,far.z,false,{...below(post),staff:under})
       : {id:"somebody",extra:{look:SOMEBODY,x:far.x,z:far.z},...below(post),staff:under};
-    if (closes<2.6) cast.push(waits);
+    if (shuts<2.6) cast.push(waits);
     const leaves=since("settle"), carried=since("settle")<8;
     if (home) {
       const hiker=people.find(one=>one.id===holder);
@@ -279,6 +306,11 @@ export function penPals(stage: Stage,theirs: Heavens,post: Place,nest: Place | n
     const lean=rise(0,3.6,since("hands")), up=rise(0,2.2,since("argue")), wraps=rise(0,1,since("wrap")/5), yours=since("yours")/4.2, goal=home ? top : under;
     snakes.forEach((snake,which)=>{
       if (!snake) return;
+      // Two who lie there already go down under their stone, to make room.
+      if (settled && age<DOWN) {
+        snake.object.visible=true;
+        return snake.pose({line:threaded(arm(which,snake.long,0,.7*rise(0,DOWN,age))).line,rattles:0},time,now.dt);
+      }
       const mine=which===own, staff=staffs[which===own ? 0 : 1], sign=mine ? 1 : -1, side=which ? 1 : -1;
       snake.object.visible=age>1.5 && (home || since("settle")<4);
       if (!snake.object.visible) return;

@@ -9,7 +9,7 @@ import { blades, leaves } from "../cover.ts";
 import { limb, lump, matte, painted, put, rock, weld } from "../props.ts";
 import { playing } from "../scene.ts";
 import type { Play } from "../scene.ts";
-import { blinks, nearestTo } from "./faraway.ts";
+import { blinks, lookBeside, nearestTo, whose } from "./faraway.ts";
 import { arrow, at, INK, lines, paper, picture, planet, scrawl, stamp } from "./paper.ts";
 import type { Pen } from "./paper.ts";
 import { TWIN } from "./sky.ts";
@@ -105,7 +105,14 @@ export function looker(): Creature {
     const arm=new THREE.Group();
     put(arm,new THREE.CapsuleGeometry(.07,.45,4,8),skin,0,-.26,0);
     pelt(arm,46,[0,-.26,0],[.08,.32,.08],.12,()=>"back");
-    for (const x of [-.04,0,.04]) put(arm,new THREE.CapsuleGeometry(.016,.07,3,6),dark,x,-.6,.02);
+    // Pale underneath, so that a foot that is put up is seen from far off, by night too.
+    const paw=new THREE.Group(), pale=matte(0xe9e4f4,{roughness:.9,emissive:0x8f94b8,emissiveIntensity:.35});
+    put(paw,lump(.105,31+side,.06),pale,0,-.6,.02).scale.set(1.15,1,.7);
+    for (const x of [-.075,0,.075]) {
+      put(paw,new THREE.CapsuleGeometry(.035,.07,3,8),pale,x,-.71,.03).rotation.z=x*4;
+      put(paw,new THREE.CapsuleGeometry(.014,.05,3,6),dark,x*1.35,-.785,.035);
+    }
+    arm.add(weld(paw));
     arm.position.set(side*.47,1.3,.08);
     whole.add(arm);
     return arm;
@@ -133,7 +140,7 @@ export function looker(): Creature {
   whole.add(head);
   // The way it moves over, and on which side of it somebody stands.
   const away=new THREE.Vector3(), local=new THREE.Vector3();
-  let beside=1;
+  let beside=1, waving=1;
   return {object,move(now,pace) {
     const {there,time,dt}=now, night=1-rise(-.05,.1,there.dials[0] ?? 0), {x,z}=object.position, about=(play: Play | null)=>play && Math.hypot(play.x-x,play.z-z)<9 ? play : null;
     const wave=playing(now,"wave"), room=about(playing(now,"looker-2")), friend=about(playing(now,"looker-3"));
@@ -159,21 +166,27 @@ export function looker(): Creature {
     for (const lid of lids) lid.rotation.x=-1.15+2.35*shut;
     const stride=Math.max(Math.min(1,pace/.5),shuffles);
     feet.forEach((foot,i)=>{ foot.position.z=.16+.2*stride*Math.sin(time*5+i*Math.PI); foot.position.y=.14+.08*stride*Math.max(0,Math.cos(time*5+i*Math.PI)); });
-    // The one nearest to whoever waved is the first to see it.
+    // The one nearest to whoever waved is the first to see it. It puts up the foot on their side, or its own back would be in front of it.
+    if (wave && wave.since("beside")<0) {
+      const by=whose(now,wave);
+      if (by) waving=local.set(by.x-x,0,by.z-z).applyAxisAngle(UP,-object.rotation.y).x<0 ? 0 : 1;
+    }
     const waves=wave ? rise(0,.7,wave.since("beside")-(about(wave) ? 0 : .8))*wave.ending(1.5) : 0;
     arms.forEach((arm,i)=>{
       const pat=i===beside ? pats : 0;
-      arm.rotation.z=(i ? 1 : -1)*(.12+(i ? waves*(2.5+.35*Math.sin(time*6)) : 0)+pat*(.62+.2*Math.abs(Math.sin(time*5))));
+      const up=i===waving ? waves : 0;
+      arm.scale.y=1+.5*up;
+      arm.rotation.z=(i ? 1 : -1)*(.12+up*(2.35+.38*Math.sin(time*6))+pat*(.62+.2*Math.abs(Math.sin(time*5))));
     });
   }};
 }
 
 /** Whoever a Looker makes room for is turned toward it, or they would miss it. */
-export function makesRoom({glance}: Stage) {
+export function makesRoom(stage: Stage) {
   let seen=false;
   return (now: Now)=>{
     const play=playing(now,"looker-2");
-    if (play?.mine && !seen && play.age<1) glance(Math.atan2(now.you.x-play.x,now.you.z-play.z),-.05,-.6);
+    if (play?.mine && !seen && play.age<1) lookBeside(stage,now,play);
     seen=Boolean(play);
   };
 }
