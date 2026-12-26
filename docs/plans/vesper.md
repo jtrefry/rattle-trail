@@ -200,6 +200,10 @@ The valley's [rewards](rewards.md) are rebuilt before any of this opens, but the
 
 The open questions are answered in [the finish line](finish-line.md#questions-that-were-open-now-settled).
 
+These were settled while the west was built:
+
+- **When the flare comes.** The white begins when the light is 9% and 80% through its swing. So one wait is seven minutes and the other nearly eighteen: a temper, and not a clock. The first is over just before the light has gone as far east as it goes, so it never covers the end of the story, and whoever climbs the Sunstair for that may have it as well. The second comes when nearly all of the Band is dark, and has the whole sky to itself. `flare(now)` in `vesper/flare.rt` is one number for all of it, and `vesper/flare.ts` has the same one for the page.
+
 These were settled while Sail Wood was built:
 
 - **Which side is the black wall.** The leaves face the sun, and the wind blows from the cold side to the hot one, so it comes from behind them. It would tear them off, if they had nothing to lean on. So each tree stands on the sunny side of its own leaves, and they lean on it. Walk west, toward the sun, and there is nothing but the backs of leaves: a black wall with its edges on fire. Turn round, and the sun is on the bare poles, silver, with the dark behind them.

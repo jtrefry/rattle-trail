@@ -12,12 +12,13 @@ import {join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {build} from "esbuild";
 import {ourSnake} from "../../build.mjs";
+import {flare} from "../../src/client/worlds/vesper/flare.ts";
 import {from,openPage,serve} from "../chrome.mjs";
 
 const root=fileURLToPath(new URL("../..",import.meta.url));
 
 /** Numbers that the server works out from its clock. A picture needs them too. */
-export const DIALS={vesper(phase) { const line=240*Math.sin(2*Math.PI*phase); return [line,.4*line-220,.4*line+220]; }};
+export const DIALS={vesper(phase) { const line=240*Math.sin(2*Math.PI*phase); return [line,.4*line-220,.4*line+220,flare(phase*25*60_000)]; }};
 
 /** Ask a practice server what stands in a world. It only tells somebody who has signed in. */
 export async function asking(server) {

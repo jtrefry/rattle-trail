@@ -8,6 +8,7 @@
 //! east, and `line` says where it is. The bells, the heat, the ice trees and
 //! the Pacers all follow from that, so start there.
 
+pub mod flare;
 pub mod pages;
 
 use super::{near_line, Air, Area, Creature, Den, Door, Far, Mulberry, Place, Ring, Site, Walls, World};
@@ -540,15 +541,19 @@ pub fn air(at: Pt, now: Option<f64>) -> Air {
 }
 
 /// Where the light ends, where the heat begins, and where the cold does, in
-/// meters east of the middle.
+/// meters east of the middle. The last is how far a flare is: see [`flare`].
 pub fn dials(now: f64) -> Vec<f64> {
     let line = line(now);
-    vec![line, line * LAG - HEAT, line * LAG + HEAT]
+    vec![line, line * LAG - HEAT, line * LAG + HEAT, flare::flare(now)]
 }
 
-/// A bell fills each time the line passes over it.
+/// A bell fills each time the line passes over it, and all of them do when the
+/// sky fills with color.
 pub fn full(source: usize, used: f64, now: f64) -> bool {
     let Some(bell) = BELLS.get(source) else { return false };
+    if flare::last_color(now) > used {
+        return true;
+    }
     let first = ((bell.x - X) / REACH).clamp(-1.0, 1.0).asin();
     // It passes twice in each swing: going east, and coming back.
     [first, PI - first].iter().any(|crossing| {
@@ -576,7 +581,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_bell_fills_only_when_the_line_passes() {
+    fn a_bell_fills_when_the_line_passes_or_after_a_flare() {
         for (i, bell) in BELLS.iter().enumerate() {
             // Never quite on a bell, where before and after are the same.
             let mut used = 1.7e12 + 137.0;
@@ -587,15 +592,16 @@ mod tests {
                 let after = line(now);
                 let x = bell.x - X;
                 let passed = (before - x) * (after - x) < 0.0;
-                assert_eq!(full(i, used, now), passed, "bell {i} at step {step}");
-                if passed {
+                let colored = flare::last_color(now) > now - 1000.0;
+                assert_eq!(full(i, used, now), passed || colored, "bell {i} at step {step}");
+                if passed || colored {
                     used = now;
                     fills += 1;
                 }
                 before = after;
             }
-            // Twice in each 25 minutes.
-            assert_eq!(fills, 4, "bell {i}");
+            // The line passes twice in each 25 minutes, and there are two flares.
+            assert_eq!(fills, 8, "bell {i}");
         }
     }
 

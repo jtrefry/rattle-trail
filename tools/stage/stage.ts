@@ -6,6 +6,7 @@
 // of the game.
 import * as THREE from "three";
 import type { TrailAnimal } from "../../src/client/animal.ts";
+import { setClock } from "../../src/client/clock.ts";
 import { createFar } from "../../src/client/far.ts";
 import { createTrailSnake, shadeSnake } from "../../src/client/snake.ts";
 import type { Traits } from "../../src/client/snake-skin.ts";
@@ -68,6 +69,8 @@ const stage={
     camera.fov=fov;
     camera.updateProjectionMatrix();
     for (let i=0;i<frames;i++) {
+      // Whatever goes by the trail's own time sees the hour that was asked for, however long a picture takes.
+      setClock(now.phase*(far.realm()?.year ?? 0));
       for (const {animal} of lying) animal.render.update({dt:1/60});
       far.enter(you(now,x,z));
       far.move(you(now,x,z),1/60);
