@@ -19,7 +19,7 @@ use super::home::{found_json, known_json, number, scenes_laid, things_laid};
 use super::kit::{Felt, Shade};
 use super::land::{Kit, HARSH};
 use super::legend::pay;
-use super::longest::Watch;
+use super::longest::{clock, Watch};
 use super::moments::{Kind, Scene};
 use super::names::{called, on, within};
 use super::out::{array, Out};
@@ -513,13 +513,15 @@ impl Game {
             return;
         }
         if haven {
-            trip.watch.stop(world.id);
+            let doorstep = trip.watch.stop(world.id);
             trip.breathed_at = now;
             trip.air = trip.most;
             trip.home = 0.0;
             trip.ice = None;
             if spare {
                 self.notice(key, "There is always a spare tank at camp. You have two again");
+            } else if let Some(seconds) = doorstep {
+                self.notice(key, &format!("{} out there, and never 40 meters away. That is still the doorstep, so the watch begins again", clock(seconds)));
             }
             return self.fetch(key);
         }

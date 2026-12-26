@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { inOrOn, within } from "../src/client/names.ts";
+import { anyOf, inOrOn, within } from "../src/client/names.ts";
 
 const folder=new URL("../server/src/game/worlds/",import.meta.url);
 const names=readdirSync(folder,{recursive:true}).filter(file=>file.endsWith(".rt"))
@@ -47,6 +47,12 @@ function gaps(code) {
   }
   return found;
 }
+
+test("several players without a name are said once",()=>{
+  assert.equal(anyOf(["hiker"]),"the hiker beside you");
+  assert.equal(anyOf(["hiker","Ann"]),"Ann or the hiker beside you");
+  assert.equal(anyOf(["hiker","Ann","hiker"]),"Ann or one of the hikers beside you");
+});
 
 test("no sentence holds the name of a place or a creature as it stands on a sign",()=>{
   const bad=[], sentence=/[a-z,;] $/;

@@ -10,6 +10,12 @@ const NOBODY="hiker";
     called by who they are here. */
 export const called=(name: string,unnamed="the hiker beside you")=>name===NOBODY ? unnamed : name;
 
+/** One of these players: "Ann or the hiker beside you". Several without a name are said once. */
+export function anyOf(names: string[]) {
+  const known=names.filter(name=>name!==NOBODY), rest=names.length-known.length;
+  return [...known,...(rest ? [rest>1 ? "one of the hikers beside you" : called(NOBODY)] : [])].join(" or ");
+}
+
 export const within=(name: string)=>name.replace(/^The /,"the ");
 /** Where somebody is: "in the valley", "on Vesper". */
 export const inOrOn=(name: string)=>(name.startsWith("The ") ? "in " : "on ")+within(name);

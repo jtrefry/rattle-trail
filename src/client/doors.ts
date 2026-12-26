@@ -5,7 +5,7 @@
 // tying on to a guide. The first nine stones have the keys 1 to 9.
 import type { ToTrail, You } from "./api.ts";
 import { $ } from "./dom.ts";
-import { called, within } from "./names.ts";
+import { anyOf, called, within } from "./names.ts";
 
 interface Tools {
   send(message: ToTrail): void;
@@ -64,11 +64,11 @@ export function setupDoors({send,expect,pack,look}: Tools) {
     const doors=ring ?? [], first=(name: string)=>called(name,"The hiker beside you");
     if (company?.tied) return company.part==="guide" ? [say(first(company.name)+" picks the stone, and you both go. The Outfitter packs for you"),untie()] :
       [...stones(doors,called(company.name)),untie()];
-    const guides=(offers ?? []).filter(one=>one.part==="guide"), guests=(offers ?? []).filter(one=>one.part==="guest").map(one=>called(one.name));
+    const guides=(offers ?? []).filter(one=>one.part==="guide"), guests=(offers ?? []).filter(one=>one.part==="guest");
     return [
       ...guides.filter(one=>!one.taken).map(({id,name},i)=>button("Go along with "+called(name),first(name)+" has been to the end, and can take you through",i ? "" : "F","along",()=>send({type:"tie",whom:id}))),
       ...guides.filter(one=>one.taken).map(({name})=>say(first(name)+" is a guide, and has somebody on the rope already. One at a time")),
-      ...(guests.length ? [say("If "+guests.join(" or ")+" ties on to you, you are the guide")] : []),
+      ...(guests.length ? [say("If "+anyOf(guests.map(one=>one.name))+" ties on to you, you are the guide")] : []),
       ...stones(doors,""),
     ];
   }

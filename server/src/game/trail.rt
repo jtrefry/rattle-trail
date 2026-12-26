@@ -2499,6 +2499,7 @@ impl Game {
         self.clock |= self.watch_hikers();
         self.make_room();
         self.breathe_all();
+        self.let_ropes_go();
         if self.grow_walls() {
             self.clock = true;
         }

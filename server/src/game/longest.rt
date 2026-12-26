@@ -7,7 +7,7 @@
 //! The watch runs from the edge of one free air to the edge of the next, and
 //! only while the tanks are being used. So on Plume it runs in the fog, and
 //! waits while somebody is in the clear air over it. They also have to get
-//! somewhere: the way out counts, the way home counts, and so does a look at
+//! somewhere, and any walk does, over new ground or old, with a look at
 //! something on the way. A chair does not win, and nor does walking up and
 //! down in front of one. A third tank, a friend's hose, or a tank that somebody left are all
 //! good ideas, and none of them counts here. What the world itself gives
@@ -29,17 +29,19 @@ const LEAST: f64 = 60.0;
 /// Lines kept for each world, and lines shown.
 const KEPT: usize = 50;
 const SHOWN: usize = 10;
-/// Whoever is this many meters from every mark is on new ground, and leaves a
-/// mark there.
-const APART: f64 = 5.0;
-/// The watch stops after this many seconds that brought them nowhere. That is
-/// time for a good look at two things, and for a slow walk to the next mark.
-const PAUSE: f64 = 60.0;
+/// A point trails behind everybody who walks, as if on a leash of this many
+/// meters. Whoever pulls it along gets somewhere. Whoever stands, paces up and
+/// down, or goes round a tent has slack in it all the time.
+const LEASH: f64 = 14.0;
+/// The watch stops after this many seconds without a pull. That is time for a
+/// good look, and for turning round to go home.
+const PAUSE: f64 = 120.0;
+/// Every meter that the leash is pulled gives this many of those seconds back,
+/// so it takes a walk to keep the watch going, and not one step now and then.
+const WORTH: f64 = 6.0;
 /// Whoever never gets this many meters from where they left the free air was
 /// not out. It is only the doorstep.
 const DOORSTEP: f64 = 40.0;
-/// Marks that a watch remembers. That is a walk of a mile, and older ground is new again.
-const REMEMBERED: usize = 300;
 
 /// The longest time somebody was out in one world on this trip.
 #[derive(Clone, Debug, PartialEq, FromJson, ToJson)]
@@ -48,14 +50,14 @@ pub struct Best {
     pub seconds: f64,
 }
 
-/// Somewhere that they have been since they left the free air.
+/// Where they left the free air this time, and what the watch said there of the
+/// whole trip.
 #[derive(Clone, Debug, PartialEq, FromJson, ToJson)]
-struct Mark {
+struct Left {
     x: f64,
     z: f64,
-    /// They have been here since they last found new ground, so it takes them
-    /// nowhere to be here again.
-    passed: bool,
+    walked: f64,
+    guided: f64,
 }
 
 /// The watch that runs while a hiker is away from free air.
@@ -76,53 +78,37 @@ pub struct Watch {
     pub bests: Vec<Best>,
     /// They had more air than two tanks at some time on this trip.
     pub helped: bool,
-    /// Where they were when it last looked for marks.
+    /// The point on the leash.
     x: f64,
     z: f64,
-    /// The way they went, from where they left the free air.
-    marks: Option<Vec<Mark>>,
+    /// Nothing while they are at free air.
+    left: Option<Left>,
     /// Seconds that brought them nowhere.
     still: f64,
 }
 
 impl Watch {
     pub fn new(helped: bool) -> Watch {
-        Watch { seconds: 0.0, walked: 0.0, guided: 0.0, far: None, out: None, shown: None, bests: Vec::new(), helped, x: 0.0, z: 0.0, marks: None, still: 0.0 }
+        Watch { seconds: 0.0, walked: 0.0, guided: 0.0, far: None, out: None, shown: None, bests: Vec::new(), helped, x: 0.0, z: 0.0, left: None, still: 0.0 }
     }
 
-    /// Whether they got somewhere by coming here: to new ground, or back along
-    /// the way they went. All of it counts once more after each new mark, so
-    /// the whole way home does, and pacing between two marks does not.
-    fn gets_somewhere(&mut self, at: Pt) -> bool {
-        let mut marks = self.marks.take().unwrap_or_default();
-        if !marks.is_empty() && dist(at, pt(self.x, self.z)) < 1.0 {
-            self.marks = Some(marks);
-            return false;
+    /// How many meters they pulled the leash by coming here.
+    fn pull(&mut self, at: Pt) -> f64 {
+        let Some(left) = &self.left else {
+            self.left = Some(Left { x: at.x, z: at.z, walked: self.walked, guided: self.guided });
+            (self.x, self.z, self.still) = (at.x, at.z, 0.0);
+            return 0.0;
+        };
+        if dist(at, pt(left.x, left.z)) >= DOORSTEP {
+            (self.far, self.out) = (Some(true), Some(true));
         }
-        (self.x, self.z) = (at.x, at.z);
-        if self.out != Some(true) {
-            let first = marks.first().map(|first| pt(first.x, first.z));
-            if first.map_or(false, |first| dist(at, first) >= DOORSTEP) {
-                (self.far, self.out) = (Some(true), Some(true));
-            }
+        let away = dist(at, pt(self.x, self.z));
+        if away <= LEASH {
+            return 0.0;
         }
-        let (mut new, mut back) = (true, false);
-        for mark in marks.iter_mut().filter(|mark| dist(at, pt(mark.x, mark.z)) < APART) {
-            new = false;
-            back |= !mark.passed;
-            mark.passed = true;
-        }
-        if new {
-            for mark in marks.iter_mut() {
-                mark.passed = false;
-            }
-            if 0 < marks.len() && REMEMBERED <= marks.len() {
-                marks.remove(0);
-            }
-            marks.push(Mark { x: at.x, z: at.z, passed: true });
-        }
-        self.marks = Some(marks);
-        new || back
+        let slack = LEASH / away;
+        (self.x, self.z) = (at.x + (self.x - at.x) * slack, at.z + (self.z - at.z) * slack);
+        away - LEASH
     }
 
     /// Whether they have been past the doorstep on this trip.
@@ -132,10 +118,8 @@ impl Watch {
 
     /// This many more seconds went by here, away from camp.
     pub fn run(&mut self, at: Pt, seconds: f64, on_tanks: bool, guided: bool) {
-        if self.gets_somewhere(at) {
-            self.still = 0.0;
-        }
-        self.still = (self.still + seconds).min(PAUSE);
+        let given = self.pull(at) * WORTH;
+        self.still = ((self.still - given).max(0.0) + seconds).min(PAUSE);
         if self.waits() {
             return;
         }
@@ -165,20 +149,23 @@ impl Watch {
         }
     }
 
-    /// Back at free air. Keep the time if it is the longest here. After a
-    /// real walk all ground is new again, and not after a step outside.
-    pub fn stop(&mut self, world: &str) {
+    /// Back at free air. Keep the time if it is the longest here, and begin
+    /// anew. Nothing of a step outside counts, and if that was a long one, this
+    /// says how long.
+    pub fn stop(&mut self, world: &str) -> Option<f64> {
+        let left = self.left.take()?;
         let seconds = round(std::mem::replace(&mut self.seconds, 0.0));
-        if self.out.take() != Some(true) {
-            return;
-        }
-        self.marks = None;
         self.still = 0.0;
+        if self.out.take() != Some(true) {
+            (self.walked, self.guided) = (left.walked, left.guided);
+            return Some(seconds).filter(|seconds| *seconds >= LEAST);
+        }
         match self.bests.iter_mut().find(|best| best.world == world) {
             Some(best) => best.seconds = best.seconds.max(seconds),
             None if seconds > 0.0 => self.bests.push(Best { world: world.to_owned(), seconds }),
             None => {}
         }
+        None
     }
 }
 
@@ -503,32 +490,36 @@ mod tests {
     #[test]
     fn whoever_walks_to_and_fro_gets_nowhere() {
         // How far they go before they turn, from wherever they begin.
-        for wide in [3.0, 5.0, 8.0, 15.0] {
+        for wide in [3.0, 5.0, 8.0, 15.0, 25.0] {
             for from in 0..40 {
                 let from = 3010.0 + f64::from(from) * 0.5;
                 let pace = |second: f64| pt(from + wide * (second * 3.0 / wide * 0.5).sin().abs(), 4.0);
-                assert!(timed(240, pace) < PAUSE + 30.0, "{wide} from {from}: {}", timed(240, pace));
-                assert_eq!(kept(240, pace), 0.0, "{wide} from {from}");
+                let time = timed(600, pace);
+                assert!(time < 2.0 * PAUSE, "{wide} from {from}: {time}");
+                assert_eq!(kept(600, pace), 0.0, "{wide} from {from}");
             }
         }
         // Round and round a tent is no better, and nor is a chair, or a chair
         // that somebody moves now and then.
-        for wide in [5.0, 9.0] {
+        for wide in [5.0, 9.0, 13.0] {
             let circle = |second: f64| pt(3010.0 + wide - wide * (second * 3.4 / wide).cos(), wide * (second * 3.4 / wide).sin());
-            assert_eq!(kept(300, circle), 0.0);
+            assert_eq!(kept(600, circle), 0.0);
+            assert!(timed(600, circle) < 2.0 * PAUSE);
         }
         assert_eq!(kept(300, |_| pt(3020.0, 0.0)), 0.0);
-        assert_eq!(kept(300, |second| pt(3011.0 + 11.0 * (second / 30.0).floor().min(2.0), 0.0)), 0.0);
+        // One step a minute gives a tenth of the minute.
+        assert!(timed(3000, |second| pt(3060.0 + (second / 60.0).floor(), 0.0)) < PAUSE + 300.0);
         // A real way off, it is only a look.
-        let paces = |second: f64| pt(3010.0 + (3.4 * second.min(200.0 - second)).min(48.0 + 3.0 * second.sin()), 0.0);
-        assert!(kept(200, paces) < 28.0 + 1.5 * PAUSE, "{}", kept(200, paces));
-        // Nor does a step into the free air make old ground new.
+        let paces = |second: f64| pt(3010.0 + (3.4 * second.min(600.0 - second)).min(48.0 + 12.0 * (second * 0.3).sin()), 0.0);
+        assert!(kept(600, paces) < 28.0 + 1.5 * PAUSE, "{}", kept(600, paces));
+        // Nor do many steps out of the free air make one walk.
         let mut watch = Watch::new(false);
         for second in 0..400 {
             let away = 5.0 + f64::from(second % 10 * 3);
-            if away < 10.0 { watch.stop("gray") } else { watch.run(pt(3000.0 + away, 0.0), 1.0, true, true) }
+            if away < 10.0 { watch.stop("gray"); } else { watch.run(pt(3000.0 + away, 0.0), 1.0, true, true) }
         }
-        assert!(watch.guided < PAUSE + 30.0 && !watch.went_far(), "{}", watch.guided);
+        watch.stop("gray");
+        assert_eq!((watch.walked, watch.guided, watch.went_far()), (0.0, 0.0, false));
     }
 
     /// Out along a line and home by the same one, `speed` meters a second,
@@ -577,27 +568,64 @@ mod tests {
         }
     }
 
+    /// The watch of somebody who goes from each of these places to the next, so
+    /// many meters from the camp. It must never stop.
+    fn goes(watch: &mut Watch, places: &[f64], speed: f64) {
+        let mut at = places[0];
+        for next in places {
+            while at != *next {
+                at += (next - at).max(-speed).min(speed);
+                watch.run(pt(3000.0, 10.0 + at), 1.0, true, false);
+                assert_eq!(watch.stopped(false), None, "{at} m out, on the way to {next}, at {speed} m a second");
+            }
+        }
+    }
+
+    #[test]
+    fn whoever_goes_back_for_something_is_never_stopped() {
+        for speed in [1.2, 3.4, 5.6] {
+            for turns in [&[0.0, 92.0, 18.0, 92.0, 0.0][..], &[0.0, 70.0, 5.0, 70.0, 5.0, 70.0, 5.0, 70.0, 0.0], &[0.0, 200.0, 150.0, 200.0, 100.0, 300.0, 0.0], &[0.0, 60.0, 20.0, 60.0, 20.0, 60.0, 20.0, 60.0, 0.0]] {
+                goes(&mut Watch::new(false), turns, speed);
+            }
+        }
+    }
+
+    #[test]
+    fn whoever_comes_home_begins_anew() {
+        let mut watch = Watch::new(false);
+        for _ in 0..200 {
+            watch.run(pt(3000.0, 20.0), 1.0, true, false);
+        }
+        assert_eq!(watch.stopped(false), Some("still"));
+        // The server is stopped and started, or the page is loaded again.
+        let mut watch: Watch = json::from_value(&json::to_value(&watch)).unwrap();
+        assert_eq!(watch.stopped(false), Some("still"));
+        // Long, but on the doorstep: whoever hears that hears it once.
+        assert_eq!(watch.stop("gray"), Some(PAUSE - 1.0));
+        assert_eq!(watch.stop("gray"), None);
+        for _ in 0..3 {
+            goes(&mut watch, &[0.0, 45.0, 0.0], 3.4);
+            assert_eq!(watch.stop("gray"), None);
+        }
+        assert_eq!(watch.bests.len(), 1);
+    }
+
     #[test]
     fn whoever_sits_down_has_stopped_until_they_go_on() {
-        let sits = |second: f64| pt(3012.0 + 3.4 * (second.min(60.0) + (second - 160.0).max(0.0)), 0.0);
-        let time = timed(220, sits);
+        let sits = |second: f64| pt(3012.0 + 3.4 * (second.min(60.0) + (second - 260.0).max(0.0)), 0.0);
+        let time = timed(320, sits);
         assert!((120.0 + PAUSE - 5.0..=120.0 + PAUSE).contains(&time), "{time}");
-        // The first way home after a long sit goes on at once.
+        // Whoever goes home after a long sit is on the watch again before they
+        // are past the first tree.
         let mut watch = Watch::new(false);
         for second in 0..200 {
             watch.run(pt(3012.0 + 3.0 * f64::from(second.min(30)), 0.0), 1.0, true, false);
         }
         assert_eq!(watch.stopped(false), Some("still"));
-        for step in 0..12 {
+        for step in 0..31 {
             watch.run(pt(3102.0 - f64::from(step), 0.0), 0.3, true, false);
         }
         assert_eq!(watch.stopped(false), None);
-        // They came home, and go the same way again.
-        watch.stop("gray");
-        for step in 0..60 {
-            watch.run(pt(3012.0 + 3.0 * f64::from(step), 0.0), 1.0, true, false);
-        }
-        assert_eq!((watch.seconds, watch.stopped(false)), (60.0, None));
     }
 
     #[test]

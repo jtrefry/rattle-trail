@@ -460,6 +460,10 @@ impl Game {
             }
             self.settle_run(key, row);
         }
+        // Nobody is asked to be who they are already.
+        if let Some(player) = self.player(key) {
+            rows.retain(|row| !player.is_form(row));
+        }
         rows.sort_by(|a, b| b.trip.since.partial_cmp(&a.trip.since).unwrap_or(std::cmp::Ordering::Equal));
         if let Some(row) = rows.first() {
             let who = if row.snake { "snake" } else { "hiker" };
@@ -721,6 +725,22 @@ mod tests {
                 game.now += 1000.0;
             }
         }
+    }
+
+    #[test]
+    fn nobody_is_asked_to_come_back_as_who_they_are() {
+        let mut before = valley();
+        before.pause_everybody();
+        before.leave(1);
+        let mut game = Game::new(true, before.now + 2000.0, Rng::replay(5), before.store);
+        (game.legends, game.rings_open, game.checks) = (true, true, true);
+        game.load_paused();
+        join(&mut game, 1, "hiker");
+        assert!(told(&game, 1, "You are where you were") && !told(&game, 1, "Your hiker waits"));
+        // Nor the next time.
+        game.leave(1);
+        join(&mut game, 1, "hiker");
+        assert!(!told(&game, 1, "Your hiker waits"));
     }
 
     #[test]
