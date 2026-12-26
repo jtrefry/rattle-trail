@@ -8,7 +8,8 @@ use std::f64::consts::PI;
 use std::sync::OnceLock;
 
 use super::ground::{blocked, in_water, Role};
-use super::worlds::valley::STARTS;
+use super::moments::At;
+use super::worlds::valley::{STARTS, WORLD as VALLEY};
 use super::snake::Stage;
 use super::state::{Cover, Game, Rider, Spot, Stance};
 use super::trail::SNAKE_SIGHT;
@@ -26,6 +27,22 @@ const OPEN_TRAIL: f64 = 30.0;
 /// lies stretched out before it coils up, in milliseconds.
 const RESTS_MS: f64 = 8500.0;
 const IDLES_MS: f64 = 1500.0;
+
+/// Where somebody has to keep still for a long time to see what happens there.
+/// It would not be fair to bite them for it, so nobody else waits this close.
+const OUT_OF_THE_WAY: f64 = 8.5;
+/// Whoever stands this many seconds in one place stands there on purpose.
+const PATIENT: f64 = 20.0;
+
+fn disturbs(at: Pt) -> bool {
+    VALLEY.moments.iter().filter(|moment| moment.hold >= PATIENT).any(|moment| match moment.at {
+        At::Here(quiet) => dist(at, quiet) < OUT_OF_THE_WAY,
+        At::One(spots) => spots.iter().any(|quiet| dist(at, *quiet) < OUT_OF_THE_WAY),
+        _ => false,
+    })
+}
+/// Margins of the trail that stand in for the places this leaves out.
+const INSTEAD: [Pt; 2] = [Pt { x: 16.0, z: 44.5 }, Pt { x: 60.0, z: 39.0 }];
 
 /// Every place a wild snake may wait. The first junction of each mine is
 /// beyond its protected landing.
@@ -45,7 +62,8 @@ pub fn cover() -> &'static Vec<Spot> {
             }
         }
         spots.extend(hides().iter().cloned());
-        spots.retain(|spot| !blocked(spot.at, Role::Snake));
+        spots.extend(INSTEAD.iter().enumerate().map(|(i, at)| Spot::new(format!("margin-{i}"), *at, Cover::None, i == 0)));
+        spots.retain(|spot| !blocked(spot.at, Role::Snake) && !disturbs(spot.at));
         spots
     })
 }
@@ -185,6 +203,7 @@ impl Game {
             let to = pt(base.at.x + step * angle.cos(), base.at.z + step * angle.sin());
             if blocked(to, Role::Snake)
                 || self.watched(to)
+                || disturbs(to)
                 || in_water(to) != in_water(base.at)
                 || self.sites.iter().any(|s| dist(s.at, to) < 6.0)
             {
@@ -331,6 +350,16 @@ impl Game {
 mod tests {
     use super::*;
     use crate::game::store::Store;
+
+    #[test]
+    fn nobody_is_bitten_for_keeping_still_beside_a_hollow_log() {
+        assert!(!cover().iter().any(|spot| disturbs(spot.at)));
+        for seed in 1..40 {
+            let mut game = Game::new(false, 1_800_000_000_000.0, Rng::replay(seed), Store::memory());
+            game.balance_wild();
+            assert!(!game.sites.iter().any(|spot| disturbs(spot.at)), "seed {seed}");
+        }
+    }
 
     #[test]
     fn no_wild_snake_waits_near_a_trailhead() {

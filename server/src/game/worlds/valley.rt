@@ -17,7 +17,7 @@ use crate::game::ground::{blocked as shut, Role, Water};
 use crate::game::land::{thing, Thing};
 use crate::game::lasting::{sort, Sort, Spots};
 use crate::game::legend::{DAY_MS, SKY_MS};
-use crate::game::moments::{moment, step, tells, Gives, Kind, Moment, When};
+use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
 use crate::game::util::{pt, Pt};
 
 const MIN_X: f64 = -120.0;
@@ -111,7 +111,8 @@ static MOMENTS: [Moment; 20] = [
         ..moment("mailbox", Kind::Secret, Pt { x: 54.8, z: 48.4 })
     },
     Moment {
-        range: 2.2,
+        at: At::One(&BESIDE_LOGS),
+        range: 3.2,
         hold: 60.0,
         says: "A vole, two quail, a toad and a very old raccoon walk past in single file. The raccoon has a drum. None of them looks at you, but the toad nods.",
         wobble: "third tuesday of every month. bring a chair",
@@ -226,8 +227,13 @@ static MOMENTS: [Moment; 20] = [
     stump::TIPS_BACK,
 ];
 
+/// Where somebody would sit down beside a hollow log, on the side that the
+/// small ones pass.
+static BESIDE_LOGS: [Pt; 5] =
+    [Pt { x: 48.0, z: 37.6 }, Pt { x: 30.0, z: 67.6 }, Pt { x: 12.0, z: 12.4 }, Pt { x: 17.0, z: 31.4 }, Pt { x: 29.3, z: 40.67 }];
+
 /// What stands there for all of that. Nothing here is in anybody's way.
-pub static THINGS: [Thing; 18] = [
+pub static THINGS: [Thing; 22] = [
     thing("notice", Pt { x: -76.0, z: 37.6 }, 0.0),
     // The top of a stump, for when it is needed.
     thing("stump-top", stump::AT, 0.0),
@@ -238,7 +244,13 @@ pub static THINGS: [Thing; 18] = [
     thing("bush", Pt { x: -61.0, z: 17.3 }, 0.0),
     Thing { turn: 0.5, ..thing("mailbox", Pt { x: 54.8, z: 47.4 }, 0.0) },
     thing("numbered-stone", Pt { x: 40.9, z: 18.9 }, 0.0),
+    // Five small seats beside every hollow log that lies in the dry. Which log
+    // they belong to, and which side of it is free, the page sees from here.
     thing("stage", Pt { x: 51.0, z: 33.0 }, 0.0),
+    thing("stage", Pt { x: 27.0, z: 63.0 }, 0.0),
+    thing("stage", Pt { x: 9.0, z: 17.0 }, 0.0),
+    thing("stage", Pt { x: 14.0, z: 36.0 }, 0.0),
+    thing("stage", Pt { x: 32.3, z: 45.27 }, 0.0),
     // A loose board by the stove, and who comes up through it.
     thing("regular", Pt { x: 19.7, z: 16.6 }, 0.0),
     // The two that live at the south pond.

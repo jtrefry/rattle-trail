@@ -119,7 +119,7 @@ const SMALL: Record<string, ()=>THREE.Object3D>={
   },
 };
 
-const LABEL={size:54,wide:.46,high:.27,color:"#f3efe4"};
+const LABEL={size:140,wide:.46,high:.27,color:"#f3efe4"};
 /** A rack with one of them behind its glass, and a label that somebody wrote. */
 export function smallWorld(which: string,label: string,seed: number): Shown {
   const object=new THREE.Group(), box=new THREE.Group(), steel=matte(0x59636a,{roughness:.45,metalness:.25});

@@ -39,12 +39,13 @@ export function wetFloor(how: 0 | 1 | 2): Shown {
     const half=new THREE.Group();
     put(half,new THREE.BoxGeometry(.32,.62,.016),yellow,0,.31,0);
     panel(half,face,.3,.5,0,.33,.0095);
-    half.rotation.set(-.27,side>0 ? 0 : Math.PI,0,"YXZ");
-    half.position.z=side*.17;
+    // The second time it is folded, and lies on its back.
+    half.rotation.set(how===1 ? -.03 : -.27,side>0 ? 0 : Math.PI,0,"YXZ");
+    half.position.z=side*(how===1 ? .024 : .17);
     sign.add(half);
   }
   put(sign,new THREE.BoxGeometry(.1,.03,.05),yellow,0,.6,0);
-  if (how===1) { sign.rotation.set(0,.7,Math.PI/2-.12); sign.position.set(.3,.15,.1); }
+  if (how===1) { sign.rotation.set(-Math.PI/2+.03,0,-.9); sign.position.set(.1,.04,.3); }
   object.add(sign);
   if (how===1) flat(object,picture(512,256,pen=>{
     // Somebody went a long way on one foot.
@@ -69,7 +70,7 @@ export function wetFloor(how: 0 | 1 | 2): Shown {
 }
 
 /** White, thick, and with something written on it. */
-function mug(words: string,color=0xf3f1ea) {
+function mug(words: string,color=0xe5792b) {
   const one=new THREE.Group(), clay=matte(color,{roughness:.32}), wall=new THREE.LatheGeometry([[0,.004],[.036,.004],[.041,.012],[.043,.098],[.0405,.1],[.038,.094],[.036,.012],[0,.01]].map(([x,y])=>new THREE.Vector2(x,y)),28);
   put(one,wall,clay);
   put(one,new THREE.TorusGeometry(.027,.0065,10,20),clay,-.055,.052,0);
@@ -81,9 +82,9 @@ function mug(words: string,color=0xf3f1ea) {
 /** Coffee was here. 0 is just finished, 1 is washed, and 2 is company. */
 export function mugs(how: 0 | 1 | 2): Shown {
   const object=new THREE.Group(), first=mug("WORLD'S MOST ADEQUATE ROBOT");
-  if (how===1) { first.rotation.x=Math.PI; first.position.y=.128; const sheet=new THREE.Group(); paper(sheet,"washed it",{y:0,wide:.26,high:.26,size:84,color:"#a8dcec"}); sheet.rotation.set(-Math.PI/2,0,.2); sheet.position.set(0,.014,0); object.add(sheet); }
+  if (how===1) { first.rotation.x=Math.PI; first.position.y=.128; const sheet=new THREE.Group(); paper(sheet,"washed it",{y:0,wide:.26,high:.26,size:140,color:"#a8dcec"}); sheet.rotation.set(-Math.PI/2,0,.2); sheet.position.set(0,.014,0); object.add(sheet); }
   object.add(first);
-  if (how===2) { const other=mug("GUEST",0x9fb8a4); other.position.set(.17,0,.06); other.rotation.y=-.5; first.rotation.y=.35; object.add(other); }
+  if (how===2) { const other=mug("GUEST",0x2f7f86); other.position.set(.17,0,.06); other.rotation.y=-.5; first.rotation.y=.35; object.add(other); }
   if (how!==0) { object.scale.setScalar(1.5); object.position.y=0; return still(object); }
   object.scale.setScalar(1.5);
   // Somebody has only just put it down.
@@ -183,7 +184,7 @@ export function wool(long: number,sound: Sound): Shown {
 export function folded(): Shown {
   const object=new THREE.Group(), a=matte(0x4f8a4f,{roughness:.95}), b=matte(0x6fae66,{roughness:.95});
   for (let i=0;i<9;i++) { const one=put(object,new THREE.CapsuleGeometry(.032,.42,4,10).rotateZ(Math.PI/2).scale(1,.9,3.4),i%2 ? b : a,.012*(speck(i,2)-.5),.034+.054*i,.01*(speck(i,3)-.5)); one.rotation.y=.05*(speck(i,4)-.5); }
-  const sheet=new THREE.Group(); paper(sheet,"TOO SHORT",{y:0,wide:.3,high:.2,size:92,color:"#f3efe4"}); sheet.rotation.set(-1.15,0,.06); sheet.position.set(.02,.55,.03); object.add(sheet);
+  const sheet=new THREE.Group(); paper(sheet,"TOO SHORT",{y:0,wide:.3,high:.2,size:140,color:"#f3efe4"}); sheet.rotation.set(-1.15,0,.06); sheet.position.set(.02,.55,.03); object.add(sheet);
   for (const s of [-1,1]) { const pin=put(object,new THREE.CylinderGeometry(.006,.004,.42,8),matte(0xb9854c,{roughness:.4}),.17+.03*s,.54,-.02); pin.rotation.set(.3,0,Math.PI/2+.25*s); }
   return still(object);
 }
@@ -257,7 +258,7 @@ export function coffeeMachine(sound: Sound): Shown {
   put(body,new THREE.BoxGeometry(.1,.035,.02),dark,.27,1.28,.352);
   object.add(weld(body));
   panel(object,picture(1024,420,pen=>{ pen.fillStyle="#f2e6cf"; pen.fillRect(0,0,1024,420); pen.fillStyle="#5b2b1c"; pen.textAlign="center"; pen.font="italic 700 210px Georgia,serif"; pen.fillText("Coffee",512,240); pen.font=`600 58px ${PRINT}`; pen.fillText("fresh, hot, and just for you",512,344); }),.78,.32,0,1.56,.352);
-  paper(object,"OUT OF ORDER",{x:-.1,y:.98,wide:.32,high:.26,size:88,lean:-.07}).position.z=.372;
+  paper(object,"OUT OF ORDER",{x:-.1,y:.98,wide:.32,high:.26,size:140,lean:-.07}).position.z=.372;
   const lamp=new THREE.Mesh(new THREE.SphereGeometry(.014,12,8),new THREE.MeshBasicMaterial({color:0x59f08f,toneMapped:false})); lamp.position.set(.27,1.35,.352); object.add(lamp);
   const cup=mug("",0xf3f1ea); cup.position.set(-.1,.695,.41); object.add(cup);
   const drop=new THREE.Mesh(new THREE.SphereGeometry(.007,8,8),matte(0x3a1e10,{roughness:.2})); object.add(drop);

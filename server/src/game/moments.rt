@@ -160,6 +160,8 @@ pub enum Kind {
 #[derive(Clone, Copy)]
 pub enum At {
     Here(Pt),
+    /// At any of these, whichever is the nearest.
+    One(&'static [Pt]),
     /// Beside a creature, by its place in the world's list.
     With(usize),
     /// Beside the nearest of these, by a name that `Life::model` could use.
@@ -473,6 +475,7 @@ impl Game {
     pub fn spot_of(&self, world: &World, moment: &Moment) -> Pt {
         match (moment.at, world.site()) {
             (At::Here(at), _) => at,
+            (At::One(spots), _) => spots.first().copied().unwrap_or(pt(-9999.0, -9999.0)),
             (At::With(which), Some(site)) => site.creature(which, self.now),
             // Nobody is ever here. Where the nearest of its kind is depends on
             // who asks: see `Game::lesson`.
@@ -493,11 +496,16 @@ impl Game {
         }
     }
 
-    /// Where a moment is for this player: beside the nearest animal of its
-    /// kind, if a world has several, and where it always is if not.
+    /// Where a moment is for this player: at the nearest of its places, or
+    /// beside the nearest animal of its kind, if a world has several, and where
+    /// it always is if not.
     fn spot_for(&self, player: &Player, world: &'static World, moment: &Moment) -> Pt {
         if let At::Them = moment.at {
             return player.b.at;
+        }
+        if let At::One(spots) = moment.at {
+            let nearest = spots.iter().copied().min_by(|a, b| dist(*a, player.b.at).total_cmp(&dist(*b, player.b.at)));
+            return nearest.unwrap_or_else(|| self.spot_of(world, moment));
         }
         let nearest = || {
             let At::Any(model) = moment.at else { return None };
@@ -1170,15 +1178,21 @@ mod tests {
     fn every_moment_can_be_reached() {
         for world in WORLDS {
             for moment in world.moments {
-                let At::Here(at) = moment.at else { continue };
-                assert!(world.holds(at), "{}/{} is outside", world.id, moment.id);
-                // Somebody with a rope stands there.
-                let mut open = world.ledge_at(at).is_some();
-                for i in 0..200 {
-                    let (turn, away) = (f64::from(i) * 0.7, moment.range * 0.9 * f64::from(i) / 200.0);
-                    open = open || !crate::game::ground::blocked(pt(at.x + turn.cos() * away, at.z + turn.sin() * away), Role::Hiker);
+                let spots = match &moment.at {
+                    At::Here(at) => std::slice::from_ref(at),
+                    At::One(spots) => *spots,
+                    _ => continue,
+                };
+                for at in spots.iter().copied() {
+                    assert!(world.holds(at), "{}/{} is outside", world.id, moment.id);
+                    // Somebody with a rope stands there.
+                    let mut open = world.ledge_at(at).is_some();
+                    for i in 0..200 {
+                        let (turn, away) = (f64::from(i) * 0.7, moment.range * 0.9 * f64::from(i) / 200.0);
+                        open = open || !crate::game::ground::blocked(pt(at.x + turn.cos() * away, at.z + turn.sin() * away), Role::Hiker);
+                    }
+                    assert!(open, "nobody can get to {}/{}", world.id, moment.id);
                 }
-                assert!(open, "nobody can get to {}/{}", world.id, moment.id);
             }
         }
     }
@@ -1265,7 +1279,11 @@ mod tests {
 
     /// Everywhere in this world that somebody could go for a moment.
     fn haunts(game: &mut Game, world: &'static World, moment: &Moment) -> Vec<Pt> {
-        let At::Any(model) = moment.at else { return vec![game.spot_of(world, moment)] };
+        let model = match moment.at {
+            At::Any(model) => model,
+            At::One(spots) => return spots.to_vec(),
+            _ => return vec![game.spot_of(world, moment)],
+        };
         match model {
             "stag" => game.begin_omen(Omen::Stag, pt(60.0, 40.0)),
             "thunder" => game.begin_omen(Omen::Thunder, pt(60.0, 40.0)),
@@ -1434,7 +1452,7 @@ mod tests {
                     match moment.at {
                         At::With(which) => world.far.and_then(|far| far.creatures.get(which)).map_or(false, |creature| creature.id == kind),
                         At::Any(model) => model == kind && world.far.map_or(false, |far| far.creatures.iter().any(|creature| creature.id == kind)),
-                        At::Here(_) | At::Them => false,
+                        At::Here(_) | At::One(_) | At::Them => false,
                     }
                 };
                 let there = !moment.shown.is_empty() && (near(moment.shown) || creature(moment.shown));

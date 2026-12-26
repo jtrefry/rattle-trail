@@ -68,7 +68,7 @@ export function hooks(): Shown {
     for (let y=90;y<760;y+=92) { pen.beginPath(); pen.moveTo(130,y); pen.lineTo(270,y); pen.stroke(); }
   }),.7,1.575,0,1.2,.01);
   for (const s of [-1,1]) put(object,new THREE.TorusGeometry(.035,.009,8,16,Math.PI).rotateX(Math.PI/2).rotateY(0),matte(0xc9d0d3,{roughness:.3,metalness:.5}),s*.12,1.93,.02);
-  paper(object,"LADDER\n(out. somebody left it on Plume)",{y:2.2,wide:.44,high:.3,size:50,color:"#f3efe4"});
+  paper(object,"LADDER\n(out. somebody left it on Plume)",{y:2.2,wide:.44,high:.3,size:140,color:"#f3efe4"});
   const all=new THREE.Group();
   for (const child of [...object.children]) { const mesh=child as THREE.Mesh, look=mesh.material as THREE.MeshBasicMaterial; if (look.map) { look.transparent=true; all.add(mesh); } }
   const whole=weld(object); whole.add(...all.children);
@@ -89,7 +89,7 @@ export function clock(note: string): Shown {
   rim.castShadow=false;
   const hand=(long: number,wide: number,color: number,z: number)=>{ const pivot=new THREE.Group(); put(pivot,new THREE.BoxGeometry(wide,long,.004),matte(color),0,long/2-.03,0).castShadow=false; pivot.position.set(0,1.75,z); object.add(pivot); return pivot; };
   const hours=hand(.16,.016,0x22272a,.038), minutes=hand(.23,.011,0x22272a,.043), seconds=hand(.25,.005,0xc23b2e,.048);
-  if (note) paper(object,note,{y:1.24,wide:.3,high:.26,size:62,lean:-.04});
+  if (note) paper(object,note,{y:1.24,wide:.3,high:.26,size:140,lean:-.04});
   return {object,tick() {
     // One time round the clock is one time round the day of this place, and it is right.
     const t=trailTime()/1000%780/780;
@@ -120,7 +120,7 @@ export function fuse(sound: Sound): Shown {
 export function bestOfTheMonth(open: boolean,name: string): Shown {
   const object=new THREE.Group();
   cover(object,0xcfc7b4);
-  panel(object,picture(700,150,pen=>{ pen.fillStyle="#2c3a40"; pen.fillRect(0,0,700,150); pen.textAlign="center"; lined(pen,"EMPLOYEE OF THE MONTH",350,50,690,60,`700 50px ${PRINT}`,"#f3efe4"); }),.72,.154,0,2.38);
+  panel(object,picture(700,150,pen=>{ pen.fillStyle="#2c3a40"; pen.fillRect(0,0,700,150); pen.textAlign="center"; lined(pen,"EMPLOYEE OF THE MONTH",350,50,690,60,`700 45px ${PRINT}`,"#f3efe4"); }),.72,.154,0,2.38);
   const robot=(n: number)=>picture(160,190,pen=>{
     pen.fillStyle=["#8fb0bd","#bda58f","#9fbd8f","#b79fc0"][n%4]!; pen.fillRect(0,0,160,190);
     const tip=(speck(n,3)-.5)*.16; pen.translate(80,105); pen.rotate(tip);
@@ -159,7 +159,7 @@ export function mice(soldOut: boolean,sound: Sound): Shown {
   panel(object,picture(900,190,pen=>{ pen.fillStyle="#f3efe4"; pen.fillRect(0,0,900,190); pen.textAlign="center"; lined(pen,"FRESH MICE",450,46,880,90,`800 112px ${PRINT}`,"#2f5f7f"); }),.88,.186,0,1.975,.674);
   const names=["MOUSE","MOUSE, WARM","MOUSE, LIGHT","MOUSE, YESTERDAY'S"];
   for (let j=0;j<4;j++) panel(object,picture(360,44,pen=>{ pen.fillStyle="#f0c02c"; pen.fillRect(0,0,360,44); pen.textAlign="center"; lined(pen,names[3-j]!,180,8,350,30,`700 27px ${PRINT}`); }),.36,.036,-.12,.745+.29*j,.708);
-  if (soldOut) paper(object,"SOLD OUT",{x:-.1,y:1.62,wide:.36,high:.2,size:88,lean:.08}).position.z=.72;
+  if (soldOut) paper(object,"SOLD OUT",{x:-.1,y:1.62,wide:.36,high:.2,size:140,lean:.08}).position.z=.72;
   let hums=0;
   return {object,tick({dt,time},away) {
     if (sleeps) sleeps.scale.y=1+.05*Math.sin(time*1.9);
@@ -173,7 +173,7 @@ export function suggestions(papers: readonly [text: string,x: number,y: number,l
   cover(object,0x3b454b);
   put(object,new THREE.BoxGeometry(.4,.34,.2),matte(0x8b6d4a,{roughness:.6}),0,1.02,.1); put(object,new THREE.BoxGeometry(.24,.014,.05),matte(0x14100c),0,1.192,.1);
   panel(object,picture(400,110,pen=>{ pen.fillStyle="#f3efe4"; pen.fillRect(0,0,400,110); pen.textAlign="center"; lined(pen,"SUGGESTIONS",200,34,390,40,`700 46px ${PRINT}`); }),.34,.094,0,1.02,.203);
-  papers.forEach(([text,x,y,lean,color="#f3efe4"])=>paper(object,text,{x,y,lean,color,wide:.34,high:.25,size:46}));
+  papers.forEach(([text,x,y,lean,color="#f3efe4"])=>paper(object,text,{x,y,lean,color,wide:.34,high:.25,size:140}));
   return still(object);
 }
 
@@ -317,6 +317,6 @@ export function warmPlace(left: boolean): Shown {
   put(object,new THREE.BoxGeometry(.7,.1,.6),steel,0,.95,.3);
   const glow=new THREE.Mesh(new THREE.CircleGeometry(.26,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xff9a4a,transparent:true,opacity:.35,depthWrite:false,toneMapped:false})); glow.position.set(0,1.003,.3); glow.scale.z=.85;
   const whole=weld(object); whole.add(glow);
-  if (left) paper(whole,"back soon",{y:1.5,wide:.3,high:.2,size:74,color:"#efe6cf",lean:.05});
+  if (left) paper(whole,"back soon",{y:1.5,wide:.3,high:.2,size:140,color:"#efe6cf",lean:.05});
   return {object:whole,tick({time}) { (glow.material as THREE.MeshBasicMaterial).opacity=.28+.07*Math.sin(time*1.1); }};
 }

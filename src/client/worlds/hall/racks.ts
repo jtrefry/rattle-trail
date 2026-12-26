@@ -186,14 +186,23 @@ export function panel(parent: THREE.Object3D,map: THREE.Texture,wide: number,hig
 }
 
 /** A sheet of paper with words on it. */
+const HAND="'Segoe Print','Comic Sans MS',cursive,sans-serif";
 export function paper(parent: THREE.Object3D,text: string,{x=0,y=1.45,wide=.34,high=.34,size=44,color="#f7e27a",lean=0}={}) {
   const map=picture(512,Math.round(512*high/wide),pen=>{
     pen.fillStyle=color; pen.fillRect(0,0,512,2000);
     pen.fillStyle="#00000014"; pen.fillRect(0,0,512,46);
     pen.fillStyle="#2b2a26";
-    pen.font=size+"px 'Segoe Print','Comic Sans MS',cursive,sans-serif";
     pen.textBaseline="top";
-    write(pen,text,34,66,450,size*1.28);
+    // As large as it can be on this sheet, up to `size`.
+    let tall=size;
+    pen.globalAlpha=0;
+    for (;tall>24;tall-=3) {
+      pen.font=tall+"px "+HAND;
+      const fits=text.split(/\s/).every(word=>pen.measureText(word).width<450);
+      if (fits && write(pen,text,34,66,450,tall*1.28)<512*high/wide-14) break;
+    }
+    pen.globalAlpha=1;
+    write(pen,text,34,66,450,tall*1.28);
   });
   const sheet=panel(parent,map,wide,high,x,y);
   sheet.rotation.z=lean;

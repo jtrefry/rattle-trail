@@ -1,11 +1,13 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// Every third Tuesday. A vole, two quail, a toad, and a very old raccoon come up
-// out of a burrow, walk past in single file, and play for as long as they like.
-// It is in F major at 80 beats a minute, as everything in this valley is.
+// Every third Tuesday, beside any hollow log that lies in the dry. A vole, two
+// quail, a toad, and a very old raccoon come up, walk past in single file, and
+// play for as long as they like. It is in F major at 80 beats a minute, as
+// everything in this valley is.
 import * as THREE from "three";
 import type { Animal } from "procedural-animals";
+import { LOGS } from "../../../layout.ts";
 import { carpentry } from "../../cellar.ts";
 import { standardSurface } from "../../maps.ts";
 import { sawnPine } from "../../timber.ts";
@@ -16,13 +18,27 @@ import { matte, put, weld } from "../props.ts";
 import { playing } from "../scene.ts";
 import { quail, raccoon, toad, vole } from "./bodies.ts";
 import { rest } from "./setting.ts";
-import type { Build, Setting } from "./setting.ts";
+import type { Build, Now, Setting } from "./setting.ts";
 
 const V=THREE.Vector3;
-/** From the burrow, past whoever stands by the log, to the seats. */
-const WAY=[[44.8,37.0],[46.0,37.02],[46.75,36.93],[48,36.86],[49.4,36.8],[50.4,36.4],[50.9,35.5],[51,34.4]].map(([x,z])=>new V(x,0,z));
-const path=new THREE.CatmullRomCurve3(WAY,false,"centripetal"), LONG=path.getLength();
+type Spot=readonly [x: number, z: number];
+/** All of it is written for the log by the river. At the other logs it lies the same way, or turned about. */
+const HOME: Spot=[48,36];
+/** Past whoever stands by the log, to the seats. Here they come from a burrow, and everywhere else out of the log. */
+const PAST: Spot[]=[[46.75,36.93],[48,36.86],[49.4,36.8],[50.4,36.4],[50.9,35.5],[51,34.4]];
+const FROM_BURROW: Spot[]=[[44.8,37.0],[46.0,37.02]], FROM_LOG: Spot[]=[[47.1,36],[45.98,36.03],[45.94,36.62]];
 const PACE=.74;
+
+/** Which log somebody's seats belong to, and how a place by the river is found there. */
+function layout(place: { x: number; z: number }) {
+  const log=LOGS.reduce((best,one)=>Math.hypot(one.x-place.x,one.z-place.z)<Math.hypot(best.x-place.x,best.z-place.z) ? one : best);
+  const east=place.x>log.x ? 1 : -1, north=place.z<log.z ? 1 : -1, burrow=log.x===HOME[0] && log.z===HOME[1];
+  const there=(x: number,z: number): [number, number]=>[log.x+east*(x-HOME[0]),log.z+north*(z-HOME[1])];
+  const way=[...burrow ? FROM_BURROW : FROM_LOG,...PAST].map(([x,z])=>{ const [a,b]=there(x,z); return new V(a,0,b); });
+  const path=new THREE.CatmullRomCurve3(way,false,"centripetal");
+  return {log,burrow,there,path,long:path.getLength()};
+}
+type Layout=ReturnType<typeof layout>;
 
 interface Player { name: string; make: typeof vole; seat: [x: number, z: number]; behind: number; high: number }
 /** In the order they walk, how far each is behind the first, and where each sits. */
@@ -91,9 +107,9 @@ function instruments() {
 }
 
 /** Five small seats that are always there, with a card. Somebody sweeps. */
-function seats({forest,ground}: Setting,at: THREE.Vector3) {
+function seats({forest,ground}: Setting,at: THREE.Vector3,{there,burrow}: Layout) {
   const fixed=new THREE.Group(), {maps}=forest, bark=standardSurface(maps.bark,{color:0xb99573,bumpScale:.12}), cut=sawnPine(0xdcb283), rock=standardSurface(maps.rock,{color:0xa7a08f,bumpScale:.05});
-  const place=(one: THREE.Object3D,x: number,z: number,lift=0)=>{ one.position.set(x-at.x,ground(x,z)-at.y+lift,z-at.z); fixed.add(one); return one; };
+  const place=(one: THREE.Object3D,...from: Spot)=>{ const [x,z]=there(...from); one.position.set(x-at.x,ground(x,z)-at.y,z-at.z); fixed.add(one); return one; };
   for (const {name,seat: [x,z],high} of BAND) {
     if (!high) continue;
     const one=new THREE.Group();
@@ -115,7 +131,7 @@ function seats({forest,ground}: Setting,at: THREE.Vector3) {
   // A clearing somebody keeps, with pebbles round the edge of it.
   const pebbles=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,2),rock,44), one=new THREE.Object3D();
   for (let i=0;i<44;i++) {
-    const a=-2.5+5*i/43, x=51.08+(1.42+.06*speck(i,1))*Math.sin(a+Math.PI), z=33.35+(1.12+.05*speck(i,2))*Math.cos(a+Math.PI);
+    const a=-2.5+5*i/43, [x,z]=there(51.08+(1.42+.06*speck(i,1))*Math.sin(a+Math.PI),33.35+(1.12+.05*speck(i,2))*Math.cos(a+Math.PI));
     one.position.set(x-at.x,ground(x,z)-at.y+.012,z-at.z);
     one.rotation.set(speck(i,3)*6,speck(i,4)*6,0);
     one.scale.set(.03+.02*speck(i,5),.022+.012*speck(i,6),.028+.016*speck(i,7));
@@ -124,13 +140,13 @@ function seats({forest,ground}: Setting,at: THREE.Vector3) {
   }
   pebbles.castShadow=pebbles.receiveShadow=true;
   // They pull the grass out of it, so that everybody can see the drum.
-  const blade=new THREE.Matrix4(), none=new THREE.Matrix4().makeScale(0,0,0);
+  const [midX,midZ]=there(51.08,33.3), blade=new THREE.Matrix4(), none=new THREE.Matrix4().makeScale(0,0,0);
   for (const tuft of forest.surface.getObjectByName("grass")?.children ?? []) {
     if (!(tuft instanceof THREE.InstancedMesh)) continue;
     for (let i=0;i<tuft.count;i++) {
       tuft.getMatrixAt(i,blade);
       const {12:x,14:z}=blade.elements;
-      if (((x!-51.08)/1.36)**2+((z!-33.3)/1.08)**2>1) continue;
+      if (((x!-midX)/1.36)**2+((z!-midZ)/1.08)**2>1) continue;
       tuft.setMatrixAt(i,none);
       tuft.instanceMatrix.needsUpdate=true;
     }
@@ -142,6 +158,7 @@ function seats({forest,ground}: Setting,at: THREE.Vector3) {
   const leaf=put(stand,new THREE.CircleGeometry(.055,20).scale(.8,1.1,1),new THREE.MeshStandardMaterial({color:0xb8743a,side:THREE.DoubleSide,roughness:.8}),0,.2,.012);
   leaf.rotation.x=-.4;
   place(stand,50.33,33.86).rotation.y=2.9;
+  if (!burrow) return weld(fixed).add(pebbles);
   // The burrow, under the roots of the pine.
   const mouth=new THREE.Group(), earth=standardSurface(maps.dirt,{color:0x8a6f55}), hole=put(mouth,new THREE.CircleGeometry(.27,28),new THREE.MeshBasicMaterial({color:0x080503}),0,.17,0);
   hole.castShadow=false;
@@ -162,43 +179,67 @@ function seats({forest,ground}: Setting,at: THREE.Vector3) {
   return weld(fixed).add(pebbles);
 }
 
-export const concertGround: Build=(place,setting)=>{
-  const at=new V(place.x,place.y,place.z), object=seats(setting,at), {ground,sound,scene: world}=setting, tools=instruments(), kit=new THREE.Group();
-  world.add(kit);
+/** There is only one band. It plays beside whichever log somebody waits at, and has the ground under its feet there. */
+interface Company { tools: ReturnType<typeof instruments>; kit: THREE.Group; band: (Animal | null)[]; floor(x: number,z: number): number }
+const companies=new WeakMap<object, Company>();
+function company({forest,scene: world,ground}: Setting) {
+  const found=companies.get(forest);
+  if (found) return found;
+  const tools=instruments(), kit=new THREE.Group(), one: Company={tools,kit,band:[],floor:ground};
   kit.add(tools.fiddle,tools.bow,tools.pipes,tools.pod,tools.drum,...tools.sticks);
   kit.visible=false;
+  world.add(kit);
+  companies.set(forest,one);
+  return one;
+}
+
+export const concertGround: Build=(place,setting)=>{
+  const here=layout(place), {log,burrow,there,path,long}=here, at=new V(place.x,place.y,place.z), object=seats(setting,at,here);
+  const {ground,sound,scene: world}=setting, all=company(setting), {tools,kit}=all, chairs=BAND.map(one=>({...one,seat:there(...one.seat)}));
   // Under the ground beside the burrow, up to its mouth, and then as the valley is.
-  const seatAt=(x: number,z: number)=>BAND.find(({seat,high})=>high && Math.hypot(seat[0]-x,seat[1]-z)<.13)?.high ?? 0;
-  const floor=(x: number,z: number)=>ground(x,z)-(x<46.12 && z>36 ? Math.min(1.1,(46.12-x)*1.25) : 0)+seatAt(x,z);
-  let band: (Animal | null)[]=[], asked=false, played=0, was="";
-  const spot=new V(), next=new V(), speed=new V(), eye=new V();
-  const hide=()=>{ for (const one of band) if (one) one.object.visible=false; kit.visible=false; was=""; };
+  const seatAt=(x: number,z: number)=>chairs.find(({seat,high})=>high && Math.hypot(seat[0]-x,seat[1]-z)<.13)?.high ?? 0;
+  const floor=(x: number,z: number)=>ground(x,z)-(burrow && x<46.12 && z>36 ? Math.min(1.1,(46.12-x)*1.25) : 0)+seatAt(x,z);
+  let played=0, was="", waited=0, stirred=0;
+  const spot=new V(), next=new V(), speed=new V(), eye=new V(), [door,doorZ]=burrow ? there(45.9,37) : there(46,36), [hallX,hallZ]=there(51,33.2), [lookX,lookZ]=there(50.3,36.6);
+  const hide=()=>{ if (was) { for (const one of all.band) if (one) one.object.visible=false; kit.visible=false; } was=""; waited=0; };
   function come() {
-    if (asked) return;
-    asked=true;
-    band=BAND.map(()=>null);
-    BAND.forEach(({make},i)=>void make({ground:floor,position:new V(44.8,0,37),heading:Math.PI/2}).then(one=>{ one.object.visible=false; world.add(one.object); void setting.warm(one.object); band[i]=one; }).catch(error=>console.error("Somebody from the band is missing",error)));
+    if (all.band.length) return;
+    all.band=BAND.map(()=>null);
+    BAND.forEach(({make},i)=>void make({ground:(x,z)=>all.floor(x,z),position:new V(door,0,doorZ),heading:Math.PI/2}).then(one=>{ one.object.visible=false; world.add(one.object); void setting.warm(one.object); all.band[i]=one; }).catch(error=>console.error("Somebody from the band is missing",error)));
+  }
+  /** They are in there already, and they are not quite ready. Whoever keeps still can hear that there is somebody to wait for. */
+  function stir(now: Now) {
+    const away=Math.hypot(now.you.x-log.x,now.you.z-log.z), loud=Math.max(0,1-away/5);
+    waited=away<4.6 ? waited+now.dt : 0;
+    if (waited<9) { stirred=9; return; }
+    if (waited<stirred) return;
+    const turn=Math.floor(stirred), quiet=waited>50 ? .5 : 1;
+    stirred=waited+2.6+3.4*speck(turn,4);
+    if (waited<24) for (let i=0;i<5;i++) sound.rustle(.05,.1*loud*(1-.12*i),1500+300*speck(turn,i),.11*i);
+    else if (speck(turn,2)<.45) { sound.tone(118,.18,.2*loud*quiet,"sine",64); sound.tone(118,.16,.13*loud*quiet,"sine",64,.375); }
+    else { const flat=.94+.05*speck(turn,3); sound.tone(698*flat,.5,.022*loud*quiet,"sawtooth",698); sound.tone(700,.6,.02*loud*quiet,"triangle",702,.5); }
   }
   /** Where one of them is, `t` seconds after the first set out, and whether they walk. */
   function walk(who: Player,t: number,nod: number,home: number,out: THREE.Vector3) {
     // The toad stops to nod, so whoever is behind it has to wait.
-    const waits=who.behind>1.4 ? 1.5*rise(0,1,(t-nod)/1.5) : 0, went=home<0 ? (t-waits)*PACE-who.behind : LONG-Math.max(0,home*.95-(BAND.at(-1)!.behind-who.behind));
-    const along=THREE.MathUtils.clamp(went/LONG,0,1);
+    const waits=who.behind>1.4 ? 1.5*rise(0,1,(t-nod)/1.5) : 0, went=home<0 ? (t-waits)*PACE-who.behind : long-Math.max(0,home*.95-(BAND.at(-1)!.behind-who.behind));
+    const along=THREE.MathUtils.clamp(went/long,0,1);
     path.getPointAt(along,out);
-    const near=home<0 ? rise(0,1.35,went-LONG) : 1-rise(0,1.35,home*.95-(BAND.at(-1)!.behind-who.behind)*.4);
+    const near=home<0 ? rise(0,1.35,went-long) : 1-rise(0,1.35,home*.95-(BAND.at(-1)!.behind-who.behind)*.4);
     if (near>0) out.lerp(next.set(who.seat[0],0,who.seat[1]),near);
     return {hidden:went<=0 || (home>0 && along<=.02),seated:near>=1};
   }
   return {object,reach:46,leave:hide,move(now) {
     if (now.away<18) come();
-    const scene=playing(now,"concert");
-    if (!scene) { if (was) hide(); return; }
+    const scene=playing(now,"concert"), band=all.band;
+    if (!scene || Math.hypot(scene.x-log.x,scene.z-log.z)>3) { if (was) hide(); if (!scene) stir(now); return; }
+    all.floor=floor;
     const t=scene.age, song=scene.since("play"), home=scene.since("home"), bow=THREE.MathUtils.clamp(scene.since("bow")/1.2,0,1)*(1-rise(2.6,3.6,scene.since("bow"))), beat=song/BEAT, on=song>0 && song<TUNE.length*4*BEAT-1.6;
     if (was!=="on") { was="on"; played=NOTES.findIndex(note=>note.at>song); if (played<0) played=NOTES.length; }
-    const loud=Math.max(0,1-Math.hypot(51-now.you.x,33.2-now.you.z)/26)**1.4;
+    const loud=Math.max(0,1-Math.hypot(hallX-now.you.x,hallZ-now.you.z)/26)**1.4;
     while (played<NOTES.length && NOTES[played]!.at<=song) NOTES[played++]!.play(sound,loud);
     kit.visible=true;
-    BAND.forEach((who,i)=>{
+    chairs.forEach((who,i)=>{
       const one=band[i];
       if (!one) return;
       const {hidden,seated}=walk(who,t,scene.since("nod")+t<0 ? 99 : t-scene.since("nod"),home,spot);
@@ -206,7 +247,7 @@ export const concertGround: Build=(place,setting)=>{
       const later=walk(who,t+.25,t-scene.since("nod"),home<0 ? home : home+.25,eye);
       speed.copy(eye).sub(spot).multiplyScalar(4);
       const nodding=who.name==="toad" && scene.since("nod")>0 && scene.since("nod")<1.5;
-      const facing=seated && home<0 ? Math.atan2(50.3-who.seat[0],36.6-who.seat[1]) : nodding ? Math.atan2(now.you.x-spot.x,now.you.z-spot.z) : speed.lengthSq()>.002 ? Math.atan2(speed.x,speed.z) : one.heading;
+      const facing=seated && home<0 ? Math.atan2(lookX-who.seat[0],lookZ-who.seat[1]) : nodding ? Math.atan2(now.you.x-spot.x,now.you.z-spot.z) : speed.lengthSq()>.002 ? Math.atan2(speed.x,speed.z) : one.heading;
       spot.y=floor(spot.x,spot.z);
       if (now.still && !seated) one.position.copy(spot);
       one.follow(spot,seated || nodding ? speed.set(0,0,0) : speed,{heading:facing});
