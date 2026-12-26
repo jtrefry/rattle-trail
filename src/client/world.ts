@@ -25,7 +25,7 @@ import { addWaymarks } from "./waymarks.ts";
 import { insideCabin, cabinCamera } from "./cabin-view.ts";
 import { approach, turnToward, dragPitch } from "./motion.ts";
 import { balanceBones, restoreBalance, showStagger } from "./stagger.ts";
-import { poseCrouch, restoreCrouch } from "./crouch.ts";
+import { jumpPose, poseCrouch, restoreCrouch } from "./crouch.ts";
 import { runClip } from "./run.ts";
 import { collapseClip } from "./collapse.ts";
 import { createMarvels } from "./marvels.ts";
@@ -358,8 +358,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
     const reveal = cabin && viewMode !== "eyes";
     cabinBlend = approach(cabinBlend,reveal ? 1 : 0,dt,.16);
     const crouched = you && you.stance === "crouch";
-    const hopWindow = 700;
-    const hop = you && !snakeView && !self?.fallen && you.jumping ? Math.sin(Math.min(1, (Date.now() - ((you.jumpUntil || 0) - hopWindow)) / hopWindow) * Math.PI) * 0.55 : 0;
+    const hop = you && !snakeView && !self?.fallen && you.jumping ? jumpPose(you.jumpUntil-Date.now()).height : 0;
     const swimming = you && you.role !== "snake" && (you.water === "swim" || waterMode(focusX, focusZ) === "swim");
     const eyeHeight = snakeView ? 0.5 : crouched ? 0.92 : 1.62;
     const bodyY = you
@@ -544,7 +543,8 @@ export function createWorld(canvas: HTMLCanvasElement) {
       const actor=actors.get(id);
       return actor?.fallen && !actor.fall!.paused;
     },
-    setView(mode: string) {
+    setView(mode: string,asSnake=snakePlayer) {
+      snakePlayer=asSnake;
       targetYaw = yaw;
       cameraReach = Infinity;
       viewMode = mode === "follow" || mode === "trail" ? mode : "eyes";
@@ -730,8 +730,8 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
         actor.group.rotation.y = Math.atan2(person.facingX || 0, person.facingZ ?? 1);
       }
     }
-    const hopWindow = 700;
-    const hop = person.role!=="snake" && person.bites<3 && person.jumping ? Math.sin(Math.min(1, (Date.now() - ((person.jumpUntil || 0) - hopWindow)) / hopWindow) * Math.PI) * 0.55 : 0;
+    const jump = person.role!=="snake" && person.bites<3 && person.jumping ? jumpPose(person.jumpUntil!-Date.now()) : null;
+    const hop=jump?.height || 0;
     const water = person.water || waterMode(actor.group.position.x, actor.group.position.z);
     const snakeWater = person.role === "snake" ? waterSurface(person.x, person.z) : null;
     actor.group.position.y = person.cellar ? 0 : (snakeWater != null ? snakeWater - 0.06 : person.role === "snake" ? groundHeight(actor.group.position.x, actor.group.position.z) : hikerBodyHeight(actor.group.position.x, actor.group.position.z, { ...person, water })) + hop;
@@ -797,24 +797,30 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       restoreBalance(actor);
       restoreCrouch(actor);
       if (remain > .03) actor.lastMove = frame;
-      const moving = frame-actor.lastMove! < .18;
+      const moving = !actor.planted && frame-actor.lastMove! < .18;
       const run = moving && sprinting && !water && person.stance === "stand";
       actor.stride = approach(actor.stride!,moving ? 1 : 0,dt,.056);
       actor.sprint = approach(actor.sprint!,run ? 1 : 0,dt,.065);
       actor.idle.setEffectiveWeight(1-actor.stride);
       actor.walk.setEffectiveWeight(actor.stride*(1-actor.sprint));
       actor.run!.setEffectiveWeight(actor.stride*actor.sprint);
+      // Keep both clips on the same foot through a change of pace.
+      const walkTime=actor.walk.getClip().duration, runTime=actor.run!.getClip().duration;
+      const cycle=THREE.MathUtils.lerp(walkTime,runTime,actor.sprint);
+      actor.walk.setEffectiveTimeScale(walkTime/cycle);
+      actor.run!.setEffectiveTimeScale(runTime/cycle);
       actor.mixer!.timeScale = water === "swim" ? .55 : water === "wade" ? .7 : 1;
       actor.mixer!.update(dt);
+      actor.gait=actor.run!.time/runTime;
       actor.crouch = approach(actor.crouch || 0,person.stance === "crouch" && water !== "swim" ? 1 : 0,dt,.09);
-      poseCrouch(actor);
+      poseCrouch(actor,0,jump?.bend,jump?.tuck);
       showStagger(actor,person,Date.now(),reduceMotion);
     }
     if (person.role !== "snake") {
       actor.armDrive=carryMotion(actor);
       actor.torchGrip=null;
       poseHikerPick(actor,person);
-      poseGear(actor,person as Person & Hiker,gear);
+      poseGear(actor,person as Person & Hiker,gear,hop);
     }
   }
   // Both hands and rig attachments must be posed before seating the head.
@@ -1224,6 +1230,8 @@ function bindClips(actor: Drawn, clips: Clips) {
   actor.fall.clampWhenFinished=true;
   actor.run = actor.mixer.clipAction(set.run);
   actor.walk.setEffectiveWeight(0).play();
+  // Left heel strike in the two Rocketbox walks. The run starts there.
+  actor.walk.time=set.walk.duration*(set===clips.f ? .25 : .75);
   actor.run.setEffectiveWeight(0).play();
   actor.stride = actor.sprint = 0;
 }

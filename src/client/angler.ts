@@ -185,7 +185,7 @@ export function restoreGrip(actor: Actor) {
   actor.grip=null;
 }
 
-export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
+export function poseGear(actor: Actor,p: Hiker,gear: RiverGear,hop=0) {
   const kit=p.kit, remaining=kit?.busy!-Date.now();
   const job=remaining>0 && kit!.job;
   const line=p.line;
@@ -223,7 +223,7 @@ export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
     actor.tool!.rotation.set(1.23,0,-.08,"YXZ");
     return;
   }
-  if (tool==="staff" && !sweeping) return plantStick(actor,actor.tool!,gear.floor);
+  if (tool==="staff" && !sweeping) return plantStick(actor,actor.tool!,gear.floor,hop);
   if (!line && !sweeping) return carryTool(actor,actor.tool!);
   const arm=group.getObjectByName("Bip01_R_UpperArm")!;
   const elbow=group.getObjectByName("Bip01_R_Forearm")!;

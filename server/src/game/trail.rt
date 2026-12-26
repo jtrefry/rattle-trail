@@ -656,7 +656,8 @@ impl Game {
                 target: None,
                 willow: None,
                 flax_at: None,
-                meal: None,
+                trout: None,
+                salmon: None,
                 cooking: 0.0,
                 trout_used: false,
                 dose_used: false,
@@ -2532,6 +2533,100 @@ mod tests {
     }
 
     const CLAIM: &str = "{\"type\":\"claim\",\"kind\":\"snake\",\"id\":\"7\"}";
+
+    #[test]
+    fn a_rod_can_land_another_meal_after_eating() {
+        let mut game = live();
+        let angler = Angler::Player(1);
+        game.player_mut(1).unwrap().kit.rod = true;
+        for id in [1usize, 3, 2, 4] {
+            game.player_mut(1).unwrap().b.at = pt(34.0, 40.0);
+            says(&mut game, 1, "{\"type\":\"fish\",\"job\":\"cast\",\"dx\":1,\"dz\":0}");
+            let now = game.now;
+            let line = game.line_mut(angler).unwrap();
+            line.landed = true;
+            line.fish = Some(id);
+            line.until = now + 1000.0;
+            game.fish.get_mut(id).unwrap().owner = Some(angler);
+            game.now += 2200.0;
+            game.advance_line(angler);
+            assert!(game.line(angler).is_none() && game.fish.get(id).unwrap().owner.is_none());
+            let player = game.player_mut(1).unwrap();
+            assert_eq!(if id % 2 == 1 { player.kit.salmon } else { player.kit.trout }, Some(false));
+            player.b.at = CABINS[0];
+            says(&mut game, 1, "{\"type\":\"fish\",\"job\":\"cook\"}");
+            game.now += 3600.0;
+            says(&mut game, 1, "{\"type\":\"fish\",\"job\":\"eat\"}");
+            let kit = &game.player(1).unwrap().kit;
+            assert!(kit.trout.is_none() && kit.salmon.is_none() && kit.cooking == 0.0 && kit.rod);
+            if id % 2 == 1 {
+                assert_eq!(kit.fed_until, game.now + 45_000.0);
+            }
+        }
+    }
+
+    #[test]
+    fn a_full_bag_keeps_one_of_each_and_only_the_chosen_meal_is_used() {
+        let mut game = live();
+        let angler = Angler::Player(1);
+        let player = game.player_mut(1).unwrap();
+        player.kit.rod = true;
+        player.foot.bites = 2;
+        let cast = "{\"type\":\"fish\",\"job\":\"cast\",\"dx\":1,\"dz\":0}";
+        for id in [18usize, 19, 20] {
+            game.player_mut(1).unwrap().b.at = pt(34.0, 40.0);
+            says(&mut game, 1, cast);
+            let at = game.line(angler).unwrap().at;
+            game.now += 3000.0;
+            game.advance_line(angler);
+            if id == 19 {
+                // An empty salmon slot should not attract another trout.
+                game.fish.get_mut(22).unwrap().at = at;
+                game.swim(22, 0.1);
+                assert!(game.line(angler).unwrap().fish.is_none());
+            }
+            game.fish.get_mut(id).unwrap().at = at;
+            game.swim(id, 0.1);
+            assert_eq!(game.line(angler).unwrap().fish, Some(id));
+            game.now += 3000.0;
+            game.advance_line(angler);
+            if id == 18 {
+                continue;
+            }
+            says(&mut game, 1, cast);
+            assert!(game.line(angler).is_none());
+            game.player_mut(1).unwrap().b.at = CABINS[0];
+            says(&mut game, 1, "{\"type\":\"fish\",\"job\":\"cook\"}");
+            game.now += 3600.0;
+            says(&mut game, 1, "{\"type\":\"fish\",\"job\":\"eatTrout\"}");
+            let p = game.player(1).unwrap();
+            assert!(p.kit.trout.is_none() && p.kit.salmon == Some(true));
+            assert!(p.kit.trout_used && p.foot.bites == 1 && p.healed == 1);
+        }
+        says(&mut game, 1, "{\"type\":\"fish\",\"job\":\"eatSalmon\"}");
+        let kit = &game.player(1).unwrap().kit;
+        assert!(kit.salmon.is_none() && kit.fed_until > game.now);
+    }
+
+    #[test]
+    fn the_staff_can_pick_up_a_released_snake_again() {
+        let mut game = live();
+        snake_joins(&mut game);
+        game.player_mut(1).unwrap().b.at = pt(-90.0, 40.0);
+        let snake = game.player_mut(2).unwrap();
+        snake.b.at = pt(-89.0, 40.0);
+        snake.b.stance = Stance::Coil;
+        for _ in 0..2 {
+            says(&mut game, 1, "{\"type\":\"staff\"}");
+            assert_eq!(game.player(2).unwrap().b.carried_by, Some(1));
+            says(&mut game, 1, "{\"type\":\"staff\"}");
+            assert!(game.player(1).unwrap().carry.is_none());
+            assert!(game.player(2).unwrap().b.carried_by.is_none());
+            assert!(game.fork_target(1).is_none());
+            game.now += 2600.0;
+            says(&mut game, 2, "{\"type\":\"coil\"}");
+        }
+    }
 
     #[test]
     fn a_bitten_hiker_learns_which_snake_it_was_but_nobody_learns_where() {

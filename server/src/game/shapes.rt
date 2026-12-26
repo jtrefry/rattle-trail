@@ -605,8 +605,8 @@ struct Kit {
     target: Option<Spot>,
     willow: Option<Spot>,
     flaxAt: Option<Spot>,
-    meal: Option<Meal>,
-    species: Option<Species>,
+    trout: Option<Meal>,
+    salmon: Option<Meal>,
     cooking: Option<f64>,
     troutUsed: Option<bool>,
     doseUsed: Option<bool>,
@@ -617,12 +617,6 @@ struct Kit {
 enum Meal {
     raw,
     cooked,
-}
-
-#[derive(Schema)]
-enum Species {
-    trout,
-    salmon,
 }
 
 #[derive(Schema)]

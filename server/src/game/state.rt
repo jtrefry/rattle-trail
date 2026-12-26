@@ -216,12 +216,6 @@ pub struct Fish {
     pub owner: Option<Angler>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Species {
-    Trout,
-    Salmon,
-}
-
 /// What a hiker carries.
 pub struct Kit {
     pub hand: &'static str,
@@ -236,8 +230,9 @@ pub struct Kit {
     pub target: Option<Pt>,
     pub willow: Option<Pt>,
     pub flax_at: Option<Pt>,
-    /// A caught fish, and whether it is cooked.
-    pub meal: Option<(Species, bool)>,
+    /// Each slot is empty, raw (false), or cooked (true).
+    pub trout: Option<bool>,
+    pub salmon: Option<bool>,
     pub cooking: f64,
     pub trout_used: bool,
     pub dose_used: bool,

@@ -97,7 +97,7 @@ const MORE: [(&str, &str); 9] = [
     ),
     (
         "Fishing and cooking",
-        "West of each river crossing, take the tools with F. Chop the marked willow, cut flax, twist line and bind a rod. Face the water and cast. After a tug, F or movement releases the line before it reels itself in. Cook your catch on the iron range in either cabin. Trout heals one bite once in a run. Salmon doubles your sprint for 45 seconds.",
+        "West of each river crossing, take the tools with F. Chop the marked willow, cut flax, twist line and bind a rod. Face the water and cast. After a tug, F or movement releases the line before it reels itself in. Carry one trout and one salmon. Cook both at either cabin range, then open the bag with I and choose a meal. Trout heals one bite once per crossing. Salmon doubles your sprint time for 45 seconds. Eat a fish to make room for another of its kind.",
     ),
     (
         "The walking stick",

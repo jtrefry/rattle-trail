@@ -20,6 +20,18 @@ export const BANKS=[19,40,62].map(z=>({
 const distance=(a: Point,b: Point)=>Math.hypot(a.x-b.x,a.z-b.z);
 const ponds=[[20,58,5.6],[50,18,3.7],[28,30,3.2]];
 export const species=(id: number)=>id%2 ? "salmon" : "trout";
+export const FISH_SLOTS=["trout","salmon"] as const;
+
+export function mealOptions(kit: Kit,bites: number,now: number) {
+  return FISH_SLOTS.map(name=>{
+    const state=kit[name];
+    const job=name==="trout" ? "eatTrout" : "eatSalmon";
+    const hint=!state ? "Empty" : state==="raw" ? "Cook at a cabin" :
+      name==="salmon" ? (kit.fedUntil>now ? "Refresh · 45 s" : "Eat · Double sprint") :
+      kit.troutUsed ? "Discard · Heal used" : bites ? "Eat · Heal one bite" : "Discard · No bites";
+    return {name,state,job,hint};
+  });
+}
 
 // Six fish in each pond and in each of the river's eight schools.
 export const FISH_COUNT=(ponds.length+8)*6;

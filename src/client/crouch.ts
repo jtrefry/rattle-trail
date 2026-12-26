@@ -28,8 +28,19 @@ export function restoreCrouch(actor: Croucher) {
   actor.bent = null;
 }
 
-export function poseCrouch(actor: Croucher) {
-  const amount = actor.crouch || 0, { group } = actor;
+// The server owns the 700 ms window. Load the legs, take off, then
+// absorb the landing. During flight the knees rise toward the body.
+export function jumpPose(remaining: number) {
+  const t=THREE.MathUtils.clamp(1-remaining/700,0,1);
+  const flight=THREE.MathUtils.clamp((t-.15)/.66,0,1);
+  const arc=4*flight*(1-flight);
+  const load=Math.sin(Math.PI*Math.min(1,t/.15));
+  const land=Math.sin(Math.PI*Math.max(0,(t-.81)/.19));
+  return {height:.55*arc, bend:.26*load+.32*land+.18*arc, tuck:arc*arc};
+}
+
+export function poseCrouch(actor: Croucher, brace=0, sink=0, tuck=0) {
+  const amount = Math.max(actor.crouch || 0,sink), { group } = actor;
   const get = (name: string) => group.getObjectByName("Bip01_"+name);
   const hips = get("Pelvis"), spine = get("Spine1"), neck = get("Neck");
   if (amount<.001 || !hips || !spine || !neck) return;
@@ -53,8 +64,16 @@ export function poseCrouch(actor: Croucher) {
   const still = amount*(1-(actor.stride || 0));
   for (const { side, thigh, calf, foot, ankle, sole } of legs) {
     const front = side==="L";
-    ankle.addScaledVector(ahead,(front ? .15 : -.2)*size*still);
-    if (!front) {
+    if (tuck) {
+      ankle.y+=size*tuck*(front ? .18 : .12);
+      ankle.addScaledVector(ahead,size*tuck*(front ? .12 : -.15));
+      sole.premultiply(new THREE.Quaternion().setFromAxisAngle(across,.35*tuck));
+    } else if (brace) {
+      // Widen the stance and keep both heels down throughout the stroke.
+      ankle.addScaledVector(across,(front ? .075 : -.075)*size*brace);
+      ankle.addScaledVector(ahead,(front ? .15 : -.13)*size*brace);
+    } else if (!sink) ankle.addScaledVector(ahead,(front ? .15 : -.2)*size*still);
+    if (!front && !brace && !sink) {
       ankle.y += .085*size*still;
       sole.premultiply(new THREE.Quaternion().setFromAxisAngle(across,.62*still));
     }

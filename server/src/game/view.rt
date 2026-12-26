@@ -13,7 +13,7 @@ use super::records::Life;
 use super::shelter::exit_passage;
 use super::shapes::ToPlayer;
 use super::snake::{wild_looks, Stage};
-use super::state::{Body, Effect, Game, Key, Kit, Player, SnakeRef, Species, Trainer};
+use super::state::{Body, Effect, Game, Key, Kit, Player, SnakeRef, Trainer};
 use super::tracking::{clear_path, evidence, hint_json, pressure, scent};
 use super::trail::SNAKE_SIGHT;
 use super::util::{dist, Pt};
@@ -44,9 +44,10 @@ fn kit_json(kit: &Kit) -> String {
             out.point(key, at);
         }
     }
-    if let Some((species, cooked)) = kit.meal {
-        out.str("meal", if cooked { "cooked" } else { "raw" });
-        out.str("species", if matches!(species, Species::Salmon) { "salmon" } else { "trout" });
+    for (name, slot) in [("trout", kit.trout), ("salmon", kit.salmon)] {
+        if let Some(cooked) = slot {
+            out.str(name, if cooked { "cooked" } else { "raw" });
+        }
     }
     out.time("cooking", kit.cooking);
     out.flag("troutUsed", kit.trout_used);

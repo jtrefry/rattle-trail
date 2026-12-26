@@ -20,7 +20,7 @@ import { createAudio } from "./audio.ts";
 import { isNight } from "./music.ts";
 import { setupMusic, showPlace } from "./music-controls.ts";
 import { setupPanels } from "./panels.ts";
-import { BANKS, CAST_MS, castPoint, gathering, nearFishing } from "../fishing.ts";
+import { BANKS, CAST_MS, castPoint, gathering, nearFishing, FISH_SLOTS, mealOptions } from "../fishing.ts";
 import { fissureAt } from "../passages.ts";
 import { tools, cabinName, nearHatch } from "../pack.ts";
 import { cabinZone, sweepZone, gateRefuge, logMouth, CABINS, atRange, refuge, STARTS, FINISHES } from "../layout.ts";
@@ -367,7 +367,8 @@ function fillBag() {
   const kit=you.kit!, slots=$("gear-slots");
   const locked=Boolean(you.carrying || you.line || kit.busy>Date.now() || you.miningUntil>Date.now());
   const items=tools({kit,pick:you.pick});
-  const key=JSON.stringify([items,kit.hand,locked]);
+  const meals=kit.rod ? mealOptions(kit,you.bites,Date.now()) : [];
+  const key=JSON.stringify([items,kit.hand,locked,meals,kit.cooking]);
   if (slots.dataset.key!==key) {
     slots.dataset.key=key;
     slots.replaceChildren();
@@ -393,17 +394,28 @@ function fillBag() {
       btn.onclick=()=>send({type:"equip",item:on ? "empty" : id});
       slots.append(btn);
     }
+    for(const {name,state,job,hint} of meals) {
+      const btn=document.createElement("button");
+      btn.className="meal";
+      btn.disabled=locked || Boolean(kit.cooking) || state!=="cooked";
+      const label=name==="trout" ? "Trout" : "Salmon";
+      const action=document.createElement("span");
+      action.textContent=hint;
+      btn.append(state ? label+" · "+state : label,action);
+      btn.onclick=()=>send({type:"fish",job});
+      slots.append(btn);
+    }
   }
   const stash: string[]=[];
   if (you.torch) stash.push(you.lit ? "Torch (lit)" : "Torch (unlit)");
   else if (you.stowed) stash.push("Mine gear (stowed)");
   if (!kit.rod && kit.cuts) stash.push("Willow "+kit.cuts+"/3");
   if (!kit.rod && kit.flax) stash.push(kit.twine ? "Flax line" : "Flax");
-  if (kit.meal) stash.push((kit.meal==="raw" ? "Raw " : "Cooked ")+kit.species);
   if (kit.doseReady) stash.push("Dose ready at cabin");
   for(const gem of VEINS) if (you.collected.includes(gem.id)) stash.push(gem.name);
-  $("supplies").textContent=stash.join("  ·  ") || "No supplies yet";
+  $("supplies").textContent=stash.join("  ·  ") || (kit.rod ? "Carry one of each fish. Cook at either cabin." : "No supplies yet");
   $("bag-help").textContent=locked ? "Finish your current action to change equipment." :
+    kit.rod ? "Choose a cooked fish to eat or discard. Trout heals once per crossing. The trail stays live." :
     "Select a tool to equip it. Select it again to stow it. The trail stays live while your bag is open.";
 }
 
@@ -808,7 +820,10 @@ function showControls() {
 function takeForm(now: You) {
   role=now.role;
   routeTarget=null;
-  letGo();
+  lastStepAt=-Infinity;
+  lastTurnAt=0;
+  world!.resetZoom();
+  setView("follow");
   if (now.snake?.id && now.snake.id!=="local") $("snake-choice").value=now.snake.id;
   else if (role==="snake") $("snake-choice").value="";
   showControls();
@@ -916,7 +931,8 @@ function applyView(data: View) {
   }
   if ($("bag").open) fillBag();
   if (you.kit?.fedUntil!>0 && you.kit!.fedUntil!==previous?.kit?.fedUntil) notice("Salmon · Double sprint time for 45 s");
-  if (you.kit?.meal==="raw" && !previous?.kit?.meal) notice(you.kit.species==="trout" ? "Trout landed · Cook for healing" : "Salmon landed · Cook for endurance");
+  for(const name of FISH_SLOTS) if (you.kit?.[name]==="raw" && !previous?.kit?.[name])
+    notice(name==="trout" ? "Trout landed · Cook for healing" : "Salmon landed · Cook for endurance");
   if (you.healed!>(previous?.healed || 0)) notice("One bite healed · "+you.bites+"/3 bites");
   if (you.kit?.cooking && !previous?.kit?.cooking) audio.gear("cook");
   if (you.kit?.busy && you.kit.busy!==previous?.kit?.busy) audio.gear(you.kit.job!);
@@ -1074,6 +1090,7 @@ $("fish").onclick=()=>{
     send({type:"cover"});
     return;
   }
+  if (job==="meals") return $("bag-btn").click();
   if (job==="cast") setView("follow");
   send({type:"fish",job,dx:-Math.sin(yaw),dz:-Math.cos(yaw)});
 };
@@ -1131,15 +1148,22 @@ function fieldAction(you: You, world: World, now: number) {
   }
   if (!kit) return;
   const fed=Math.ceil((kit.fedUntil-now)/1000);
+  const fish=FISH_SLOTS.filter(name=>kit[name]);
+  const raw=fish.filter(name=>kit[name]==="raw");
   if (kit.tools) {
     $("kit").hidden=false;
-    $("kit").textContent=kit.meal ? "Pack · "+kit.meal+" "+kit.species : fed>0 ? "Salmon · Double sprint · "+fed+" s" : kit.rod ? "Willow rod · Flax line" :
+    $("kit").textContent=fish.length ? "Pack · "+fish.map(name=>kit[name]+" "+name).join(" · ") : fed>0 ? "Salmon · Double sprint · "+fed+" s" : kit.rod ? "Willow rod · Flax line" :
       "Axe & knife · Willow "+kit.cuts+"/3 · "+(kit.twine ? "Flax line" : "Flax "+Number(kit.flax)+"/1");
   }
   if (you.carrying) {
     if (atRange(you)) return kit.doseUsed ? "Dose already used · Q to release" : kit.doseReady ? "Dose ready · Q to release" : "Cabin cup · Collect venom with Q";
     const nearest=Math.min(...CABINS.map(c=>Math.hypot(you.x-c.x,you.z-c.z)));
     return "Cabin cup · "+Math.round(nearest)+" m · Watch for escape bites";
+  }
+  if (!you.cellar && raw.length && atRange(you)) {
+    if (kit.cooking) return "Cooking · Stay at the range · "+Math.max(0,(kit.cooking-now)/1000).toFixed(1)+" s";
+    offer("cook","Cook "+raw.join(" and "));
+    return "Cabin refuge · Iron range";
   }
   if(atRange(you) && kit.doseReady) return you.bites ? "Q · Use prepared cabin dose" : "Dose ready · Return here if bitten";
   if (you.cellar) return;
@@ -1166,34 +1190,6 @@ function fieldAction(you: You, world: World, now: number) {
     if(place?.name==="Survey camp") return "Survey camp · Both stairways lead back to the bridge";
   }
   if (view.dust?.length) return "Loose stones shifting near a fissure";
-  if (kit.meal==="raw") {
-    if (kit.cooking) return "Cooking "+kit.species+" · Stay at the range · "+Math.max(0,(kit.cooking-now)/1000).toFixed(1)+" s";
-    if (atRange(you)) {
-      offer("cook","Cook "+kit.species);
-      return "Cabin refuge · Iron range";
-    }
-    if (refuge(you)) return "Cabin refuge · Approach the iron range";
-    if (!mineAt(you.x)) {
-      const d=(c: Point)=>Math.hypot(you.x-c.x,you.z-c.z-3);
-      const c=CABINS.reduce((a,b)=>d(a)<d(b) ? a : b);
-      const dir=["E","SE","S","SW","W","NW","N","NE"][(Math.round(Math.atan2(c.z+3-you.z,c.x-you.x)*4/Math.PI)+8)%8];
-      return "Cabin · "+Math.ceil(d(c))+" m "+dir+" · Enter from the south";
-    }
-  }
-  if (kit.meal==="cooked" && kit.species==="trout") {
-    if (kit.troutUsed || !you.bites) {
-      offer("eat","Clear pack");
-      return kit.troutUsed ? "Trout recovery already used" : "Keep trout for your next bite";
-    }
-    offer("eat","Eat trout · Heal one bite");
-    return "One trout recovery per crossing";
-  }
-  if (kit.meal==="cooked" && fed<=0) {
-    offer("eat","Eat salmon · 45 s");
-    return "Cooked salmon · 24 seconds of sprint";
-  }
-  if (refuge(you)) return "Cabin refuge · Safe from bites";
-  if (you.safeUntil!>now) return "Safe departure · "+Math.ceil((you.safeUntil!-now)/1000)+" s";
   if (you.line) {
     const line=you.line;
     if (line.reel!=null) return "Reeling in…";
@@ -1207,14 +1203,26 @@ function fieldAction(you: You, world: World, now: number) {
     offer(task.action,task.label);
     return {tools:"Fishing tools · West bank",chop:"Click or press F to swing",cut:"Cut blue flax · Click or press F",twist:"Roll the fibers · Click or press F",craft:"Bind the line · Click or press F"}[task.action as Work];
   }
-  if (!nearFishing(you)) return;
-  if (kit.rod && !you.water && !kit.meal) {
-    if (castPoint(you,-Math.sin(world.yaw()),-Math.cos(world.yaw()))) {
-      offer("cast","Cast line");
-      return "Stand still after casting";
-    }
-    if (Math.abs(you.x-40)<10) return "Face open water from the bank";
+  // A meal in the bag must never hide a cast into the other open slot.
+  if (kit.rod && !you.water && fish.length<2 && nearFishing(you) &&
+      castPoint(you,-Math.sin(world.yaw()),-Math.cos(world.yaw()))) {
+    offer("cast","Cast line");
+    return "Stand still after casting";
   }
+  if (fish.length>raw.length) {
+    offer("meals","Choose meal");
+    return "Select a cooked fish in your bag";
+  }
+  if (raw.length && !mineAt(you.x)) {
+    if (refuge(you)) return "Cabin refuge · Approach the iron range";
+    const d=(c: Point)=>Math.hypot(you.x-c.x,you.z-c.z-3);
+    const c=CABINS.reduce((a,b)=>d(a)<d(b) ? a : b);
+    const dir=["E","SE","S","SW","W","NW","N","NE"][(Math.round(Math.atan2(c.z+3-you.z,c.x-you.x)*4/Math.PI)+8)%8];
+    return "Cabin · "+Math.ceil(d(c))+" m "+dir+" · Enter from the south";
+  }
+  if (refuge(you)) return "Cabin refuge · Safe from bites";
+  if (you.safeUntil!>now) return "Safe departure · "+Math.ceil((you.safeUntil!-now)/1000)+" s";
+  if (kit.rod && !you.water && Math.abs(you.x-40)<10) return "Face open water from the bank";
   if (!kit.rod && BANKS.some(b=>Math.hypot(you.x-b.willow.x,you.z-b.willow.z)<8))
     return !kit.tools ? "Look for the axe on a stump" : kit.cuts<3 ? "Find the willow with two gold bands" : "Look for blue flax near the river";
 }
@@ -1362,7 +1370,7 @@ function send(payload: ToTrail) {
 
 function setView(mode: ViewMode) {
   routeTarget = null;
-  if (world) world.setView(mode);
+  if (world) world.setView(mode,role==="snake");
   for (const name of ["eyes", "follow", "trail"] as const) {
     $(`view-${name}`).setAttribute("aria-pressed", name === mode ? "true" : "false");
   }
