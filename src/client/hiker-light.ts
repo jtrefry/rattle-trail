@@ -14,6 +14,7 @@
 //   pack that everybody has on.
 import * as THREE from "three";
 import { simplify } from "../snake-model/simplify.ts";
+import { drawOn } from "./draw-on.ts";
 import { bodyPanels, scalpCoverage } from "./wardrobe.ts";
 import type { Pictures } from "./wardrobe.ts";
 
@@ -35,7 +36,7 @@ export const figureOf=(name: string)=>made.get(name);
 function reader(map: THREE.Texture) {
   const side=192, canvas=document.createElement("canvas");
   canvas.width=canvas.height=side;
-  const pen=canvas.getContext("2d",{willReadFrequently:true})!;
+  const pen=drawOn(canvas);
   pen.imageSmoothingQuality="high";
   pen.drawImage(map.image as CanvasImageSource,0,0,side,side);
   const {data}=pen.getImageData(0,0,side,side), dot=(value: number)=>Math.max(0,Math.min(side-1,Math.floor(value*side)));

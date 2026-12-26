@@ -153,6 +153,7 @@ export interface Ids {
   "chance": HTMLButtonElement;
   "take": HTMLButtonElement;
   "stir": HTMLButtonElement;
+  "cook": HTMLButtonElement;
   "claim": HTMLButtonElement;
   "pick": HTMLButtonElement;
   "shaft": HTMLButtonElement;
@@ -194,6 +195,13 @@ export interface Ids {
   "carried": HTMLDivElement;
   "supplies": HTMLDivElement;
   "bag-help": HTMLParagraphElement;
+  "bag-says": HTMLParagraphElement;
+  "stove": HTMLDialogElement;
+  "stove-title": HTMLElement;
+  "stove-in": HTMLUListElement;
+  "stove-note": HTMLParagraphElement;
+  "stove-shelf": HTMLUListElement;
+  "stove-says": HTMLParagraphElement;
   "outfitter": HTMLDialogElement;
   "outfitter-title": HTMLElement;
   "outfitter-says": HTMLParagraphElement;
