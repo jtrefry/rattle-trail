@@ -4,7 +4,7 @@
 // The game, with a camera on a stand. take.mjs builds this in place of the
 // game's own script, on a practice server of its own.
 import * as THREE from "three";
-import type { Realm, ToPlayer } from "../../src/client/api.ts";
+import type { Home, Realm, ToPlayer } from "../../src/client/api.ts";
 import { groundHeight } from "../../src/client/forest.ts";
 
 type View=Extract<ToPlayer, {type: "view"}>;
@@ -29,6 +29,8 @@ export interface Shot {
   lens?: number;
   /** People and snakes to put there, as [x, z, facing] with x and z from the target. */
   hikers?: [x: number, z: number, facing: number][];
+  /** Rare things that somebody has looked at in this picture: they tell nothing here. See FEW in shots.mjs. */
+  shows?: string[];
   snakes?: Partial<View["snakes"][number]>[];
   /** The valley's own: its time of day from 0 to 1, small animals by kind, how many trout, and a legend. */
   sky?: number;
@@ -48,15 +50,33 @@ interface Studio {
   take(shot: Shot | null): void;
   say(message: object): void;
   at(): {x: number, z: number, up: number} | null;
+  /** Things in view that a world has only a few of, with how far away the nearest is. */
+  rare(few: number): Record<string, number>;
 }
 declare global { interface Window { studio: Studio } }
 
 let socket: WebSocket | null=null;
+/** What stands in the valley and its mines. */
+let home: Home | null=null;
 const studio: Studio=window.studio={
   shot:null, realm:null, seen:null, since:0, frames:0,
   take(shot) { studio.shot=shot; studio.since=performance.now(); studio.frames=0; },
-  say:message=>socket?.send(JSON.stringify(message)),
+  // On a busy computer the page may be coming back just now.
+  say(message) { if (socket?.readyState===WebSocket.OPEN) socket.send(JSON.stringify(message)); else setTimeout(()=>studio.say(message),200); },
   at:()=>studio.shot && target(studio.shot),
+  rare(few) {
+    const spots=studio.shot && stand(studio.shot), found: Record<string, number>={};
+    if (!spots) return found;
+    const [eye,look]=spots, camera=new THREE.PerspectiveCamera(studio.shot!.lens ?? 40,innerWidth/innerHeight,.1,120);
+    camera.position.copy(eye); lookAt.call(camera,look); camera.updateMatrixWorld();
+    // With a little to spare all round, for how wide a thing is.
+    const view=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    for (const {kind,at} of studio.realm?.things ?? home?.things ?? []) if (at.length<few) for (const [x,z] of at) {
+      const middle=new THREE.Vector3(x,groundHeight(x,z)+1,z), away=middle.distanceTo(eye);
+      if (away<120 && view.intersectsSphere(new THREE.Sphere(middle,1.4))) found[kind]=Math.min(found[kind] ?? Infinity,Math.round(away));
+    }
+    return found;
+  },
 };
 const radians=(degrees: number)=>degrees*Math.PI/180;
 
@@ -117,7 +137,7 @@ Object.defineProperty(MessageEvent.prototype,"data",{get(this: MessageEvent) {
 }});
 
 const LOOKS=[
-  {body:"Female_Adult_01",height:98,skin:"brown",hair:"black",shirt:"rust",pants:"navy",boots:"clay",pack:"sand"},
+  {body:"Female_Adult_01",height:98,skin:"brown",hair:"black",shirt:"rust",pants:"navy",boots:"slate",pack:"sand"},
   {body:"Female_Adult_01",height:104,skin:"fair",hair:"brown",shirt:"moss",pants:"slate",boots:"clay",pack:"rust"},
 ];
 function someone(view: View,i: number) {
@@ -133,6 +153,7 @@ const ask=window.fetch.bind(window);
 window.fetch=async(...request)=>{
   const answer=await ask(...request);
   if (/\/worlds\/\w+$/.test(answer.url) && answer.ok) answer.clone().json().then((realm: Realm)=>{ studio.realm=realm; }).catch(()=>{});
+  if (/\/home$/.test(answer.url) && answer.ok) answer.clone().json().then((all: Home)=>{ home=all; }).catch(()=>{});
   return answer;
 };
 

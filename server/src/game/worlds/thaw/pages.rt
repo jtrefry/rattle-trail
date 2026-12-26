@@ -229,7 +229,7 @@ const LIVES: &[Life] = &[
         kind: Being::Snake,
         model: "spring",
         needs: &[],
-        steps: &[Moment { when: &[ICE], ..seen("regular-1", "The Regular", "spring", "On Thaw: up to the neck in the Warm Spring, with a small towel on its head. It is good to be a regular.") }],
+        steps: &[Moment { when: &[ICE], ..seen("regular-1", "The Regular", "spring", "Up to the neck in the Warm Spring, with a small towel on its head. It is good to be a regular.") }],
     },
 ];
 

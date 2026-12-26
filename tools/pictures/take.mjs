@@ -11,6 +11,9 @@
 // everybody who lives there. Without a name it takes all of them, but not who
 // is in NOT_YET: ask for those by name, and look hard at what comes. The server
 // has to be built: `cd server && bazel build //:trail_server_unproved`.
+// To try something out, give a whole shot as JSON in place of a name.
+// It takes no picture with something in view that a hiker should find: see FEW.
+// With --look it only says so, for each picture that there is.
 import {spawn} from "node:child_process";
 import {cpSync,mkdirSync,mkdtempSync,rmSync,writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
@@ -19,15 +22,15 @@ import {fileURLToPath} from "node:url";
 import {build} from "esbuild";
 import {ourSnake} from "../../build.mjs";
 import {openPage} from "../chrome.mjs";
-import {NOT_YET,SHOTS} from "./shots.mjs";
+import {FEW,NEAR,NOT_YET,SHOTS,TELLS_NOTHING} from "./shots.mjs";
 
 const here=path=>fileURLToPath(new URL(path,import.meta.url));
 const OUT=process.env.OUT || here("../../public/journal"), SERVER=process.env.SERVER || here("../../server/bazel-bin/trail_server_unproved");
 // Wide ones for a world, and smaller ones for who lives there. Each also has a small size for a phone or a card.
 const SIZES={world:[1600,900,[1600,800]],life:[960,720,[960,480]]}, QUALITY=.75;
 
-const wanted=process.argv.slice(2);
-const chosen=SHOTS.filter(shot=>wanted.includes(shot.name) || !(shot.name in NOT_YET) && (!wanted.length || wanted.some(name=>name.endsWith("-") ? shot.name.startsWith(name) : shot.name===name)));
+const only=process.argv.includes("--look"), given=process.argv.slice(2).filter(one=>one!=="--look"), tries=given.filter(one=>one.startsWith("{")).map(one=>JSON.parse(one)), wanted=given.filter(one=>!one.startsWith("{"));
+const chosen=tries.length && !wanted.length ? tries : SHOTS.filter(shot=>wanted.includes(shot.name) || !(shot.name in NOT_YET) && (!wanted.length || wanted.some(name=>name.endsWith("-") ? shot.name.startsWith(name) : shot.name===name)));
 if (!chosen.length) throw new Error("no such picture");
 
 const nap=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -91,19 +94,33 @@ async function go(to) {
   await nap(2500);
 }
 
+/** Whether nothing is in view that a hiker should find. */
+async function clear(shot) {
+  const rare=Object.entries(await run(`studio.rare(${FEW})`)).filter(([kind])=>!TELLS_NOTHING.includes(kind) && kind!==shot.of && !shot.shows?.includes(kind));
+  if (!rare.length) return true;
+  const near=rare.some(([,away])=>away<NEAR), all=rare.map(([kind,away])=>`${kind}, ${away} m away`).join("; ");
+  console.log(`${shot.name}: ${near ? "NOT TAKEN. In view" : "look whether it shows"}: ${all}`);
+  if (near) process.exitCode=1;
+  return !near;
+}
+
 /** One picture, in each of its sizes. */
 async function take(shot,first) {
   const [width,height,widths]=SIZES[shot.size ?? "life"];
   await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
   if (shot.phase!=null) await run(`studio.say({type:"clock",world:"${shot.world}",phase:${shot.phase}})`);
   await run(`studio.take(${JSON.stringify(shot)})`);
+  await nap(1500);
+  if (!await run("Boolean(studio.at())")) return console.log(`${shot.name}: there is no ${shot.of} there`);
+  if (!await clear(shot) || only) return;
   // The first body of a visit is built from nothing, and only then gets comfortable.
   if (first) { await nap(15_000); await run("studio.frames=0"); }
   await nap(shot.wait ?? 3500);
   // On a busy computer that is not many frames, and a snake is still getting comfortable.
   for (let i=0;i<600 && await run("studio.at() && studio.frames<250");i++) await nap(100);
   if (page.errors.length) throw new Error(`${shot.name}: ${page.errors.join("\n")}`);
-  if (!await run("Boolean(studio.at())")) return console.log(`${shot.name}: there is no ${shot.of} there`);
+  // Creatures walk, so there may be something else behind this one by now.
+  if (!await clear(shot)) return;
   const data=(await page.picture()).toString("base64");
   for (const wide of widths) {
     const small=await run(`(async()=>{ const image=await createImageBitmap(new Blob([Uint8Array.from(atob("${data}"),one=>one.charCodeAt(0))]),{resizeWidth:${wide},resizeQuality:"high"});
@@ -125,4 +142,4 @@ for (const [i,one] of worlds.entries()) {
   await go(one);
   for (const [n,shot] of chosen.filter(shot=>shot.world===one).entries()) await take(shot,n===0);
 }
-process.exit(0);
+process.exit();

@@ -20,6 +20,17 @@ const WORLDS=[
   {world:"yon",phase:.965,eye:at("yon",4.4,-5,1.7),look:at("yon",44,-11,4.5),lens:46,hikers:[[-32,4,81]]},
 ].map(shot=>({name:shot.world,size:"world",...shot}));
 
+/**
+ * What a hiker should find on the trail and not on a page: a wall of writing, a
+ * bush that is dead, a door. There are never many of such a thing, so take.mjs
+ * refuses a picture with anything in view that a world has fewer than `FEW` of,
+ * and names what is farther off than `NEAR` meters, so that somebody looks.
+ * TELLS_NOTHING may be seen. A shot may also have `shows`, for what somebody
+ * has looked for there, and it is behind something.
+ */
+export const FEW=20, NEAR=32;
+export const TELLS_NOTHING=["ring","hive","deer","bullfrog","stage","shingle","deckchair","board","camp","spring","cup","seed-bed","garden-bed","seed-crate","lagoon-tower","bark","snag","pipe","old-bell"];
+
 /** The time of its year at which most of a world is seen best. */
 const LIGHT={vesper:.02,plume:.3,thaw:.25,umbra:.15,hither:.47,yon:.965};
 /** Somebody who lives there, where the game has put them. */
@@ -35,8 +46,8 @@ const LIVES=[
   snake("valley-diamondback",[-12,17,.25],{},{sky:.42}),
   {name:"valley-mouse",world:"valley",look:[18,22,.16],eye:[16.6,20.6,.42],lens:30,wait:16000,prey:[["mouse",-.35,-.2]],
     snakes:[{x:.95,z:.6,facingX:-.8,facingZ:-.6,stage:"adult",rattleCount:7}],sky:.42},
-  {name:"valley-lizard",world:"valley",look:[48,38,.06],eye:[47.72,38.42,.17],lens:26,prey:[["lizard",0,0]],sky:.42},
-  {name:"valley-frog",world:"valley",look:[48,17,.45],eye:[48.9,16.1,.95],lens:32,sky:.42},
+  {name:"valley-lizard",world:"valley",look:[48,38,.06],eye:[47.72,38.42,.17],shows:["halving"],lens:26,prey:[["lizard",0,0]],sky:.42},
+  {name:"valley-frog",world:"valley",look:[48,17,.45],eye:[48.9,16.1,.95],shows:["numbered-stone"],lens:32,sky:.42},
   {name:"valley-trout",world:"valley",look:[40,33,.3],eye:[42.2,30.6,2.4],lens:40,trout:5,sky:.42},
   {name:"valley-pine",world:"valley",look:[-24,14,7],eye:[-33,11,1.2],lens:62,sky:.42},
   {name:"valley-thunder",world:"valley",look:[-15,30,2],eye:[-14.6,18,1.5],lens:52,legend:"thunder",sky:.56,wait:6000},
@@ -51,7 +62,7 @@ const LIVES=[
   life("vesper-beetle","mirror-beetle",{away:2,up:.6,aim:.1,from:60,lens:30}),
   life("vesper-singer","singer",{away:5.4,up:1.9,aim:.1,from:75,lens:46,hikers:[[-2.1,-1.5,115]]}),
   life("vesper-bell","source",{which:7,phase:.062,away:3.2,up:1.05,aim:.62,from:165,lens:38}),
-  life("vesper-sail-tree","sail-tree",{away:15,up:1.6,aim:4,from:80,lens:48}),
+  life("vesper-sail-tree","sail-tree",{which:3,away:15,up:1.6,aim:4,from:80,lens:48}),
   life("vesper-ice-tree","ice-tree",{phase:.26,away:8,up:1.4,aim:2,from:90,lens:44}),
   snake("vesper-sun-side",at("vesper",-262,-34,.3),{finish:"vesper-sun"},{from:80}),
   // With its back to the dark, where the sun has never been.
@@ -70,7 +81,7 @@ const LIVES=[
   snake("plume-glider",at("plume",-92,28,.3),{finish:"plume-glider"},{}),
   snake("plume-old-garden",at("plume",258,60,1.4),{finish:"plume-old",size:4.6},{from:200,away:11,up:1.9,lens:46}),
 
-  life("thaw-hauler","hauler",{away:9.5,up:1.4,aim:1.6,from:200,lens:42}),
+  life("thaw-hauler","hauler",{away:9.5,up:1.4,aim:1.6,from:20,lens:42}),
   life("thaw-clink","clink",{away:4,up:.8,aim:.4,from:200,lens:36}),
   life("thaw-dashling","dashling",{away:2.6,up:.6,aim:.2,from:200,lens:34,phase:.7}),
   life("thaw-threes","threes",{away:2.2,up:.7,aim:.2,from:200,lens:34,phase:.7}),
@@ -111,8 +122,8 @@ export const SHOTS=[...WORLDS,...LIVES];
 
 /**
  * Whoever has no picture yet: the file with the model, and why. A page looks
- * better with none than with a poor one. The model itself has a line that says
- * so. Whoever makes a better model takes that line out, and then the test asks
+ * better with the journal's own drawing of them than with a poor picture. The
+ * model itself has a line that says so. Whoever makes a better model takes that line out, and then the test asks
  * for the picture: take it by name, look hard at it, and take the name off
  * this list. A world on it has its page all the same, with the journal's
  * painting of it: see GLOBES.

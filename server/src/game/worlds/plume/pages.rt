@@ -269,7 +269,7 @@ const LIVES: &[Life] = &[
         kind: Being::Snake,
         model: "deckchair",
         needs: &[],
-        steps: &[seen("regular-1", "The Regular", "deckchair", "On Plume: a deckchair, very close to the edge, and a very small parachute, very neatly packed.")],
+        steps: &[seen("regular-1", "The Regular", "deckchair", "A deckchair, very close to the edge, and a very small parachute, very neatly packed.")],
     },
 ];
 

@@ -107,7 +107,7 @@ const LIVES: &[Life] = &[
         model: "lamplighter",
         needs: &[("feed near the feet of", "tapper")],
         steps: &[
-            seen("lamplighter-1", "Lamplighters", "lamplighter", "A speck of light about as big as a match head. Then you cough, and there are forty."),
+            seen("lamplighter-1", "Lamplighters", "lamplighter", "Paper husks on a stalk, hung out to listen. Cough in the dark, and forty of them answer."),
             Moment {
                 hold: 6.0,
                 when: &[DARK],
@@ -250,7 +250,7 @@ const LIVES: &[Life] = &[
         kind: Being::Snake,
         model: "regular",
         needs: &[],
-        steps: &[seen("regular-1", "The Regular", "regular", "On Umbra: a good seat, not too near the front, and a program. It is following along.")],
+        steps: &[seen("regular-1", "The Regular", "regular", "A good seat, not too near the front, and a program. It is following along.")],
     },
 ];
 

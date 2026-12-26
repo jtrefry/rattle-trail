@@ -21,12 +21,9 @@ pub struct Site<'a> {
 /// A picture, a name, and one line, that lead to a page.
 pub struct Card {
     pub path: String,
-    /// The name of its picture, or nothing until somebody has taken it.
+    /// The name of its picture.
     pub picture: String,
-    /// It is a painting, and not from the game.
-    pub painted: bool,
-    /// Why there is no picture.
-    pub excuse: &'static str,
+    pub kind: Print,
     pub name: &'static str,
     pub line: &'static str,
 }
@@ -83,24 +80,50 @@ pub struct Tie {
     pub after: String,
 }
 
-/// The two sizes that `tools/pictures` makes of each picture.
-const WIDE: (&str, &str) = ("1600", "900");
-const PRINT: (&str, &str) = ("960", "720");
+/// How a picture was made.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Print {
+    /// `tools/pictures` took it in the game.
+    Taken,
+    /// `tools/pictures` painted the whole world.
+    Painted,
+    /// From the journal itself, for whoever never holds still for a picture.
+    /// `tools/drawings` made it.
+    Drawn,
+}
 
-/// What is in the picture, for whoever does not see it.
-fn says(card: &Card) -> String {
-    if card.painted { format!("{}, painted in the field journal", card.name) } else { format!("{}, in the game", card.name) }
+impl Card {
+    /// Where its picture is, without the ending.
+    fn address(&self) -> String {
+        let folder = if self.kind == Print::Drawn { "/drawings" } else { "/journal/pictures" };
+        format!("{folder}/{}", self.picture)
+    }
+
+    /// How wide and how high the picture is, and how wide the small one of it is.
+    fn size(&self, wide: bool) -> (&'static str, &'static str, &'static str) {
+        match self.kind {
+            Print::Drawn => ("640", "560", "240"),
+            _ if wide => ("1600", "900", "800"),
+            _ => ("960", "720", "480"),
+        }
+    }
+
+    /// What is in the picture, for whoever does not see it.
+    fn says(&self) -> String {
+        let how = match self.kind {
+            Print::Taken => "in the game",
+            Print::Painted => "painted in the field journal",
+            Print::Drawn => "drawn in the field journal",
+        };
+        format!("{}, {how}", self.name)
+    }
 }
 
 fn picture(page: &mut Html, card: &Card, wide: bool, sizes: &str, first: bool) {
-    if card.picture.is_empty() {
-        return;
-    }
-    let (width, height) = if wide { WIDE } else { PRINT };
-    let small = if wide { "800" } else { "480" };
-    let full = format!("/journal/pictures/{}.webp", card.picture);
-    let set = format!("/journal/pictures/{}-small.webp {small}w, {full} {width}w", card.picture);
-    let alt = says(card);
+    let (width, height, small) = card.size(wide);
+    let full = format!("{}.webp", card.address());
+    let set = format!("{}-small.webp {small}w, {full} {width}w", card.address());
+    let alt = card.says();
     page.void(
         "img",
         &[
@@ -110,6 +133,7 @@ fn picture(page: &mut Html, card: &Card, wide: bool, sizes: &str, first: bool) {
             ("width", width),
             ("height", height),
             ("alt", &alt),
+            ("class", if card.kind == Print::Drawn { "drawn" } else { "taken" }),
             if first { ("fetchpriority", "high") } else { ("loading", "lazy") },
         ],
     );
@@ -143,13 +167,13 @@ fn sheet(site: &Site, meta: &Meta, class: &str, body: impl FnOnce(&mut Html)) ->
             shared("og:title", meta.title);
             shared("og:description", meta.about);
             shared("og:url", &address);
-            if let Some((card, wide)) = meta.picture.filter(|(card, _)| !card.picture.is_empty()) {
-                let (width, height) = if wide { WIDE } else { PRINT };
-                shared("og:image", &format!("{}/journal/pictures/{}.webp", site.origin, card.picture));
+            if let Some((card, wide)) = meta.picture {
+                let (width, height, _) = card.size(wide);
+                shared("og:image", &format!("{}{}.webp", site.origin, card.address()));
                 shared("og:image:type", "image/webp");
                 shared("og:image:width", width);
                 shared("og:image:height", height);
-                shared("og:image:alt", &says(card));
+                shared("og:image:alt", &card.says());
             }
             head.void("meta", &[("name", "twitter:card"), ("content", "summary_large_image")]);
             head.void("link", &[("rel", "stylesheet"), ("href", site.style)]);
@@ -199,9 +223,6 @@ fn prints(page: &mut Html, cards: &[Card], wide: bool, empty: usize) {
             list.element("li", &[], |item| {
                 item.element("a", &[("href", &card.path)], |link| {
                     picture(link, card, wide, if wide { "(min-width: 760px) 460px, 92vw" } else { "(min-width: 760px) 300px, 46vw" }, false);
-                    if card.picture.is_empty() {
-                        link.element_text("i", &[], card.excuse);
-                    }
                     link.element_text("strong", &[], card.name);
                     link.element_text("span", &[], card.line);
                 });
@@ -375,9 +396,7 @@ pub fn life(site: &Site, page: &LifePage) -> Html {
     sheet(site, &meta, "life", |main| {
         main.element("div", &[("class", "paper")], |paper| {
             paper.element("article", &[], |part| {
-                if !page.card.picture.is_empty() {
-                    part.element("figure", &[], |figure| picture(figure, &page.card, false, "(min-width: 900px) 560px, 96vw", true));
-                }
+                part.element("figure", &[], |figure| picture(figure, &page.card, false, "(min-width: 900px) 560px, 96vw", true));
                 part.element("div", &[], |words| {
                     words.element("p", &[("class", "where")], |p| {
                         p.text(&kind);

@@ -8,7 +8,11 @@ import { GLOBES, NOT_YET, SHOTS } from "../tools/pictures/shots.mjs";
 const at=path=>new URL("../"+path,import.meta.url);
 // The last world has no page, and the regular of each world is only met in person.
 const worlds=readdirSync(at("server/src/game/worlds"),{withFileTypes:true}).filter(entry=>entry.isDirectory() && entry.name!=="hall").map(entry=>entry.name);
-const lives=world=>[...readFileSync(at(`server/src/game/worlds/${world}/pages.rt`),"utf8").matchAll(/Life \{\s*id: "([\w-]+)"/g)].map(([,id])=>id).filter(id=>id!=="regular");
+const read=world=>readFileSync(at(`server/src/game/worlds/${world}/pages.rt`),"utf8");
+// Whoever has no model at all has no page either. The server's own test keeps that list.
+const list=/NOT_THERE_YET: \[&str; \d+\] = \[([^\]]*)\]/.exec(readFileSync(at("server/src/game/book.rt"),"utf8"))[1];
+const nobody=new Set([...list.matchAll(/"([\w-]+)\/([\w-]+)"/g)].map(([,world,life])=>`${world}-${life}`));
+const lives=world=>[...read(world).matchAll(/Life \{\s*id: "([\w-]+)"/g)].map(([,id])=>id).filter(id=>id!=="regular");
 
 test("every world and everybody on it has a place for the camera",()=>{
   const wanted=worlds.flatMap(world=>[world,...lives(world).map(life=>`${world}-${life}`)]).sort();
@@ -27,11 +31,14 @@ test("whoever waits for a better model has no picture, and the model says so",()
   }
 });
 
+test("whoever has a page and no picture has a drawing in the journal",()=>{
+  for (const world of worlds) for (const [,id,model] of read(world).matchAll(/Life \{\s*id: "([\w-]+)"[^]*?model: "([\w-]+)"/g)) {
+    if (id==="regular" || nobody.has(`${world}-${id}`) || existsSync(at(`public/journal/${world}-${id}.webp`))) continue;
+    for (const end of ["-3.webp","-3-small.webp"]) assert.ok(existsSync(at(`public/drawings/${world}-${model}${end}`)),`Run node tools/drawings/draw.mjs ${world}-${model}`);
+  }
+});
+
 test("everybody else with a model has a picture",()=>{
-  // Whoever has no model at all has no page either. The server's own test keeps that list.
-  const list=/NOT_THERE_YET: \[&str; \d+\] = \[([^\]]*)\]/.exec(readFileSync(at("server/src/game/book.rt"),"utf8"))[1];
-  const nobody=new Set([...list.matchAll(/"([\w-]+)\/([\w-]+)"/g)].map(([,world,life])=>`${world}-${life}`));
-  assert.ok(nobody.size || list.trim()==="");
   for (const {name} of SHOTS) {
     if (!(name in NOT_YET) && !nobody.has(name)) assert.ok(existsSync(at(`public/journal/${name}.webp`)),`Run node tools/pictures/take.mjs ${name}, and look hard at its picture. If it is a poor one, say in NOT_YET in tools/pictures/shots.mjs why there is none`);
   }

@@ -48,7 +48,7 @@ pub static PAGES: Pages = Pages {
         ("east-cabin", "Just like the other one, but with the river behind you. That is worth a chair by the fire."),
         ("echo-cave", "Say something. It says it back, a little wiser."),
         ("bat-cave", "The bats are asleep. They would like that to go on."),
-        ("bear-cave", "There is no bear. There is a nest, and it is better made than your bed."),
+        ("bear-cave", "There is no bear. Everybody says so, and everybody says it from the outside."),
         ("north-ford", "The river, where it is only as deep as your second thoughts."),
         ("middle-ford", "The way across that everybody takes. The snakes know that everybody takes it."),
         ("south-ford", "The quiet way across. The trout would like you to use one of the others."),
