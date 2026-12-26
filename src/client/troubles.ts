@@ -213,7 +213,7 @@ export function createTroubles(puffs: Puffs,still: boolean,noise: (what: Noise,a
       // A burning lamp and an open sunshade are always in the left hand.
       const lit=person.gear?.some(one=>one.on && (one.id==="lamp" || one.id==="sunshade"));
       // A patient keeps their arms out of the way.
-      const right=!care && !treated && !busy && !person.line && !person.carrying && !actor.tool && !actor.heldPick?.visible, left=!care && !treated && !busy && !person.line && !person.carrying && !actor.torchGrip && !lit;
+      const right=!care && !treated && !busy && !person.line && !person.carrying && !actor.tool && !actor.heldPick?.visible, left=!care && !treated && !busy && !person.line && !person.carrying && !actor.torch?.visible && !lit;
       const swims=person.water==="swim", stride=actor.stride ?? 0, run=stride*(actor.sprint ?? 0), afoot=!person.jumping && !swims && !treated;
       const burst=health?.coughedAt ? (now-health.coughedAt)/1000 : Infinity, hacking=burst>=0 && burst<COUGHING;
       const hug=ease("hug",afoot && chill && !hacking ? 1-.45*run : 0,.18);

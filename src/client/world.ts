@@ -18,7 +18,7 @@ import { torchModel } from "./underground.ts";
 import { dress } from "./wardrobe.ts";
 import { giveHand, holdOut, riverGear, poseGear, restoreGrip } from "./angler.ts";
 import { burdenInView, poseBurden } from "./burden.ts";
-import { seatSnake, releasePose, carryMotion, carryTool, workTime, workCamera } from "./bushcraft.ts";
+import { seatSnake, releasePose, carryMotion, carryTool, carryTorch, workTime, workCamera } from "./bushcraft.ts";
 import { makePick } from "./pickaxe.ts";
 import { placeTracks } from "./tracks.ts";
 import { preyIn } from "./prey.ts";
@@ -105,7 +105,7 @@ export interface State {
 }
 
 /** Anyone who is drawn. The player, the other hikers, and the snakes differ in what is known of them. */
-type Person = Partial<Omit<Hiker, "id" | "x" | "z" | "bites"> & Omit<SnakeSeen, "id" | "name" | "x" | "z" | "flungAt"> & Pick<You, "cellar" | "lit" | "stamina">> & {
+type Person = Partial<Omit<Hiker, "id" | "x" | "z" | "bites"> & Omit<SnakeSeen, "id" | "name" | "x" | "z" | "flungAt"> & Pick<You, "cellar" | "torch" | "stamina">> & {
   id: string;
   x: number;
   z: number;
@@ -276,6 +276,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   scene.add(shadow);
   const under = makeUnder(scene);
   const torch = torchModel();
+  torch.scale.setScalar(.57);
   const flame = new THREE.Color(0xffb454), fire = new THREE.PointLight(flame,0,14,1.6);
   scene.add(torch,fire);
   const marvels = createMarvels(scene,{sun,ambient,renderer,lamp:fire,still:reduceMotion,
@@ -754,26 +755,20 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     sun.visible = !indoor;
     const flicker = reduceMotion ? 1 : 1+0.07*Math.sin(19*frame)+0.045*Math.cos(27*frame);
     animateFire(reduceMotion ? 0 : frame);
-    torch.visible = Boolean(mineAt(you.x) && you.lit && !self?.fallen);
+    // Their own torch is in their hand, and with their own eyes they see this one.
+    const burns=bearsTorch({...you,self:true}) && !self?.fallen && you.water!=="swim";
+    torch.visible = burns && viewMode==="eyes";
     fire.color.copy(flame);
-    fire.intensity = torch.visible ? (viewMode==="eyes" ? 13 : 7.8)*flicker : 0;
+    fire.intensity = burns ? (viewMode==="eyes" ? 13 : 7.8)*flicker : 0;
     const drive=reduceMotion ? 0 : self?.armDrive || 0;
     if (torch.visible) {
-      torch.scale.setScalar(viewMode === "eyes" ? 0.57 : 1);
-      torch.position.set(viewMode === "eyes" ? -0.37 : -0.45, viewMode === "eyes" ? -0.24 : -0.19,
-        viewMode === "eyes" ? -0.69 : -0.14).applyQuaternion(camera.quaternion);
-      torch.position.add(viewMode === "eyes" ? camera.position : focus);
+      torch.position.set(-.37,-.24,-.69).applyQuaternion(camera.quaternion).add(camera.position);
       torch.quaternion.copy(camera.quaternion);
-      torch.rotateZ(0.17);
-      if(viewMode!=="eyes" && self?.torchGrip) {
-        torch.position.copy(self.group.localToWorld(self.torchGrip.clone()));
-        torch.quaternion.copy(self.group.quaternion);
-        torch.rotateZ(-.22);
-      }
-      if(viewMode==="eyes") torch.translateY(-drive*.012);
-      torch.rotateX(viewMode==="eyes" ? -.032*drive : .075*drive);
-      fire.position.set(0,0.48,0.15).applyQuaternion(torch.quaternion).add(torch.position);
-    }
+      torch.rotateZ(.17);
+      torch.translateY(-drive*.012);
+      torch.rotateX(-.032*drive);
+      fire.position.set(0,.48,.15).applyQuaternion(torch.quaternion).add(torch.position);
+    } else if (burns && self?.torch) self.torch.localToWorld(fire.position.set(0,.48,.15));
     sun.position.set(focus.x + 25, 19, focus.z - 13);
     sun.target.position.copy(focus);
     shadowGap(sun);
@@ -1280,7 +1275,6 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     }
     if (person.role !== "snake") {
       actor.armDrive=carryMotion(actor);
-      actor.torchGrip=null;
       poseHikerPick(actor,person);
       const branch=person.climbed!=null ? branchAt(underfoot,actor.group.position.x,actor.group.position.z) : null;
       // Both hands are on a leaf, a vine, or a trunk, so nothing else is done with them.
@@ -1320,7 +1314,12 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
         }
         actor.late=true;
       }
-      const full = busy || Boolean(patient.health?.care || treated || person.load || person.line || person.carrying || person.kit?.busy!>trailTime() || actor.torchGrip);
+      showTorch(actor,person,!busy && !treated && !patient.health?.care && !person.line && !person.carrying && !person.load && !(person.kit?.busy!>trailTime()));
+      if (actor.torch?.visible && !person.self) {
+        actor.torch.updateWorldMatrix(true,false);
+        bodies.packs.burning.push({at:actor.torch.localToWorld(new THREE.Vector3(0,.48,.15)),look:"torch",self:false});
+      }
+      const full = busy || Boolean(patient.health?.care || treated || person.load || person.line || person.carrying || person.kit?.busy!>trailTime() || actor.torch?.visible);
       const dressed: Drawn = actor;
       bodies.odd.spare(person.id+" with their things",()=>{
         tipHat(dressed,"says" in person ? person.says : null,!full && (!dressed.tool || dressed.tool.name === "staff"));
@@ -2214,7 +2213,19 @@ function poseHikerPick(actor: Drawn, person: Person) {
   actor.heldPick.visible = true;
   const mining=person.miningUntil!>trailTime();
   if(mining) actor.armDrive=0;
-  carryTool(actor,actor.heldPick,person.lit,swingAmount(person.miningUntil));
+  carryTool(actor,actor.heldPick,swingAmount(person.miningUntil));
+}
+
+/** Everybody is told of the torch of others only while it burns. */
+const bearsTorch=(person: Pick<Person, "lit" | "self"> & {torch?: boolean}) => Boolean(person.lit && (!person.self || person.torch));
+
+/** The torch in somebody's hand. `free` is whether the left one has nothing else to do. */
+function showTorch(actor: Drawn,person: Person,free: boolean) {
+  const burns=bearsTorch(person) && !actor.fallen && person.water!=="swim";
+  if (actor.torch) actor.torch.visible=burns;
+  if (!burns) return;
+  if (!actor.torch) actor.group.add(actor.torch=torchModel());
+  carryTorch(actor,actor.torch,free);
 }
 
 function poseEyesPick(you: You, viewMode: string, camera: THREE.PerspectiveCamera, drive: number, heldPick: THREE.Object3D) {

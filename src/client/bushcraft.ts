@@ -94,7 +94,7 @@ export function plantStick(actor: Actor,tool: THREE.Object3D,floor: Ground) {
   tool.quaternion.setFromUnitVectors(up,axis.normalize());
 }
 
-export function carryTool(actor: Actor,tool: THREE.Object3D,lit=false,swing=0) {
+export function carryTool(actor: Actor,tool: THREE.Object3D,swing=0) {
   const drive=actor.armDrive || 0;
   const stride=actor.stride || 0;
   const run=stride*(actor.sprint || 0);
@@ -104,8 +104,20 @@ export function carryTool(actor: Actor,tool: THREE.Object3D,lit=false,swing=0) {
     .31-.135*stride+.235*drive+.12*swing);
   tool.position.copy(gripAt(actor,"R",right));
   tool.rotation.set(.46-.29*drive+1.03*swing,-Math.PI/2,0);
+}
+
+/** The torch of a mine, upright in the left hand. While both hands are busy it is
+ *  in a strap of the pack, behind the shoulder. */
+export function carryTorch(actor: Actor,torch: THREE.Object3D,free: boolean) {
+  const drive=actor.armDrive || 0, run=(actor.stride || 0)*(actor.sprint || 0), low=.36*(actor.crouch || 0);
+  if (!free) {
+    torch.position.set(.23,1.36-low,-.2);
+    torch.rotation.set(-.24,0,-.2);
+    return;
+  }
   // The left elbow absorbs most of the stride to keep the flame upright.
-  if(lit) actor.torchGrip=gripAt(actor,"L",new V(.39,1.15-low+.025*run-.035*drive,.35-.078*drive));
+  torch.position.copy(gripAt(actor,"L",new V(.39,1.15-low+.025*run-.035*drive,.35-.078*drive)));
+  torch.rotation.set(.075*drive,0,-.22);
 }
 
 // The procedural rig writes attachment matrices in solver coordinates.

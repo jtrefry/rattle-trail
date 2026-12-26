@@ -114,6 +114,7 @@ fn hiker_json(p: &Player, carrying: Option<&str>, load: Option<&str>, tied: Opti
     along_json(&mut out, p);
     out.opt_str("water", p.b.water.map(|water| water.name()));
     out.bool("pick", p.pick);
+    out.flag("lit", p.torch && p.lit);
     out.num("miningUntil", p.mining_until);
     out.flag("leaf", p.leaf);
     out.flag("gone", p.silent(now));

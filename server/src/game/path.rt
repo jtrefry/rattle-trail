@@ -187,6 +187,7 @@ mod tests {
             stand(game, spot);
             let player = game.player_mut(1).unwrap();
             player.lit = moment.when.contains(&When::Lit);
+            player.torch = moment.when.contains(&When::Fire);
             player.b.stance = if moment.when.contains(&When::Crouched) { Stance::Crouch } else { Stance::Stand };
             for when in moment.when {
                 if let When::Packed(item) = when {

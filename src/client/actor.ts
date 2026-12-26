@@ -43,7 +43,8 @@ export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">
   tool?: THREE.Object3D | null;
   heldPick?: THREE.Object3D;
   grip?: Rest[] | null;
-  torchGrip?: THREE.Vector3 | null;
+  /** The torch of a mine, once they have had one. */
+  torch?: THREE.Object3D;
   flax?: THREE.InstancedMesh;
   /** Where the staff stands on the trail. */
   plant?: { last: THREE.Vector3; tip: THREE.Vector3; phase: number } | null;

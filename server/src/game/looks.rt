@@ -75,7 +75,7 @@ static VALLEY: [Other; 36] = [
     ("chest", "A chest of drawers", "One of the drawers is not quite shut."),
     ("thread", "A red thread", "It goes into the log. It must have somewhere to be."),
     ("nest", "Something soft, at the back", "A heap of something, very tidy, and rather warm."),
-    ("bush", "A dead bush", "As dry as paper, and in an odd place for a bush."),
+    ("bush", "A dead bush", "As dry as paper, and in an odd place for a bush. One spark would do it."),
     ("numbered-stone", "A river stone", "Quite ordinary, on the top side."),
     ("stage", "A flat place under the trees", "Somebody has swept it, with a very small broom."),
     ("regular", "A loose board", "By the stove. Something has been keeping it warm from underneath."),

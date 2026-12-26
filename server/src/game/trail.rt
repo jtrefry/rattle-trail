@@ -1103,7 +1103,7 @@ impl Game {
                 player.lit = true;
             }
             "shaft" => self.use_shaft(key),
-            "torch" if player.torch => player.lit = !player.lit,
+            "torch" if player.torch && !matches!(player.b.water, Some(Water::Swim)) => player.lit = !player.lit,
             "mine" => self.mine(key),
             "claim" => {
                 let id = data.get("id").and_then(Value::as_str).map(str::to_owned);
@@ -1318,6 +1318,10 @@ impl Game {
             }
         }
         player.b.water = if hiker { water_mode(at) } else { swims(at) };
+        let doused = player.torch && player.lit && matches!(player.b.water, Some(Water::Swim));
+        if doused {
+            player.lit = false;
+        }
         if hiker && indoors && cabin_zone(at).is_none() {
             player.safe_until = now + 3500.0;
         }
@@ -1347,6 +1351,9 @@ impl Game {
         }
         if told {
             self.tip(key, "brink");
+        }
+        if doused {
+            self.notice(key, "The river has put your torch out. It lights again on the bank");
         }
         if splash {
             self.noise(at, false);

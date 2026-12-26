@@ -90,7 +90,7 @@ interface Row extends Several {
 }
 
 /** The strengths of a lamp: how bright, and how far it reaches. A nicer one is no more use than the plain one. */
-const LIGHT={"":[7,12],"lamp-lighthouse":[8,12.5],"lamp-brass":[7.5,12.5]} as Record<string, [number, number]>;
+const LIGHT={"":[7,12],torch:[7.8,14],"lamp-lighthouse":[8,12.5],"lamp-brass":[7.5,12.5]} as Record<string, [number, number]>;
 /** What is left of each thing from near, from some meters away, and from far. A computer draws all of it from near. */
 const THINNER: readonly Thinner[]=[[phone ? 620 : Infinity,phone ? .006 : 0],[125,.03],[16,.1]];
 /** What is in a hand is always seen from the side. */

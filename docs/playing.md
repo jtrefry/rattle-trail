@@ -114,7 +114,7 @@ At the next join, the disadvantaged role can get up to five steps of assistance.
 
 ## Explore the mines
 
-Juniper mine is west of the river and the Old mine is east of it. Approach either timber entrance from the south. Press **F** for the pickaxe and torch, then **F** again to enter. Press **T** to toggle your torch. The survey map (**M**) fills in as you enter each section. Gold marks rail lines and teal marks caves. Each mine has its own survey for the current run. Stand in front of a seam, hit **F** four times, then press **F** again to collect the gem. Return to the shaft entrance and use **F** to leave.
+Juniper mine is west of the river and the Old mine is east of it. Approach either timber entrance from the south. Press **F** for the pickaxe and torch, then **F** again to enter. Press **T** to toggle your torch. It stays in your hand when you come out, and burns until you put it out or swim. The survey map (**M**) fills in as you enter each section. Gold marks rail lines and teal marks caves. Each mine has its own survey for the current run. Stand in front of a seam, hit **F** four times, then press **F** again to collect the gem. Return to the shaft entrance and use **F** to leave.
 
 Clusters of stalagmites at wider junctions and upper landings give you room to circle back and break a snake’s line of sight.
 

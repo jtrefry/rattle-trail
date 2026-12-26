@@ -8,6 +8,7 @@ import { CELL, tunnelOpen, cavePoint, mineFloor } from "../mines.ts";
 import { makeFlame } from "./flame.ts";
 import { mulberry32 } from "./maps.ts";
 import type { WorldMaps } from "./maps.ts";
+import { weld } from "./worlds/props.ts";
 import { stillWater } from "./worlds/valley/stillwater.ts";
 import type { Lamp } from "./high-country.ts";
 import type { Cell, Mine } from "../mines.ts";
@@ -15,19 +16,19 @@ import type { Cell, Mine } from "../mines.ts";
 export type BuiltMine = ReturnType<typeof buildMine>;
 
 export function torchModel() {
-  const torch = new THREE.Group();
+  const parts = new THREE.Group();
   const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.033,0.021,0.65,18),
     new THREE.MeshStandardMaterial({color:0x2b160c,roughness:0.94}));
-  torch.add(handle);
+  parts.add(handle);
+  const cold = [0x190f08,0x120a06].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
   for (let i=0;i<14;i++) {
-    const ember = i>9;
-    const cord = new THREE.Mesh(new THREE.TorusGeometry(0.037+i*0.0015,0.011,7,22),
-      new THREE.MeshStandardMaterial({color:i%2 ? 0x120a06 : 0x190f08,roughness:1,
-        emissive:ember ? 0xff4606 : 0,emissiveIntensity:ember ? (i-9)*0.22 : 0}));
+    const cord = new THREE.Mesh(new THREE.TorusGeometry(0.037+i*0.0015,0.011,7,22), i<10 ? cold[i%2]! :
+      new THREE.MeshStandardMaterial({color:i%2 ? 0x120a06 : 0x190f08,roughness:1,emissive:0xff4606,emissiveIntensity:(i-9)*0.22}));
     cord.position.y = 0.195+0.014*i;
     cord.rotation.set(Math.PI/2+0.065*Math.sin(i*2),0,0);
-    torch.add(cord);
+    parts.add(cord);
   }
+  const torch = weld(parts);
   torch.add(makeFlame());
   return torch;
 }

@@ -266,7 +266,7 @@ fn somebody(world: &'static World, profile: &Profile, can: impl Fn(&Moment) -> b
 
 /// Whether only a hiker can do it.
 fn asks_hands(moment: &Moment) -> bool {
-    moment.when.iter().any(|when| matches!(when, When::Hiker | When::Lit | When::Packed(_) | When::Owns(_) | When::Holding(_) | When::TipsHat))
+    moment.when.iter().any(|when| matches!(when, When::Hiker | When::Lit | When::Fire | When::Packed(_) | When::Owns(_) | When::Holding(_) | When::TipsHat))
 }
 
 /// A secret that somebody has left a hint of.

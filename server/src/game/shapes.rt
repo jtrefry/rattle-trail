@@ -1597,6 +1597,8 @@ struct Hiker {
     /// The practice hiker has none.
     kit: Option<Kit>,
     pick: bool,
+    /// The torch of a mine burns in their hand.
+    lit: Option<bool>,
     miningUntil: f64,
     /// Holding a great leaf.
     leaf: Option<bool>,

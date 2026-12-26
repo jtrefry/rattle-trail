@@ -173,6 +173,9 @@ pub enum When {
     /// Another moment can be seen in the world now.
     During(&'static str),
     Lit,
+    /// They have a fire with them: the torch of a mine, or a lamp, wherever
+    /// they keep it.
+    Fire,
     Unlit,
     Crouched,
     Hiker,
@@ -486,6 +489,7 @@ impl Game {
                 self.scenes.iter().any(|scene| scene.is(world, id) && self.now < scene.until())
             }
             When::Lit => player.shines(),
+            When::Fire => player.shines() || (player.hiker() && (player.torch || player.run.stores.get("lamp").copied().unwrap_or(0.0) > 0.0)),
             When::Unlit => !player.shines() && !self.light_near(spot, TOO_BRIGHT),
             When::Crouched => matches!(player.b.stance, Stance::Crouch | Stance::Coil),
             When::Hiker => player.hiker(),
@@ -1143,6 +1147,7 @@ mod tests {
         for when in moment.when {
             match *when {
                 When::Lit => player.lit = true,
+                When::Fire => player.torch = true,
                 When::Unlit => player.lit = false,
                 When::Crouched => player.b.stance = Stance::Crouch,
                 When::Snake => player.role = Role::Snake,
