@@ -24,6 +24,5 @@ export const FINISHES: Partial<Record<string, Finish>>={
   thaw:{dark:0x4b6480,light:0xf4faff,share:.6},
   umbra:{dark:0x1c1830,light:0xb9b2dc,share:.6,dress:lightRattle},
   hither:{dark:0x123a66,light:0x8fd4ea,share:.65},
-  // No picture on the website yet: yon-second-shift. See NOT_YET in tools/pictures/shots.mjs.
   yon:{dark:0x8a4a0c,light:0xffd56a,share:.65},
 };

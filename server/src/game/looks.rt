@@ -260,14 +260,15 @@ static THAW: [Other; 45] = [
     ("threes", "A hum", "Some insects are coming up. They have been counting."),
 ];
 
-static UMBRA: [Other; 29] = [
-    ("echo-wall", "A smooth, curved wall", "It keeps nothing for itself. Whatever you say to it, you get back."),
+static UMBRA: [Other; 30] = [
+    ("moss", "Deep moss", "Drop something on it, and wait for the sound. Take a seat while you wait."),
+    ("echo-wall", "A long, curved wall", "It keeps nothing for itself. Whatever you say to it, you get back."),
     ("whisper-seat", "A stone seat", "One of a pair. The other is much too far away to talk to. You would think."),
     ("hush", "A large, soft animal", "As big as a sofa, and walking about. It makes no sound at all."),
     ("rock", "A bare rock", "Everybody faces it, and nobody sits on it."),
     ("notices", "The notices", "Pieces of slate, with chalk on them. They have been to the concert, and they have views."),
     ("pupil", "A very young snake", "It is practicing. You are not here."),
-    ("face-tree", "An old ear tree", "It has a great many knots in it."),
+    ("face-tree", "A very old tree", "Under all that moss it has a great many knots."),
     ("oldest", "The oldest crystal", "It has kept something for longer than all the others."),
     ("striker", "Two loose shards", "They knock together very well. In the dark they do more than that."),
     ("door-pipe", "The last pipe", "It is a little apart from the others, and a little out of the wind."),
@@ -419,13 +420,12 @@ static GRAY: [Other; 3] = [
 ];
 
 /// What is drawn as two things, and lives as one: the world, and both names.
-static ALSO: [(&str, &str, &str); 7] = [
+static ALSO: [(&str, &str, &str); 6] = [
     ("valley", "hive", "honey"),
     ("valley", "bullfrog", "frog"),
     ("vesper", "bell", "source"),
     ("vesper", "supper", "source"),
     ("vesper", "beetle", "mirror-beetle"),
-    ("umbra", "moss", "moss-tree"),
     ("plume", "plume-old", "giant"),
 ];
 

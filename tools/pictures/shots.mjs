@@ -95,7 +95,9 @@ const LIVES=[
   life("umbra-hush","hush",{away:7,up:1.5,aim:1.4,from:120,lens:46}),
   life("umbra-mock","mock",{away:3,up:.9,aim:.5,from:270,lens:36}),
   life("umbra-chorus","chorus",{away:4.5,up:1.2,aim:.6,from:270,lens:40}),
-  life("umbra-lamplighter","lamplighter",{away:2,up:.8,aim:.45,from:250,lens:38,phase:.15}),
+  // It lights up for whoever is loud, so somebody has to be.
+  life("umbra-lamplighter","lamplighter",{away:1.9,up:.6,aim:.5,from:270,lens:38,phase:.6,wait:9000,
+    snakes:[{x:1.1,z:-.55,facingX:-.95,facingZ:.3,stage:"adult",rattleCount:9,finish:"umbra"}]}),
   life("umbra-moss-tree","moss-tree",{which:4,away:12,up:1.6,aim:3.4,from:270,lens:46}),
   life("umbra-ear-tree","ear-tree",{which:3,away:9,up:1.5,aim:2.4,from:250,lens:46}),
   life("umbra-vent","source",{away:3.6,up:1.1,aim:.3,from:270,lens:38,phase:.62}),
@@ -156,13 +158,12 @@ export const NOT_YET={
   "umbra-tapper":["src/client/worlds/umbra/life.ts","its legs are pipes"],
   "umbra-ear-tree":["src/client/worlds/umbra/land.ts","copper plates with a ball in each"],
   "umbra-vent":["src/client/worlds/umbra/life.ts","dark lumps, with balls for mussels"],
+  "hither-willow":["src/client/worlds/hither/land.ts","strips of paper on a pipe, and loose scraps of it over the crown"],
   "hither-looker":["src/client/worlds/hither/life.ts","a fir cone with painted goggles"],
   "hither-garden":["src/client/worlds/hither/life.ts","flat paper stars on straight sticks"],
-  "hither-willow":["src/client/worlds/hither/land.ts","strips of paper on a pipe"],
   "yon-post":["src/client/worlds/hither/life.ts","a crumpled bag for a shell, and balls for eyes"],
   "yon-lean-tree":["src/client/worlds/yon/land.ts","brown trays on pipes"],
   "yon-garden":["src/client/worlds/hither/life.ts","flat paper stars on straight sticks"],
-  "yon-second-shift":["src/client/worlds/finishes.ts","a brown snake on brown ground, in blades as wide as its neck"],
 };
 
 /** The worlds of NOT_YET, as globes.mjs paints them until then: where their suns are, and which side of them we see. globe.ts says what each word means. */
