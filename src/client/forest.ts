@@ -33,6 +33,7 @@ import { logWalls, sawnPine } from "./timber.ts";
 import { digMine, torchModel } from "./underground.ts";
 import { MINES, mineAt, mineFloor, veinAt } from "../mines.ts";
 import { underfoot } from "./worlds/painter.ts";
+import { bedOf } from "./hiding.ts";
 import { partLeaves } from "./part.ts";
 import { rework } from "./rework.ts";
 import { cave, rockGeometry } from "./rocks.ts";
@@ -835,9 +836,9 @@ function addForest(scene: THREE.Object3D, maps: WorldMaps) {
     const hollow=HOLLOW_LOGS.includes(log);
     const mesh = new THREE.Mesh(logGeometry(hollow), logMat);
     mesh.name="log";
-    const y=waterSurface(log.x,log.z) ?? groundHeight(log.x,log.z);
-    mesh.position.set(log.x,y+(inRiver(log.x,log.z) ? .11 : .31),log.z);
-    mesh.rotation.z=Math.atan((groundHeight(log.x+1.3,log.z)-groundHeight(log.x-1.3,log.z))/2.6);
+    const {high,steep}=bedOf(log,groundHeight), water=inRiver(log.x,log.z) ? waterSurface(log.x,log.z) : null;
+    mesh.position.set(log.x,water===null ? high : water+.11,log.z);
+    mesh.rotation.z=Math.atan(steep);
     if (hollow) {
       const inside=logMat.clone();
       inside.color.set(0x271b17);

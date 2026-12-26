@@ -23,7 +23,8 @@ test("nobody looks at the picture of a hiker who has gone out",{timeout:patience
   const files=await serve(path=>path==="/" ? '<div><canvas style="display:block;width:200px;height:300px"></canvas></div><script type="module" src="/page.js"></script>'
     : path==="/page.js" ? script.contents : from(join(root,"public"),path));
   const page=await openPage(files.url,{width:400,height:400});
-  const seen=()=>page.run(`({looks:window.looks,shown:document.querySelector("canvas").style.opacity===""})`), until=async done=>{ for (let now;;await nap(50)) if (done(now=await seen())) return now; };
+  // On a busy computer the first questions come before the page.
+  const seen=()=>page.run(`({looks:window.looks,shown:document.querySelector("canvas")?.style.opacity===""})`), until=async done=>{ for (let now;;await nap(50)) if (done(now=await seen())) return now; };
   try {
     await until(({looks,shown})=>looks && shown);
     await page.run(`document.querySelector("div").hidden=true`);
