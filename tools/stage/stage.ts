@@ -49,6 +49,7 @@ function take() {
   for (const one of rest) one.visible=true;
 }
 const focus=new THREE.Vector3(), way=new THREE.Vector3();
+const wall=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshBasicMaterial({color:0,side:THREE.DoubleSide}));
 
 const you=(there: There | null,x: number,z: number)=>({id:"nobody",name:"",role:"hiker",x,z,facingX:0,facingZ:1,stance:"stand",there,snake:null} as unknown as You);
 const there=(id: string,{phase=0,dials=[],there: more={}}: Partial<Look>): There=>({id,phase,dials,creatures:far.realm()?.creatures.map(()=>[0,1e5,0]) ?? [],full:[],scenes:[],known:[],found:[],marks:[],acts:[],ropes:[],caches:[],wind:[0,0],haven:false,...more});
@@ -126,6 +127,14 @@ const stage={
       all.push([each*many,`  ${Math.round(each*many)} triangles: ${many} of ${named(one)} with ${Math.round(each)}${one.castShadow ? ", and a shadow" : ""}`]);
     });
     return all.sort((a,b)=>b[0]-a[0]).slice(0,most).map(([,line])=>line);
+  },
+  /** Stand a black wall there in place of the last one, or none, for whoever measures the haze. Whatever can be seen of it is haze. */
+  wall(at: [x: number, z: number] | null,turn=0) {
+    scene.remove(wall);
+    if (!at) return;
+    wall.position.set(at[0],0,at[1]);
+    wall.rotation.y=THREE.MathUtils.degToRad(-turn);
+    scene.add(wall);
   },
   realm:far.realm,
   /** For whoever measures a shadow. */

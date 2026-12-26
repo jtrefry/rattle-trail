@@ -150,7 +150,45 @@ test("whoever opens the page in the dark sees the ground at once",{timeout:patie
   } finally { stage.close(); }
 });
 
-test("whoever turns round on the spot sees every tree that stands there",{timeout:patience(240000),skip},async()=>{
+test("a sail tree comes out of the haze unseen, and so does each model of it that takes the place of another",{timeout:patience(480000),skip},async()=>{
+  for (const phone of [true,false]) {
+    // The three trees are dealt out in turns, so three of them, far from each other, are all there are.
+    const at=[0,1,2].map(i=>[X,-120+120*i,.4,1,.5]), stage=await openStage({width:390,height:390,smooth:false,phone,realm:()=>({...bare,things:[{kind:"sail-tree",at}]})});
+    try {
+      await stage.enter("vesper");
+      await stage.run(`window.dots=()=>{ const c=document.querySelector("canvas"),gl=c.getContext("webgl2"),all=new Uint8Array(4*c.width*c.height); gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,all); return all; }, 1`);
+      // Where one takes the place of the other: see `sailTree`, and PLAIN in far.ts.
+      for (const where of phone ? [22,40] : [44]) for (const [,z] of at) {
+        const look=away=>stage.draw("vesper",{x:X+away,z,yaw:270,pitch:4+1900/where**2,phase:.2,fov:Math.min(60,900/where)},8);
+        // Things are placed anew after eight meters. So the same spot shows the one or the other, by where somebody comes from.
+        for (const away of [where+30,where+1.5,where+.4]) await look(away);
+        await stage.run("window.far=dots(), 1");
+        for (const away of [where-12,where-.5,where+.4]) await look(away);
+        const changed=await stage.run("(()=>{ const now=dots(), was=window.far; let many=0; for (let i=0;i<now.length;i+=4) if (Math.abs(now[i]-was[i])+Math.abs(now[i+1]-was[i+1])+Math.abs(now[i+2]-was[i+2])>90) many++; return 4000*many/now.length; })()");
+        // It was 2.4 to 3.2 when the far one had no roots and no limbs.
+        assert.ok(changed>0 && changed<1.8,`${phone ? "on a phone" : "on a computer"}, ${where} meters from the tree at ${z}, ${changed} of 1000 dots change at once`);
+      }
+      // From far off, until the first of them is drawn at all: that must change nothing yet.
+      const trees="const all=[]; stage.scene.traverse(one=>{ if (one.name.includes('sail-tree')) all.push(one); });";
+      let came=0;
+      for (let away=180;!came && away>100;away-=4) {
+        const look=[{x:X+away,z:0,yaw:270,pitch:4,phase:.2,fov:14},1];
+        await stage.run(`(()=>{ ${trees} all.forEach(one=>one.layers.disable(0)); return 1; })()`);
+        await stage.draw("vesper",...look);
+        await stage.run(`(()=>{ window.without=dots(); ${trees} all.forEach(one=>one.layers.enable(0)); return 1; })()`);
+        await stage.draw("vesper",...look);
+        const {drawn,changed}=await stage.run(`(()=>{ ${trees} const now=dots(); let changed=0; now.forEach((one,i)=>{ if (Math.abs(one-window.without[i])>4) changed++; }); return {drawn:all.some(one=>one.count && one.visible),changed:1000*changed/now.length}; })()`);
+        if (!drawn) continue;
+        came=away;
+        assert.ok(changed<.2,`${phone ? "on a phone" : "on a computer"}, ${away} meters from the tree, ${changed} of 1000 dots change at once`);
+      }
+      assert.ok(came,"the tree is drawn at some time");
+      assert.deepEqual(stage.errors,[]);
+    } finally { stage.close(); }
+  }
+});
+
+test("whoever turns round on the spot sees every tree that stands there",{timeout:patience(480000),skip},async()=>{
   // Rings of trees, near and far, so that every model of them is drawn: the full one, the simple one, and the simplest.
   const at=[14,30,55,75].flatMap(away=>Array.from({length:12},(_,i)=>[X+away*Math.sin(Math.PI*i/6),away*Math.cos(Math.PI*i/6),.4,1.2,.5]));
   for (const phone of [true,false]) {

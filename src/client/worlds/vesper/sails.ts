@@ -213,13 +213,13 @@ const pointed=(thick: number)=>(along: number)=>thick*(1-along)**.8+.003;
 const snapped=(thick: number)=>(along: number)=>thick*(along<.84 ? 1-.35*along : .72*Math.max(.02,(1-along)/.16));
 
 /**
- * `fine` is for one that is near, and `far` for one that is not. On a phone the
- * two trade places among the trees, where people look, so the far one has every
- * limb and root of the near one, with fewer sides. `farther` leaves out what is
- * thinner than a dot from there, and `shade` only throws a shadow.
+ * `fine` is for one that is near, and `far` for one that is not. The two trade
+ * places while people look, so the far one has every limb, root and twig of the
+ * near one, with fewer sides. On a phone `farther` leaves out what is thinner
+ * than a dot from there. `shade` only throws a shadow.
  */
 function build({trunk,top,bow,foot,tall,wide,which}: Tree,seed: number,how: "fine" | "far" | "farther" | "shade"): THREE.Group {
-  const tree=new THREE.Group(), wood: THREE.BufferGeometry[]=[], roll=(use: number)=>speck(use,seed*31), fine=how==="fine", near=fine && !phone, faint=how==="farther", twin=how==="far" && phone || faint;
+  const tree=new THREE.Group(), wood: THREE.BufferGeometry[]=[], roll=(use: number)=>speck(use,seed*31), near=how==="fine" && !phone, fine=how==="fine" || how==="far" && !phone, faint=how==="farther", twin=how==="far" && phone || faint;
   /** Where the trunk is at this height. */
   const mast=(y: number): Spot=>[-.05*Math.sin(y*.9)-.02*y,y,bow*Math.sin(Math.PI*Math.min(1,y/top)*.9)*.9];
   wood.push(silver([[0,-.35,0],mast(top*.12),mast(top*.3),mast(top*.55),mast(top*.8),mast(top)],trunk,along=>trunk*((1-along)**.7+(fine || twin ? 0 : .5*Math.max(0,1-9*along)))+.004,near ? 8 : fine ? 6 : faint ? 4 : twin ? 5 : 3,near ? 11 : fine ? 10 : twin ? 6 : 4,near ? 11 : fine || twin ? 10 : 4));
@@ -240,7 +240,7 @@ function build({trunk,top,bow,foot,tall,wide,which}: Tree,seed: number,how: "fin
   if (how!=="shade") wood.push(silver([low,[(low[0]+x)/2+.06,y-.4,(low[2]+z)/2],[x-.02,y-.02,z],[x-.01,y+.13,z]],stalk,along=>stalk*(1-along)**.5+.003,fine ? 5 : 3,fine ? 6 : 3,twin ? 6 : undefined));
   /** Just in front of the leaf, on the sunny side of it, where it leans on whatever is there. */
   const against=(up: number,out: number): Spot=>[x+cup(leaf,up,out)-.09,y+tall*up,z+out];
-  const pairs=near ? 7 : fine || twin ? 4 : 2;
+  const pairs=how==="shade" ? 2 : phone ? 4 : 7;
   for (let i=0;i<pairs;i++) for (const side of [-1,1]) {
     const start=.03+.72*(i+.75*roll(i*7+side+3))/pairs, end=Math.min(.95,start+.17+.12*roll(i+side*3+40)), out=side*.45*wide*broad(end)*(.8+.25*roll(i*5+side+70));
     // It sets out sideways, and then remembers where the light is.
@@ -256,7 +256,7 @@ function build({trunk,top,bow,foot,tall,wide,which}: Tree,seed: number,how: "fin
       wood.push(silver([a,[a[0]-.2*long,a[1]+climb*.5,a[2]+side*long*.6],[a[0]-.16*long,a[1]+climb*1.2,a[2]+side*long*.85]],thick*.34,pointed(thick*.34),3,near ? 3 : fine ? 2 : 1,near ? 3 : 2));
     };
     twig(.02,.16*tall*(.7+.6*roll(i+side+160)),.09*wide);
-    if (near && i%2) twig(.38,-.05*tall,.12*wide);
+    if (!phone && i%2) twig(.38,-.05*tall,.12*wide);
   }
   // Branches that lost what they had, low down, some of them to the wind.
   if (fine || twin && !faint) for (let i=0;i<3;i++) {

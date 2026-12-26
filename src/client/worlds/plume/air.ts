@@ -10,7 +10,7 @@ import { leaves, plain } from "../cover.ts";
 import { dots } from "../dots.ts";
 import { leafy, smallLeaf } from "../leaf.ts";
 import { foliage, lump, matte, painted, put, rock, swarm, weld } from "../props.ts";
-import { AIR, HEAVEN } from "../haze.ts";
+import { AIR } from "../haze.ts";
 import { playing } from "../scene.ts";
 import { ranges } from "../vista.ts";
 import { FALL, ROOF, UPDRAFT, VINES, X, floor, height, ridge } from "./ground.ts";
@@ -62,7 +62,7 @@ function fog({group,phone,height,air}: Stage): Part {
         deep=w.y-land;
         gl_Position=projectionMatrix*viewMatrix*w;
       }`,
-    fragmentShader:`${HEAVEN}uniform vec2 haze;uniform vec3 tint;uniform float drift;uniform vec4 plain[8],near[2];varying vec3 at;varying float swell,deep;
+    fragmentShader:`uniform sampler2D airBehind;uniform vec2 haze;uniform vec3 tint;uniform float drift;uniform vec4 plain[8],near[2];varying vec3 at;varying float swell,deep;
       float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5);}
       float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
       void main(){
@@ -83,10 +83,11 @@ function fog({group,phone,height,air}: Stage): Part {
           float ahead=dot(to,way);
           if (ahead>away-.5) thick*=mix(i<8 ? .1 : .3,1.,smoothstep(.3,.85+.25*float(i/8),length(to-way*ahead)/one.w));
         }
-        // Far off it is lost in the haze like everything else, or whatever stands behind it would cut its shape out of it.
-        gl_FragColor=vec4(mix(tint*(.5+.6*curl+1.1*lit+.12*swell),heaven(way),smoothstep(haze.x,haze.y,away)),thick);
+        gl_FragColor=vec4(tint*(.5+.6*curl+1.1*lit+.12*swell),thick);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        // Far off it is lost in the haze like everything else, or whatever stands behind it would cut its shape out of it.
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,texelFetch(airBehind,ivec2(gl_FragCoord.xy),0).rgb,smoothstep(haze.x,haze.y,away));
       }`,
   });
   for (let i=0;i<(phone ? 2 : 3);i++) {

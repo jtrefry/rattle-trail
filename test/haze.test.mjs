@@ -1,0 +1,45 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// The air of a far world hides what is far away. What stands there goes over
+// into what is behind it, and never into something paler: a tree in front of a
+// dark hill was once a hole in that hill. A black wall shows nothing but haze.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { missing as skip, patience } from "../tools/chrome.mjs";
+import { openStage } from "../tools/stage/stage.mjs";
+
+/** Where the middle of each world is. */
+const WORLDS={vesper:6000,plume:9000,thaw:12000,umbra:15000,hither:18000,yon:21000};
+const realm=id=>{ const x=WORLDS[id]; return {id,name:id,ground:[x-640,x+640,-640,640],year:1e6,camp:{x,z:0},breathes:false,trails:[[x-600,-600,x-560,-600]],rings:[],sources:[],places:[],creatures:[],rides:[],scenes:[],gravity:1,things:[],ledges:[]}; };
+
+test("whatever the haze takes goes over into what stands behind it",{timeout:patience(400000),skip},async()=>{
+  const stage=await openStage({width:200,height:130,smooth:false,realm});
+  try {
+    await stage.run(`window.dots=()=>{ const c=document.querySelector("canvas"),gl=c.getContext("webgl2"),all=new Uint8Array(4*c.width*c.height); gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,all); return all; }, 1`);
+    for (const [id,x] of Object.entries(WORLDS)) for (const phase of id==="vesper" ? [.2,.47,.75] : [.3]) {
+      await stage.enter(id);
+      for (const yaw of [0,90,180,270]) {
+        const where=`on ${id}, looking to ${yaw} at ${phase}`, turn=yaw*Math.PI/180, look={x:x+30,z:120,yaw,pitch:12,phase,up:2.5};
+        /** How many in a thousand of the dots over the ground are paler than without the wall, and how many are not the same. Small things that fly are never where they were. */
+        const behind=async away=>{
+          await stage.run(`stage.wall(${JSON.stringify([x+30+away*Math.sin(turn),120-away*Math.cos(turn)])},${yaw}), 1`);
+          await stage.draw(id,look,1);
+          return stage.run(`(()=>{ const now=dots().slice(${4*200*46}), was=window.empty.slice(${4*200*46}); let paler=0, other=0; now.forEach((one,i)=>{ if (one>was[i]+4) paler++; if (Math.abs(one-was[i])>4) other++; }); return {paler:1000*paler/now.length,other:1000*other/now.length}; })()`);
+        };
+        await stage.run("stage.wall(null), 1");
+        await stage.draw(id,look,20);
+        await stage.run("window.empty=dots(), 1");
+        for (const away of [15,40,70,100,130]) {
+          const {paler}=await behind(away);
+          assert.ok(paler<40,`${where}, ${paler} of 1000 dots of something ${away} meters off are paler than what is behind it`);
+        }
+        // Where the haze lies low, the top of something tall is lost a little later. The camera sees 1.4 times as far as the haze.
+        const lost=1.25*await stage.run("stage.scene.fog.far"), {other}=await behind(lost);
+        assert.ok(other<40,`${where}, ${other} of 1000 dots of something ${lost} meters off can still be seen`);
+      }
+      await stage.run("stage.wall(null), 1");
+    }
+    assert.deepEqual(stage.errors,[]);
+  } finally { stage.close(); }
+});

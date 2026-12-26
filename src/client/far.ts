@@ -20,6 +20,7 @@ import { withEnds } from "./worlds/ends.ts";
 import { over } from "./brink.ts";
 import { front } from "./worlds/front.ts";
 import type { Shade } from "./worlds/ground.ts";
+import { takeBehind } from "./worlds/behind.ts";
 import { breathe, breatheHome, lostAt, AIR, HEAVEN } from "./worlds/haze.ts";
 import { evenly } from "./worlds/scene.ts";
 import { CALM, WIND } from "./worlds/wind.ts";
@@ -239,7 +240,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   const seenAt=(x: number,by: number)=>{ const at=past(x) ? x : nearest(x,by); return past(at) && lets===past(x) ? null : at; };
 
   const dome=makeDome();
-  sky.add(dome.mesh);
+  sky.add(dome.mesh,takeBehind());
   /** The dark spots under what stands here once. */
   const under: Shade[]=[], stood: THREE.Object3D[]=[];
   const stand=(object: THREE.Object3D,x: number,z: number,parent: THREE.Object3D=group)=>{
@@ -389,9 +390,11 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
 
   let placedAt: Spot | null=null, placedFor=0;
   const matrix=new THREE.Matrix4(), turn=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), where=new THREE.Vector3(), scale=new THREE.Vector3();
-  function place(at: Spot,reach: number) {
+  /** `lost(high)` is how far away the haze has taken whatever is no higher than that. */
+  function place(at: Spot,reach: number,lost: (high: number) => number) {
     if (placedAt && placedFor===reach && Math.hypot(at.x-placedAt.x,at.z-placedAt.z)<STEP) return;
     placedAt={x:at.x,z:at.z}; placedFor=reach;
+    const farthest=lost(Infinity);
     for (const piece of fronts) {
       const {x,z}=piece.userData.middle, there=nearest(x,at.x);
       piece.position.x=there-x;
@@ -403,7 +406,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
         const x=seenAt(spot[0],at.x);
         if (x===null) continue;
         const away=Math.hypot(x-at.x,spot[1]-at.z), edge=away-own*spot[3]-STEP;
-        if (edge>reach || away>=small*spot[3]) continue;
+        // The haze lies low, so the top of something tall is seen from farther off than its foot.
+        if (away>=small*spot[3] || edge>farthest || edge>lost(height(x,spot[1])+one.tall*spot[3])) continue;
         const band=faint.length && away>faintFrom ? 3 : plain.length && away>(plainFrom ?? PLAIN*Math.min(1,spot[3])) ? 2 : edge<SHADE ? 0 : 1, here: Placed=[x,...spot];
         spread[band].push(here);
         if (shadeTo===undefined ? !band : edge<shadeTo) casting.push(here);
@@ -458,7 +462,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     // Whatever can have a shadow on it needs a map of them, even an empty one, or the card draws none of it. Whoever wakes up in the dark has no map yet.
     if (!sun.shadow.map) sun.shadow.needsUpdate=true;
   }
-  const gaze=new THREE.Vector3();
+  const gaze=new THREE.Vector3(), burns=[lamp.decay,lamp.distance] as const;
   function shine(light: Light,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,lit: boolean) {
     sun.visible=true;
     sun.color.set(light.sun);
@@ -479,19 +483,22 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     breathe(light,dome.air);
     DARK.airDark.value=light.gloom ?? 0;
     // Eyes get used to the dark, and lose its colors. For more than this, there is a lamp to pack.
+    [lamp.decay,lamp.distance]=burns;
     if (light.gloom && !lit) {
       lamp.color.set(0xa9c0e6);
       // From behind whoever looks: close to a wall it would burn a spot on it.
       camera.getWorldDirection(gaze);
       lamp.position.copy(focus).addScaledVector(gaze,-2.2);
       lamp.position.y=Math.max(lamp.position.y,focus.y+.7);
-      lamp.intensity=3*light.gloom;
+      // Eyes are no flame: a trunk right beside them is hardly brighter than one a few steps off.
+      lamp.decay=.2; lamp.distance=8;
+      lamp.intensity=1.1*light.gloom;
       // Beside a lamp that somebody has lit, there is that one instead.
       if (light.lantern) {
         const {at,strength,color,share}=light.lantern;
         lamp.position.lerp(gaze.set(...at),share);
         lamp.color.lerp(tint.set(color),share);
-        lamp.intensity+=(strength-lamp.intensity)*share;
+        for (const [key,to] of [["intensity",strength],["decay",burns[0]],["distance",burns[1]]] as const) lamp[key]+=(to-lamp[key])*share;
       }
     }
     fade(light.drain ?? 0);
@@ -521,6 +528,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     show() { calmest=Infinity; gust=1; WIND.blows.value.set(...painter.wind ?? CALM); group.visible=true; placedAt=null; phase=NaN; dials.length=0; cover?.again(); },
     hide() {
       group.visible=false;
+      [lamp.decay,lamp.distance]=burns;
       cast.length=world.rolled=0;
       world.close=undefined;
       fade(0);
@@ -592,8 +600,9 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       if (world.close?.share) comeClose(beside.copy(camera,false),world.close);
       const turned=sight.follow(world.close?.share ? beside : camera);
       if (turned) for (const {parts,plain,faint} of crowds) for (const {herd} of [...parts,...plain,...faint]) herd.show(sight);
-      place(focus,reach);
-      for (const one of stood) one.visible=Math.hypot(nearest(one.position.x,focus.x)-focus.x,one.position.z-focus.z)<reach+20;
+      const lost=(high: number)=>light.reach ?? lostAt(light,high);
+      place(focus,reach,lost);
+      for (const one of stood) one.visible=Math.hypot(nearest(one.position.x,focus.x)-focus.x,one.position.z-focus.z)<Math.max(reach,lost(Infinity))+20;
       cover?.follow(now,sight,turned);
       const heard=ringHears(you,view);
       rings.forEach(({glow},i)=>{

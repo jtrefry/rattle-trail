@@ -276,7 +276,7 @@ These files hold what worlds share, so a new one starts with it:
 | `herd.ts` | Many copies of one shape, of which only those in view are drawn |
 | `surfaces.ts` | Pictures of ground, rock, bark, leaves and skins, one world at a time |
 | `ground.ts`, `clad.ts`, `thin.ts` | What the pictures lie on: the ground, bark and stone, and leaves that light comes through. See [below](#how-a-world-gets-its-look) |
-| `haze.ts`, `wind.ts` | The air of a world, and the wind that moves all of it |
+| `haze.ts`, `behind.ts`, `wind.ts` | The air of a world, what is seen through it, and the wind that moves all of it |
 | `scene.ts` | Where a scene has got to. `playing(now,"home")` gives its age, and `through("doors",3)` goes from 0 to 1 in the three seconds after a step begins |
 | `still.ts` | For a moment about something that stands still, such as notes on a stone. As the words arrive, the view steps to one side once, so that nobody looks at their own back |
 | `balloon.ts` | What somebody says in a scene, over their head |
@@ -383,7 +383,12 @@ The same shares belong in `ground.shares`, so that the ground changes with what 
 
 **Day on one side, and night on the other.** On Vesper the edge of the light lies on the ground, and one sees from one side into the other. `edge` in the `Light` says where it is, which way it runs, and what each side is lit by. `daylight.ts` then gives every point its own share of the sun and of the sky, whatever it is made of. A world without an `edge` pays nothing for that. `lantern` in the `Light` is one lamp for the one place that has any, such as a camp at night: there is never more than one, and its share fades to 0 where nobody is near.
 
-**Something tall in front of a planet melts.** The haze has the color of the empty sky, so a far tower would cut a pale piece out of the other world. `melts(model)` in `melts.ts` lets what is behind it through as far as the haze has it.
+**What the haze takes goes over into what stands behind it.** The haze once had the color of the empty sky, so a far tree in front of a dark hill was a pale hole in that hill, and a far tower cut a piece out of a planet. Now the sky, the sun, the planets and the far hills are drawn first, and then copied (`behind.ts`). A thing never has more haze on it than the hill behind it, and once it is lost it is that hill, dot for dot. This asks two things of whoever paints:
+
+- Whatever belongs behind the haze has a `renderOrder` below -10 and is not `transparent`: use `SHEER` from `vista.ts` for what one can see through. Everything else has a larger one.
+- Nothing is seen from farther off than the haze goes. A landmark must be, so let it loom (`vesper/looming.ts`), or draw it into the sky like the far hills.
+
+`test/haze.test.mjs` stands a black wall in every world, near and far, and looks for one dot that is paler than what is behind it.
 
 **How dark a thing may get.** What is black by day must not be a hole at night. In the darkest hour, near the player or far off, almost nothing may be drawn below 4 of 255 by its light, which is `.2126*r+.7152*g+.0722*b`. In the darkest view of the valley that is 7% of the picture, and in Sail Wood it is 1 to 7%. Do not go by the brightest color: blue gives little light, so a sky of 4, 2, 11 passes that way, and is still a hole. In Sail Wood at night a black leaf on a tree lies at 5 to 25, with its edge and its veins above the rest of it. The sky lies at about 10, a fallen leaf at about 40, and a trail at about 80. `starlit(material,much,share)` in `thin.ts` does that: it lifts the darkest shades by as much as the world's `gloom` says, most of them toward the blue of the stars, and lets a little light lie along the edge. By day it does nothing. Small plants take it as `black` in `cover`, the ground as `black` in `ground`, and stones as `black` in `stony`. The sky is no lighter than many of the leaves, so it is the edge that gives a black thing its outline. Where only the stars give light, set `shadows` to 0 in `light(now)`: nobody can see them there, and they are a third of what a phone draws. Only one sky is darker on purpose: that of the Long Dark in the far east of Vesper, which has to be black with stars, and a test asks for it. What stands on the ground there keeps to the rule.
 
@@ -398,7 +403,7 @@ Measure it with the signs off, in all three views, and at every dark hour. A pic
 - `faces` are walls of rock or ice, each in one piece (`front.ts`). The ground may only climb behind them.
 - `grows` is how much of what covers the ground still grows out there.
 
-Whatever hangs in the air out there, such as mist or light, is a flat sheet, and three things give it away. Let it take the color of the haze with distance (`heaven` in `haze.ts`), or whatever the haze has taken cuts its shape out of it. Let it be gone before the camera stops drawing, which is at 1.4 times the haze, or at 180 meters if that is more. And let it be thin for whoever looks along it, or it ends at one straight line. Walk along the edge to see all three: from in front everything looks right.
+Whatever hangs in the air out there, such as mist or light, is a flat sheet, and three things give it away. Let it go over into what is behind it with distance (`airBehind`, as `fog` in `plume/air.ts` does), or whatever the haze has taken cuts its shape out of it. Let it be gone before the camera stops drawing, which is at 1.4 times the haze, or at 180 meters if that is more. And let it be thin for whoever looks along it, or it ends at one straight line. Walk along the edge to see all three: from in front everything looks right.
 
 A world that comes round to itself, as the Hall does, has no ends of this kind. Vesper is round too, but only for whoever has air enough to walk on (`round` in `worlds.rt`). They see the other side of the world there, and everybody else sees an end. Its ground rises at both edges, so nobody sees the one give way to the other. Look at each end from 40 meters and from the edge itself, on foot and as a snake, whose eyes are near the ground.
 
