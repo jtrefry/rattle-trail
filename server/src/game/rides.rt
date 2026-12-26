@@ -738,6 +738,11 @@ mod tests {
                     }
                     let along = game.player(1).unwrap().along.is_some();
                     assert!(spare >= 0.0 && !(nearer && along), "{} {i} at {hour} with {more}: {spare}, {along}", world.id);
+                    // "Walk home from here" means the whole way to the camp,
+                    // also for somebody who stands in good air.
+                    let player = game.player(1).unwrap();
+                    let (left, walk) = (player.trip.as_ref().unwrap().air, player.walk_home(player.b.at));
+                    assert!(!nearer || left >= walk, "{} {i} at {hour} with {more}: {left} for {walk} from {:?}", world.id, player.b.at);
                     brought += i32::from(nearer);
                 }
             }
