@@ -50,7 +50,7 @@ const LIVES=[
   life("vesper-shadeling","pacer",{away:6.2,up:1.15,aim:.62,from:115,lens:26}),
   life("vesper-beetle","mirror-beetle",{away:2,up:.6,aim:.1,from:60,lens:30}),
   life("vesper-singer","singer",{away:5.4,up:1.9,aim:.1,from:75,lens:46,hikers:[[-2.1,-1.5,115]]}),
-  life("vesper-bell","source",{away:3.4,up:.9,aim:.4,from:90,lens:38}),
+  life("vesper-bell","source",{which:7,phase:.062,away:3.2,up:1.05,aim:.62,from:165,lens:38}),
   life("vesper-sail-tree","sail-tree",{away:15,up:1.6,aim:4,from:80,lens:48}),
   life("vesper-ice-tree","ice-tree",{phase:.26,away:8,up:1.4,aim:2,from:90,lens:44}),
   snake("vesper-sun-side",at("vesper",-262,-34,.3),{finish:"vesper-sun"},{from:80}),
