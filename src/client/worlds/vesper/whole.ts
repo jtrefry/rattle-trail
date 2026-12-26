@@ -23,7 +23,7 @@ import { ALONG, END, LONG } from "./trodden.ts";
 /** The server's middle of Vesper. */
 const X=6000;
 /** How far the picture of the land reaches to each side of the middle, in meters, how much of it one end of the world has for itself, and how many dots it has. */
-const EAST=760, SOUTH=300, OWN=600, WIDE=phone ? 768 : 1216, HIGH=phone ? 304 : 480;
+const EAST=760, SOUTH=300, OWN=540, WIDE=phone ? 768 : 1216, HIGH=phone ? 304 : 480;
 /** The strips of light, from the west end of the land to the east end. */
 const STRIPS=192;
 /** From how far away, and until where, the haze takes everything, for whoever stands above it. */
@@ -122,6 +122,8 @@ export function whole({realm,group,height}: Stage,lay: Lay) {
           vec2 on=vec2(at.x-middle,-at.z),past=vec2(${OWN.toFixed(1)},${SOUTH.toFixed(1)}),part=vec2(150.,110.);
           vec2 over=max(vec2(0.),abs(on)-past+2.),fold=abs(mod(over+part,2.*part)-part);
           vec4 skin=texture2D(map,sign(on)*(min(abs(on),past-2.)-fold)/vec2(${(2*EAST).toFixed(1)},${(2*SOUTH).toFixed(1)})+.5);
+          // In the west the light has been on it for ever, and there is no color left. Farther out it is only far away.
+          skin.rgb=mix(skin.rgb,vec3(1.,.69,.49),smoothstep(548.,640.,-on.x)*(1.-smoothstep(700.,1500.,-on.x)));
           vec3 way=at-cameraPosition,sun=falls(at.x,.25).rgb,shade=falls(at.x,.75).rgb;
           // A slope toward the sun gets more of it, and one that looks away gets less.
           float leans=clamp(1.-1.6*facing.x*step(.0,1.),.35,1.6);
@@ -197,7 +199,10 @@ export function whole({realm,group,height}: Stage,lay: Lay) {
     shadows.renderOrder=1;
     all.add(shadows);
     // ---- The bells: from up here each is one small light, when it has one ----
-    const lamps=[...realm.things.filter(({kind})=>kind==="bell").flatMap(({at})=>at.map(([x,z])=>[x,z,1] as const)),...realm.sources.map(([x,z])=>[x,z,2.2] as const)];
+    const small=realm.things.filter(({kind})=>kind==="bell").flatMap(({at})=>at);
+    // Where hundreds stand together, each is a smaller light, or all of them would be one white spot.
+    const beside=small.map(([x,z])=>small.filter(([a,b])=>Math.abs(a-x)<9 && Math.abs(b-z)<9).length);
+    const lamps=[...small.map(([x,z],i)=>[x,z,beside[i]!**-.42] as const),...realm.sources.map(([x,z])=>[x,z,2.2] as const)];
     const dots=new THREE.BufferGeometry().setAttribute("position",new THREE.Float32BufferAttribute(lamps.flatMap(([x,z])=>[x-X,height(x,z)+.5,z]),3)).setAttribute("size",new THREE.Float32BufferAttribute(lamps.map(([,,size])=>size),1));
     const bells=new THREE.Points(dots,new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{...uniforms,open:opens,fades},
       vertexShader:`attribute float size;uniform vec2 beside;uniform float open,time,fades;varying float glow;
@@ -205,7 +210,7 @@ export function whole({realm,group,height}: Stage,lay: Lay) {
           // All at once, but for as long as it takes to be surprised. Then each breathes.
           float up=clamp(open*2.2-own*.5,0.,1.);
           glow=fades*up*(.72+.28*sin(time*1.7+own*40.)+1.6*exp(-open*1.6))*step(${NEAR.toFixed(1)},distance(w.xz,beside));
-          gl_Position=projectionMatrix*viewMatrix*w;gl_PointSize=size*clamp(2600./away,5.,18.)*(.6+.4*up)*float(${phone ? 1.5 : 1});}`,
+          gl_Position=projectionMatrix*viewMatrix*w;glow*=min(1.,size*1.3);gl_PointSize=max(1.6,size*clamp(2600./away,5.,18.)*(.6+.4*up+1.1*up*exp(-open*.9)))*float(${phone ? 1.5 : 1});}`,
       fragmentShader:`uniform float clear;varying float glow;void main(){float out_=length(gl_PointCoord-.5)*2.;
         float light=exp(-out_*out_*9.)*1.5+.32*exp(-out_*out_*2.4)*(1.-smoothstep(.75,1.,out_));
         gl_FragColor=vec4(mix(vec3(1.,.62,.24),vec3(.32,1.,.82),smoothstep(.1,.7,out_))*light*glow*clear,1.);}`}));

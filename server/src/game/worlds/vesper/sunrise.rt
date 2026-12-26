@@ -80,6 +80,8 @@ enum Lacks {
     Score,
     Chair,
     Light,
+    /// They have seen it, and may like to see it again.
+    Again,
 }
 
 #[derive(Default)]
@@ -208,6 +210,7 @@ fn help(game: &mut Game) {
         (false, false) => Some(Lacks::Both),
         (false, true) => Some(Lacks::Score),
         (true, false) => Some(Lacks::Chair),
+        (true, true) if left > 0.0 && player.knows(&SUNRISE.name_in(&WORLD)) => Some(Lacks::Again),
         (true, true) if left > 0.0 => Some(Lacks::Light),
         _ => None,
     };
@@ -223,9 +226,10 @@ fn help(game: &mut Game) {
             Lacks::Both => "The sun sits on the edge of the world, as if it were waiting for somebody. Two flights down, there are scratches in the wall. Read those first".to_owned(),
             Lacks::Score => "Somebody has been keeping score, on the wall two flights down. Read that first".to_owned(),
             Lacks::Chair => "Somebody keeps the score up here, and is not at their post. There is a deckchair at Base Camp that faces the wrong way. Look under it".to_owned(),
-            Lacks::Light if minutes < 1.5 => "The light is nearly as far east as it goes. Stay where you are".to_owned(),
+            Lacks::Light | Lacks::Again if minutes < 1.5 => "The light is nearly as far east as it goes. Stay where you are".to_owned(),
             Lacks::Light if minutes < 5.0 => format!("From here one would see the sun come up, if it ever did. The light is as far east as it goes in {minutes} minutes. That is worth the wait"),
             Lacks::Light => format!("From here one would see the sun come up, if it ever did. The light is as far east as it goes in {minutes} minutes. There is time to go and fill your tank"),
+            Lacks::Again => format!("The sun comes up again for whoever is here when the light is as far east as it goes. That is in {minutes} minutes. Bring somebody"),
         };
         game.notice(*key, &words);
     }

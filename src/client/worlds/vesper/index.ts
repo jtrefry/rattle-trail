@@ -57,6 +57,7 @@ import { refuge } from "./refuge.ts";
 import { shadelings } from "./shadelings.ts";
 import { sounds } from "./sounds.ts";
 import { bleached, brinks, ends, landLeft, landLost } from "./ends.ts";
+import { overlook } from "./overlook.ts";
 import { dent, FINE, polish, savedPlace, seats } from "./seats.ts";
 import { stairs, toRock } from "./stair.ts";
 import { dune, trampled, imprints } from "./trodden.ts";
@@ -287,7 +288,7 @@ function build(stage: Stage) {
   makeSpace(stage.realm.things.filter(one=>one.kind==="sail-tree").flatMap(one=>one.at),WOOD);
   const small=drift(stage,wood), drifting=clouds(sky,air,.34);
   // Everybody here who does something of their own.
-  const alive=[below,dark,cold,chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),coats(stage),dance(stage),ending(stage,swims,referee(stage)),secondRing(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),gather(stage),savedPlace(stage)];
+  const alive=[below,dark,cold,chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),coats(stage),dance(stage),ending(stage,swims,referee(stage)),overlook(stage),secondRing(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),gather(stage),savedPlace(stage)];
   const animals=[shadelings(stage),beetles(stage),kites(stage)];
   const tower=sunstair(stage), pressed=imprints(stage), flashes=flash(stage), far=whole(stage,{shares:vesper.ground!.shares,soil:vesper.soil!,wet:(x,z)=>Math.max(wet(x,z),glassy(x,z))});
   const shows=refuge(stage), swelters=heat(stage,X), glass=flats(stage), gate=furnaceGate(stage);

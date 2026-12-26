@@ -22,6 +22,10 @@ At this place it is always sunset. Walk west and it is noon. Walk east and it is
 - `river.ts` and `water.ts`: where the river and the tarn are and when they are ice, and what that looks like.
 - `finds.ts`: six small things to bring home.
 - `gather.ts`: what can be brought to the stove, and the trouble that each of them is. The rules are in `vesper/gather.rt`.
+- `stair.ts`, `stair-rock.ts`, `score.ts` and `whole.ts`: the Sunstair, what is scratched into it, and all the land that one sees from the top.
+- `referee.ts`, `seats.ts` and `knot.ts`: a deckchair that faces the wrong way, a great many seats, and two things that belong together.
+- `flare.ts`, `flash.ts` and `overlook.ts`: when the sun flashes, what it does to the light, and the best place to be afterward.
+- `sunrise.ts`, `ending.ts`, `sides.ts`, `noises.ts` and `awe.ts`: something that has never happened before.
 - `server/src/game/worlds/vesper.rt`: what is true here. Start there at `line`. `vesper/round.rt` knows how wide the world is.
 
 Something in it is hidden. The sun is not telling.
