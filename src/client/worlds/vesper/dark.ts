@@ -7,6 +7,7 @@
 // would eat them. The lanterns bend toward anything that moves. Crumbs of light
 // fall from the wind high above, and feed them all.
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { rework } from "../../rework.ts";
 import { noise, rise, speck, toLine } from "../painter.ts";
 import { HALF } from "./light.ts";
@@ -264,14 +265,15 @@ export function longDark(stage: Stage,middle: number,ring: { x: number; z: numbe
 
   // ---- The stones ----
   const carved=Array.from({length:STANDING},(_,i)=>{
-    const turn=2*Math.PI*(i+.5)/STANDING, x=ring.x+ROUND*Math.sin(turn), z=ring.z+ROUND*Math.cos(turn), look=new THREE.MeshBasicMaterial({color:0x000000,fog:false}), own=new THREE.Group();
-    for (const part of carving(i)) own.add(new THREE.Mesh(part,look));
+    const turn=2*Math.PI*(i+.5)/STANDING, x=ring.x+ROUND*Math.sin(turn), z=ring.z+ROUND*Math.cos(turn), at=place(x-.36*Math.sin(turn),z-.36*Math.cos(turn));
     // On the side that looks in, just proud of the stone.
-    own.position.copy(place(x-.36*Math.sin(turn),z-.36*Math.cos(turn)));
-    own.rotation.y=turn+Math.PI;
-    group.add(own);
-    return {x,z,look,lit:0,since:-99};
+    const line=mergeGeometries(carving(i)).rotateY(turn+Math.PI).translate(at.x,at.y,at.z);
+    return {x,z,line,lit:0,since:-99};
   });
+  // They are one thing to draw. Each has points of its own, and those have its color.
+  const lines=mergeGeometries(carved.map(one=>one.line)), light=new THREE.BufferAttribute(new Float32Array(3*lines.attributes.position!.count),3), glow=new THREE.Color();
+  lines.setAttribute("color",light);
+  group.add(new THREE.Mesh(lines,new THREE.MeshBasicMaterial({vertexColors:true,fog:false})));
   const COLD=new THREE.Color(.012,.045,.055), BRIGHT=new THREE.Color(.30,1.25,1.05), NOTES=[130.8,146.8,164.8,196,220,261.6,293.7,329.6,392,440,523.3,587.3];
   let clock=0, whole=-99;
 
@@ -333,7 +335,8 @@ export function longDark(stage: Stage,middle: number,ring: { x: number; z: numbe
 
     // Each stone is lit by whoever comes by, and stays lit for as long as it takes to walk round them all.
     const from=Math.hypot(now.focus.x-ring.x,now.focus.z-ring.z);
-    if (from<70) carved.forEach((stone,i)=>{
+    let first=0;
+    if (from<130) carved.forEach((stone,i)=>{
       if (bodies.some(one=>Math.hypot(one.x-stone.x,one.z-stone.z)<2.7)) {
         if (clock-stone.since>24) {
           const loud=.07*(1-rise(10,60,from));
@@ -345,7 +348,10 @@ export function longDark(stage: Stage,middle: number,ring: { x: number; z: numbe
       const wanted=clock-stone.since<24 ? 1 : 0;
       stone.lit+=(wanted-stone.lit)*Math.min(1,now.dt*(wanted ? 4 : .8));
       const all=rise(0,1.2,clock-whole)*(1-rise(7,11,clock-whole));
-      stone.look.color.copy(COLD).lerp(BRIGHT,Math.min(1,stone.lit*.75+all*(.6+.4*Math.sin(clock*2.4-i*.9))));
+      glow.copy(COLD).lerp(BRIGHT,Math.min(1,stone.lit*.75+all*(.6+.4*Math.sin(clock*2.4-i*.9))));
+      const {count}=stone.line.attributes.position!;
+      if (light.getX(first)!==Math.fround(glow.r)) { for (let k=first;k<first+count;k++) light.setXYZ(k,glow.r,glow.g,glow.b); light.needsUpdate=true; }
+      first+=count;
     });
     if (clock-whole>30 && carved.every(stone=>clock-stone.since<24)) {
       // All of them at once, and they sing it together.
