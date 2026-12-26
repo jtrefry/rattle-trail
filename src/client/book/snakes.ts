@@ -76,7 +76,12 @@ export function addSnakes(book: Book,{owned,data,worlds,notes,patterns}: Known) 
   },patterns()],()=>{
     const met=ofTheDay(KINDS.filter(({finish})=>data()?.kinds.includes(finish)));
     // Everybody has heard of the one in the valley, and somebody has made a sketch of it.
-    return {picture:()=>drawing(met ? drawnAs(met)+"-3" : "valley-diamondback-2",560,490)};
+    return {picture:()=>drawing(met ? drawnAs(met)+"-3" : "valley-diamondback-2",560,490),opened() {
+      // While somebody reads the list, the first snake of their own on it sits down already.
+      const first=owned()[0] ?? data()?.met?.[0]?.snake;
+      if (first) plate.ahead(first);
+      return ()=>{};
+    }};
   });
 
   // ---- One for each that a player owns ----

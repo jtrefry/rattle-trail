@@ -36,7 +36,7 @@ export function eyes(animal: THREE.Object3D,both: Eye[],{grow,irises,slit}: Look
     ball(.17,0xffffff,1,.2,.42,.66);
     eye.matrixAutoUpdate=false;
     eye.matrix.copy(real.matrix);
-    real.visible=false;
+    real.removeFromParent();
     animal.add(eye);
   });
 }

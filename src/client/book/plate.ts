@@ -87,6 +87,21 @@ export function createPlate() {
     asked=true;
     go();
   }
+  function seat(look: Traits) {
+    if (key===snakeLookKey(look)) return;
+    key=snakeLookKey(look);
+    const mine=++ticket;
+    ready=false;
+    hold.classList.remove("drawn");
+    message.textContent="One moment. It is sitting down.";
+    Object.assign(seen,FRONT,{shade:0});
+    // Nobody has to wait for the snakes that they only leaf past.
+    clearTimeout(soon);
+    soon=window.setTimeout(async ()=>{
+      artist??=await hire(paper,hear);
+      artist.ask({look,light:snakeQuality(look,false)==="light",ticket:mine});
+    },200);
+  }
   new ResizeObserver(go).observe(paper);
   paper.onpointerdown=event=>paper.setPointerCapture(event.pointerId);
   paper.onpointermove=event=>{ if (paper.hasPointerCapture(event.pointerId)) turn(-event.movementX*.014,event.movementY*.008); };
@@ -113,20 +128,10 @@ export function createPlate() {
       paper.setAttribute("aria-label",`${name}, turning slowly. The arrow keys turn it.`);
       wanted=shade;
       go();
-      if (key===snakeLookKey(look)) return;
-      key=snakeLookKey(look);
-      const mine=++ticket;
-      ready=false;
-      hold.classList.remove("drawn");
-      message.textContent="One moment. It is sitting down.";
-      Object.assign(seen,FRONT,{shade:0});
-      // Nobody has to wait for the snakes that they only leaf past.
-      clearTimeout(soon);
-      soon=window.setTimeout(async ()=>{
-        artist??=await hire(paper,hear);
-        artist.ask({look,light:snakeQuality(look,false)==="light",ticket:mine});
-      },200);
+      seat(look);
     },
+    /** Somebody is about to ask for one of them. The first one takes the longest. */
+    ahead(look: Traits) { if (!key) seat(look); },
     shade(to: number) { wanted=to; go(); },
   };
 }

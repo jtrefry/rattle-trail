@@ -62,6 +62,8 @@ export interface Cover {
   note?: string[];
   /** How far a player has come with this section, in a few words. */
   tally?: string;
+  /** As for a leaf. */
+  opened?(): () => void;
 }
 
 export interface Book {

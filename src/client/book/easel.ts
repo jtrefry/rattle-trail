@@ -9,7 +9,7 @@ import type { TrailAnimal } from "../animal.ts";
 import type { Traits } from "../snake-skin.ts";
 import { shadeSnake } from "../snake.ts";
 import { settled } from "../worlds/surfaces.ts";
-import { draw } from "./ink.ts";
+import { draw, sharpen } from "./ink.ts";
 import { posed, seenFrom, sit } from "./sit.ts";
 
 /** How the snake is seen. */
@@ -32,10 +32,12 @@ export function createEasel(paper: HTMLCanvasElement | OffscreenCanvas) {
       const mine=++asked, next=await sit(look,light ? "light" : "medium");
       // Some are covered in what a picture has to come for.
       await settled();
+      const sits=posed(next,look);
+      await sharpen(room,next.object);
       if (mine!==asked) return next.dispose(), false;
       animal?.dispose();
       animal=next;
-      pose=posed(next,look);
+      pose=sits;
       shaded=0;
       return true;
     },

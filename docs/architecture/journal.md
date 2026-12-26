@@ -152,7 +152,7 @@ It returns an image at once, and a pencil line looks for the drawing until it is
 - **Every snake shows its head, its eyes, and its rattle.** `sit.ts` sees to that.
 - **On white.** The page prints a drawing on its own paper, with `mix-blend-mode`.
 
-A player's own snake has a face of its own, so nobody can draw it in advance. `easel.ts` does it in a worker, which takes a few seconds, and then draws it again as often as somebody turns it. The worker runs the same `game.js` as the page: `start.ts` says which part of it.
+A player's own snake has a face of its own, so nobody can draw it in advance. `easel.ts` does it in a worker, which takes a few seconds, and then draws it again as often as somebody turns it. The first one takes the longest, since the graphics card has to read how a snake is painted. So it sits down as soon as somebody opens the list that it is on. The worker runs the same `game.js` as the page: `start.ts` says which part of it.
 
 ## Paint a planet
 

@@ -155,6 +155,19 @@ function filled(room: THREE.WebGLRenderer,scene: THREE.Scene,camera: THREE.Camer
   return right<0 ? {left:-1,right:1,low:-1,top:1} : {left:at(left),right:at(right+1),low:at(low),top:at(top+1)};
 }
 
+/** Have the graphics card read everything that it needs for somebody, before the first line. For a snake that takes a second or more, and this way nobody else waits for it. */
+export async function sharpen(room: THREE.WebGLRenderer,object: THREE.Object3D) {
+  const {scene,page,camera}=atDesk(), target=new THREE.WebGLRenderTarget(1,1,{samples:4});
+  scene.add(object);
+  // On a sheet of its own, as below, colors are counted in another way than on the page.
+  room.setRenderTarget(target);
+  const paint=room.compileAsync(scene,camera);
+  room.setRenderTarget(null);
+  scene.remove(object);
+  await Promise.all([paint,room.compileAsync(page,camera)]);
+  target.dispose();
+}
+
 /** Draw somebody on a sheet, as large as fits on it. */
 export function draw(room: THREE.WebGLRenderer,who: Pose,hand: Hand,into: HTMLCanvasElement | OffscreenCanvas) {
   // A small one is drawn large and then made smaller, or a thread would fall between two dots.
