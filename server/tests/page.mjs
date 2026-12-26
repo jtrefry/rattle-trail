@@ -60,8 +60,8 @@ try {
       // Both are gone again soon, and a busy machine may not look in time.
       await page.run(`{ window.shown=[]; for (const id of ["toasts","speech"]) { const node=document.getElementById(id);
         new MutationObserver(()=>shown.push(id+": "+node.textContent)).observe(node,{childList:true,subtree:true,characterData:true}); } }`);
-      await page.run(`document.querySelector("[data-phrase=hello]").click()`);
-      await until("the hiker say hello",()=>page.run(`shown.some(text=>/^toasts: .*YouHello!/.test(text))`));
+      // What is said while the line is lost is not heard, so say it until it is.
+      await until("the hiker say hello",()=>page.run(`document.querySelector("[data-phrase=hello]").click(); shown.some(text=>/^toasts: .*YouHello!/.test(text))`));
       await until("the bubble",()=>page.run(`shown.includes("speech: Hello!")`));
       await page.picture("hello");
     }

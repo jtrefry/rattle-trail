@@ -78,7 +78,9 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,seen: (
     },
     /** A tip waits for its turn, and for a calm moment. */
     hear(message: ToPlayer) {
-      const did=message.type==="bank" && message.lost ? undefined : DID[message.type], done=did?.filter(id=>begun.has(id) && !old.includes(id)) ?? [];
+      // Whoever has something safe at home knows how, also if that tip was still waiting for its turn.
+      const home=message.type==="bank" && !message.lost, did=home || message.type!=="bank" ? DID[message.type] : undefined;
+      const done=did?.filter(id=>(begun.has(id) || home && heard.has(id)) && !old.includes(id)) ?? [];
       if (done.length) send({type:"read",tips:done});
       old.push(...done);
       if (message.type!=="tip" || old.includes(message.id)) return;

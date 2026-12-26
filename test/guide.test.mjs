@@ -59,6 +59,13 @@ test("whoever has done what a tip is about is not told a second time",()=>{
   assert.deepEqual(sent,[{type:"read",tips:["find-hiker"]}]);
   hold(false);
   assert.equal(title(),null);
+  // Nor is somebody who was home before the tip had its turn.
+  hold(true);
+  guide.hear(tip("find-far","In your pack"));
+  guide.hear({type:"bank",lost:0});
+  hold(false);
+  assert.equal(title(),null);
+  assert.deepEqual(sent.slice(1),[{type:"read",tips:["find-far"]}]);
   // What nobody has seen yet is still told, and what is up is read to its end.
   guide.hear({type:"find"});
   guide.hear(tip("hiker","Look for glints"));
