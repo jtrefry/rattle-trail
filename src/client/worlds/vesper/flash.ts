@@ -88,6 +88,9 @@ export function flash({sky,sound}: Stage) {
         color*=${(4.4/steps).toFixed(3)}*strength;
         // A veil of the same light between them, so that no part of the sky is empty.
         color+=strength*.13*mix(vec3(.05,.85,.45),vec3(.5,.14,.85),texture2D(grain,under*.02+drifts*.0009).r);
+        // Where many curtains hang behind each other it gets no brighter than this, or all of them together would be white.
+        float most=max(color.g,max(color.r,color.b))+1e-4;
+        color*=.33*(1.-exp(-2.4*most))/most;
         gl_FragColor=vec4(color*smoothstep(.0,.16,way.y),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { rework } from "../../rework.ts";
 import { noise, rise, speck, toLine } from "../painter.ts";
+import { HALF } from "./light.ts";
 import type { Model, Now, Stage } from "../painter.ts";
 import { limb, matte, put, rock } from "../props.ts";
 import { stony } from "../clad.ts";
@@ -178,7 +179,7 @@ export function longDark(stage: Stage,middle: number,ring: { x: number; z: numbe
   const pools=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,
     vertexShader:"attribute float much;varying vec2 v;varying float m;void main(){v=uv*2.-1.;m=much;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}",
-    fragmentShader:`varying vec2 v;varying float m;void main(){float r=length(v);gl_FragColor=vec4(vec3(.05,.42,.36)*m*pow(max(0.,1.-r),2.),1.);
+    fragmentShader:`varying vec2 v;varying float m;void main(){float r=length(v);gl_FragColor=vec4(vec3(.02,.22,.19)*m*pow(max(0.,1.-r),2.),1.);
       #include <colorspace_fragment>
     }`,
   }),STEPS);
@@ -305,7 +306,9 @@ export function longDark(stage: Stage,middle: number,ring: { x: number; z: numbe
       was.seen=clock;
       const gone=Math.hypot(one.x-was.x,one.z-was.z);
       if (gone<.72) continue;
-      if (gone<6 && deepDark(one.x-middle)>.1) step(one.x,one.z,one.big*deepDark(one.x-middle));
+      // No moss grows on the bare rise at the end of the world.
+      const much=deepDark(one.x-middle)*rise(8,40,HALF-(one.x-middle));
+      if (gone<6 && much>.1) step(one.x,one.z,one.big*much);
       was.x=one.x; was.z=one.z;
     }
     for (const [id,one] of walkers) if (clock-one.seen>5) walkers.delete(id);

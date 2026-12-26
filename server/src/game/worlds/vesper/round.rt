@@ -5,9 +5,7 @@
 //! end of the map, in the dark, comes over a rise to the Furnace Gate, at the
 //! other end of it. Close to that end their gauge says how far it is to full
 //! tanks from over there, and nobody goes over who could not walk that far.
-//!
-//! The gauge does not know about trails, so what it says is a good deal too
-//! much. Along the trail, somebody with a canteen gets there on one tank.
+//! Along the trail, somebody with a canteen gets there on one tank.
 
 use super::super::super::ground::blocked;
 use super::super::super::state::{Game, Key, Player};
@@ -23,11 +21,9 @@ const SEEN: f64 = 45.0;
 /// The last of this side, and the first of the other.
 const BRINK: f64 = 0.4;
 const DOWN: f64 = 0.8;
-/// Seconds of air to have left over, for standing still and looking at it.
-const SPARE: f64 = 12.0;
-/// Whoever has a canteen walks from there to the camp in 133 seconds, along the
-/// trail. So one tank is enough, less the last steps before the end.
-const ONE_TANK: f64 = 143.0;
+/// Seconds of air to have left over. What the gauge says is always enough, and
+/// it costs nobody air to stand and look at the sun for the first time.
+const SPARE: f64 = 2.0;
 /// How long somebody has just come over.
 const JUST_MS: f64 = 20_000.0;
 
@@ -60,7 +56,7 @@ fn over(player: &Player) -> Option<Over> {
         return None;
     };
     let home = player.way_home(to);
-    let open = (player.kit().canteen && trip.air >= ONE_TANK || trip.air >= home + SPARE) && !blocked(to, player.role);
+    let open = trip.air >= home + SPARE && !blocked(to, player.role);
     Some(Over { left, to, home, open })
 }
 
@@ -174,8 +170,7 @@ mod tests {
             let game = there(at(HALF - 3.0, 0.0), 295.0, &["canteen"]);
             marks(&game, 1).unwrap().value
         };
-        assert!(need > ONE_TANK);
-        let mut game = there(at(HALF - 10.0, 0.0), ONE_TANK - 1.0, &["canteen"]);
+        let mut game = there(at(HALF - 10.0, 0.0), need + SPARE - 1.0, &["canteen"]);
         assert_eq!(marks(&game, 1).unwrap().which, 0);
         walk(&mut game, 1.0, 12.0);
         assert!(game.player(1).unwrap().b.at.x > at(HALF - 60.0, 0.0).x);

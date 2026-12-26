@@ -801,11 +801,17 @@ pub fn near_line(lines: &[(f64, f64, f64, f64)], x: f64, z: f64, width: f64) -> 
 }
 
 pub fn segment_distance(x: f64, z: f64, x1: f64, z1: f64, x2: f64, z2: f64) -> f64 {
+    let on = nearest_on((x1, z1, x2, z2), x, z);
+    (x - on.x).hypot(z - on.z)
+}
+
+/// The point of a segment that is nearest to another.
+pub fn nearest_on((x1, z1, x2, z2): (f64, f64, f64, f64), x: f64, z: f64) -> Pt {
     let (dx, dz) = (x2 - x1, z2 - z1);
     let len = dx * dx + dz * dz;
     let len = if len == 0.0 { 1.0 } else { len };
     let t = 0f64.max(1f64.min(((x - x1) * dx + (z - z1) * dz) / len));
-    (x - (x1 + dx * t)).hypot(z - (z1 + dz * t))
+    pt(x1 + dx * t, z1 + dz * t)
 }
 
 #[cfg(test)]

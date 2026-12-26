@@ -289,7 +289,7 @@ mod tests {
     fn nobody_gives_the_air_they_need_to_walk_home() {
         let (mut game, _) = pair(120.0, 5.0);
         let home = game.player(1).map(|player| player.way_home(player.b.at)).unwrap();
-        assert!(home > 20.0 && home < 80.0, "{home}");
+        assert!(home > 10.0 && home < 80.0, "{home}");
         game.play_with(2, "air", 0.0);
         wait(&mut game, 20.0);
         let [giver, taker] = airs(&game);

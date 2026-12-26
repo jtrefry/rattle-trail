@@ -353,7 +353,7 @@ export function orchard(stage: Stage,middle: number,at: { x: number; z: number }
     } else cue(null,"",()=>{});
 
     // Until somebody has it, it hangs there for them. The others see their own.
-    const since=scene?.mine ? scene.since("coat") : -9, gone=there.known.includes("thaw-coat") && since<0;
+    const since=scene?.mine ? scene.since("coat") : -9, gone=!scene?.mine && there.known.includes("thaw-coat");
     garment.visible=!gone && since<1.6;
     garment.position.y=.42-(since>0 ? .5*Math.min(1,since)**2 : 0);
     garment.rotation.x=since>0 ? .5*rise(0,1,since) : 0;

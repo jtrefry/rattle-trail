@@ -81,7 +81,8 @@ impl Player {
             return Way::Fine;
         }
         let best = self.nearest(ride, site, now);
-        if best.1 >= KEEP { Way::Nearer(best.0) } else { Way::Farther }
+        // One that would let go of them at once brings them no nearer.
+        if best.1 >= KEEP && best.0 > 0.0 { Way::Nearer(best.0) } else { Way::Farther }
     }
 
     /// When this creature is as near to their home as it gets, in seconds,

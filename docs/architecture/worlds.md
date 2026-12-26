@@ -517,6 +517,8 @@ A practice server can start at any moment of any world's year, with `TRAIL_AT="v
 
 ## Going there and back
 
+`land.rt` works the way home out once, when the server starts: from the middle of each square of 4 meters to the next, or from one point on a trail to the next, with the pace of a hiker on each. A way never leads through a wall or a rock. A tree is walked round. `homeward.rt` walks home from everywhere on Vesper on exactly the air that the mark asks for, and also proves that it does not ask for much too much.
+
 `trip.rt` has the rules of a visit. A hiker carries two tanks, and can pack more. Running takes twice the air, and so does ground that is hot, cold, or foul, unless the pack has the answer. Within 10 meters of a camp or a ring the air is free, nothing bites, and a player can change form. The gauge goes by whichever is nearer, the camp or a ring from which the camp is in reach, and says which (`Gauge.to`).
 
 - **Out of air:** you wake in the valley, and the best of your finds is safe. The rest lies where you fell, and can be fetched. If something still lay where you fell before, it lies there too from then on. The words say how many finds are where, and nothing about finds to somebody who had none (`what_became` in `trip.rt`).

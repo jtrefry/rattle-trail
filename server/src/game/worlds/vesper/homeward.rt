@@ -6,7 +6,7 @@
 
 #[cfg(test)]
 mod tests {
-    use super::super::{line, river, stair, SWING, WORLD, X};
+    use super::super::{line, river, SWING, WORLD, X};
     use crate::game::ground::Role;
     use crate::game::land::Kit;
     use crate::game::state::Game;
@@ -35,10 +35,6 @@ mod tests {
     /// Somebody at `at` when the clock says `now`, with exactly as much air as
     /// the mark asks for. None if nobody can be there, or not with two tanks.
     fn stand(game: &mut Game, at: Pt, now: f64, pack: &[&str]) -> Option<f64> {
-        // The way home does not know yet that the Sunstair has walls.
-        if stair::high(at) > 0.0 {
-            return None;
-        }
         if WORLD.shut_now(at, now) || WORLD.haven(at) || crate::game::ground::blocked(at, Role::Hiker) {
             return None;
         }
@@ -85,9 +81,10 @@ mod tests {
             // Whoever is held up by a tree or a rock goes round it.
             let (x, z) = (to.x - from.x, to.z - from.z);
             let (sin, cos) = f64::sin_cos(side * bend);
-            let pace = if near_line(WORLD.trails, from.x, from.z, 1.6) { 5.2 } else { 3.2 };
+            let pace = if near_line(WORLD.trails, from.x, from.z, 1.2) { 5.2 } else { 3.2 } * Site::Vesper.pace(from);
             let share = (pace * every / 1000.0 / x.hypot(z).max(0.01)).min(1.0);
-            game.now += every;
+            // The last bit of a leg takes no longer than it is.
+            game.now += every.min(share * x.hypot(z) / pace * 1000.0).max(20.0);
             step(game, pt(from.x + share * (x * cos - z * sin), from.z + share * (x * sin + z * cos)));
             game.breathe(1);
             let Some(player) = game.player(1) else { return (false, short) };
@@ -119,6 +116,7 @@ mod tests {
                 let Some(need) = stand(&mut game, place(i), now, kit) else { continue };
                 walks += 1;
                 iced += u32::from(path(&game).unwrap().1);
+                let began = game.now;
                 let (home, short) = walk(&mut game, 500.0, |game, to| {
                     let from = game.player(1).unwrap().b.at;
                     let now = game.now;
@@ -129,6 +127,9 @@ mod tests {
                 });
                 let line = line(now);
                 assert!(home, "from {:?} with {need} seconds, light at {line}, {kit:?}: {:?}", place(i), game.player(1).unwrap().b.at);
+                // Whoever has an answer to every kind of air needs as many seconds as they walk.
+                let walked = (game.now - began) / 1000.0;
+                assert!(kit.is_empty() || need < walked * 1.3 + 10.0, "from {:?}: told {need}, and walked {walked}", place(i));
                 // Nobody who does what the mark says is told that it is too far.
                 assert!(short < 3.0, "from {:?}: {short} too few on the way, light at {line}, {kit:?}", place(i));
             }

@@ -7,7 +7,7 @@ use super::camps::pitched;
 use super::giants::GOES;
 use super::util::{dist, pt, Pt};
 use super::state::{Cover, Spot};
-use super::worlds::{near_line, Air, Area, Clumps, Den, Far, Mulberry, Site, World};
+use super::worlds::{near_line, nearest_on, Air, Area, Clumps, Den, Far, Mulberry, Site, World};
 
 /// One thing that stands in a world, drawn by its kind.
 #[derive(Clone)]
@@ -34,6 +34,8 @@ pub const HARSH: f64 = 2.0;
 const TRAIL_WIDTH: f64 = 1.2;
 /// The way home is worked out on squares this wide.
 const CELL: f64 = 4.0;
+/// Nobody goes through a rock, a wall or a hill that they would be this far in.
+const DEEP: f64 = 1.0;
 /// Things are looked up by squares this wide.
 const SQUARE: f64 = 6.0;
 
@@ -46,6 +48,9 @@ pub struct Land {
     pub dens: Vec<Spot>,
     ground: Area,
     columns: usize,
+    /// Where a way goes through each cell: along the trail where one comes
+    /// close to its middle, and else through the middle.
+    spots: Vec<Pt>,
     /// The way from each cell to the nearest full tanks, for each [`Kit`]: at
     /// the camp, or at a ring from which the camp is in reach.
     home: Vec<Way>,
@@ -65,6 +70,21 @@ struct Way {
     cost: Vec<f64>,
     /// The next cell on the way.
     next: Vec<usize>,
+}
+
+/// From one cell to one beside it.
+struct Step {
+    to: usize,
+    far: f64,
+    /// Whether all of it is on a trail.
+    trail: bool,
+}
+
+/// Seconds of air for each meter in a cell, or infinity if it is shut.
+struct Toll {
+    ground: f64,
+    /// On the trail that goes through it, if one does.
+    trail: f64,
 }
 
 /// Whoever counts on ice is off it this many seconds before it goes.
@@ -168,34 +188,41 @@ impl Land {
         let dens = dens.into_iter().chain(perches).collect();
         let ground = world.ground;
         let columns = ((ground.east - ground.west) / CELL).ceil() as usize;
-        let mut land = Land { site, things, solid, dens, ground, columns, home: Vec::new(), camp: Vec::new(), over: Vec::new(), gates: Vec::new() };
+        let mut land = Land { site, things, solid, dens, ground, columns, spots: Vec::new(), home: Vec::new(), camp: Vec::new(), over: Vec::new(), gates: Vec::new() };
         if let Some(far) = world.far {
+            let cells = 0..land.cells();
+            let trails: Vec<Option<Pt>> = cells.clone().map(|cell| trail_in(world, land.middle(cell))).collect();
+            land.spots = trails.iter().zip(cells.clone()).map(|(trail, cell)| trail.unwrap_or(land.middle(cell))).collect();
+            let steps: Vec<Vec<Step>> = cells.clone().map(|cell| land.steps(world, cell)).collect();
+            let tolls = |kit: Kit, open: bool| -> Vec<Toll> { trails.iter().zip(cells.clone()).map(|(trail, cell)| land.toll(world, land.middle(cell), *trail, kit, open)).collect() };
+            let (mut homes, mut camps, mut overs) = (Vec::new(), Vec::new(), Vec::new());
             for kit in KITS {
-                let (home, camp) = land.ways(world, far, &land.tolls(|at| land.toll(site, world, at, kit, false)));
-                land.home.push(home);
-                land.camp.push(camp);
+                let (home, camp) = land.ways(world, far, &steps, &tolls(kit, false));
+                homes.push(home);
+                camps.push(camp);
             }
             let gate = |at: Pt| parts(at).any(|part| site.opens(part, 0.0).is_some());
-            land.gates = (0..land.cells()).map(|cell| gate(land.middle(cell))).collect();
-            if land.gates.contains(&true) {
+            let gates: Vec<bool> = cells.clone().map(|cell| gate(land.middle(cell))).collect();
+            if gates.contains(&true) {
                 for kit in KITS {
-                    let (over, _) = land.ways(world, far, &land.tolls(|at| land.toll(site, world, at, kit, true)));
-                    land.over.push(over);
+                    let (over, _) = land.ways(world, far, &steps, &tolls(kit, true));
+                    overs.push(over);
                 }
             }
+            (land.home, land.camp, land.over, land.gates) = (homes, camps, overs, gates);
         }
         land
     }
 
     /// The way to the nearest full tanks, and the way to the camp.
-    fn ways(&self, world: &World, far: &Far, toll: &[f64]) -> (Way, Way) {
+    fn ways(&self, world: &World, far: &Far, steps: &[Vec<Step>], toll: &[Toll]) -> (Way, Way) {
         let nowhere = Way { cost: vec![f64::INFINITY; toll.len()], next: (0..toll.len()).collect() };
-        let camp = self.way_to(far.camp, toll, nowhere);
+        let camp = self.way_to(far.camp, steps, toll, nowhere);
         let mut home = camp.clone();
         for ring in world.rings {
             let on = camp.cost.get(self.cell(ring.at)).copied().unwrap_or(f64::INFINITY);
             if on > 0.0 && on < ON_FROM_THERE {
-                home = self.way_to(ring.at, toll, home);
+                home = self.way_to(ring.at, steps, toll, home);
             }
         }
         (home, camp)
@@ -216,6 +243,11 @@ impl Land {
         Some((hit.at, hit.wide))
     }
 
+    /// Whether this is so far in something solid that nobody is ever there.
+    fn deep(&self, at: Pt) -> bool {
+        self.blocked(at, -DEEP)
+    }
+
     fn middle(&self, cell: usize) -> Pt {
         let columns = self.columns.max(1);
         let (column, row) = (cell.checked_rem(columns).unwrap_or(0), cell.checked_div(columns).unwrap_or(0));
@@ -228,8 +260,8 @@ impl Land {
         row.saturating_mul(self.columns).saturating_add(column.min(self.columns.saturating_sub(1)))
     }
 
-    /// The eight cells around one, and how far each is.
-    fn beside(&self, cell: usize) -> impl Iterator<Item = (usize, f64)> {
+    /// The eight cells around one.
+    fn beside(&self, cell: usize) -> impl Iterator<Item = usize> {
         let columns = self.columns.max(1);
         let column = cell.checked_rem(columns).unwrap_or(0) as i64;
         let row = cell.checked_div(columns).unwrap_or(0) as i64;
@@ -240,9 +272,7 @@ impl Land {
             if k == 4 || x < 0 || x >= width || z < 0 {
                 return None;
             }
-            let other = usize::try_from(z.saturating_mul(width).saturating_add(x)).ok()?;
-            let far = if dx != 0 && dz != 0 { CELL * 1.415 } else { CELL };
-            Some((other, far))
+            usize::try_from(z.saturating_mul(width).saturating_add(x)).ok()
         })
     }
 
@@ -251,16 +281,32 @@ impl Land {
         rows.saturating_mul(self.columns)
     }
 
-    /// Seconds of air for each meter, cell by cell.
-    fn tolls(&self, toll: impl Fn(Pt) -> f64) -> Vec<f64> {
-        (0..self.cells()).map(|cell| toll(self.middle(cell))).collect()
+    /// Where a way goes through this cell.
+    fn spot(&self, cell: usize) -> Pt {
+        self.spots.get(cell).copied().unwrap_or(self.middle(cell))
+    }
+
+    /// All ways out of a cell that do not go through anything solid.
+    fn steps(&self, world: &World, cell: usize) -> Vec<Step> {
+        let from = self.spot(cell);
+        let step = |to: usize| {
+            let end = self.spots.get(to)?;
+            let between = || (0..5i32).map(|i| pt(from.x + (end.x - from.x) * f64::from(i) / 4.0, from.z + (end.z - from.z) * f64::from(i) / 4.0));
+            if between().any(|at| self.deep(at)) {
+                return None;
+            }
+            // A little less than it is wide, since nobody walks a perfect line.
+            let trail = between().all(|at| near_line(world.trails, at.x, at.z, TRAIL_WIDTH - 0.2));
+            Some(Step { to, far: dist(from, *end), trail })
+        };
+        self.beside(cell).filter_map(step).collect()
     }
 
     /// Seconds of air from every cell to `end`, spreading out from there, or
     /// what `home` says already where that is less. Ground that is ever shut
     /// counts as shut, and slow ground as slow, so what this says is never too
     /// little.
-    fn way_to(&self, end: Pt, toll: &[f64], mut home: Way) -> Way {
+    fn way_to(&self, end: Pt, steps: &[Vec<Step>], toll: &[Toll], mut home: Way) -> Way {
         let first = self.cell(end);
         if let (Some(start), Some(next)) = (home.cost.get_mut(first), home.next.get_mut(first)) {
             *start = 0.0;
@@ -271,14 +317,15 @@ impl Land {
             let mut next = Vec::new();
             for cell in &edge {
                 let from = home.cost.get(*cell).copied().unwrap_or(f64::INFINITY);
-                let here = toll.get(*cell).copied().unwrap_or(f64::INFINITY);
-                for (other, far) in self.beside(*cell) {
-                    let there = toll.get(other).copied().unwrap_or(f64::INFINITY);
-                    let cost = from + far * here.max(there);
-                    if let Some(best) = home.cost.get_mut(other).filter(|best| cost < **best - 1e-6) {
+                let (Some(here), Some(steps)) = (toll.get(*cell), steps.get(*cell)) else { continue };
+                for step in steps {
+                    let Some(there) = toll.get(step.to) else { continue };
+                    let toll = if step.trail { here.trail.max(there.trail) } else { here.ground.max(there.ground) };
+                    let cost = from + step.far * toll;
+                    if let Some(best) = home.cost.get_mut(step.to).filter(|best| cost < **best - 1e-6) {
                         *best = cost;
-                        next.push(other);
-                        if let Some(on) = home.next.get_mut(other) {
+                        next.push(step.to);
+                        if let Some(on) = home.next.get_mut(step.to) {
                             *on = *cell;
                         }
                     }
@@ -291,22 +338,23 @@ impl Land {
         home
     }
 
-    /// Seconds of air for each meter in a cell, or infinity if it is shut.
-    /// `open` is for ground that the clock opens, while it does.
-    fn toll(&self, site: Site, world: &World, at: Pt, kit: Kit, open: bool) -> f64 {
+    /// What a cell costs, by the worst of its ground. `trail` is where a trail
+    /// goes through it. `open` is for ground that the clock opens, while it does.
+    fn toll(&self, world: &World, at: Pt, trail: Option<Pt>, kit: Kit, open: bool) -> Toll {
         let mut worst = 0.0f64;
         for part in parts(at) {
-            let pace = if near_line(world.trails, part.x, part.z, TRAIL_WIDTH) { ON_TRAIL } else { OFF_TRAIL } / site.pace(part).max(0.1);
-            let opens = if open { site.opens(part, 0.0) } else { None };
-            worst = worst.max(match kit.feels(opens.map_or_else(|| site.air(part, None), |(air, _)| air)) {
-                Air::Shut => return f64::INFINITY,
+            let slow = 1.0 / self.site.pace(part).max(0.1);
+            let opens = if open { self.site.opens(part, 0.0) } else { None };
+            worst = worst.max(match kit.feels(opens.map_or_else(|| self.site.air(part, None), |(air, _)| air)) {
+                Air::Shut => return Toll { ground: f64::INFINITY, trail: f64::INFINITY },
                 Air::Clear => 0.0,
-                Air::Fair => pace,
-                _ => pace * HARSH,
+                Air::Fair => slow,
+                _ => slow * HARSH,
             });
         }
-        // A tree or two is walked around. A wall is not.
-        if self.blocked(at, 1.2) { worst * 1.6 } else { worst }
+        // A tree or two is walked around. Nobody goes through a wall: see `steps`.
+        let whole = if self.blocked(trail.unwrap_or(at), 1.2) { worst * 1.6 } else { worst };
+        Toll { ground: whole * OFF_TRAIL, trail: if trail.is_some() { whole * ON_TRAIL } else { f64::INFINITY } }
     }
 
     /// Seconds of air to walk to a place, and from there home, never too few.
@@ -405,20 +453,21 @@ impl Land {
             line().flat_map(move |i| line().map(move |j| pt(at.x + f64::from(i) * CELL, at.z + f64::from(j) * CELL))).filter(|to| holds(&self.ground, *to)).map(|to| self.cell(to))
         };
         let water = !out && around().any(|cell| !open(cell) || self.gates.get(cell).copied().unwrap_or(false));
-        around().filter(move |cell| open(*cell) && !(water && self.across(at, self.middle(*cell)))).map(move |cell| (cell, self.aside(cell, at)))
+        around().filter(move |cell| open(*cell) && !(water && self.across(at, self.spot(*cell)))).map(move |cell| (cell, self.aside(cell, at)))
     }
 
-    /// Whether there is ground between two points that is ever shut.
+    /// Whether there is ground between two points that is ever shut, or a wall.
     fn across(&self, from: Pt, to: Pt) -> bool {
         (1..12).any(|i| {
             let part = f64::from(i) / 12.0;
-            self.site.air(pt(from.x + (to.x - from.x) * part, from.z + (to.z - from.z) * part), None) == Air::Shut
+            let at = pt(from.x + (to.x - from.x) * part, from.z + (to.z - from.z) * part);
+            self.deep(at) || self.site.air(at, None) == Air::Shut
         })
     }
 
-    /// Seconds of air from `at` to the middle of a cell, over any ground.
+    /// Seconds of air from `at` to where a way begins in a cell, over any ground.
     fn aside(&self, cell: usize, at: Pt) -> f64 {
-        dist(self.middle(cell), at) * OFF_TRAIL * HARSH
+        dist(self.spot(cell), at) * OFF_TRAIL * HARSH
     }
 
     /// The way home that the mark is worked out from, for a test that walks
@@ -432,7 +481,7 @@ impl Land {
         let mut cell = self.starts(way, at).filter(holds).min_by(|a, b| whole(a).total_cmp(&whole(b))).map(|(cell, _)| cell);
         let mut path = Vec::new();
         while let Some(here) = cell {
-            path.push(self.middle(here));
+            path.push(self.spot(here));
             cell = way.next.get(here).copied().filter(|next| *next != here);
         }
         path
@@ -441,6 +490,12 @@ impl Land {
 
 fn holds(ground: &Area, at: Pt) -> bool {
     at.x >= ground.west && at.x < ground.east && at.z >= ground.north && at.z < ground.south
+}
+
+/// Where a trail comes closest to the middle of a cell, if it goes through it.
+fn trail_in(world: &World, middle: Pt) -> Option<Pt> {
+    let near = world.trails.iter().map(|line| nearest_on(*line, middle.x, middle.z));
+    near.min_by(|a, b| dist(*a, middle).total_cmp(&dist(*b, middle))).filter(|on| dist(*on, middle) <= CELL * 0.5 + 0.01)
 }
 
 /// Nine points of a cell, as far apart as they can be.

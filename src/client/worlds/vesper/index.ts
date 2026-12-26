@@ -217,7 +217,8 @@ export const vesper: Painter={
   // Nobody has ever seen a singer. What there is of one is in `under.ts`.
   creatures:{pacer,embers,singer:()=>({object:new THREE.Group()})},
   // Dust is as good as snow. It is frost in the east, and the lake and the glass keep nothing.
-  over:(x,z)=>iceAt(x,z,hour.value) ?? -Infinity,
+  // The Listening Ice never melts.
+  over:(x,z)=>glassy(x,z)>.1 ? -.015 : iceAt(x,z,hour.value) ?? -Infinity,
   marks(x,z,mark) {
     const cold=rise(110,240,x-X);
     mark.floor.setHex(0x2f1c17).lerp(FROZEN,.8*cold);
