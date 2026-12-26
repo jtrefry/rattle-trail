@@ -475,12 +475,22 @@ fn entry(moment: &Moment, known: bool, hint: Option<&str>) -> String {
     out.finish()
 }
 
+/// Each after whatever it waits for. A world may list the newest first, so
+/// that it is the first to be tried, but a story begins at its beginning.
+fn in_order(mut left: Vec<&'static Moment>) -> Vec<&'static Moment> {
+    let mut told = Vec::new();
+    let free = |moment: &Moment, left: &[&Moment]| !left.iter().any(|other| other.id != moment.id && moment.when.contains(&When::After(other.id)));
+    while let Some(next) = left.iter().find(|moment| free(moment, &left)).or_else(|| left.first()).copied() {
+        left.retain(|moment| moment.id != next.id);
+        told.push(next);
+    }
+    told
+}
+
 /// What a player may know of the moments of these kinds.
 fn entries(world: &'static World, profile: &Profile, wanted: impl Fn(Kind) -> bool) -> String {
-    let rows: Vec<String> = world
-        .moments
-        .iter()
-        .filter(|moment| wanted(moment.kind))
+    let rows: Vec<String> = in_order(world.moments.iter().filter(|moment| wanted(moment.kind)).collect())
+        .into_iter()
         .map(|moment| (moment, knows(world, moment, profile), hint(world, moment, profile)))
         // A secret nobody has a hint of does not show that it exists.
         .filter(|(moment, known, hint)| *known || !matches!(moment.kind, Kind::Secret | Kind::Trace) || hint.is_some())
@@ -945,6 +955,47 @@ mod tests {
             let suns = apart(sunward("hither", "pair", "milk"), sunward("hither", "pair", "marmalade"));
             let gap = dial("hither", 1, clock).abs();
             assert!((gap == 0.0) == (suns < 0.008) || (0.004..0.02).contains(&suns), "Hither at {clock}: {suns} {gap}");
+        }
+    }
+
+    /// How wide the sun looks, how heavy you feel, and how long a year is:
+    /// every world says all three, and each says what the game does.
+    #[test]
+    fn every_world_says_how_its_sun_its_weight_and_its_year_are() {
+        let weights = [
+            ("what you weigh", 1.0),
+            ("a very little more", 1.04),
+            ("a very little less", 0.96),
+            ("half as much", 0.5),
+            ("a twelfth less", 11.0 / 12.0),
+            ("a seventh less", 6.0 / 7.0),
+        ];
+        for (world, pages) in all().into_iter().filter(|(world, _)| world.id != "hall") {
+            let says = |start: &str| pages.beside.iter().find(|(of, ..)| of.starts_with(start)).unwrap_or_else(|| panic!("{}: nothing for {start}", world.id)).1;
+            assert!(!says("The sun").is_empty());
+            let weight = weights.iter().find(|(words, _)| says("You weigh").starts_with(words)).unwrap().1;
+            assert!((weight - world.gravity).abs() < 0.02, "{} pulls {}, and its page says {weight}", world.id, world.gravity);
+            // The star map turns by the same years.
+            let round = [("plume", "plume", "588 days"), ("umbra", "stripe", "50 of their days"), ("hither", "pair", "250 of their long days")];
+            if let Some((_, turns, days)) = round.iter().find(|(id, ..)| *id == world.id) {
+                assert!(says("A year is").starts_with(days), "{}", world.id);
+                assert_eq!((1.0 / body(world.id, turns).turns).floor(), days.split(' ').next().unwrap().parse::<f64>().unwrap(), "{}", world.id);
+            }
+        }
+    }
+
+    #[test]
+    fn a_story_is_told_from_its_beginning() {
+        for (world, _) in all() {
+            let told = in_order(world.moments.iter().collect());
+            assert_eq!(told.len(), world.moments.len());
+            for (place, moment) in told.iter().enumerate() {
+                for when in moment.when {
+                    if let When::After(id) = when {
+                        assert!(told[..place].iter().any(|before| before.id == *id), "{}: {} comes before {id}", world.id, moment.id);
+                    }
+                }
+            }
         }
     }
 }

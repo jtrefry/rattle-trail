@@ -23,11 +23,12 @@ import type { Build, Now, Prop, Setting, Spot } from "./setting.ts";
 import { ring } from "./stones.ts";
 import { stumpTop } from "./stump.ts";
 import { waking } from "./waking.ts";
+import { windSnake } from "./windy.ts";
 
 /** Everything that `THINGS` in the server's valley and mines may name. */
 export const MODELS: Record<string, Build>={
   arrow, "back-soon":backSoon, bell, "bell-board":bellBoard, "white-bell":whiteBell, bullfrog, bush, canteen, chest, deer, "finish-sign":finishSign, halving, hive,
-  "humming-crystal":hummingCrystal, lamp, mailbox, nest, notice, "numbered-stone":numberedStone, raven, regular, ring, seam, shingle, stage:concertGround, "stump-top":stumpTop, thread, waking,
+  "humming-crystal":hummingCrystal, lamp, mailbox, nest, notice, "numbered-stone":numberedStone, raven, regular, ring, seam, shingle, stage:concertGround, "stump-top":stumpTop, thread, waking, "wind-snake":windSnake,
 };
 /** Things this near are drawn, unless they say otherwise. */
 const REACH=48;

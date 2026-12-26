@@ -8,7 +8,9 @@ use crate::game::moments::{Moment, When};
 pub static PAGES: Pages = Pages {
     line: "The trees are as tall as towers, and there are whales in the branches.",
     beside: &[
+        ("The sun looks", "no wider than at home, once you have climbed out of the leaves to see it", "as wide as a pea, at arm's length"),
         ("You weigh", "half as much", "what you weigh"),
+        ("A year is", "588 days, and nobody down here has seen one of them", "365 days"),
         ("The air presses", "2.5 times as hard", "so gently that you forget it"),
         ("You can jump", "twice as high", "about as high as a chair"),
         ("The tallest tree is", "245 meters", "116 meters"),

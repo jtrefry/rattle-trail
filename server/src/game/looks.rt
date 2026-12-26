@@ -43,7 +43,7 @@ static ANYWHERE: [Other; 12] = [
     ("diamondback", "A rattlesnake", "It would sooner not bite you. Listen for the part where it says so."),
 ];
 
-static VALLEY: [Other; 39] = [
+static VALLEY: [Other; 40] = [
     ("gate", "The way in, or out", "Two posts, a board, and a name. The valley would be just as open without it."),
     ("pine", "A tall pine", "Orange all the way up. People who go close enough to smell one come back looking pleased."),
     ("trout", "A fish", "It is in the river, and you are not. One of you is comfortable."),
@@ -81,6 +81,7 @@ static VALLEY: [Other; 39] = [
     ("numbered-stone", "A river stone", "Quite ordinary, on the top side."),
     ("stage", "Five very small seats", "Somebody has swept here, with a very small broom. Whoever they are for likes it quiet, and is not here yet."),
     ("regular", "A loose board", "By the stove. Something has been keeping it warm from underneath."),
+    ("wind-snake", "A weather snake", "It shows where the wind comes from, and what it thinks of that."),
     ("finish-sign", "A signpost", "It has two sides, like most things."),
     ("shingle", "A bank of small stones", "The river has been choosing them for a long time. It is very particular."),
     ("halving", "A plant with split leaves", "Each leaf has a line down the middle, as if it had once been going to be two."),

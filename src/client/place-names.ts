@@ -5,7 +5,7 @@
 
 export interface Named { x: number; z: number; name: string; color: string }
 
-interface Box { left: number; top: number; right: number; bottom: number }
+export interface Box { left: number; top: number; right: number; bottom: number }
 const meet=(a: Box,b: Box)=>a.left<b.right && b.left<a.right && a.top<b.bottom && b.top<a.bottom;
 
 /**

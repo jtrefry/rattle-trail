@@ -75,8 +75,8 @@ function metLeaf(tools: Shown,at: Planet,full: PlanetPage,being: Being): Leaf {
       make("ol","learned","",...STEPS.map((name,i)=>make("li",i<step ? "" : "missing","",make("strong","",name),
         make("p","",i<step ? being.says?.[i] ?? "" : i===step ? being.hint ?? "" : "Later.")))),
       ...needed(tools,at,full,being),...first(at.id,being.name!),
-      ...(being.model && kinds().includes(being.model) ? [button("How they came to be like this",()=>book.open("snakes","kind-"+being.model))] : []),
-      button("Back to "+within(at.name),()=>book.open("worlds",at.id))]};
+      make("div","links","",...(being.model && kinds().includes(being.model) ? [button("How they came to be like this",()=>book.open("snakes","kind-"+being.model))] : []),
+        button("Back to "+within(at.name),()=>book.open("worlds",at.id)))]};
 }
 
 /** All whom this player has not met on one world: outlines, and what the others say of them. */

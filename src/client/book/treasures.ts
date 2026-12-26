@@ -4,6 +4,7 @@
 // each collection, and for those who came along because of one.
 import type { FindSet, Legend, Tonic } from "../api.ts";
 import { button, make } from "../dom.ts";
+import { within } from "../names.ts";
 import { drawing, ofTheDay } from "./drawings.ts";
 import type { Book, Leaf } from "./leaf.ts";
 import { RARITY } from "../found.ts";
@@ -39,7 +40,7 @@ export function setupTreasures({book,data,notes,call}: Tools) {
     const got=tonic.needs.filter(one=>one.have).length;
     return {id:tonic.id,title:tonic.name,group:"Tonics",about:tonic.have ? "It is ready" : share(got,tonic.needs.length)+" things found",
       stamp:()=>vial(tonic,108,95),
-      plate:()=>[make("div","frontispiece","",vial(tonic,480,420),make("p","",tonic.have ? "It opens a ring. Take it to the stones on the hill." : "Everything in it comes from somewhere you have been."))],
+      plate:()=>[make("div","frontispiece","",vial(tonic,480,420),make("p","",tonic.have ? (tonic.opens ? `It opens the ring to ${within(tonic.opens)}.` : "It opens a ring.")+" Take it to the stones beside the Outfitter." : "Everything in it comes from somewhere you have been."))],
       words:()=>[make("p","lead",tonic.have ? "Brewed, bottled, and yours. A vial never runs out. "+tonic.effect : "What has to go in. When you have it all, it brews on any cabin stove."),
         make("ul","notes recipe","",...tonic.needs.map(({name,have,hint})=>tonic.have ? make("li","done","",make("strong","","✓ "+name)) :
           make("li",have ? "done" : "missing","",make("strong","",(have ? "✓ " : "")+name),new Text(have ? ". You have it." : ". "+hint))))]};

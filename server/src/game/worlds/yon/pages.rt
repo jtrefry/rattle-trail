@@ -12,6 +12,9 @@ const NIGHT: When = When::Dial(0, -1.0, 0.0);
 pub static PAGES: Pages = Pages {
     line: "It is the same as next door, only high, and dry, and gold, and everybody is asleep at the wrong time.",
     beside: &[
+        ("The suns look", "just as they do on Hither, fifteen hours earlier", "like one pea, at arm's length"),
+        ("You weigh", "a very little less, to the gram what you weigh next door", "what you weigh"),
+        ("A year is", "250 days. They share it with Hither, and nobody minds", "365 days"),
         ("In the sky is", "Hither, with rain on it", "the Moon"),
         ("Noon is", "at midnight, if you ask next door", "at noon"),
         ("A word takes", "a fifth of a second to get across", "no time that you would notice"),

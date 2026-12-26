@@ -1162,7 +1162,7 @@ mod tests {
     use crate::game::omens::Kind as Omen;
     use crate::game::land::Thing;
     use crate::game::pack::{Ingredient, TONICS};
-    use crate::game::state::Spot;
+    use crate::game::goal::homes_of;
     use crate::game::worlds::plume::tune::Tune;
     use crate::game::worlds::vesper::{friends::Friends, kites::Dance};
     use crate::game::store::Store;
@@ -1315,32 +1315,27 @@ mod tests {
         if let Some((_, at)) = game.great_beast().filter(|(name, _)| *name == model) {
             return vec![at];
         }
-        // A snake is only there once somebody has come near its den.
-        let dens = world.site().map_or(&game.sites, |site| &site.land().dens);
-        let looks = |den: &&Spot| match model {
-            _ if !world.holds(den.at) => false,
-            "giant" => den.size >= 3.0,
-            "diamondback" => world.far.is_none(),
-            _ => den.size < 3.0 && !model.is_empty() && world.finish_at(den.at) == model,
-        };
-        let dens: Vec<Spot> = dens.iter().filter(looks).cloned().collect();
-        if let Some(den) = dens.first() {
-            game.stir(1, den);
+        if world.far.is_some() {
+            // The journal sends a player to the same places.
+            let all = homes_of(world, model, game.now);
+            // A snake is only there once somebody has come near its den.
+            let den = world.site().and_then(|site| site.land().dens.iter().find(|den| all.contains(&den.at)));
+            if let Some(den) = den {
+                game.stir(1, den);
+                return vec![den.at];
+            }
+            return all;
+        }
+        if model == "diamondback" {
+            let den = game.sites.iter().find(|den| world.holds(den.at)).unwrap().clone();
+            game.stir(1, &den);
             return vec![den.at];
         }
-        let far = world.far.map_or(&[][..], |far| far.sources);
-        let things = world.site().map_or(&[][..], |site| &site.land().things[..]);
-        let creatures = world.far.map_or(&[][..], |far| far.creatures).iter().position(|creature| creature.id == model);
-        let mut all: Vec<Pt> = things.iter().filter(|thing| thing.kind == model).map(|thing| thing.at).collect();
-        all.extend(far.iter().filter(|_| model == "source"));
-        all.extend(creatures.map(|which| world.site().unwrap().creature(which, game.now)));
-        if world.far.is_none() {
-            // The river, for trout.
-            all.push(pt(40.0, 50.0));
-            all.extend(world.moments.iter().filter(|other| other.id == model).map(|other| game.spot_of(world, other)));
-            all.extend(game.food.iter().filter(|prey| prey.kind == model).map(|prey| prey.at));
-            all.extend(crate::game::worlds::valley::pine_pocket(pt(20.0, 40.0)));
-        }
+        // The river, for trout.
+        let mut all = vec![pt(40.0, 50.0)];
+        all.extend(world.moments.iter().filter(|other| other.id == model).map(|other| game.spot_of(world, other)));
+        all.extend(game.food.iter().filter(|prey| prey.kind == model).map(|prey| prey.at));
+        all.extend(crate::game::worlds::valley::pine_pocket(pt(20.0, 40.0)));
         all
     }
 

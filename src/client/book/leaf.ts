@@ -76,4 +76,6 @@ export interface Book {
   refresh(): void;
   /** One line above the page, such as why something could not be bought. */
   say(text: string): void;
+  /** Something out there that cannot wait until they have read on. Without words, it is over. */
+  alarm(text: string): void;
 }

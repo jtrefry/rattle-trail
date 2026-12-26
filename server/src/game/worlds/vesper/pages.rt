@@ -9,9 +9,9 @@ pub static PAGES: Pages = Pages {
     line: "It is always sunset there, and if you walk one way you burn, and if you walk the other way you freeze.",
     beside: &[
         ("The sun looks", "4.4 times as wide", "as wide as a pea, at arm's length"),
-        ("A year is", "13 days", "365 days"),
+        ("You weigh", "a very little more, and it is not the lunch", "what you weigh"),
+        ("A year is", "13 days. Happy birthday", "365 days"),
         ("A day is", "not something they have", "24 hours"),
-        ("You weigh", "a very little more", "what you weigh"),
     ],
     star: "Old Red is small, cool, and close. It has held Vesper so tightly, for so long, that one side always faces it, just as one side of our Moon always faces us. Everything alive is in the strip between.",
     real: "Small red suns are the most common kind there is, and they do hold their planets like this. The path is a little stretched, so the sun really would rock up and down on the horizon.",

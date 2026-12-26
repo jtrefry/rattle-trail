@@ -2,7 +2,8 @@
 
 import { BANKS } from "../fishing.ts";
 import { CELL, MINES, mineAt, cavePoint, surveyPoint } from "../mines.ts";
-import type { You } from "./api.ts";
+import type { Goal, You } from "./api.ts";
+import { drawGoal } from "./goal.ts";
 import type { Point } from "../layout.ts";
 import type { Cell } from "../mines.ts";
 import { STARTS, FINISHES, MIN_X, MAX_X, TRAILS, CABINS, CAVES, onTrail } from "../layout.ts";
@@ -34,8 +35,8 @@ export function recordSurvey(visited: Set<Cell>,you: You) {
   if (cell) visited.add(cell);
 }
 
-/** `marks` are places known by name, and `omen` is where a great event is. */
-export function drawMap(canvas: HTMLCanvasElement, you: You, yaw: number, visited: Set<Cell>, marks: (Point & {known: boolean; name?: string})[]=[], omen: (Point & {name: string}) | null=null) {
+/** `marks` are places known by name, `omen` is where a great event is, and `goal` is the next step of the journal. */
+export function drawMap(canvas: HTMLCanvasElement, you: You, yaw: number, visited: Set<Cell>, marks: (Point & {known: boolean; name?: string})[]=[], omen: (Point & {name: string}) | null=null, goal: Goal | null=null) {
   const mine = mineAt(you.x);
   canvas.width = mine ? 1056 : 1920;
   canvas.height = mine ? 864 : 480;
@@ -167,11 +168,12 @@ export function drawMap(canvas: HTMLCanvasElement, you: You, yaw: number, visite
     ctx.arc(x(mark.x),z(mark.z),8,0,2*Math.PI);
     ctx.fill();
   }
+  const next=goal ? drawGoal(ctx,goal,x,z,canvas.height/80) : [];
   // Everybody is sent to a cabin, so its name is there before they have seen it.
   const pale="#fff2d3", gold="#ffcf85", at=(point: Point,name: string,color=pale)=>({x:x(point.x),z:z(point.z),name,color});
   writeNames(ctx,[...CABINS.map((cabin,i)=>at(cabin,cabinName(i)+" cabin")),...MINES.map(mine=>at(mine,mine.name,gold)),
     ...marks.filter(mark=>mark.known && mark.name && !/cabin$/.test(mark.name)).map(mark=>at(mark,mark.name!)),
-    ...marks.filter(mark=>!mark.known).map(mark=>at(mark,"?","#b9cdc3")),...BANKS.map(({tools})=>at(tools,"Tackle","#a7ebd0"))],26,CABINS.length+MINES.length);
+    ...marks.filter(mark=>!mark.known).map(mark=>at(mark,"?","#b9cdc3")),...BANKS.map(({tools})=>at(tools,"Tackle","#a7ebd0"))],26,CABINS.length+MINES.length,next);
   ctx.textAlign="center";
   ctx.font="bold 26px system-ui";
   if (omen) {

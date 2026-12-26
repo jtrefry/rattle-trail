@@ -150,6 +150,8 @@ pub static WORLD: World = World {
         finishes: &[(Area { west: X - 212.0, east: X + 560.0, north: -150.0, south: 150.0 }, "umbra")],
         set: Some(&KEEPSAKES),
         glints: &[
+            // The first one lies beside the trail, and no farther than a whisper.
+            (0, at(54.0, -9.0)),
             (0, at(84.0, -104.0)),
             (0, at(122.0, -84.0)),
             (1, at(226.0, 86.0)),

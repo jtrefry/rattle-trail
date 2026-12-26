@@ -3,7 +3,7 @@
 // What a player builds up, as the page shows it: the trail's own readouts,
 // news of finds and ranks, and its pages in the journal. The server decides all of it.
 import { drawing } from "./book/drawings.ts";
-import { createCards } from "./calm.ts";
+import { createCards, warning } from "./calm.ts";
 import type { Card, Turns } from "./calm.ts";
 import type { FirstWalk } from "./first-walk.ts";
 import { sayOut } from "./gauge.ts";
@@ -23,7 +23,7 @@ import { sections } from "./book/leaf.ts";
 import type { setupAtlas } from "./book/atlas.ts";
 import { setupTreasures } from "./book/treasures.ts";
 import { createRefused, RARITY } from "./found.ts";
-import { plural, share } from "./book/words.ts";
+import { plural, share, single } from "./book/words.ts";
 
 type Audio = ReturnType<typeof createAudio>;
 
@@ -53,8 +53,14 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
   let margins: Legend["margins"]=[], opening=false;
   const notes=(page: string)=>new Map(margins.filter(note=>note.page===page).map(({id,text})=>[id,text]));
 
+  /** Where somebody stood when the server was last asked, and when it last answered. The next step is only true there. */
+  let asked="", answered="", alarmed="";
+  const stands=()=>playing() ? here : "camp";
+
   async function ask(body?: CampAct) {
-    data=body ? await api("POST /legend",body,soon()) : await api("GET /legend",undefined,soon());
+    const from=asked=stands(), answer=body ? await api("POST /legend",body,soon()) : await api("GET /legend",undefined,soon());
+    data=answer;
+    answered=from;
     if (opening || !book.isOpen) margins=data.margins;
     opening=false;
     waits(data.waits);
@@ -239,14 +245,26 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
     $("tasks").replaceChildren(...rows);
   }
 
-  function hud(you: You,view: View,yaw: number) {
+  /** With every view, and while they read as well. */
+  function watch(you: You,view: View) {
     const world=you.there?.id ?? "valley";
     if (world!==here) {
       here=world;
       turns.enter(here);
       cards.enter(here);
+      // Whoever wakes up somewhere else has to see where that is.
+      if (book.isOpen) book.close();
     }
     run=you;
+    if (asked!==stands()) learn();
+    const danger=book.isOpen ? warning(you,view) : null, kind=danger?.kind ?? "";
+    book.alarm(danger?.words ?? "");
+    // The page says what to do about it, and then what was next before that.
+    if (book.isOpen && kind!==alarmed) ask().catch(()=>{});
+    alarmed=kind;
+  }
+
+  function hud(you: You,view: View,yaw: number) {
     // Out on a far world the journal has all of this.
     const mine=you.legend, brief=Boolean(you.there);
     $("legend").hidden=!mine || brief;
@@ -334,12 +352,17 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
   /** For a glint, and for a snake. */
   const FIRST_CRAFTS=["eye","boots"];
   let allCrafts=false;
+  /** Where the next step is, on the map of where they are now. */
+  const goal=()=>(data as Legend | null) && playing() && answered===here ? data.nextAt ?? null : null;
+
   const pages={
     /** On the left, what to do. On the right, what others are doing meanwhile, and what is in the book. */
     next() {
-      const [section,leaf]=(data.nextPage ?? "").split("/"), open=data.contracts.filter(task=>task.world===here && task.count<task.need);
-      const page=sections().find(({id})=>id===section), show=page ? ()=>book.open(page.id,leaf ?? "") : section==="map" && playing() ? ()=>{ book.close(); $("map-btn").click(); } : null;
-      return [make("h4","","Next"),make("div","next","",make("p","",data.next),...(show ? [button(section==="map" ? "Show me on the map" : "Show me",show)] : [])),...[data.then,data.also].flatMap(more=>more ? [make("p","also",more)] : []),...pages.now(),
+      const [section,leaf]=(data.nextPage ?? "").split("/"), open=data.contracts.filter(task=>task.world===here && task.count<task.need), page=sections().find(({id})=>id===section);
+      const shown=goal() ? [button("Show me on the map",()=>{ book.close(); $("map-btn").click(); })] : page ? [button("Show me",()=>book.open(page.id,leaf ?? ""))] : [];
+      // What was next in another place would send them the wrong way.
+      const step=answered===stands() ? [make("div","next","",make("p","",data.next),...shown),...[data.then,data.also].flatMap(more=>more ? [make("p","also",more)] : [])] : [make("div","next","",make("p","","One moment. Somebody is looking around first."))];
+      return [make("h4","","Next"),...step,...pages.now(),
         ...(data.omen.now && here==="valley" ? [make("p","",`Happening in the valley now: ${data.omen.now}.`)] : []),
         make("h4","","Today's requests"),
         ...(open.length ? [make("ul","notes","",...open.slice(0,4).map(task=>make("li","","",new Text(task.text+" "),make("b","",share(count(task.count),count(task.need))))))] : [make("p","","All answered. The board is grateful, in its way.")]),
@@ -431,7 +454,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
         ...data.goods.feats.map(feat=>{
           const total=tally[feat.deed] || 0, level=feat.steps.filter(step=>total>=step).length, next=feat.steps[level];
           return make("section","row feat-"+level,"",make("div","","",make("strong","",feat.name+(level ? " · "+["Bronze","Silver","Gold","Amber","Legend"][level-1] : "")),
-            make("span","",count(total)+" "+feat.text+(next ? " · Next at "+count(next) : ""))));
+            make("span","",count(total)+" "+(total===1 ? single(feat.text) : feat.text)+(next ? " · Next at "+count(next) : ""))));
         })];
     },
     legends() {
@@ -472,7 +495,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
   $("open-journal").onclick=$("journal-btn").onclick=()=>open();
 
   return {
-    hear, hud, open, toast, moment, notes, drawCards, rest:cards.rest,
+    hear, watch, hud, open, toast, moment, notes, drawCards, goal, ask, rest:cards.rest,
     /** Since when there has been no card. */
     free:cards.free,
     /** How many craft points nobody has spent yet. */

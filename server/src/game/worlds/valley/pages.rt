@@ -13,8 +13,8 @@ pub static PAGES: Pages = Pages {
     line: "It is where the hot water is, and the rattlesnakes know your boots.",
     beside: &[
         ("The sun looks", "as wide as a pea, at arm's length", "that is this one"),
-        ("A year is", "365 days", "this is home"),
         ("You weigh", "what you weigh", "nobody is asking"),
+        ("A year is", "365 days", "this is home"),
         ("The air is", "free", "you could look a little more grateful"),
     ],
     star: "One yellow sun, one gray Moon, and a planet that leans over a little, so that summer has to take turns. You have to go away to notice how odd this is.",

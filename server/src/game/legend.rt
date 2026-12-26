@@ -26,7 +26,7 @@ use super::lasting::Shown;
 use super::moments::Holding;
 use super::names::within;
 use super::newcomer::FirstWalk;
-use super::next::{also, next, then, Breath, Reader};
+use super::next::{also, next, then};
 use super::omens::stage;
 use super::out::{array, as_num, num_in, quoted, str_in, text_of, Out};
 use super::outfitter::{kits_in, kits_json};
@@ -40,7 +40,7 @@ use super::tracking::clear_path;
 use super::trip::Fallen;
 use super::util::{dist, pt, round, Pt};
 use super::worlds::{named, of, Far, World};
-use super::worlds::valley::{cabin_zone, haunts, CABINS, CAVES, FINISHES, STARTS, WORLD as HOME};
+use super::worlds::valley::{cabin_zone, haunts, CABINS, CAVES, FINISHES, STARTS};
 
 pub const DAY_MS: f64 = 86_400_000.0;
 /// One turn of the trail's own sky, from dawn to dawn: 29 minutes and a
@@ -486,8 +486,8 @@ pub struct Run {
     pub glints: Vec<Glint>,
     next_glint: u32,
     squares: Vec<(i32, i32)>,
-    /// Set places a far find was already laid in.
-    found_at: Vec<Pt>,
+    /// Set places that a far find was already taken from.
+    pub found_at: Vec<Pt>,
     /// Landmarks reached. Each counts once in a run.
     reached: Vec<&'static str>,
     /// Finds owed for ground explored. One is placed for each whole one.
@@ -1048,15 +1048,7 @@ impl Game {
         if let Some(player) = player {
             out.raw("carried", &carried_json(&player.run.satchel));
         }
-        let reader = Reader {
-            profile: &profile,
-            far: self.rings_open,
-            here: player.map_or(&HOME, |player| of(player.b.at)),
-            snake: player.map_or(false, |player| !player.hiker()),
-            air: player.filter(|player| player.hiker()).and_then(|player| {
-                player.trip.as_ref().map(|trip| Breath { at: player.b.at, left: trip.left(), spare: trip.spare(), kit: player.kit() })
-            }),
-        };
+        let reader = self.reader(&profile, account);
         let step = next(&reader);
         out.str("next", &step.text(&reader));
         out.opt_str("then", then(&reader).as_deref());
@@ -1066,6 +1058,9 @@ impl Game {
         }
         if !step.page().is_empty() {
             out.str("nextPage", &step.page());
+        }
+        if let Some(goal) = step.goal(&reader) {
+            out.raw("nextAt", &goal.to_json());
         }
         out.raw("legends", &self.board_json(account, false));
         out.raw("week", &self.board_json(account, true));
@@ -1231,6 +1226,9 @@ impl Game {
         }
         self.tip_glint(key);
         for glint in picked {
+            if let Some(player) = self.player_mut(key).filter(|_| of(glint.at).far.is_some()) {
+                player.run.found_at.push(glint.at);
+            }
             self.pick_up(key, glint.find, glint.at, night);
             self.jar_up(key, glint.find.id);
         }
@@ -1264,14 +1262,14 @@ impl Game {
 
     /// Place a find the player has earned by exploring, just out of sight.
     fn lay_glint(&mut self, key: Key, night: bool) {
-        let Some(player) = self.player(key) else { return };
-        if player.run.owed < 1.0 || player.run.glints.len() >= MOST_GLINTS {
-            return;
-        }
+        let Some(player) = self.player(key).filter(|player| player.run.glints.len() < MOST_GLINTS) else { return };
         let (at, face, role) = (player.b.at, player.b.face, player.role);
         let world = of(at);
         if let Some(far) = world.far {
             return self.lay_far(key, far, at);
+        }
+        if player.run.owed < 1.0 {
+            return;
         }
         let small = player.newborn();
         let lucky = 1.0
@@ -1308,15 +1306,24 @@ impl Game {
         }
     }
 
-    /// A far world's own collection lies in set places.
+    /// A far world's own collection lies in set places. One that a player has
+    /// never had is always there, so that nobody who is sent to it walks for
+    /// nothing. Another of the same has to be earned by walking, as at home.
     fn lay_far(&mut self, key: Key, far: &'static Far, at: Pt) {
         let Some(set) = far.set else { return };
+        let Some(player) = self.player(key) else { return };
+        let is_at = |other: Pt, spot: Pt| dist(other, spot) < 1.0;
+        let close = far.glints.iter().filter(|(_, spot)| dist(*spot, at) < 45.0 && !player.run.glints.iter().any(|glint| is_at(glint.at, *spot)));
+        let close: Vec<(&'static Find, Pt)> = close.filter_map(|(which, spot)| set.finds.get(*which).map(|find| (find, *spot))).collect();
+        if close.is_empty() {
+            return;
+        }
+        let had = self.profile(&player.account.clone()).finds;
         let Some(player) = self.player_mut(key) else { return };
-        let taken = |spot: Pt, player: &Player| player.run.found_at.iter().any(|other| dist(*other, spot) < 1.0);
-        let next = far.glints.iter().find(|(_, spot)| dist(*spot, at) < 45.0 && !taken(*spot, player));
-        let Some((find, spot)) = next.and_then(|(which, spot)| set.finds.get(*which).map(|find| (find, *spot))) else { return };
-        player.run.owed -= 1.0;
-        player.run.found_at.push(spot);
+        let lacks = |find: &Find| !had.contains_key(find.id) && !player.run.satchel.iter().any(|held| held.id == find.id);
+        let earned = |spot: Pt| player.run.owed >= 1.0 && !player.run.found_at.iter().any(|other| is_at(*other, spot));
+        let Some((find, spot)) = close.into_iter().find(|(find, spot)| lacks(find) || earned(*spot)) else { return };
+        player.run.owed = (player.run.owed - 1.0).max(0.0);
         player.run.lay(find, spot, false);
     }
 

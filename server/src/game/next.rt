@@ -6,17 +6,20 @@
 
 use super::book::{homes, set_is_open, steps_known, Being, Life, PATH};
 use super::directions::{nearest, place_called, trailhead, unfound, way, Spot};
-use super::goods::{find_by, sets, Find, Set};
+use super::goal::{lies, nearest_to, spot};
+use super::goods::{sets, Find, Set};
 use super::guests::has_finished;
 use super::land::Kit;
 use super::legend::{how_to_bank, Profile};
 use super::moments::{At, Gives, Kind, Moment, When};
 use super::names::{on, on_first, within};
 use super::pack::{can_brew, grows, needed, tonic_by, Ingredient, Tonic, TONICS};
+use super::state::{Game, Player};
 use super::stove::could_brew;
 use super::telling::{could, hint, knows};
-use super::util::Pt;
-use super::worlds::{named, Ring, World, WORLDS};
+use super::util::{dist, Pt};
+use super::worlds::valley::WORLD as VALLEY;
+use super::worlds::{named, of, together, Ring, World, WORLDS};
 
 /// Who asks, and from where.
 #[derive(Clone, Copy)]
@@ -27,31 +30,94 @@ pub struct Reader<'a> {
     /// The world that they stand on.
     pub here: &'static World,
     pub snake: bool,
+    /// Where they stand, if they are out there now, and not reading at camp.
+    pub at: Option<Pt>,
+    pub now: f64,
     /// What a hiker on a far world still has to breathe.
     pub air: Option<Breath>,
+    /// A rattlesnake close to a hiker.
+    pub beside: Option<Pt>,
+    /// Where the nearest find lies.
+    pub glint: Option<Pt>,
 }
 
 #[derive(Clone, Copy)]
 pub struct Breath {
-    pub at: Pt,
     pub left: f64,
-    /// What the way home leaves of it.
+    /// What the way to full tanks leaves of it.
     pub spare: f64,
+    /// Where those are: at the camp, or at a ring if one is nearer.
+    pub tanks: Pt,
     pub kit: Kit,
 }
 
 /// Whoever is sent to somebody who wanders needs this many seconds to find them.
 const A_WHILE: f64 = 60.0;
+/// With no more to spare than this, somebody goes back at once. The gauge
+/// says so too, and `inDanger` in `src/client/calm.ts` has the same number.
+const SHORT: f64 = 20.0;
+/// The ring beside a camp is part of the camp.
+const BY_CAMP: f64 = 12.0;
+/// A snake this close comes before everything else, as there.
+const BESIDE: f64 = 8.0;
+/// Whatever is this close, in meters, comes before anything that is farther:
+/// first a stroll, and then a walk.
+const NEAR: [f64; 2] = [80.0, 150.0];
 
 impl Reader<'_> {
     /// Whether they can go there, on the world where they stand, and still
     /// come home.
     fn reaches(&self, goal: At) -> bool {
-        let (Some(air), Some(site)) = (self.air, self.here.site()) else { return true };
+        let (Some(air), Some(from), Some(site)) = (self.air, self.at, self.here.site()) else { return true };
         match goal {
-            At::Here(spot) => site.land().there_and_home(air.at, spot, air.kit) < air.left,
+            At::Here(spot) => site.land().there_and_home(from, spot, air.kit) < air.left,
             At::One(_) | At::Deer | At::With(_) | At::Any(_) | At::Them => air.spare > A_WHILE,
         }
+    }
+
+    /// From where the ways on the world where they are begin, for them.
+    fn begins(&self) -> Pt {
+        self.at.or(self.here.far.map(|far| far.camp)).unwrap_or(Pt { x: 0.0, z: 0.0 })
+    }
+
+    fn away(&self, spot: Pt) -> f64 {
+        dist(self.begins(), spot)
+    }
+}
+
+impl Game {
+    /// Whoever reads this journal, as they are now.
+    pub fn reader<'a>(&self, profile: &'a Profile, account: &str) -> Reader<'a> {
+        let player = self.players.iter().find(|player| player.account == account && !player.finished);
+        let hiker = player.filter(|player| player.hiker());
+        let at = player.map(|player| player.b.at);
+        let here = at.map_or(&VALLEY, of);
+        Reader {
+            profile,
+            far: self.rings_open,
+            here,
+            snake: player.map_or(false, |player| !player.hiker()),
+            at,
+            now: self.now,
+            air: hiker.and_then(|player| {
+                let (trip, far, at) = (player.trip.as_ref()?, here.far?, player.b.at);
+                Some(Breath { left: trip.left(), spare: trip.spare(), tanks: player.nearer_ring(at).map(|ring| ring.at).filter(|ring| dist(*ring, far.camp) > BY_CAMP).unwrap_or(far.camp), kit: player.kit() })
+            }),
+            beside: hiker.and_then(|player| self.snake_beside(player)),
+            glint: player.and_then(|player| {
+                let laid = nearest_to(player.b.at, player.run.glints.iter().map(|glint| glint.at));
+                // On a far world they lie in set places, and wait there for whoever has none.
+                laid.or_else(|| nearest_to(player.b.at, here.far?.glints.iter().map(|(_, at)| *at)))
+            }),
+        }
+    }
+
+    /// The nearest snake that a hiker can see, if it is close. One that hides
+    /// is not told of.
+    fn snake_beside(&self, me: &Player) -> Option<Pt> {
+        let wild = self.snake_sites(me).map(|spot| self.actor_at(me, &spot.id).and_then(|key| self.actor(key)).filter(|wild| wild.b.carried_by.is_none()).map_or(spot.at, |wild| wild.b.at));
+        let players = self.players.iter().filter(|other| !other.hiker() && !other.b.hidden && other.b.carried_by.is_none() && together(other.b.at, me.b.at)).map(|other| other.b.at);
+        nearest_to(me.b.at, wild.chain(players)).filter(|at| dist(*at, me.b.at) < BESIDE)
     }
 }
 
@@ -78,8 +144,10 @@ pub enum Next {
     Place(&'static World, Spot, Spot),
     Hint(&'static World, &'static Moment),
     Collect(&'static Set, &'static Find),
-    /// Back to this camp, from here, before anything else.
-    Breathe(Pt, Pt),
+    /// Back to full tanks, before anything else.
+    Breathe { from: Pt, tanks: Pt, spare: f64 },
+    /// A rattlesnake is beside them, this far from here.
+    StepBack(Pt, Pt),
     /// Everything has been done. There is still somebody to show it to.
     Finished,
 }
@@ -89,11 +157,15 @@ const PLACES: usize = 6;
 
 /// The one thing to do next.
 pub fn next(reader: &Reader) -> Next {
-    around(reader).unwrap_or_else(|| onward(reader))
+    urgent(reader).or_else(|| around(reader)).unwrap_or_else(|| onward(reader))
 }
 
 /// What waits for somebody on a far world after that, at home or elsewhere.
+/// Whoever is in danger has one thing to do, and no more.
 pub fn then(reader: &Reader) -> Option<String> {
+    if urgent(reader).is_some() {
+        return None;
+    }
     around(reader)?;
     let later = onward(reader);
     let place = later.place(reader);
@@ -110,18 +182,34 @@ fn done(profile: &Profile, deed: &str) -> bool {
     profile.tally.get(deed).copied().unwrap_or(0.0) >= 1.0
 }
 
+/// What cannot wait, whatever they have found and whatever they have not.
+fn urgent(reader: &Reader) -> Option<Next> {
+    let from = reader.at?;
+    if let Some(snake) = reader.beside {
+        return Some(Next::StepBack(from, snake));
+    }
+    back(reader).filter(|_| reader.air.map_or(false, |air| air.spare < SHORT))
+}
+
+/// To full tanks, for whoever is somewhere without any.
+fn back(reader: &Reader) -> Option<Next> {
+    let (from, air) = (reader.at?, reader.air?);
+    (!reader.here.haven(from)).then_some(Next::Breathe { from, tanks: air.tanks, spare: air.spare })
+}
+
 /// What there is to do on the far world where they stand, with the air that
 /// they have. The way there was long, so nobody is sent home before that.
 fn around(reader: &Reader) -> Option<Next> {
-    let far = reader.here.far?;
-    if !done(reader.profile, "find") {
-        return None;
-    }
-    if let Some(step) = at_hand(reader) {
-        return Some(step);
-    }
-    let air = reader.air.filter(|air| !reader.here.haven(air.at))?;
-    at_hand(&Reader { air: None, ..*reader }).map(|_| Next::Breathe(air.at, far.camp))
+    reader.here.far?;
+    let rested = Reader { air: None, ..*reader };
+    let step = |reader: &Reader| {
+        if done(reader.profile, "find") {
+            return at_hand(reader);
+        }
+        let find = reader.glint.map_or(At::Any("glint"), At::Here);
+        Some(Next::Find).filter(|_| reader.reaches(find))
+    };
+    step(reader).or_else(|| step(&rested).and_then(|_| back(reader)))
 }
 
 fn at_hand(reader: &Reader) -> Option<Next> {
@@ -129,14 +217,22 @@ fn at_hand(reader: &Reader) -> Option<Next> {
     let can = |moment: &Moment| reader.reaches(moment.at) && !(snake && asks_hands(moment));
     let told = |step: &Next| !matches!(step, Next::Story(world, moment) if hint(world, moment, profile).is_none());
     let leads = |step: &Next| matches!(step, Next::Go(from, ring, _) if from.id == here.id && !snake && reader.reaches(At::Here(ring.at)));
-    story(here, profile, can)
-        .filter(told)
-        .or_else(|| through(profile).filter(leads))
-        .or_else(|| gathered(here, profile, can))
-        .or_else(|| somebody(here, profile, can))
-        .or_else(|| unfound(here, profile, |spot| reader.reaches(At::Here(spot.at))).map(|(to, from)| Next::Place(here, to, from)))
-        .or_else(|| hinted(here, profile, can))
-        .or_else(|| collection(profile, far, |set| homes(set).any(|world| world.id == here.id) && reader.reaches(At::Any("glint"))))
+    let away = |moment: &Moment| spot(moment, reader.begins()).map_or(NEAR[1], |at| reader.away(at));
+    let glints = |set: &Set, find: &Find| lies(here, set, find).any(|at| reader.reaches(At::Here(at)));
+    let all = [
+        story(here, profile, can, away).filter(told),
+        through(profile).filter(leads),
+        gathered(here, profile, can),
+        unfound(here, profile, |spot| reader.reaches(At::Here(spot.at))).map(|(to, from)| Next::Place(here, to, from)),
+        somebody(here, profile, can),
+        hinted(here, profile, can),
+        collection(profile, far, glints),
+    ];
+    let map = Reader { at: Some(reader.begins()), ..*reader };
+    let within = |step: &Next, meters: f64| step.goal(&map).map_or(false, |goal| reader.away(goal.at) <= meters + goal.about);
+    let all: Vec<Next> = all.into_iter().flatten().collect();
+    // The first walk on a world is a short one, and so is every other, for as long as there is one.
+    NEAR.iter().find_map(|meters| all.iter().find(|step| within(step, *meters))).or_else(|| all.first()).copied()
 }
 
 /// Whatever comes next in the whole of the journal, wherever that is.
@@ -179,17 +275,17 @@ fn onward(reader: &Reader) -> Next {
         !world.moments.iter().any(|moment| matches!(moment.kind, Kind::Story) && knows(world, moment, profile))
     });
     // Whoever is a snake meets whom a snake can meet, before anybody asks for hands.
-    let first = if snake { worlds().find_map(|world| somebody(world, profile, |step| !asks_hands(step))) } else { fresh.and_then(|world| story(world, profile, |_| true)) };
+    let first = if snake { worlds().find_map(|world| somebody(world, profile, |step| !asks_hands(step))) } else { fresh.and_then(|world| story(world, profile, |_| true, from_the_start(world))) };
     let onward = |last: bool| if far { through(profile).or_else(|| brew(profile, last)) } else { None };
     first
         .or_else(|| onward(false))
-        .or_else(|| worlds().find_map(|world| story(world, profile, |_| true)))
+        .or_else(|| worlds().find_map(|world| story(world, profile, |_| true, from_the_start(world))))
         // The last door is for whoever has heard all there is to hear.
         .or_else(|| onward(true))
         .or_else(|| worlds().find_map(|world| somebody(world, profile, |_| true)))
         .or_else(|| worlds().find_map(|world| unfound(world, profile, |_| true).map(|(to, from)| Next::Place(world, to, from))))
         .or_else(|| worlds().find_map(|world| hinted(world, profile, |_| true)))
-        .or_else(|| collection(profile, far, |_| true))
+        .or_else(|| collection(profile, far, |_, _| true))
         .unwrap_or(Next::Finished)
 }
 
@@ -242,8 +338,15 @@ fn gathered(here: &'static World, profile: &Profile, can: impl Fn(&Moment) -> bo
     left.find_map(|tonic| needed(tonic, profile).find(|thing| given(thing)).map(|thing| Next::Gather(tonic, thing)))
 }
 
-/// The next piece of a world's story that they may hear of, and `can` do.
-fn story(world: &'static World, profile: &Profile, can: impl Fn(&Moment) -> bool) -> Option<Next> {
+/// How far each moment is for somebody who comes to that world.
+fn from_the_start(world: &'static World) -> impl Fn(&Moment) -> f64 {
+    let camp = world.far.map(|far| far.camp);
+    move |moment| camp.and_then(|camp| spot(moment, camp).map(|at| dist(at, camp))).unwrap_or(0.0)
+}
+
+/// The next piece of a world's story that they may hear of, and `can` do: the
+/// one that is least far `away`.
+fn story(world: &'static World, profile: &Profile, can: impl Fn(&Moment) -> bool, away: impl Fn(&Moment) -> f64) -> Option<Next> {
     let left = |moment: &&'static Moment| can(moment) && !knows(world, moment, profile) && match moment.kind {
         Kind::Story => true,
         Kind::Ending => hint(world, moment, profile).is_some(),
@@ -251,9 +354,9 @@ fn story(world: &'static World, profile: &Profile, can: impl Fn(&Moment) -> bool
     };
     // One with a hint is more use than one without, even if there is
     // something else to find on the way to it.
-    let mut all = world.moments.iter();
-    let told = all.clone().filter(left).find(|moment| hint(world, moment, profile).is_some());
-    told.or_else(|| all.find(left)).map(|moment| Next::Story(world, moment))
+    let nearer = |a: &&'static Moment, b: &&'static Moment| away(a).total_cmp(&away(b));
+    let told = world.moments.iter().filter(left).filter(|moment| hint(world, moment, profile).is_some()).min_by(nearer);
+    told.or_else(|| world.moments.iter().filter(left).min_by(nearer)).map(|moment| Next::Story(world, moment))
 }
 
 /// Whoever they have begun to know, and then whoever they have not met.
@@ -285,20 +388,21 @@ fn hinted(world: &'static World, profile: &Profile, can: impl Fn(&Moment) -> boo
     world.moments.iter().find(left).map(|moment| Next::Hint(world, moment))
 }
 
-fn collection(profile: &Profile, far: bool, wanted: impl Fn(&Set) -> bool) -> Option<Next> {
-    sets().filter(|set| set_is_open(set, profile, far) && wanted(set)).find_map(|set| {
-        let missing = set.finds.iter().find(|find| !profile.finds.contains_key(find.id))?;
+/// A find that is missing from a tray, and that somebody `wants` to send them for.
+fn collection(profile: &Profile, far: bool, wants: impl Fn(&Set, &Find) -> bool) -> Option<Next> {
+    sets().filter(|set| set_is_open(set, profile, far)).find_map(|set| {
+        let missing = set.finds.iter().find(|find| !profile.finds.contains_key(find.id) && wants(set, find))?;
         Some(Next::Collect(set, missing))
     })
 }
 
 impl Next {
     /// The world where it is to be done.
-    fn place(self, reader: &Reader) -> &'static World {
+    pub fn place(self, reader: &Reader) -> &'static World {
         let home = named("valley").unwrap_or(reader.here);
         match self {
             // There is something to pick up everywhere, and a way to keep it.
-            Next::Find | Next::Bank | Next::Craft | Next::Breathe(..) | Next::Finished => reader.here,
+            Next::Find | Next::Bank | Next::Craft | Next::Breathe { .. } | Next::StepBack(..) | Next::Finished => reader.here,
             Next::Hunt | Next::Cook | Next::Cross | Next::Look(..) | Next::Brew(_) => home,
             Next::Collect(set, _) if homes(set).any(|world| world.id == reader.here.id) => reader.here,
             Next::Collect(set, _) => homes(set).find(|world| been(world, reader.profile)).unwrap_or(home),
@@ -329,7 +433,9 @@ impl Next {
         if reader.snake && self.asks_hands() {
             before.push_str("Become a hiker for this one: it needs hands. ");
         }
-        before + &self.words(reader)
+        // What a player has to find for themselves has a circle on the map.
+        let circle = self.goal(reader).map_or(false, |goal| goal.about > 0.0);
+        before + &self.words(reader) + if circle { " It is somewhere in the circle on your map." } else { "" }
     }
 
     fn words(self, reader: &Reader) -> String {
@@ -344,7 +450,10 @@ impl Next {
         let lies = |to: &Spot, from: &Spot| format!("{} {}", way(from.at, to.at), place_called(from.name));
         match self {
             Next::Hunt => "You are a rattlesnake now, and it is nearly dinner time. Go slowly toward whatever is rustling, and strike when it is close.".to_owned(),
-            Next::Find if here.far.is_some() => "Walk about, and look for a glint near the ground. There is one farther along every trail.".to_owned(),
+            Next::Find if here.far.is_some() => {
+                let where_to = reader.at.zip(reader.glint).map_or(String::new(), |(from, glint)| format!(" There is one {} here.", way(from, glint)));
+                format!("Look for a glint near the ground, and walk over it.{where_to}")
+            }
             Next::Find => "Follow a trail, and look for a glint at the foot of a pine.".to_owned(),
             Next::Bank => {
                 let cabins = if here.far.is_some() || snake { "" } else { " The West Bank cabin is on the trail, just before the river. The other is just across it." };
@@ -392,18 +501,26 @@ impl Next {
                     format!("{}: {missing} still to find, {}.", set.name, from.join(" and "))
                 }
             }
-            Next::Breathe(from, camp) => format!("There is not enough air left for anything far away. Go back to the camp, {} here. Your tanks fill up there by themselves.", way(from, camp)),
+            Next::Breathe { from, tanks, spare } => {
+                let lies = way(from, tanks);
+                let name = if here.far.map_or(false, |far| dist(far.camp, tanks) < 1.0) { "camp" } else { "ring" };
+                match spare {
+                    spare if spare < 0.0 => format!("Close this book, and run. The {name} is {lies} here, and your air does not last that long. Breathe from whatever you pass."),
+                    spare if spare < SHORT => format!("Close this book, and go to the {name} now. It is {lies} here, and your air lasts just that long."),
+                    _ => format!("There is not enough air left for anything far away. Go back to the {name}, {lies} here. Your tanks fill up there by themselves."),
+                }
+            }
+            Next::StepBack(from, snake) => format!("Close this book, slowly. There is a rattlesnake {} you. Stand still until it has finished talking, and then step back the way you came.", way(from, snake)),
             Next::Finished if more_to_come() => "You have found all there is so far, and met everybody. More is on its way. Until it is here, bring somebody new. They will not believe a word of it.".to_owned(),
             Next::Finished => "There is nothing left to find, and nobody left to meet. So bring somebody new. They will not believe a word of it.".to_owned(),
         }
     }
 
-    /// The page of the journal that says more, as `section/leaf`, or `map`
-    /// for the map of where they stand.
+    /// The page of the journal that says more, as `section/leaf`, for whoever
+    /// is not out there, or if there is no `goal` to show on their map.
     pub fn page(self) -> String {
         match self {
-            Next::Hunt | Next::Find | Next::Finished => String::new(),
-            Next::Bank | Next::Cross | Next::Look(..) | Next::Breathe(..) => "map".to_owned(),
+            Next::Hunt | Next::Find | Next::Bank | Next::Cross | Next::Look(..) | Next::Breathe { .. } | Next::StepBack(..) | Next::Finished => String::new(),
             Next::Cook => "vials/antivenom".to_owned(),
             Next::Craft => "camp/crafts".to_owned(),
             Next::Go(_, _, to) => if to.id == "hall" { "vials/last".to_owned() } else { format!("stars/{}", to.id) },
@@ -454,7 +571,7 @@ mod tests {
     use crate::game::util::Rng;
 
     fn at<'a>(profile: &'a Profile, here: &str, far: bool, snake: bool) -> Reader<'a> {
-        Reader { profile, far, here: named(here).unwrap(), snake, air: None }
+        Reader { profile, far, here: named(here).unwrap(), snake, at: None, now: 1.8e12, air: None, beside: None, glint: None }
     }
 
     /// This moment, and whatever has to come before it.
@@ -517,7 +634,7 @@ mod tests {
                 assert!(set.finds.iter().any(|find| find.id == missing.id));
                 profile.finds.insert(missing.id.to_owned(), 1.0);
             }
-            Next::Breathe(..) | Next::Finished => {}
+            Next::Breathe { .. } | Next::StepBack(..) | Next::Finished => {}
         }
     }
 
@@ -582,6 +699,66 @@ mod tests {
         }
     }
 
+    /// From new to finished once more, by somebody who is out there the whole
+    /// time and goes wherever the journal sends them. Each step is on the map
+    /// of where they stand, or has a page that says more, and whatever they
+    /// are sent to is where the map has it. That it then happens for whoever
+    /// stands there is `every_moment_can_happen` in `moments.rt`.
+    #[test]
+    fn whatever_is_next_is_where_the_map_shows_it() {
+        let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
+        let mut profile = game.profile("aa");
+        profile.xp = 400.0;
+        let (mut here, mut stands, mut told) = (&VALLEY, Pt { x: -118.0, z: 40.0 }, Vec::new());
+        loop {
+            let glint = nearest_to(stands, here.far.map_or(&[][..], |far| far.glints).iter().map(|(_, at)| *at));
+            let reader = Reader { at: Some(stands), glint, ..at(&profile, here.id, true, false) };
+            let step = next(&reader);
+            let (text, goal, to) = (step.text(&reader), step.goal(&reader), step.place(&reader));
+            told.push(format!("{} {text} [{}] {goal:?}", here.id, step.page()));
+            assert!(told.len() < 1000, "it goes round and round: {:?}", &told[990..]);
+            if matches!(step, Next::Finished) {
+                break;
+            }
+            if to.id != here.id {
+                if here.cave {
+                    (here, stands) = (&VALLEY, here.links[0].to);
+                    continue;
+                }
+                if to.cave {
+                    let down = here.links.iter().find(|link| of(link.to).id == to.id).unwrap();
+                    assert!(goal.is_none() && matches!(step, Next::Gather(..)) || goal.map_or(false, |goal| down.from.holds(goal.at)), "no way down: {text}");
+                    (here, stands) = (to, down.to);
+                    continue;
+                }
+                // Through the ring that the map shows, and one world at a time.
+                let ring = here.rings.iter().find(|ring| Some(ring.at) == goal.map(|goal| goal.at)).unwrap_or_else(|| panic!("no ring: {text}"));
+                let door = ring.doors.iter().find(|door| door.to == to.id).or_else(|| ring.doors.iter().find(|door| door.to == "valley")).unwrap();
+                assert!(here.far.is_some() || door.to == to.id, "no way to {} from here: {text}", to.id);
+                here = named(door.to).unwrap();
+                stands = here.far.map_or(crate::game::worlds::valley::RING, |far| far.camp);
+                continue;
+            }
+            let Some(goal) = goal else {
+                assert!(!step.page().is_empty() || matches!(step, Next::Find), "nothing shows where this is: {text}");
+                follow(&mut profile, step);
+                continue;
+            };
+            assert!(here.holds(goal.at) && !here.shut_now(goal.at, reader.now) || goal.about > 0.0, "nobody can stand there: {text}");
+            // Whatever a circle is for has to be in it.
+            let real: Vec<Pt> = match step {
+                Next::Hint(_, moment) => spot(moment, stands).into_iter().collect(),
+                Next::Meet(_, life, _) => crate::game::goal::homes_of(here, life.model, reader.now),
+                Next::Collect(set, find) => lies(here, set, find).collect(),
+                _ => Vec::new(),
+            };
+            assert!(goal.about == 0.0 || real.is_empty() || real.iter().any(|at| dist(*at, goal.at) < goal.about), "not in its circle: {text}");
+            stands = if here.shut_now(goal.at, reader.now) { stands } else { goal.at };
+            follow(&mut profile, step);
+        }
+        assert!(told.len() > 200, "{}", told.len());
+    }
+
     /// A server without rings has an end as well, and never speaks of them.
     #[test]
     fn without_the_far_worlds_there_is_an_end_too() {
@@ -612,7 +789,7 @@ mod tests {
                 let reader = at(profile, world.id, true, false);
                 next(&reader).text(&reader)
             };
-            assert!(told(&profile).starts_with("Walk about"), "{}", told(&profile));
+            assert!(told(&profile).starts_with("Look for a glint"), "{}", told(&profile));
             profile.tally.insert("find".to_owned(), 1.0);
             profile.visits.insert(world.id.to_owned(), 1.0);
             let after = |profile: &Profile| then(&at(profile, world.id, true, false)).unwrap();
@@ -647,20 +824,77 @@ mod tests {
     fn whoever_is_short_of_air_is_sent_to_the_camp() {
         let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
         let mut profile = game.profile("aa");
-        profile.tally.insert("find".to_owned(), 1.0);
-        for world in WORLDS.iter().filter(|world| world.far.map_or(false, |far| far.breathes) && world.site().is_some()) {
-            profile.visits.insert(world.id.to_owned(), 1.0);
-            let camp = world.far.unwrap().camp;
+        // Whoever has found nothing yet runs out as quickly as anybody.
+        for found in [0.0, 1.0] {
+            profile.tally.insert("find".to_owned(), found);
+            for world in WORLDS.iter().filter(|world| world.far.map_or(false, |far| far.breathes) && world.site().is_some()) {
+                profile.visits.insert(world.id.to_owned(), 1.0);
+                let camp = world.far.unwrap().camp;
+                let kit = Kit { canteen: false, coat: false };
+                let told = |from: Pt, left: f64| {
+                    let reader = Reader { at: Some(from), air: Some(Breath { left, spare: left - 25.0, tanks: camp, kit }), ..at(&profile, world.id, true, false) };
+                    (next(&reader).text(&reader), then(&reader), next(&reader).goal(&reader))
+                };
+                let away = Pt { x: camp.x, z: camp.z + 60.0 };
+                for (left, words) in [(10.0, "Close this book, and run."), (40.0, "Close this book, and go to the camp now.")] {
+                    let (text, after, goal) = told(away, left);
+                    assert!(text.starts_with(words) && text.contains("60 meters north of here"), "{}: {text}", world.id);
+                    assert_eq!(goal.map(|goal| goal.at), Some(camp));
+                    // Nobody in a hurry is told of anything else.
+                    assert!(after.is_none(), "{after:?}");
+                }
+                // With a little more, they come back from whatever they are sent to.
+                let (text, _, goal) = told(away, 50.0);
+                let there_and_home = goal.map(|goal| world.site().unwrap().land().there_and_home(away, goal.at, kit));
+                assert!(there_and_home.map_or(false, |seconds| seconds < 50.0), "{}: {text}", world.id);
+                // At the camp there is always enough.
+                let (text, ..) = told(camp, 300.0);
+                assert!(!text.contains(" air"), "{}: {text}", world.id);
+            }
+        }
+    }
+
+    /// A snake comes before the air, and before everything else.
+    #[test]
+    fn whoever_has_a_snake_beside_them_hears_of_nothing_else() {
+        let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
+        let profile = game.profile("aa");
+        for world in WORLDS {
+            let from = world.far.map_or(Pt { x: 0.0, z: 40.0 }, |far| far.camp);
             let kit = Kit { canteen: false, coat: false };
-            let told = |at_: Pt, left: f64| {
-                let reader = Reader { air: Some(Breath { at: at_, left, spare: left - 20.0, kit }), ..at(&profile, world.id, true, false) };
-                next(&reader).text(&reader)
-            };
-            let away = Pt { x: camp.x, z: camp.z + 60.0 };
-            assert!(told(away, 25.0).starts_with("There is not enough air left"), "{}: {}", world.id, told(away, 25.0));
-            assert!(told(away, 25.0).contains("north of here"), "{}", told(away, 25.0));
-            // At the camp there is always enough.
-            assert!(!told(camp, 300.0).contains("not enough air"), "{}: {}", world.id, told(camp, 300.0));
+            let air = world.far.map(|far| Breath { left: 5.0, spare: -5.0, tanks: far.camp, kit });
+            let reader = Reader { at: Some(from), air, beside: Some(Pt { x: from.x - 5.0, z: from.z }), ..at(&profile, world.id, true, false) };
+            let text = next(&reader).text(&reader);
+            assert!(text.contains("a rattlesnake a few steps west of you"), "{text}");
+            assert!(then(&reader).is_none() && next(&reader).goal(&reader).is_none());
+        }
+    }
+
+    /// The first walk on a new world is a short one, to a place that the map
+    /// can show, and takes less than a third of the air at its worst.
+    #[test]
+    fn the_first_step_on_every_world_is_near_and_safe() {
+        let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
+        for (world, far) in WORLDS.iter().filter_map(|world| Some((world, world.far?))).filter(|(world, _)| world.open && PATH.contains(&world.id)) {
+            for found in [0.0, 1.0] {
+                let mut profile = game.profile("aa");
+                profile.tally.insert("find".to_owned(), found);
+                profile.visits.insert(world.id.to_owned(), 1.0);
+                let glint = nearest_to(far.camp, far.glints.iter().map(|(_, at)| *at));
+                let kit = Kit { canteen: false, coat: false };
+                let trip = crate::game::trip::Trip::new(0.0, 0.0);
+                let air = far.breathes.then_some(Breath { left: trip.left(), spare: trip.left(), tanks: far.camp, kit });
+                let reader = Reader { at: Some(far.camp), air, glint, ..at(&profile, world.id, true, false) };
+                let step = next(&reader);
+                println!("{} {found}: {} {:?} {}", world.id, step.text(&reader), step.goal(&reader), step.page());
+                if world.id == "hall" {
+                    continue; // There is one floor, and everything is on it.
+                }
+                let goal = step.goal(&reader).unwrap();
+                assert!(dist(goal.at, far.camp) <= NEAR[1], "{}: {}", world.id, step.text(&reader));
+                let there_and_home = world.site().unwrap().land().there_and_home(far.camp, goal.at, kit);
+                assert!(there_and_home < trip.left() / 3.0, "{}: {there_and_home} of {}: {}", world.id, trip.left(), step.text(&reader));
+            }
         }
     }
 

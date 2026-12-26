@@ -132,10 +132,13 @@ export function setupAtlas(tools: Tools) {
     }),...(silent ? [make("li","missing",missing((silent<pieces.length ? "And " : "")+plural(silent,silent<pieces.length ? "more thing" : "thing")))] : []))] : [];
   }
 
+  /** How many of its places somebody has stood in. One of the worlds is all one place. */
+  const foundOf=({places,unseen}: PlanetPage)=>!places.length && !unseen ? "It goes on for a while" : plural(places.length,"place")+" found, "+(unseen ? unseen+" to go" : "and that is all of them");
+
   function worldLeaf(at: Planet): Leaf {
     const {full}=at, middle=at.system.find(body=>body.shape==="sun"), others=at.system.filter(body=>body.id!==at.id && body.size && body.shape!=="sun");
     const hour=at.system.length ? hourOf(at,clock(at)) : null;
-    return {id:at.id,title:at.name,about:at.home ? "Home" : full ? plural(full.places.length,"place")+" found, "+(full.unseen ? full.unseen+" to go" : "and that is all of them") : "You have not been",
+    return {id:at.id,title:at.name,about:at.home ? "Home" : full ? foundOf(full) : "You have not been",
       stamp:()=>small(at),
       note:[...(full?.wobble ? [full.wobble] : []),...notes(at.id).values()],
       plate:()=>[...(at.system.length ? [globe(at,()=>clock(at),340)] : [portrait(at.id,{model:"snake-rack",step:full ? 3 : 0,kind:"creature"},380,300)]),
@@ -160,7 +163,7 @@ export function setupAtlas(tools: Tools) {
   }
   book.add("worlds",()=>known ? [...known.worlds.map(worldLeaf),
     ...(known.more ? [{id:"beyond",title:"Somewhere else",about:"There is another way through",blank:true,
-      plate:()=>[make("div","frontispiece","",drawing("cover-beyond",560,490),make("p","","The stones on the hill. Somebody has cut a rattle into the floor."))],
+      plate:()=>[make("div","frontispiece","",drawing("cover-beyond",560,490),make("p","","The stones beside the Outfitter. Somebody has cut a rattle into the floor."))],
       words:()=>[make("p","lead","There is more than this."),make("p","",known!.worlds.some(at=>at.visited && at.id!=="valley") ? "The same stones, and another way through them. Each new vial wakes up one more. The pages about vials say what goes in."
         : "These stones are a door. It has been shut for a long time, and it opens for whoever brings a vial. The pages about vials say what goes in."),
         button("See the vials",()=>book.open("vials"))]}] : [])] : [],
@@ -186,7 +189,10 @@ export function setupAtlas(tools: Tools) {
      */
     async look(world: string) {
       if (!planet(world)) await ask().catch(()=>{});
-      if (!planet(world)?.system.length) return false;
+      const at=planet(world);
+      if (!at?.system.length) return false;
+      // Whoever looked at a moon last time wants to see where they are going now.
+      mapOf(at).map.look("");
       book.open("stars",world);
       document.querySelector<HTMLElement>("#journal-page .through")?.focus();
       return true;

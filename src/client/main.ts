@@ -54,6 +54,7 @@ import { steering } from "./glide.ts";
 import { makeTicks } from "./hiding.ts";
 import { directionArrow, updateCompass, drawMap, drawPlayer, recordSurvey } from "./navigation.ts";
 import { drawRealm, realmKey, setupFar } from "./far-hud.ts";
+import { goalKey } from "./goal.ts";
 import { makeSteps } from "./company.ts";
 import { PAINTERS } from "./worlds/index.ts";
 import { underfoot } from "./worlds/painter.ts";
@@ -365,22 +366,26 @@ $("mine").onclick = () => {
   send({ type:"mine" });
 };
 $("claim-gem").onclick = () => claimFind("gem");
-$("map-btn").onclick = () => {
-  if (!you) return;
+/** The map of where they are, with the next step of the journal on it. Returns whether there is one. */
+function drawChart(): boolean {
+  if (!you) return false;
+  const goal = legend.goal(), next = goal ? " " + goalKey(goal) : "";
   $("chart").hidden = false;
   if (you.there) {
     const realm = world!.realm();
-    if (!realm) return notice("The map is still being drawn");
-    if (realm.loops) return notice("There is no map of this place");
+    if (!realm || realm.loops) {
+      notice(realm ? "There is no map of this place" : "The map is still being drawn");
+      return false;
+    }
     const yaw = world!.yaw();
     $("field-notes").hidden=true;
     const known=(id: string)=>far.reached.has(id) || you!.there!.found.includes(id);
-    drawRealm($("chart"),realm,you,known,(ctx,x,z)=>drawPlayer(ctx,x,z,yaw));
+    drawRealm($("chart"),realm,you,known,goal,(ctx,x,z)=>drawPlayer(ctx,x,z,yaw));
     $("map-title").textContent=realm.name;
-    $("map-note").textContent=realmKey(realm,known);
-    return $("map").showModal();
+    $("map-note").textContent=realmKey(realm,known)+next;
+    return true;
   }
-  drawMap($("chart"), you, world!.yaw(), surveyed, you.legend ? legend.landmarks() : [], view.omen?.quiet ? null : view.omen ?? null);
+  drawMap($("chart"), you, world!.yaw(), surveyed, you.legend ? legend.landmarks() : [], view.omen?.quiet ? null : view.omen ?? null, goal);
   const mine = mineAt(you.x);
   if (mine) $("field-notes").hidden=true;
   else showNotes(you);
@@ -389,10 +394,22 @@ $("map-btn").onclick = () => {
     ? "You’re the white arrow. Cross to any gold gate on the right. Both mine entrances face south."
     : "Follow scent and fresh vibrations. "+hands("Press F near a newborn to coil and bond.","Tap Coil and bond near a newborn.")+" Moving or striking breaks the bond.";
   if (!mine && role==="hiker" && tracking(you).length) $("map-note").textContent = "Read the field notes below. Follow fresh signs in the brush. Reach an eastern gate to keep new clues.";
+  if (!mine) $("map-note").textContent += next;
+  return true;
+}
+/** On a phone the valley is wider than the screen. Somebody wants to see where they are, and more than that, where to go. */
+function showPart() {
+  const chart=$("chart"), box=chart.parentElement!, goal=legend.goal();
+  const over=(x: number)=>(x-MIN_X)/(MAX_X-MIN_X)*chart.clientWidth, here=over(you!.x), there=goal ? over(goal.x) : here;
+  const both=Math.abs(here-there)<.8*box.clientWidth;
+  box.scrollLeft=you!.there || mineAt(you!.x) ? 0 : (both ? (here+there)/2 : there)-box.clientWidth/2;
+}
+$("map-btn").onclick = () => {
+  if (!drawChart()) return;
   $("map").showModal();
-  // On a phone the valley is wider than the screen, and somebody wants to see where they are.
-  const chart=$("chart"), box=chart.parentElement!;
-  box.scrollLeft=mine ? 0 : (you.x-MIN_X)/(MAX_X-MIN_X)*chart.clientWidth-box.clientWidth/2;
+  showPart();
+  // They may have done it since the journal was last asked.
+  if (you!.legend) legend.ask().then(() => { if ($("map").open && drawChart()) showPart(); }).catch(() => {});
 };
 /** What this player knows of the six patterns: on the trail, and at camp. */
 const known = (): Player => you?.guide ? you : {guide:{owned:foundForms,clues:savedLeads,earned:myJournal?.leads ?? [],hints:{},pressure:0},collected:[]};
@@ -1251,6 +1268,7 @@ function applyView(data: View) {
   recordSurvey(surveyed,you);
   staminaAt = performance.now();
   view = data;
+  legend.watch(you,data);
   world.enter(you);
   far.watch(you,view);
   const hiker = role === "hiker";

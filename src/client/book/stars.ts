@@ -201,7 +201,6 @@ const SPOTS=[[58,318],[122,200],[214,284],[232,132],[340,210],[318,52]] as const
 /** Every sun that somebody knows the way to, and a gap where there is one more. */
 export function chart({worlds,more}: Book,open: (world: string) => void): HTMLElement {
   const svg=document.createElementNS(SVG,"svg"), box=make("div","chart");
-  svg.setAttribute("viewBox","0 0 400 380");
   svg.setAttribute("aria-hidden","true");
   const draw=(name: string,attributes: Record<string, string | number>,text="")=>{
     const node=document.createElementNS(SVG,name);
@@ -214,11 +213,15 @@ export function chart({worlds,more}: Book,open: (world: string) => void): HTMLEl
   const systems=new Map<string, Planet[]>();
   for (const world of worlds) if (world.system.length) systems.set(world.system[0]!.id,[...systems.get(world.system[0]!.id) ?? [],world]);
   const all=[...systems.values()], last=Math.min(SPOTS.length-1,all.length-(more ? 0 : 1));
+  // The paper is only as large as what is drawn on it, so that nobody sees a corner and an empty sky. A sun has its name below it.
+  const used=SPOTS.slice(0,last+1), xs=used.map(([x])=>x), ys=used.map(([,y])=>y), [left,right,top,bottom]=[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)] as const;
+  const wide=Math.min(400,Math.max(230,right-left+140,(bottom-top+130)*400/380)), high=wide*380/400, west=(left+right-wide)/2, north=(top+bottom+18-high)/2;
+  svg.setAttribute("viewBox",[west,north,wide,high].join(" "));
   for (let i=0;i<last;i++) {
     const [x,y]=SPOTS[i]!, [to,down]=SPOTS[i+1]!, bend=i%2 ? 16 : -16;
     draw("path",{d:`M${x} ${y}Q${(x+to)/2+bend} ${(y+down)/2+bend} ${to} ${down}`,class:i+1<all.length ? "way" : "way unsure"});
   }
-  for (let i=0;i<60;i++) draw("circle",{cx:(i*157.3)%400,cy:(i*91.7+i*i*3.1)%380,r:.5+(i%4)*.25,class:"far"});
+  for (let i=0;i<60;i++) draw("circle",{cx:west+(i*157.3)%wide,cy:north+(i*91.7+i*i*3.1)%high,r:.5+(i%4)*.25,class:"far"});
   all.slice(0,SPOTS.length).forEach((here,i)=>{
     const [x,y]=SPOTS[i]!, sun=here[0]!.system.find(body=>body.shape==="sun")!;
     const rays=Array.from({length:11},(_,k)=>{ const a=TAU*k/11+i, long=19+3*((k*7)%3); return `M${x+16*Math.cos(a)} ${y+16*Math.sin(a)}L${x+long*Math.cos(a+.05)} ${y+long*Math.sin(a+.05)}`; }).join("");

@@ -8,9 +8,9 @@ use crate::game::moments::{Moment, When};
 pub static PAGES: Pages = Pages {
     line: "The whole planet freezes and flowers in less than an hour, and everything there lives at a different speed.",
     beside: &[
-        ("A year is", "winter, and then a party", "four seasons, taking turns"),
-        ("The far sun is", "as wide as ours, and half as bright", "always about the same"),
-        ("The near sun is", "1.7 times as wide, and it means it", "always about the same"),
+        ("The sun looks", "as wide as ours in winter, and 1.7 times as wide in summer, when it means it", "as wide as a pea, at arm's length"),
+        ("You weigh", "a twelfth less, which is about one winter coat", "what you weigh"),
+        ("A year is", "one long winter, and then a party", "365 days, and four seasons that take turns"),
         ("Winter comes to", "everybody at once", "one half at a time"),
     ],
     star: "Coin is white and small, and Thaw goes round it on a path like a stretched hoop. Far out it is winter for the whole world at once. Then it swings in close, and hurries past, and that is summer.",

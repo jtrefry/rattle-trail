@@ -15,7 +15,7 @@ use super::out::{array, Out};
 use super::setdown::days_left;
 use super::state::{Game, Key, Player};
 use super::util::{dist, pt, round, Pt};
-use super::worlds::{of, World, WORLDS};
+use super::worlds::{named, of, World, WORLDS};
 use super::worlds::valley::at_range;
 
 pub const SLOTS: usize = 8;
@@ -635,6 +635,10 @@ pub fn vials_json(profile: &Profile) -> String {
             out.str("name", tonic.name);
             out.bool("have", brewed);
             out.str("effect", tonic.effect);
+            // Nobody says where the last one goes.
+            if let Some(world) = named(tonic.world).filter(|world| brewed && (world.id != "hall" || profile.has_seen(world.id))) {
+                out.str("opens", world.name);
+            }
             out.raw("needs", &array(&needs));
             out.finish()
         })

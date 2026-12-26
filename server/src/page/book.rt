@@ -13,6 +13,10 @@ pub fn journal(page: &mut Html) {
         close(dialog, "Close journal");
         dialog.element_text("h2", &[("id", "journal-title"), ("class", "aloud")], "Journal");
         dialog.element_text("nav", &[("id", "journal-tabs"), ("aria-label", "Sections of the journal")], "");
+        dialog.element("div", &[("id", "journal-alarm"), ("role", "alert"), ("hidden", "")], |alarm| {
+            alarm.element_text("p", &[("id", "journal-alarm-words")], "");
+            alarm.element_text("button", &[("id", "journal-alarm-close"), ("type", "button")], "Look up");
+        });
         dialog.element_text("p", &[("id", "journal-message"), ("role", "status")], "");
         dialog.element_text("div", &[("id", "journal-page")], "");
         dialog.element("div", &[("id", "journal-turn")], |foot| {

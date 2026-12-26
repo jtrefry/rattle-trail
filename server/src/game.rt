@@ -20,6 +20,7 @@ pub mod gardens;
 pub mod giants;
 pub mod given;
 pub mod glide;
+pub mod goal;
 pub mod goods;
 pub mod ground;
 pub mod guests;

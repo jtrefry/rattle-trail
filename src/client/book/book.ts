@@ -165,6 +165,7 @@ export function createBook(): Book {
     if (next) go({section:next.section,leaf:next.leaf.id},asked);
   }
 
+  $("journal-alarm-close").onclick=()=>book.close();
   $("journal-back").onclick=()=>step(-1,"button");
   $("journal-on").onclick=()=>step(1,"button");
 
@@ -230,6 +231,8 @@ export function createBook(): Book {
   }
 
   book.addEventListener("close",()=>{
+    // The browser says so a moment later. Somebody quick has opened it again by then, and wants to read it.
+    if (book.open) return;
     finish();
     close();
     close=()=>{};
@@ -253,5 +256,9 @@ export function createBook(): Book {
     get isOpen() { return book.open; },
     refresh,
     say:text=>setText($("journal-message"),text),
+    alarm(text) {
+      setText($("journal-alarm-words"),text);
+      $("journal-alarm").hidden=!text;
+    },
   };
 }

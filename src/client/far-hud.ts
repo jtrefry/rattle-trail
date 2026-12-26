@@ -4,9 +4,10 @@
 import { atRange, RING } from "../layout.ts";
 import { setupStove } from "./stove.ts";
 import type { createAudio } from "./audio.ts";
-import type { Doable, Packable, Realm, ToTrail, View, You } from "./api.ts";
+import type { Doable, Goal, Packable, Realm, ToTrail, View, You } from "./api.ts";
 import { tap } from "./beat.ts";
 import { over } from "./brink.ts";
+import { drawGoal } from "./goal.ts";
 import { ailsOf, setupCare, TROUBLES } from "./care.ts";
 import { $, make } from "./dom.ts";
 import { sayCompany } from "./company.ts";
@@ -293,7 +294,7 @@ const homeRing=({rings,camp}: Realm)=>[...rings].sort((a,b)=>Math.hypot(a[0]-cam
 export const realmKey=(world: Realm,known: (id: string) => boolean)=>"You’re the white arrow. The gold circle by the camp is the ring home. "+(world.rings.length>1 ? "The broken one is a ring that leads on from here. " : "")+"Air is where the green dots are."+(world.ledges.some(one=>known(one.id)) ? " A hook is a place for a rope." : "");
 
 /** The map of a far world: its trails, its rings, and the places this player knows. */
-export function drawRealm(canvas: HTMLCanvasElement,world: Realm,you: You,known: (id: string) => boolean,mark: (ctx: CanvasRenderingContext2D,x: number,z: number) => void) {
+export function drawRealm(canvas: HTMLCanvasElement,world: Realm,you: You,known: (id: string) => boolean,goal: Goal | null,mark: (ctx: CanvasRenderingContext2D,x: number,z: number) => void) {
   const [west,east,north,south]=world.ground as [number, number, number, number];
   const xs=world.trails.flatMap(([a,,b])=>[a,b]).concat(you.x,world.camp.x), zs=world.trails.flatMap(([,a,,b])=>[a,b]).concat(you.z,world.camp.z);
   const left=Math.max(west,Math.min(...xs)-60), right=Math.min(east,Math.max(...xs)+60), top=Math.max(north,Math.min(...zs)-60), low=Math.min(south,Math.max(...zs)+60);
@@ -339,5 +340,6 @@ export function drawRealm(canvas: HTMLCanvasElement,world: Realm,you: You,known:
   ctx.fillStyle="#ffb656";
   name("Camp",x(world.camp.x),z(world.camp.z)+54);
   if (you.there?.fallen) { ctx.fillStyle="#ff9f82"; ctx.beginPath(); ctx.arc(x(you.there.fallen.x),z(you.there.fallen.z),9,0,7); ctx.fill(); name("What you dropped",x(you.there.fallen.x),z(you.there.fallen.z)); }
+  if (goal) drawGoal(ctx,goal,x,z,scale);
   mark(ctx,x(you.x),z(you.z));
 }

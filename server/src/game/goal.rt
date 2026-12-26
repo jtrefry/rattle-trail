@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: MIT
+
+//! Where the next step is, for the map. A place with a name has a cross on it.
+//! Whatever a player has to find for themselves has only a circle, and it is
+//! somewhere inside.
+
+use super::book::{homes, GIANT};
+use super::goods::{Find, Set};
+use super::moments::{At, Moment};
+use super::next::{Next, Reader};
+use super::out::Out;
+use super::state::Spot;
+use super::util::{dist, pt, Pt};
+use super::worlds::valley::{deer_at, CABINS, FINISHES};
+use super::worlds::{of, World};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Goal {
+    pub at: Pt,
+    /// How far round it to look, in meters. With none, it is the place itself.
+    pub about: f64,
+}
+
+/// How far round a secret to look.
+const SOMEWHERE: f64 = 34.0;
+
+impl Goal {
+    pub fn to_json(self) -> String {
+        let mut out = Out::new();
+        out.place("x", self.at.x);
+        out.place("z", self.at.z);
+        if self.about > 0.0 {
+            out.num("about", self.about);
+        }
+        out.finish()
+    }
+}
+
+fn exactly(at: Pt) -> Goal {
+    Goal { at, about: 0.0 }
+}
+
+/// A circle with this in it, and not in the middle of it. It is the same one
+/// for everybody, so that asking twice says nothing more.
+fn somewhere(world: &World, name: &str, at: Pt) -> Goal {
+    let turn = name.bytes().fold(0.0, |sum: f64, byte| (sum + f64::from(byte) * 0.7).rem_euclid(std::f64::consts::TAU));
+    let off = SOMEWHERE * 0.6;
+    Goal { at: world.keep_in(pt(at.x + off * turn.cos(), at.z + off * turn.sin())), about: SOMEWHERE }
+}
+
+pub fn nearest_to(from: Pt, spots: impl Iterator<Item = Pt>) -> Option<Pt> {
+    spots.min_by(|a, b| dist(*a, from).total_cmp(&dist(*b, from)))
+}
+
+/// The way down, or the ring, that somebody who is `here` takes to get to a
+/// world, or at least home on the way there.
+fn way_toward(here: &World, to: &World) -> Option<Pt> {
+    if let Some(down) = here.links.iter().find(|link| of(link.to).id == to.id) {
+        return Some(pt((down.from.west + down.from.east) / 2.0, (down.from.north + down.from.south) / 2.0));
+    }
+    let leads = |to: &str| here.rings.iter().find(|ring| ring.doors.iter().any(|door| door.to == to)).map(|ring| ring.at);
+    leads(to.id).or_else(|| leads("valley"))
+}
+
+/// Where a find of a far world's collection lies on it.
+pub fn lies(world: &World, set: &Set, find: &Find) -> impl Iterator<Item = Pt> {
+    let which = set.finds.iter().position(|other| other.id == find.id);
+    let mine = world.far.filter(|far| far.set.map_or(false, |own| own.id == set.id));
+    mine.map_or(&[][..], |far| far.glints).iter().filter(move |(other, _)| Some(*other) == which).map(|(_, at)| *at)
+}
+
+/// The place of a moment, if it has one: the nearest, if it has several. What
+/// walks about does not.
+pub fn spot(moment: &Moment, from: Pt) -> Option<Pt> {
+    match moment.at {
+        At::Here(at) => Some(at),
+        At::One(spots) => nearest_to(from, spots.iter().copied()),
+        At::Deer | At::With(_) | At::Any(_) | At::Them => None,
+    }
+}
+
+/// Everywhere on a far world that somebody could meet this animal or plant.
+pub fn homes_of(world: &World, model: &str, now: f64) -> Vec<Pt> {
+    let (Some(far), Some(site)) = (world.far, world.site()) else { return Vec::new() };
+    let land = site.land();
+    let hides = |den: &&Spot| if model == "giant" { den.size >= GIANT } else { den.size < GIANT && world.finish_at(den.at) == model };
+    let mut all: Vec<Pt> = land.dens.iter().filter(hides).map(|den| den.at).collect();
+    let walks = far.creatures.iter().enumerate().filter(|(_, creature)| creature.id == model);
+    all.extend(walks.map(|(which, _)| site.creature(which, now)));
+    all.extend(land.things.iter().filter(|thing| thing.kind == model).map(|thing| thing.at));
+    all.extend(far.sources.iter().filter(|_| model == "source"));
+    all
+}
+
+/// Round about where a moment can happen. Some of them walk, so this is only
+/// where they are now.
+fn roughly(reader: &Reader, from: Pt, moment: &Moment) -> Option<Goal> {
+    let at = match moment.at {
+        At::Here(_) | At::One(_) => spot(moment, from),
+        At::Deer => Some(deer_at(reader.now)),
+        At::With(which) => reader.here.site().map(|site| site.creature(which, reader.now)),
+        At::Any(model) => nearest_to(from, homes_of(reader.here, model, reader.now).into_iter()),
+        At::Them => None,
+    };
+    at.map(|at| somewhere(reader.here, moment.id, at))
+}
+
+impl Next {
+    /// Where to go for it, for somebody who is out there now.
+    pub fn goal(self, reader: &Reader) -> Option<Goal> {
+        let (here, from) = (reader.here, reader.at?);
+        // The map of a mine has only what its walls let anybody see.
+        if here.cave {
+            return None;
+        }
+        let place = self.place(reader);
+        if place.id != here.id {
+            // Which mine it is belongs to the hint.
+            return way_toward(here, place).filter(|_| !(place.cave && matches!(self, Next::Gather(..)))).map(exactly);
+        }
+        match self {
+            Next::Find => reader.glint.map(exactly),
+            // At home on a far world means the ring.
+            Next::Bank if here.far.is_some() && !reader.snake => way_toward(here, here).map(exactly),
+            Next::Bank if reader.snake => None,
+            Next::Bank | Next::Cook | Next::Brew(_) => nearest_to(from, CABINS.into_iter()).map(exactly),
+            Next::Cross => nearest_to(from, FINISHES.into_iter()).map(exactly),
+            Next::Look(to, _) | Next::Place(_, to, _) => Some(exactly(to.at)),
+            Next::Go(_, ring, _) => Some(exactly(ring.at)),
+            Next::Breathe { tanks, .. } => Some(exactly(tanks)),
+            Next::Story(_, moment) => spot(moment, from).map(exactly).or_else(|| roughly(reader, from, moment)),
+            Next::Meet(_, life, _) => nearest_to(from, homes_of(here, life.model, reader.now).into_iter()).map(|at| somewhere(here, life.id, at)),
+            Next::Hint(_, moment) => roughly(reader, from, moment),
+            Next::Collect(set, find) if homes(set).any(|world| world.id == here.id) => nearest_to(from, lies(here, set, find)).map(|at| somewhere(here, find.id, at)),
+            // What goes into a tonic has a hint in the book, and never a mark on the map.
+            Next::Gather(..) => None,
+            Next::Hunt | Next::Craft | Next::Collect(..) | Next::StepBack(..) | Next::Finished => None,
+        }
+    }
+}

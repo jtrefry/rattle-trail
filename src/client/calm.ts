@@ -3,6 +3,8 @@
 // What the screen says, and when. Messages come one at a time. They wait
 // while a player has to see what is in front of them.
 import type { View, You } from "./api.ts";
+import { clock } from "./gauge.ts";
+import { within } from "./names.ts";
 
 const near=(you: You,meters: number,one: {x: number, z: number})=>Math.hypot(one.x-you.x,one.z-you.z)<meters;
 
@@ -14,6 +16,20 @@ export function inDanger(you: You,view: View): boolean {
   if (gauge && gauge.home && gauge.air<gauge.home+20) return true;
   // A snake that rattles has seen them first.
   return view.snakes.some(one=>!one.carriedBy && near(you,one.rattled || one.lungeIn!=null ? 12 : 8,one));
+}
+
+/** What somebody has to hear of who reads with their head down. The words change only when it matters, for a screen reader. */
+export function warning(you: You,view: View): { kind: "snake" | "air" | "hiker"; words: string } | null {
+  if (!inDanger(you,view)) return null;
+  const away=(one: {x: number, z: number})=>Math.hypot(one.x-you.x,one.z-you.z), steps=(meters: number)=>meters<4 ? "right beside you" : "a few steps away";
+  const nearest=<T extends {x: number, z: number}>(list: T[])=>list.sort((a,b)=>away(a)-away(b))[0];
+  if (you.role==="snake") return {kind:"hiker",words:`Somebody in boots is ${steps(away(nearest(view.hikers.filter(one=>one.id!==you.id))!))}.`};
+  const snake=nearest(view.snakes.filter(one=>!one.carriedBy)), gauge=you.there?.gauge;
+  // The same distance as in `inDanger`.
+  if (snake && away(snake)<(snake.rattled || snake.lungeIn!=null ? 12 : 8)) return {kind:"snake",words:`A rattlesnake is ${steps(away(snake))}${snake.rattled ? ", and it is talking to you" : ""}.`};
+  if (!gauge) return null;
+  const {air,home,to}=gauge;
+  return {kind:"air",words:air<home ? "Your air does not last all the way back. Run, or breathe from whatever you pass." : `Your air lasts ${clock(10*Math.floor(air/10))}, and the way to ${to ? within(to) : "camp"} takes nearly all of it.`};
 }
 
 /** Whether the end of a story is going on before their eyes. Whoever is part of it may be far from where it began by now. One on the world overhead, which has that world's name before its own, is in the sky for everybody, and so is a sunrise. */

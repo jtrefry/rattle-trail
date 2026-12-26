@@ -24,7 +24,7 @@ const MAX_X: f64 = 200.0;
 
 /// The Mitten Problem, some secrets, and what a tonic can use. The browser
 /// draws what stands there, and each step, in `src/client/worlds/valley/`.
-static MOMENTS: [Moment; 23] = [
+static MOMENTS: [Moment; 24] = [
     Moment {
         act: "Read the notice",
         when: &[When::Hiker],
@@ -112,6 +112,15 @@ static MOMENTS: [Moment; 23] = [
         scene: 12.0,
         steps: &[step("open", 0.0), step("out", 0.7), tells("read", 2.6)],
         ..moment("mailbox", Kind::Secret, Pt { x: 54.2, z: 57.4 })
+    },
+    Moment {
+        range: 3.6,
+        act: "Blow back",
+        says: "You blow at the wind. It stops. The leaves all sit down, and the wooden snake turns round to see who did that.",
+        wobble: "nobody had ever done it back",
+        scene: 11.0,
+        steps: &[step("hush", 0.4), tells("looks", 2.8), step("gust", 7.0)],
+        ..moment("windy", Kind::Secret, WINDY)
     },
     Moment {
         at: At::One(&BESIDE_LOGS),
@@ -270,7 +279,7 @@ static BESIDE_LOGS: [Pt; 5] =
     [Pt { x: 48.0, z: 37.6 }, Pt { x: 30.0, z: 67.6 }, Pt { x: 12.0, z: 12.4 }, Pt { x: 17.0, z: 31.4 }, Pt { x: 29.3, z: 40.67 }];
 
 /// What stands there for all of that. Nothing here is in anybody's way.
-pub static THINGS: [Thing; 28] = [
+pub static THINGS: [Thing; 29] = [
     thing("notice", Pt { x: -76.0, z: 37.6 }, 0.0),
     // The top of a stump, for when it is needed.
     thing("stump-top", stump::AT, 0.0),
@@ -296,6 +305,8 @@ pub static THINGS: [Thing; 28] = [
     thing("bullfrog", Pt { x: 16.2, z: 56.0 }, 0.0),
     thing("bullfrog", Pt { x: 22.6, z: 60.0 }, 0.0),
     thing("finish-sign", Pt { x: 167.0, z: 38.0 }, 0.0),
+    // On the outside of the bend, where the wind has room.
+    thing("wind-snake", WINDY, 0.0),
     // What the stones do when nobody is talking.
     thing("ring", RING, 0.0),
     // For whoever was carried home.
@@ -312,6 +323,7 @@ pub static THINGS: [Thing; 28] = [
     thing("halving", Pt { x: 55.1, z: 25.6 }, 0.0),
 ];
 
+const WINDY: Pt = Pt { x: 118.3, z: 8.2 };
 /// Before the doorstep of the cave, at the top of the climb. From the trail
 /// there is nothing to see.
 const NEST: Pt = Pt { x: 70.6, z: 56.9 };

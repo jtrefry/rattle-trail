@@ -170,6 +170,7 @@ Questions are in [stories](stories.md).
 | V10 | R | Say "Hello!" three times in Echo cave with nobody else there | The third echo says something different | None |
 | V11 | R | Stay with the Ghost Stag to the very end, and do not take the reward at once | It bows, and walks through a cliff. For ten seconds you can follow | None |
 | V12 | L | Five players stand on five far-apart landmarks at midnight, all torches lit | The lines between them light up on the ground, and draw a snake a mile long | None |
+| V13 | S | At the windy corner a carved snake shows where the wind comes from. Blow back | The wind stops. The leaves all sit down, and the wooden snake turns round to see who did that | None |
 
 ## Vesper
 

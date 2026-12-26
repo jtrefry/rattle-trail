@@ -8,6 +8,9 @@ use crate::game::moments::{Moment, When};
 pub static PAGES: Pages = Pages {
     line: "There is another planet hanging over your head, with people on it, and they are waving.",
     beside: &[
+        ("The suns look", "like two peas, one white and one orange, and they take turns in front", "like one pea, at arm's length"),
+        ("You weigh", "a very little less. Say that it is all the waving", "what you weigh"),
+        ("A year is", "250 of their long days, or 312 of yours", "365 days"),
         ("In the sky is", "another world, 24 times as wide as the Moon", "the Moon"),
         ("You have", "two shadows, one blue and one orange", "one, and it is gray"),
         ("A day is", "30 hours", "24 hours"),

@@ -421,7 +421,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #career { flex-wrap:wrap } #camp-snakes,#camp-bite { font-size:inherit } #camp-snakes { color:var(--gold) }
 #rank-tabs:has([hidden]) { grid-template-columns:1fr 1fr } #rank-tabs:has([hidden]) button { grid-column:auto }
 .who { display:flex; flex-wrap:wrap; gap:.2rem 1rem; align-items:center; justify-content:space-between } .who h2 { min-width:0; overflow-wrap:anywhere }
-.who .song { width:auto; height:36px; padding-block:0; font-size:.83rem } #menu .song { width:100%; margin-top:.4rem }
+.who .song { width:auto; height:36px; padding-block:0; font-size:.83rem } #menu .song,#menu #music { flex-basis:100% }
 #lead-status:empty { display:none }
 @media (min-width:801px) { #portrait-morph { grid-row:3; align-self:start } }
 /* The row of buttons never reaches the card on the left. */

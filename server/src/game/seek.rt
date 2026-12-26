@@ -3,7 +3,8 @@
 //! Getting warmer. Whoever still needs something for the pot hears it when they
 //! come close, and hears what it waits for when they stand there: an hour, a
 //! lamp to go out, or somebody who can keep still. The journal has said where
-//! to look, and this is for the last part of the way.
+//! to look, and this is for the last part of the way. So nobody hears of what
+//! goes into a tonic that is not in their journal yet.
 //!
 //! What lives in the valley is there for whoever comes to look for it. Nobody
 //! has to be lucky as well.
@@ -14,7 +15,7 @@ use super::goods::{find_by, Find, Place};
 use super::ground::{blocked, in_water, Role};
 use super::legend::Glint;
 use super::moments::{between, Gives, Moment, When};
-use super::pack::{ingredient_by, Ingredient, TONICS};
+use super::pack::{can_brew, ingredient_by, Ingredient, TONICS};
 use super::state::{Game, Key, Player};
 use super::tracking::clear_for;
 use super::util::{dist, pt, Pt};
@@ -107,7 +108,11 @@ impl Game {
         let Some(player) = self.player_mut(key).filter(|player| open && player.hiker() && player.about() && !player.run.first.learning && now - player.seeking.looked_at >= LOOKS_MS && now >= player.seeking.hushed_until) else { return };
         player.seeking.looked_at = now;
         player.seeking.near.retain(|(_, since)| now - since < REMINDS_MS);
-        let Some((id, words, there)) = self.player(key).and_then(|player| self.warmer(player)) else { return };
+        // Their journal is asked only if there is something to say.
+        let Some(player) = self.player(key).filter(|player| self.warmer(player, |_| true).is_some()) else { return };
+        let profile = self.profile(&player.account.clone());
+        let told = |id: &str| TONICS.iter().any(|tonic| tonic.needs.iter().any(|thing| thing.id == id) && can_brew(tonic, &profile));
+        let Some((id, words, there)) = self.player(key).and_then(|player| self.warmer(player, told)) else { return };
         let Some(player) = self.player_mut(key) else { return };
         let again = if there { player.seeking.said == words && now - player.seeking.said_at < AGAIN_MS } else { player.seeking.near.iter().any(|(other, _)| *other == id) };
         if again {
@@ -123,7 +128,7 @@ impl Game {
 
     /// The nearest thing for the pot, what to say about it, and whether this
     /// hiker stands where it is.
-    fn warmer(&self, player: &Player) -> Option<(&'static str, String, bool)> {
+    fn warmer(&self, player: &Player, told: impl Fn(&str) -> bool) -> Option<(&'static str, String, bool)> {
         let (at, world) = (player.b.at, of(player.b.at));
         let grows = world.moments.iter().filter_map(|moment| match moment.gives {
             // A drop of venom comes from a snake, and those are easy to hear.
@@ -135,7 +140,7 @@ impl Game {
             let cave = || CAVES.iter().copied().filter(|_| world.id == "valley" && find.place == Place::Cave).min_by(|a, b| dist(*a, at).total_cmp(&dist(*b, at)));
             Some((thing.id, None, glint.or_else(cave)?))
         });
-        let (id, moment, spot) = grows.chain(lies).filter(|(_, _, spot)| dist(*spot, at) < CLOSE).min_by(|a, b| dist(a.2, at).total_cmp(&dist(b.2, at)))?;
+        let (id, moment, spot) = grows.chain(lies).filter(|(id, _, spot)| dist(*spot, at) < CLOSE && told(id)).min_by(|a, b| dist(a.2, at).total_cmp(&dist(b.2, at)))?;
         let thing = ingredient_by(id)?;
         if let Some(moment) = moment.filter(|moment| dist(spot, at) <= moment.range.max(4.0)) {
             return Some((id, self.waits_for(player, world, moment, thing, spot)?, true));
@@ -267,12 +272,17 @@ mod tests {
 
     /// One hiker who needs `id` for the pot and nothing else, and has a jar.
     fn seeker(id: &str) -> Game {
+        crate::game::worlds::show_every_world();
         let mut game = gray(&["Ann"]);
         let account = game.player(1).unwrap().account.clone();
         let mut profile = game.profile(&account);
         for thing in TONICS.iter().flat_map(|tonic| tonic.needs).filter(|thing| thing.id != id) {
             profile.steeped.push(thing.id.to_owned());
         }
+        for world in WORLDS.iter().filter(|world| world.far.is_some()) {
+            profile.visits.insert(world.id.to_owned(), 1.0);
+        }
+        profile.tonics = TONICS.iter().filter(|tonic| tonic.id != "last").map(|tonic| tonic.id.to_owned()).collect();
         game.keep_profile(&account, &profile);
         let player = game.player_mut(1).unwrap();
         player.trip = None;
@@ -320,6 +330,21 @@ mod tests {
 
     fn has(game: &Game, id: &str) -> bool {
         game.player(1).unwrap().run.bundle.iter().any(|other| *other == id)
+    }
+
+    /// The last tonic is a secret for as long as any other is not brewed, and
+    /// so is the drop that goes into it.
+    #[test]
+    fn nobody_hears_of_a_tonic_that_is_not_in_their_journal() {
+        let cabin = crate::game::worlds::valley::CABINS[0];
+        let mut game = seeker("regular-venom");
+        stand(&mut game, pt(cabin.x - 12.0, cabin.z + 3.0));
+        assert!(hears(&mut game).contains("never bites"), "{}", hears(&mut game));
+        let account = game.player(1).unwrap().account.clone();
+        let mut profile = game.profile(&account);
+        profile.tonics.pop();
+        game.keep_profile(&account, &profile);
+        assert_eq!(hears(&mut game), "");
     }
 
     /// It is there for whoever comes to look, by any cave, on any day.

@@ -11,6 +11,9 @@ const DARK: When = When::Dial(0, 0.6, 1.01);
 pub static PAGES: Pages = Pages {
     line: "The sun goes out, and you clap your hands, and you can see.",
     beside: &[
+        ("The sun looks", "as wide as ours, until a planet is parked in front of it", "as wide as a pea, at arm's length"),
+        ("You weigh", "a seventh less, and your boots are as loud as ever", "what you weigh"),
+        ("A year is", "50 of their days, or 210 of yours", "365 days"),
         ("In the sky is", "a planet, 20 times as wide as our Moon", "the Moon, doing its best"),
         ("A day is", "101 hours", "24 hours"),
         ("It gets dark", "all at once, at midday", "slowly, in the evening"),

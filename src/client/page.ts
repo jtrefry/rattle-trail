@@ -265,6 +265,9 @@ export interface Ids {
   "journal-book": HTMLDialogElement;
   "journal-title": HTMLElement;
   "journal-tabs": HTMLElement;
+  "journal-alarm": HTMLDivElement;
+  "journal-alarm-words": HTMLParagraphElement;
+  "journal-alarm-close": HTMLButtonElement;
   "journal-message": HTMLParagraphElement;
   "journal-page": HTMLDivElement;
   "journal-turn": HTMLDivElement;
