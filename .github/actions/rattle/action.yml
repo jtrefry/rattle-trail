@@ -12,7 +12,7 @@ runs:
   using: composite
   steps:
     - name: Check that the pinned libraries fit together
-      uses: jtrefry/rattle-tiny-api/.github/actions/pins@c1416d956cc1ffb1afb3a136e63faad0d237ff8e
+      uses: jtrefry/rattle-framework/.github/actions/pins@efa7ddace7f3ce049ae61b4d1d9c497c66f246c3
 
     - name: Check out Rattle
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -27,105 +27,105 @@ runs:
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-framework-api
-        ref: 0000000000000000000000000000000000000000
+        ref: 670be0c4d435df5fdb5e3ff247fffa6e4c0d1667
         path: rattle-framework-api
 
     - name: Check out rattle-framework-axum
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-framework-axum
-        ref: 0000000000000000000000000000000000000000
+        ref: eb944d46c42469e7f7a6c686eca74fdba7e930fb
         path: rattle-framework-axum
 
     - name: Check out rattle-framework-base
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-framework-base
-        ref: 0000000000000000000000000000000000000000
+        ref: ed1667f7a0685663a62b998be2bd00585f245b8e
         path: rattle-framework-base
 
     - name: Check out rattle-framework-crypto
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-framework-crypto
-        ref: 0000000000000000000000000000000000000000
+        ref: 81747a5b807378c2c792495faaa51cfd8b0e6119
         path: rattle-framework-crypto
 
     - name: Check out rattle-framework-gzip
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-framework-gzip
-        ref: 0000000000000000000000000000000000000000
+        ref: b603a5ba60fb596a80e6329cc10575fa05baa3a4
         path: rattle-framework-gzip
 
     - name: Check out rattle-framework-html
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-framework-html
-        ref: 0000000000000000000000000000000000000000
+        ref: 2581df47eef894b633b0658d711bec1383e85169
         path: rattle-framework-html
 
     - name: Check out rattle-framework-http
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-framework-http
-        ref: 0000000000000000000000000000000000000000
+        ref: bc15de8d9603a7b18bae3b232893ceaa5e7fd3a3
         path: rattle-framework-http
 
     - name: Check out rattle-framework-json
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-framework-json
-        ref: 0000000000000000000000000000000000000000
+        ref: 314795e4249a1ce1cd4ea8fccac43d9ddab20064
         path: rattle-framework-json
 
     - name: Check out rattle-framework-passkey
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-framework-passkey
-        ref: 0000000000000000000000000000000000000000
+        ref: 85afa25040941b1adc982b0315cf08d67e85a59b
         path: rattle-framework-passkey
 
     - name: Check out rattle-framework-session
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-framework-session
-        ref: 0000000000000000000000000000000000000000
+        ref: d12ce9037d73a77b740857a532f70c8bdfd38590
         path: rattle-framework-session
 
     - name: Check out rattle-framework-store
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-framework-store
-        ref: 0000000000000000000000000000000000000000
+        ref: 09ab8cc31ab39a115d1668034e720115f29ba94f
         path: rattle-framework-store
 
     - name: Check out rattle-framework-store-files
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-framework-store-files
-        ref: 0000000000000000000000000000000000000000
+        ref: 9d8dbad11c3d37f7c1d0d95677f3e6151e78914f
         path: rattle-framework-store-files
 
     - name: Check out rattle-framework-typescript
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-framework-typescript
-        ref: 0000000000000000000000000000000000000000
+        ref: ae4013a43989e638401f32ce18bc49b2da9b8b58
         path: rattle-framework-typescript
 
     - name: Check out rattle-framework-web
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-framework-web
-        ref: 0000000000000000000000000000000000000000
+        ref: 8f284a1855b52895112f2bc829a56d762b4bc264
         path: rattle-framework-web
 
     - name: Check out rattle-framework-websocket
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-framework-websocket
-        ref: 0000000000000000000000000000000000000000
+        ref: c26d885709dce68528508099bab13597bfe94cf0
         path: rattle-framework-websocket
 
     - name: Install Bazelisk
