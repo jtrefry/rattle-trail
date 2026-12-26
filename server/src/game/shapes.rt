@@ -262,6 +262,9 @@ struct Join {
     page: String,
     /// Which of this page's connections it is. The highest one counts.
     turn: f64,
+    /// How long ago its player pressed the button to enter, in milliseconds.
+    /// Of two pages, the one that was pressed last has the game.
+    asked: f64,
 }
 
 #[derive(Schema)]

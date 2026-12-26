@@ -1,0 +1,187 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The page that a player is at, of all those that they have open.
+//!
+//! A page that lost the trail looks for it by itself. Meanwhile its player may
+//! have gone on somewhere else: a phone loses the net, and they sit down at a
+//! computer. When the phone finds the trail again, it must not take the game
+//! out of their hands. So what counts is where they pressed the button last,
+//! and only another press changes that.
+
+use super::absent::{Contact, WAITS_MS};
+use super::state::Game;
+
+/// A phone can be off for a night. Whoever has not played for this long begins
+/// wherever they like.
+const FORGETS_MS: f64 = 24.0 * 60.0 * 60_000.0;
+
+/// Where somebody pressed the button, and when.
+pub struct Newest {
+    account: String,
+    page: String,
+    at: f64,
+}
+
+impl Game {
+    /// Whether this page may bring its player back: they pressed its button,
+    /// and no other one since. Remembers it if so.
+    pub fn is_newest(&mut self, account: &str, contact: &Contact) -> bool {
+        let page = contact.page();
+        let last = match self.newest.iter().find(|one| one.account == account) {
+            Some(last) => Some((last.page.clone(), last.at)),
+            None => self.newest_before(account),
+        };
+        // A page of an older build does not say. It is taken at its word, as it was then.
+        let older = |(other, at): &(String, f64)| !page.is_empty() && other != page && contact.asked_at() < *at;
+        if last.as_ref().map_or(false, older) {
+            return false;
+        }
+        if page.is_empty() {
+            return true;
+        }
+        let now = self.now;
+        let playing: Vec<String> = self.players.iter().map(|player| player.account.clone()).collect();
+        self.newest.retain(|one| one.account != account && (now - one.at < FORGETS_MS || playing.contains(&one.account)));
+        self.newest.push(Newest { account: account.to_owned(), page: page.to_owned(), at: contact.asked_at() });
+        true
+    }
+
+    /// The same from before the last stop of the server, as their runs tell.
+    fn newest_before(&mut self, account: &str) -> Option<(String, f64)> {
+        let mut last: Option<(String, f64)> = None;
+        for (page, at) in self.runs_waiting(account).into_iter().filter_map(|row| row.pressed).filter(|(page, _)| !page.is_empty()) {
+            if last.as_ref().map_or(true, |(_, other)| at > *other) {
+                last = Some((page, at));
+            }
+        }
+        last
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::{Effect, Key};
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::{pt, Rng};
+
+    /// A connection of this page, whose button was pressed so many seconds ago.
+    fn join(game: &mut Game, key: Key, page: &str, turn: u32, seconds: f64) {
+        join_late(game, key, page, turn, seconds, 0.0);
+    }
+
+    /// The same, when the server took so many seconds to let it in.
+    fn join_late(game: &mut Game, key: Key, page: &str, turn: u32, seconds: f64, waited: f64) {
+        let data = format!("{{\"role\":\"hiker\",\"start\":1,\"page\":\"{page}\",\"turn\":{turn},\"asked\":{}}}", seconds * 1000.0);
+        game.join(key, "Ann", &json::from_str(&data).unwrap(), Known { waited: waited * 1000.0, ..Known::default() });
+        if let Some(player) = game.player_mut(key) {
+            // Something to come back to.
+            (player.b.at, player.first_active_at) = (pt(-60.0, 40.0), Some(1.0));
+        }
+    }
+
+    fn closed(game: &Game, key: Key) -> Option<u16> {
+        game.outbox.iter().find_map(|one| if let Effect::Close(other, code, _) = one { (*other == key).then_some(*code) } else { None })
+    }
+
+    fn valley() -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(5), Store::memory());
+        (game.legends, game.rings_open) = (true, true);
+        game
+    }
+
+    fn stop(mut old: Game, seconds: f64) -> Game {
+        old.pause_everybody();
+        let mut game = Game::new(true, old.now + seconds * 1000.0, Rng::replay(7), old.store);
+        (game.legends, game.rings_open) = (true, true);
+        game.load_paused();
+        game
+    }
+
+    #[test]
+    fn a_page_that_comes_back_by_itself_does_not_take_the_game_away() {
+        for stops in [false, true] {
+            for waits in [8.0, 90.0, 3600.0] {
+                let mut game = valley();
+                join(&mut game, 1, "phone", 1, 0.0);
+                game.now += 30_000.0;
+                // Its wire is dead, and they sit down at a computer.
+                join(&mut game, 2, "desk", 1, 0.0);
+                assert_eq!((closed(&game, 1), closed(&game, 2)), (Some(4001), None));
+                if stops {
+                    game = stop(game, 5.0);
+                    // The phone is faster.
+                    join(&mut game, 3, "phone", 2, 35.0);
+                    assert_eq!(closed(&game, 3), Some(4001));
+                    join(&mut game, 2, "desk", 2, 5.0);
+                }
+                game.now += waits * 1000.0;
+                for turn in 3..6 {
+                    let key = Key::from(turn) + 10;
+                    join(&mut game, key, "phone", turn, 35.0 + waits);
+                    assert_eq!((closed(&game, key), closed(&game, 2)), (Some(4001), None));
+                    assert!(game.player(2).is_some() && game.player(key).is_none());
+                }
+                // Not in a moment without a wire at the computer, either.
+                game.leave(2);
+                join(&mut game, 20, "phone", 7, 35.0 + waits);
+                assert_eq!(closed(&game, 20), Some(4001));
+                join(&mut game, 21, "desk", 3, 5.0 + waits);
+                assert!(closed(&game, 21).is_none() && game.player(21).unwrap().b.at == pt(-60.0, 40.0));
+                // A press is a press.
+                join(&mut game, 22, "phone", 8, 0.0);
+                assert_eq!((closed(&game, 21), closed(&game, 22)), (Some(4001), None));
+            }
+        }
+    }
+
+    #[test]
+    fn a_server_that_takes_its_time_makes_no_press_later() {
+        let mut game = valley();
+        join(&mut game, 1, "phone", 1, 0.0);
+        game.now += 2000.0;
+        join(&mut game, 2, "desk", 1, 0.0);
+        // Both come back at the same moment, and the phone had to wait for the land.
+        let mut game = stop(game, 20.0);
+        join_late(&mut game, 3, "phone", 2, 12.0, 10.0);
+        assert_eq!(closed(&game, 3), Some(4001));
+        join_late(&mut game, 4, "desk", 2, 10.0, 10.0);
+        assert!(closed(&game, 4).is_none());
+    }
+
+    #[test]
+    fn one_page_always_finds_its_way_back() {
+        let mut game = valley();
+        join(&mut game, 1, "one", 1, 0.0);
+        for turn in 2..9 {
+            // Its clock may be wrong by hours, and it may have been pressed a day ago.
+            game.now += 3_600_000.0;
+            game.leave(Key::from(turn) - 1);
+            join(&mut game, Key::from(turn), "one", turn, f64::from(turn) * 20_000.0);
+            assert!(closed(&game, Key::from(turn)).is_none());
+            if turn == 5 {
+                game = stop(game, 60.0);
+            }
+        }
+        // A page of an older build does not say when, and one of the first release not even who it is.
+        let old = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(30, "Ann", &old, Known::default());
+        game.join(31, "Ann", &old, Known::default());
+        assert!(closed(&game, 31).is_none() && closed(&game, 30).is_some());
+    }
+
+    #[test]
+    fn the_run_of_somebody_who_is_asked_first_is_still_there() {
+        let mut game = valley();
+        join(&mut game, 1, "phone", 1, 0.0);
+        game.now += 1000.0;
+        join(&mut game, 2, "desk", 1, 0.0);
+        let mut game = stop(game, 5.0);
+        join(&mut game, 3, "phone", 2, 6.0);
+        assert!(game.players.is_empty());
+        join(&mut game, 4, "desk", 2, 1.0);
+        assert_eq!(game.player(4).unwrap().b.at, pt(-60.0, 40.0));
+    }
+}

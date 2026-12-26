@@ -147,6 +147,11 @@ impl Trip {
     }
 
     /// They take the breath that a source has for them.
+    /// The time before `at` has cost its air already, or none.
+    pub fn breathes_from(&mut self, at: f64) {
+        self.breathed_at = at;
+    }
+
     pub fn breathe_from(&mut self, source: usize, now: f64) {
         self.used.retain(|(other, _)| *other != source);
         self.used.push((source, now));
@@ -247,6 +252,14 @@ impl Player {
         let need = self.walk(at, &|site, from, kit| over(site, from, kit).map(|(need, _)| need))?;
         let (_, wait) = over(of(at).site()?, at, self.kit())?;
         Some((need, wait))
+    }
+
+    /// What the gauge marks as the way home: over the ice, while there is time
+    /// for that, and then for how long there is.
+    fn mark(&self, at: Pt, now: f64) -> (f64, Option<f64>) {
+        let all = self.way_home(at);
+        let over = self.way_over(at, now).filter(|(need, _)| *need < all);
+        over.map_or((all, None), |(need, left)| (need, Some(left)))
     }
 
     /// Seconds of air for a walk from `at`, by a sum for whoever has this kit.
@@ -511,10 +524,8 @@ impl Game {
         self.mend(key);
         let Some(player) = self.player(key) else { return };
         let felt = self.felt(player);
-        let (chilled, all) = (player.health.has(Trouble::Chill), player.way_home(at));
-        // While there is time to go over the ice, that is the way home.
-        let over = player.way_over(at, now).filter(|(need, _)| *need < all);
-        let (mark, ice) = over.map_or((all, None), |(need, left)| (need, Some(left)));
+        let chilled = player.health.has(Trouble::Chill);
+        let (mark, ice) = player.mark(at, now);
         let guided = self.guided(player);
         let Some(player) = self.player_mut(key) else { return };
         let spare = haven && hiker && !finished && player.two_tanks();
@@ -579,6 +590,17 @@ impl Game {
         }
         self.mind_the_mark(key);
         self.tip_air(key);
+    }
+
+    /// Mark the way home at once for somebody who is back, and has yet to take
+    /// a breath. Without it a gauge says that there is no hurry.
+    pub fn look_home(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player_mut(key).filter(|player| !of(player.b.at).haven(player.b.at)) else { return };
+        let (home, ice) = player.mark(player.b.at, now);
+        if let Some(trip) = player.trip.as_mut() {
+            (trip.home, trip.ice) = (home, ice);
+        }
     }
 
     /// Give a hiker air, up to what their tanks hold.
@@ -915,19 +937,12 @@ impl Game {
 
     /// Time passes for everybody, also for those who stand still.
     pub fn breathe_all(&mut self) {
-        let now = self.now;
         self.play_scenes();
         if self.tend_worlds() {
             self.clock = true;
         }
         for key in self.keys() {
-            if self.player_mut(key).map_or(false, |player| player.silent(now) && player.hold_breath(now)) {
-                // Nobody is carried on without breathing.
-                if self.let_go(key) {
-                    if let Some(player) = self.player_mut(key) {
-                        player.contact.let_down = true;
-                    }
-                }
+            if self.pass_without(key) {
                 continue;
             }
             if self.player(key).map_or(false, |player| of(player.b.at).far.is_some()) {
@@ -1066,7 +1081,7 @@ impl Player {
     /// Nobody holds the controls, so this time costs nothing. Always true.
     pub fn hold_breath(&mut self, now: f64) -> bool {
         if let Some(trip) = self.trip.as_mut() {
-            trip.breathed_at = now;
+            trip.breathes_from(now);
         }
         self.health.wait(now);
         true

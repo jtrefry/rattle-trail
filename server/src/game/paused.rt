@@ -21,6 +21,7 @@ use super::state::{Game, Key, Player, Species};
 use super::balance::Stride;
 use super::height::Lift;
 use super::absent::{Aloft, STOPPED_MS};
+use super::ride_on::{Riding, Rode};
 use super::shelter::hand_named;
 use super::trip::{Kept, KeptWatch};
 use super::util::{dist, pt, Pt};
@@ -96,6 +97,13 @@ pub struct Paused {
     friends: Option<Friends>,
     /// How long their pages have been building the world lately.
     pub built: Option<(f64, f64)>,
+    /// The creature that they go along with, or that it went on without them.
+    riding: Option<Riding>,
+    let_down: Option<bool>,
+    /// The page that they pressed the button of, and when.
+    pub pressed: Option<(String, f64)>,
+    /// They have heard, as somebody else, that this run waits.
+    pub told: Option<bool>,
     /// Meters above the ground, or below it.
     aloft: Option<f64>,
     /// The server broke it off, and nobody else did.
@@ -180,12 +188,16 @@ impl Player {
             leaf: self.leaf,
             who: self.snake.as_ref().map(|snake| snake.id.clone()),
             hand: Some(self.kit.hand.to_owned()),
-            stride: self.stride.map(|last| (last.ms, last.locked)),
+            stride: self.stride.map(|last| last.rested(now)).map(|now| (now.ms, now.locked)),
             fangs: Some((self.b.cooldown_until - now).max(0.0)),
             eased: Some(self.contact.eased_at),
             safe: Some((self.safe_until.max(self.spawn_until) - now).max(0.0)),
             friends: Some(self.friends),
             built: Some(self.contact.built_by(now)),
+            pressed: Some((self.contact.page().to_owned(), self.contact.asked_at())),
+            told: None,
+            riding: self.riding(now),
+            let_down: Some(self.contact.let_down),
             aloft: Some(if now < self.b.jump_until { self.shelf().map_or(0.0, |ledge| ledge.high) } else { self.b.up(now) }),
             stopped: None,
             aside: None,
@@ -272,6 +284,7 @@ impl Game {
         self.opened_at = self.now;
         self.paused = self.store.list("paused");
         self.load_ropes();
+        self.load_omen();
         let now = self.now;
         self.paused.retain(|row| now - row.trip.since < STOPPED_MS);
     }
@@ -294,6 +307,7 @@ impl Game {
             rows.push(row);
         }
         self.store.put_list("paused", &rows);
+        self.save_omen();
         self.save_ropes();
     }
 
@@ -326,22 +340,22 @@ impl Game {
             return self.notice(key, "The trail stopped while you were out. What you carried is still yours");
         }
         let words = self.go_on_with(key, row, None);
-        self.notice(key, &format!("The trail stopped for a moment. {words}. You have everything you had"));
+        self.notice(key, &format!("The trail stopped for a moment. {words}"));
     }
 
     /// Put somebody back where they were, just as they were: also what bit
     /// them, and what a medicine or a tonic does. Nobody gets well by going.
     /// `aloft` is what had them off the ground, and how long they were gone.
-    /// Nobody knows that any more after a stop of the server. Returns where
-    /// they are now, to tell them.
+    /// Nobody knows that any more after a stop of the server. Returns what to
+    /// tell them: where they are now, and that nothing is lost.
     pub fn go_on_with(&mut self, key: Key, row: Paused, aloft: Option<(Aloft, f64)>) -> &'static str {
         let now = self.now;
-        const THERE: &str = "You are where you were";
+        const THERE: &str = "You are where you were. You have everything you had";
         let Some(player) = self.player_mut(key) else { return THERE };
         player.take_back(&row, now);
         player.contact.back = true;
         let (place, was_up) = (row.at(), row.aloft.unwrap_or(0.0));
-        let set_down = row.stopped() && row.carried && !row.snake;
+        let (riding, then, let_down) = (row.riding, row.trip.since, row.let_down == Some(true));
         let (lamp, sunshade, leaf) = (row.lamp, row.sunshade, row.leaf);
         let (stride, since, fangs) = (row.stride, row.trip.since, row.fangs.unwrap_or(0.0));
         self.go_on(key, row.trip.clone(), row.watch.clone());
@@ -356,7 +370,10 @@ impl Game {
             trip.empty_again(&row.emptied);
         }
         let up_again = aloft.map_or(false, |(aloft, gone)| self.hold_again(key, place, aloft, gone));
+        let rode = self.ride_on(key, riding, then);
+        let set_down = row.stopped() && row.carried && !row.snake && rode != Rode::On;
         let at_camp = set_down && self.set_down(key);
+        self.look_home(key);
         let Some(player) = self.player_mut(key) else { return THERE };
         // A hatchling stays near wherever it is.
         let at = player.b.at;
@@ -366,7 +383,7 @@ impl Game {
             }
         }
         player.b.water = water_mode(at);
-        let fell = !up_again && (was_up - player.b.up(now)).abs() > 1.0;
+        let fell = !up_again && rode == Rode::None && (was_up - player.b.up(now)).abs() > 1.0;
         // Nothing holds them up there any more, so they come down slowly.
         let floats = fell && was_up > 0.0 && !row.stopped();
         if floats {
@@ -375,13 +392,17 @@ impl Game {
         }
         self.check_the_shelf(key);
         if at_camp {
-            "You were on your way somewhere, off the ground, so somebody brought you to camp"
+            "You were on your way somewhere, off the ground, so somebody brought you to camp. You have everything you had"
+        } else if rode == Rode::On {
+            "You went along with it meanwhile, and breathed on the way. Nothing else has changed"
+        } else if rode == Rode::Left || let_down {
+            "It went on without you after a while, and you are where it left you. Nothing else has changed"
         } else if floats {
-            "You were up in the air, and nothing holds you there now, so you come down softly"
+            "You were up in the air, and nothing holds you there now, so you come down softly. You have everything you had"
         } else if fell || row.carried && !up_again {
-            "You were off the ground, and you stand on it now, right there"
+            "You were off the ground, and you stand on it now, right there. You have everything you had"
         } else if dist(at, place) > 3.0 && !up_again {
-            "You are close to where you were, on the nearest good ground"
+            "You are close to where you were, on the nearest good ground. You have everything you had"
         } else {
             THERE
         }
@@ -443,7 +464,7 @@ mod tests {
     fn all_of(game: &Game, key: Key) -> Vec<String> {
         let mut row = game.player(key).unwrap().paused(game.now);
         (row.trip.x, row.trip.z, row.trip.since) = (0.0, 0.0, 0.0);
-        (row.eased, row.safe) = (None, None);
+        (row.eased, row.safe, row.pressed) = (None, None, None);
         if let Some(watch) = row.watch.as_mut() {
             watch.since = 0.0;
         }
@@ -719,7 +740,8 @@ mod tests {
         let (was, world) = (at(&game, 1), of(at(&game, 1)));
         let (leaf, shelf) = (game.player(1).unwrap().leaf, game.player(1).unwrap().shelf());
         let up = game.player(1).unwrap().b.up(game.now);
-        let mut game = stop(game, 1.0);
+        // Longer than a creature takes them along by itself: see `ride_on.rt`.
+        let mut game = stop(game, 2.0);
         join(&mut game, 1, "Ann", "hiker");
         let player = game.player(1).unwrap();
         assert_eq!(of(player.b.at).id, world.id, "{what}");
@@ -796,10 +818,11 @@ mod tests {
                         wait(&mut game, 2.0);
                         game
                     };
-                    stands(ride(), 30.0, &what);
+                    // As far as it goes in a minute.
+                    stands(ride(), 420.0, &what);
                     if ride().player(1).unwrap().along.is_some() {
                         rode += 1;
-                        gets_home(ride(), 30.0, &what);
+                        gets_home(ride(), 420.0, &what);
                     }
                 }
                 assert!(rode > 0, "nobody rode {i} on {}", world.id);
@@ -960,6 +983,6 @@ mod tests {
         // And a drill does not take what waits for a real run.
         let mut game = stop(laden(), 1.0);
         game.join(1, "Ann", &json::from_str("{\"role\":\"hiker\",\"start\":3}").unwrap(), Known::default());
-        assert_eq!(game.paused.len(), 1);
+        assert_eq!(game.runs_waiting("Ann").len(), 1);
     }
 }

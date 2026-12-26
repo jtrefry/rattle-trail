@@ -351,7 +351,7 @@ for (const option of ["hiker", "snake"] as const) {
     nameStart();
   };
 }
-$("start").onclick = start;
+$("start").onclick = enter;
 $("pick").onclick = () => send({ type:"pick" });
 $("shaft").onclick = () => send({type:"shaft"});
 $("torch").onclick = () => send({type:"torch"});
@@ -514,8 +514,8 @@ $("depart-confirm").onclick=()=>{
 };
 for (const type of ["staff","sweep","kin"] as const) $(type).onclick=()=>send({type});
 $("again").onclick = () => returnToCamp();
-$("full-again").onclick = () => { $("full").close(); start(); };
-$("rerun").onclick = () => { returnToCamp(); start(); };
+$("full-again").onclick = () => { $("full").close(); enter(); };
+$("rerun").onclick = () => { returnToCamp(); enter(); };
 $("result").oncancel = event => event.preventDefault();
 // A long press on a phone would open the browser's menu, and let go of the button.
 play.addEventListener("contextmenu",event=>event.preventDefault());
@@ -805,6 +805,14 @@ async function openSession() {
   await api("POST /session").catch(failing("The trail could not sign you in. Try again."));
 }
 
+/** When the player last pressed the button here, by the clock of this device, which goes on while it sleeps. */
+let askedAt = 0;
+function enter() {
+  askedAt = Date.now();
+  void start();
+}
+
+/** Join the trail. The page does this by itself when it has lost the trail and found it again. */
 async function start() {
   const snake=looking?.role===role ? looking.snake : undefined;
   // Whoever is being looked for reads on.
@@ -849,6 +857,7 @@ function joinAs(snakeId: string) {
       type: "join",
       page: PAGE,
       turn: mine.turn,
+      asked: askedAt ? Math.max(0,Date.now()-askedAt) : 0,
       name: $("name").value,
       role,
       start: Number($("start-point").value),
@@ -882,7 +891,12 @@ function joinAs(snakeId: string) {
     // The next try starts anew.
     trail=null;
     const playing=!play.hidden && !you?.finished;
-    if (playing && code===ELSEWHERE) returnToCamp("You went on in another window. Enter here, and you go on here.");
+    if (code===ELSEWHERE) {
+      // They pressed the button of another page since. This one stops looking, and only their own hand brings them back here.
+      looking=null;
+      if (playing) return returnToCamp(ELSEWHERE_SAYS);
+      showGateError(ELSEWHERE_SAYS);
+    }
     // Without a word from the server, it crashed or the network did. A page that was asleep has been closed with one.
     else if (playing) return line.lost(code===RESTART ? "The trail stops for a moment" : "");
     $("start").disabled = false;
@@ -893,7 +907,7 @@ function joinAs(snakeId: string) {
 /** What the server closes a socket with when it stops to start again. */
 const RESTART=1012;
 /** The same player has gone on in another page. Whatever else closes a connection, this page looks for the trail again. */
-const ELSEWHERE=4001;
+const ELSEWHERE=4001, ELSEWHERE_SAYS="You went on in another window. Enter here, and you go on here.";
 /** The dialog that the words about a dead connection are over. */
 let under: Element | undefined;
 /** An open dialog covers all the page, so those words go on top of the last one. */
@@ -923,7 +937,7 @@ const line=keepLine({
     letGo();
     routeTarget=null;
     $("unheard-why").textContent=why || "The trail cannot be heard";
-    $("unheard-safe").textContent=(why ? "" : "Looking for it. ")+(you?.there && role==="hiker" ? "Nothing happens to you meanwhile. Your place, your finds, and your air are safe." : "Nothing happens to you meanwhile. Your place and your finds are safe.");
+    $("unheard-safe").textContent=(why ? "" : "Looking for it. ")+(you?.along ? "You go along with it meanwhile, for a minute. Your place and your finds are safe." : you?.there && role==="hiker" ? "Nothing happens to you meanwhile. Your place, your finds, and your air are safe." : "Nothing happens to you meanwhile. Your place and your finds are safe.");
   },
   giveUp(why) {
     const words=why ? why+", and keeps your place. No need to press anything." : "Lost the trail. Looking for it. No need to press anything.";
@@ -949,15 +963,29 @@ async function notYet(message: string, snake = $("snake-choice").value) {
   showGateError(words);
   await goOn(words,snake);
 }
+/** The longest wait between two looks, in milliseconds. */
+const LOOKS=10000;
+/** The network of this device is back, so there is nothing to wait for. */
+let online=false;
+addEventListener("online",()=>{ online=true; });
+/** Say when the page looks again, or that it does so now. A screen reader reads the words once, and not every number. */
+function countDown(words: string,seconds: number) {
+  showGateError(words);
+  const error=$("gate-error");
+  let count=error.querySelector("span");
+  if (!count) {
+    error.append(count=make("span"));
+    count.setAttribute("aria-hidden","true");
+  }
+  setText(count,!seconds ? " Looking now." : ` The next look is in ${seconds} second${seconds===1 ? "" : "s"}.`);
+}
 /** Wait for the server, and go on as soon as it is there. Whatever else goes wrong meanwhile, such as a server that answers and does not listen yet, or one that stops again, is no reason to give up: only the waits get longer. Whoever turns to something else is left alone. */
 async function goOn(words: string, snake?: string) {
   const mine=looking={role,snake,words};
-  for (let wait=1500;;wait=Math.min(wait*1.4,30000)) {
-    if (wait>5000) {
-      mine.words=words+" The next look is in "+Math.round(wait/1000)+" seconds.";
-      if (!trail) showGateError(mine.words);
-    }
-    for (let left=wait;left>0;left-=500) {
+  for (let wait=1500;;wait=Math.min(wait*1.4,LOOKS)) {
+    online=false;
+    for (let left=wait;left>0 && !online;left-=500) {
+      if (wait>5000 && !trail) countDown(mine.words,Math.ceil(left/1000));
       await pause(500);
       if (looking!==mine) return;
       if (role!==mine.role || $("outfit").hidden) {
@@ -969,6 +997,7 @@ async function goOn(words: string, snake?: string) {
     while (document.hidden || document.querySelector("dialog[open]")) await pause(500);
     if (looking!==mine) return;
     if (trail || $("start").disabled) continue;
+    if (wait>5000) countDown(mine.words,0);
     if (await answers()) await start();
     if (!trail && looking===mine) showGateError(mine.words);
   }
@@ -1021,6 +1050,7 @@ function hear(data: ToPlayer) {
     // They were out there all along, and only the connection is new.
     const still=!play.hidden;
     // The first view brings the rest.
+    if (you?.id) world?.again(you.id,data.id);
     you = { id: data.id } as You;
     gate.hidden = true;
     play.hidden = false;
@@ -1162,6 +1192,7 @@ function showGateError(message: string) {
   $("start").disabled = false;
   $("start").textContent = startLabel();
   const error = $("gate-error");
+  if (!error.hidden && error.firstChild?.textContent === message) return;
   error.hidden = false;
   error.textContent = message;
   // On a phone it is below the fold.
@@ -1849,7 +1880,7 @@ function onItsWay(you: You) {
   const late=coming && now-comingSince>SOON;
   play.classList.toggle("coming",late);
   $("coming").hidden=!late || line.quiet();
-  if (late) setText($("coming-safe"),!you.held && now-comingSince>LATE ? "It is a large one, and it is late. Your air runs again. If nothing comes, load the page again: you stand where you stood." : "It is a large one. Nothing happens to you until it is here.");
+  if (late) setText($("coming-safe"),you.along ? "It is a large one. You go along with your company meanwhile, and breathe as you go." : !you.held && now-comingSince>LATE ? "It is a large one, and it is late. Your air runs again. If nothing comes, load the page again: you stand where you stood." : "It is a large one. Nothing happens to you until it is here.");
   const empty=coming && !world!.built(you);
   if (empty) world!.enter(you);
   return empty;

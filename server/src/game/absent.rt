@@ -10,9 +10,9 @@
 //!
 //! An account plays in one place at a time. A new connection takes the old
 //! one's place, with everything, as the trail may not know for a minute that
-//! the old one is dead. Two real windows are the same to it: the newer one
-//! plays on, and the older one is told. So no find, medicine, or tank can be
-//! in two hands.
+//! the old one is dead. Two real windows are the same to it: the one where
+//! somebody pressed the button last plays on (`newest.rt`), and the other one
+//! is told. So no find, medicine, or tank can be in two hands.
 //!
 //! Every form has a run of its own, and whoever is that form again goes on
 //! with it, where it waits. So nobody gets anywhere by coming back as another
@@ -62,6 +62,8 @@ pub struct Contact {
     /// opens another, and the older one can still arrive after it.
     page: String,
     turn: f64,
+    /// When its player last pressed the button to enter, on that page.
+    asked_at: f64,
     /// When the page last spoke, if it is one that does so every second.
     heard_at: Option<f64>,
     /// Since when their page has been building the world, with no picture yet.
@@ -72,16 +74,26 @@ pub struct Contact {
     pub eased_at: f64,
     /// They went on with a run, so there is one to keep, whatever they do now.
     pub back: bool,
-    /// They were on a creature, and it went on without them.
+    /// They went along with a creature, and it went on without them while
+    /// nobody was there to see it.
     pub let_down: bool,
     /// They said goodbye.
     over: bool,
 }
 
 impl Contact {
-    /// Whoever joins with `data`.
-    pub fn begin(now: f64, data: &Value) -> Contact {
-        Contact { page: str_in(data, "page").to_owned(), turn: num_in(data, "turn"), eased_at: now, ..Contact::default() }
+    /// Whoever joins with `data`, which their page said at `heard`.
+    pub fn begin(now: f64, heard: f64, data: &Value) -> Contact {
+        let asked_at = heard - num_in(data, "asked").max(0.0);
+        Contact { page: str_in(data, "page").to_owned(), turn: num_in(data, "turn"), asked_at, eased_at: now, ..Contact::default() }
+    }
+
+    pub fn page(&self) -> &str {
+        &self.page
+    }
+
+    pub fn asked_at(&self) -> f64 {
+        self.asked_at
     }
 
     fn same_page(&self, other: &Contact) -> bool {
@@ -91,6 +103,11 @@ impl Contact {
     /// Whether nobody is holding the controls just now.
     fn silent(&self, now: f64) -> bool {
         self.builds_since.map_or(false, |at| now - at <= BUILDS_MS - self.built.1) || self.heard_at.map_or(false, |at| now - at > SILENT_MS)
+    }
+
+    /// For how long nobody has heard of them.
+    pub fn quiet_for(&self, now: f64) -> f64 {
+        self.builds_since.or(self.heard_at).map_or(0.0, |at| now - at)
     }
 
     /// How long pages have been building lately, with this one.
@@ -139,7 +156,7 @@ impl Player {
     pub fn heard(&mut self, now: f64) {
         self.contact.let_down = false;
         // Until now, no time has passed for them.
-        if self.silent(now) {
+        if self.suspended(now) {
             self.hold_breath(now);
         }
         self.contact.built = self.contact.built_by(now);
@@ -228,7 +245,8 @@ impl Game {
 
     /// Make room for a new connection of this account. Whoever is still there
     /// drops out now, and the new one goes on with that. False if this is the
-    /// one that came too late: its own page has opened another since.
+    /// one that came too late: its own page has opened another since, or its
+    /// player has gone on elsewhere.
     pub fn take_over(&mut self, key: Key, account: &str, contact: &Contact) -> bool {
         let before: Vec<(Key, bool, bool)> = self
             .players
@@ -238,6 +256,10 @@ impl Game {
             .collect();
         if before.iter().any(|(_, same, newer)| *same && *newer) {
             self.outbox.push(Effect::Close(key, REPLACED, "late"));
+            return false;
+        }
+        if !self.is_newest(account, contact) {
+            self.outbox.push(Effect::Close(key, ELSEWHERE, "elsewhere"));
             return false;
         }
         for (key, same, _) in before {
@@ -254,7 +276,7 @@ impl Game {
     pub fn keep_run(&mut self, key: Key) -> bool {
         let (now, legends) = (self.now, self.legends);
         // They were there until now, if they were.
-        if !self.player_mut(key).map_or(false, |player| player.silent(now) && player.hold_breath(now)) {
+        if !self.pass_without(key) {
             self.breathe(key);
         }
         let Some(player) = self.player_mut(key) else { return false };
@@ -315,14 +337,22 @@ impl Game {
         }
     }
 
-    /// Every run of this account that waits, also from before the last stop.
-    pub fn runs_of(&mut self, account: &str) -> Vec<Paused> {
+    /// Take every run of this account that waits, also from before the last
+    /// stop. Whoever does that must write them down again.
+    fn runs_of(&mut self, account: &str) -> Vec<Paused> {
         let mut rows: Vec<Paused> = self.store.list(&left_key(account));
         // An older server may have gone on with a trip since.
         let kept = self.store.get::<Option<Kept>>(&format!("trip:{account}")).flatten().map(|kept| kept.since);
         rows.retain(|row| !row.far() || row.aside.is_some() || kept == Some(row.trip.since));
         rows.extend(self.paused.iter().filter(|row| row.account == account).map(Paused::broken_off));
         self.paused.retain(|row| row.account != account);
+        rows
+    }
+
+    /// The same, only to look at them.
+    pub fn runs_waiting(&mut self, account: &str) -> Vec<Paused> {
+        let rows = self.runs_of(account);
+        self.keep_runs(account, &rows);
         rows
     }
 
@@ -336,8 +366,7 @@ impl Game {
 
     /// What waits for an account, for its page at camp: the latest first.
     pub fn waiting_json(&mut self, account: &str) -> String {
-        let mut rows = self.runs_of(account);
-        self.keep_runs(account, &rows);
+        let mut rows = self.runs_waiting(account);
         rows.retain(|row| !self.run_is_late(row));
         rows.sort_by(|a, b| b.trip.since.partial_cmp(&a.trip.since).unwrap_or(std::cmp::Ordering::Equal));
         let rows: Vec<String> = rows
@@ -391,7 +420,7 @@ impl Game {
     /// Whether this far trip is one of the runs that wait. If not, an older
     /// server has kept it.
     pub fn waits_since(&mut self, account: &str, since: f64) -> bool {
-        self.runs_of(account).iter().any(|row| row.trip.since == since)
+        self.runs_waiting(account).iter().any(|row| row.trip.since == since)
     }
 
     fn run_is_late(&self, row: &Paused) -> bool {
@@ -442,7 +471,7 @@ impl Game {
             player.recover_until = later(was.recovers);
             player.kit.cooking = later(was.cooking);
         }
-        self.notice(key, &format!("{words}. You have everything you had"));
+        self.notice(key, words);
     }
 
     /// See to what else waits for this player: a run that waited too long, and
@@ -453,6 +482,14 @@ impl Game {
         let mut late = rows.clone();
         late.retain(|row| self.run_is_late(row));
         rows.retain(|row| !self.run_is_late(row));
+        // Nobody is asked to be who they are already. Once is enough, too: the
+        // camp says it as well, and every short cut in the line is a new page to us.
+        let other = rows.iter_mut().filter(|row| self.player(key).map_or(true, |player| !player.is_form(row)));
+        let latest = other.min_by(|a, b| b.trip.since.total_cmp(&a.trip.since)).filter(|row| row.told.is_none());
+        let waits = latest.map(|row| {
+            row.told = Some(true);
+            row.clone()
+        });
         self.keep_runs(&account, &rows);
         for row in &late {
             if row.far() && row.aside.is_none() {
@@ -460,12 +497,7 @@ impl Game {
             }
             self.settle_run(key, row);
         }
-        // Nobody is asked to be who they are already.
-        if let Some(player) = self.player(key) {
-            rows.retain(|row| !player.is_form(row));
-        }
-        rows.sort_by(|a, b| b.trip.since.partial_cmp(&a.trip.since).unwrap_or(std::cmp::Ordering::Equal));
-        if let Some(row) = rows.first() {
+        if let Some(row) = &waits {
             let who = if row.snake { "snake" } else { "hiker" };
             let left = (self.time_left(row) / 60_000.0).ceil().max(1.0) as u32;
             let time = match left {
@@ -522,7 +554,7 @@ impl Game {
     pub fn waits_as(&mut self, key: Key, role: Role, snake: &str) -> bool {
         let Some(account) = self.player(key).filter(|player| !player.drill && self.legends).map(|player| player.account.clone()) else { return false };
         self.mind_the_absent(key);
-        self.runs_of(&account).iter().any(|row| is_run_of(row, role, snake) && !self.run_is_late(row))
+        self.runs_waiting(&account).iter().any(|row| is_run_of(row, role, snake) && !self.run_is_late(row))
     }
 
     /// They change into a form that is still out there. So they go on as that
@@ -538,9 +570,10 @@ impl Game {
         data.str("snakeId", snake.as_ref().map_or("local", |snake| &snake.id));
         data.str("page", &contact.page);
         data.num("turn", contact.turn);
+        data.num("asked", now - contact.asked_at);
         let Ok(data) = json::from_str(&data.finish()) else { return };
         self.leave(key);
-        self.join(key, &account, &data, Known { name: Some(name), look: Some(look), snake: snake.filter(SnakeInfo::individual).map(|snake| snake.record) });
+        self.join(key, &account, &data, Known { name: Some(name), look: Some(look), snake: snake.filter(SnakeInfo::individual).map(|snake| snake.record), waited: 0.0 });
         if let Some(player) = self.player_mut(key) {
             player.contact.heard_at = contact.heard_at;
             player.settle_in(now);

@@ -564,14 +564,16 @@ So give a find with `pick_up`, and a thing for the pack with `give_item`. Both t
 A phone goes from one network to another, and the server hears nothing of it for a minute. `absent.rt` has the rules for that, in the valley as on a far world.
 
 - **One account plays in one place at a time.** The newest connection takes over the player who is out there, with everything they have, at once. So nothing can ever be in two hands: no find, no medicine, no tank. Each page has an id (`page` in `Join`), and counts its connections (`turn`). An older page is closed with code 4001, and says that they went on in another window. An older connection of the same page is closed with 4002, even if it arrives last, so a page never takes itself for another one.
+- **The last press of a button counts.** A phone loses the net, and its player goes on at a computer. When the phone finds the trail again by itself, it must not take the game out of their hands. So each page says how long ago somebody pressed its button (`asked` in `Join`), and one that was pressed earlier than another is closed with 4001 (`newest.rt`). It says so at camp, stops looking, and only a press brings them back there. `paused` keeps the page, so that a stop of the server changes nothing about it.
 - **Every run waits ten minutes,** at the same spot, with the bites, the finds, the nerve, and what is in the hand. After that the best of the finds is kept, as at any other end. One that the server itself broke off waits for as long as a guest's cookie lasts. A run in which nobody has taken a step yet does not wait, so that they can choose another trailhead. The camp page says who waits, where, with how many finds, and for how long (`waits` in `Legend`, `src/client/waiting.ts`).
 - **Each form has a run of its own,** in the valley as on a far world. Whoever drops out as a hiker and comes back as a snake begins a new run in the valley as a snake, and the hiker still waits. Whoever is the hiker again, by joining or with the button, goes on where the hiker is, as they were (`change_runs`). A snake is no way out of a hiker's trouble, and no way home.
-- **Off the ground as well.** Whoever was on a ledge, on a rope, up a branch, or under a leaf is there again. Whoever was held up by something that is not there any more, such as a creature, comes down softly. They are told which of it happened, and "You are where you were" only if that is so.
-- **A great event** knows its players by account (`back_to_event` in `omens.rt`), so nobody wins it twice or begins it again.
+- **Off the ground as well.** Whoever was on a ledge, on a rope, up a branch, or under a leaf is there again. Whoever was held up by something that is not there any more comes down softly. They are told which of it happened, and "You are where you were" only if that is so.
+- **A creature takes them along meanwhile.** The clock moves it, and the way that it covers was theirs. So after a cut, a reload, or a stop of the server they are beside it where it has got to, and have breathed on the way, or a closed page would be a free ride (`ride_on.rt`). After a minute it goes on without them, and time stands still for them where it left them. It never takes anybody beyond where they can walk home from.
+- **A great event** knows its players by account (`back_to_event` in `omens.rt`), so nobody wins it twice or begins it again. It goes on after a stop of the server as well, and its time stands still until the first of them is back, for a minute at most (`omen_kept.rt`). Whoever comes back too late hears that it is over, and that what they got is theirs.
 - **Leaving is not dropping out.** `Leave game` sends `depart`. It ends a run in the valley. A trip far away waits all the same.
-- **Coming back is no gift.** The seconds in which nothing bites are for somebody who has loaded a world, and they come once in five minutes at most. The breath to run with, and how soon a snake can bite again, wait too.
+- **Coming back is no gift.** The seconds in which nothing bites are for somebody who has loaded a world, and they come once in five minutes at most. The breath to run with, and how soon a snake can bite again, wait too. What somebody had rested until then counts.
 - **Silence.** The page sends `here` every second, and the trail answers `heard`. When a page that did so has said nothing for three seconds, nobody holds the controls: its player does not breathe, and nothing bites them. Others see that over their head (`gone` in `Hiker`), and a strike at them is no miss. It is the same from the moment they join until their page has drawn its first picture, and while another world is on its way to it. Only then do the safe seconds begin. All the pages of five minutes have one minute for that together.
-- **The page does the same.** After three seconds without a word it says that the trail cannot be heard, and what is safe. It opens a new connection, and goes on in place, without the gate (`src/client/unheard.ts`). After 20 seconds it waits at camp, looks again and again with longer waits, and goes on by itself. A plain request is no way to find out whether the server is there, as it can go down the same dead wire.
+- **The page does the same.** After three seconds without a word it says that the trail cannot be heard, and what is safe. It opens a new connection, and goes on in place, without the gate (`src/client/unheard.ts`). After 20 seconds it waits at camp, looks again and again, at least every ten seconds, and goes on by itself. It counts down to the next look, and looks at once when the device says that its network is back. A plain request is no way to find out whether the server is there, as it can go down the same dead wire.
 
 ### Nothing is won by going
 
@@ -580,6 +582,7 @@ A phone goes from one network to another, and the server hears nothing of it for
 | Way | What becomes of the run |
 | --- | --- |
 | Reload, lost connection, second window | The same place, air, bites, nerve, and finds |
+| A page that comes back by itself, after a press on another one | Nothing. The other one plays on |
 | Silent connection, or a page without a picture | The same, and the second one for a minute at most |
 | Reload as another form, then as the first one, or the button | The first one is where it was. The other one began in the valley |
 | `Leave game` | In the valley it ends the run, with the best of the finds. A far trip waits |
@@ -591,9 +594,9 @@ A phone goes from one network to another, and the server hears nothing of it for
 | A drill in between | The run waits, as for another form |
 | A tank left and taken back | No more air than there was |
 | A medicine and a reload | One is used up for one bite, or none for none |
-| A creature that carries them | They breathe on the way, and it goes on without whoever is silent |
+| A creature that carries them | They breathe on the way, there or not, and after a minute it goes on without whoever is away |
 | A scene that carries them, or gives something | It goes on once, and only while they are there. What it gives comes once, however often they drop out of it (`moments.rt`) |
-| A great event | What they caught is theirs on the next connection, and it is won once (`wonders.rt`) |
+| A great event | What they caught is theirs on the next connection, also after a stop, and it is won once (`wonders.rt`, `omen_kept.rt`) |
 
 `server/tests/restart.mjs` tries it with real sockets. To see it, put a small proxy between the page and a practice server, and let it drop everything without closing anything.
 

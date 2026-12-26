@@ -8,7 +8,8 @@
 //! A world says which creature, where there is room beside it, and what it
 //! gives. The rest is here, and is the same for all of them. A creature goes
 //! where the clock sends it, so whoever goes along is also moved by the clock
-//! alone, and needs to press nothing.
+//! alone, and needs to press nothing. That also holds while their connection is
+//! away: see `ride_on.rt`.
 
 use super::ground::{blocked, Role};
 use super::height::Lift;
@@ -78,16 +79,16 @@ impl Gift {
 #[derive(Clone)]
 pub struct Along {
     /// Which of the world's rides, and which place beside it.
-    ride: usize,
+    pub ride: usize,
     pub place: usize,
     pub since: f64,
-    moved_at: f64,
+    pub moved_at: f64,
     /// Where they are, from the creature's middle.
-    off: Pt,
+    pub off: Pt,
     /// How high they were when it began.
-    from: f64,
+    pub from: f64,
     /// They had too little air to walk home, and it brings them nearer.
-    nearer: bool,
+    pub nearer: bool,
 }
 
 /// How fast somebody steps into their place, in meters a second.
@@ -258,7 +259,7 @@ impl Player {
     }
 
     /// Be where the creature has got to by now.
-    fn keep_up(&mut self, now: f64) {
+    pub fn keep_up(&mut self, now: f64) {
         let world = of(self.b.at);
         let (Some(ride), Some(site)) = (self.ride(), world.site()) else {
             self.along = None;
@@ -676,18 +677,17 @@ mod tests {
     }
 
     #[test]
-    fn a_lost_connection_lets_go_and_comes_down_softly() {
+    fn a_long_absence_lets_go_and_ends_on_open_ground() {
         let (mut game, _) = beside("plume", 0, 0.3);
         say(&mut game, 1, ALONG);
         wait(&mut game, 1, 20);
         game.leave(1);
-        game.now += 60_000.0;
+        // Longer than a creature takes them along by itself: see `ride_on.rt`.
+        game.now += 90_000.0;
         let hiker = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
         game.join(3, "aa", &hiker, Known::default());
         let player = game.player(3).unwrap();
-        assert!(of(player.b.at).id == "plume" && player.along.is_none() && player.b.up(game.now) > 0.0);
-        wait(&mut game, 3, 30);
-        let player = game.player(3).unwrap();
+        assert!(of(player.b.at).id == "plume" && player.along.is_none());
         assert!(!blocked(player.b.at, Role::Hiker) && player.b.up(game.now) == 0.0);
     }
 

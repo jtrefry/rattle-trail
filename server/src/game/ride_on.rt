@@ -1,0 +1,407 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Whoever goes along with a creature goes on with it while their connection
+//! is away.
+//!
+//! The clock moves the creature, and the way it covers was theirs. So a dead
+//! wire, a reload, and a stop of the server all end as if nothing had
+//! happened: they are beside it, where it has got to, and the way has cost the
+//! air that it costs. Without that a page could be closed for a free ride.
+//!
+//! That holds for a minute. Nobody should find that a phone in a pocket has
+//! taken them far out for ten, so after that the creature goes on without
+//! them. They stand where it left them, and for them time stands still, as for
+//! everybody who is away.
+
+use json::{FromJson, ToJson};
+
+use super::rides::{footing, Along};
+use super::state::{Game, Key, Player};
+use super::util::pt;
+use super::worlds::of;
+
+/// For how long somebody goes along of whom nobody has heard.
+const ALONE_MS: f64 = 60_000.0;
+/// The way is walked again in steps of this long, to be sure that nobody goes
+/// beyond where they can walk home from.
+const STEP_MS: f64 = 1000.0;
+
+/// What is written down of somebody who goes along.
+#[derive(Clone, Copy, Debug, PartialEq, FromJson, ToJson)]
+pub struct Riding {
+    ride: usize,
+    place: usize,
+    since: f64,
+    /// Where they are from the creature's middle, and how high they began.
+    x: f64,
+    z: f64,
+    from: f64,
+    nearer: bool,
+    /// For how long nobody had heard of them already.
+    alone: f64,
+}
+
+/// What became of a ride while somebody was away.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rode {
+    /// There was no ride.
+    None,
+    /// They are still beside the creature.
+    On,
+    /// It went on without them.
+    Left,
+}
+
+impl Player {
+    pub fn riding(&self, now: f64) -> Option<Riding> {
+        let along = self.along.as_ref()?;
+        let alone = if self.silent(now) { self.contact.quiet_for(now) } else { 0.0 };
+        Some(Riding {
+            ride: along.ride,
+            place: along.place,
+            since: along.since,
+            x: along.off.x,
+            z: along.off.z,
+            from: along.from,
+            nearer: along.nearer,
+            alone,
+        })
+    }
+
+    /// Time stands still for them: nobody is holding the controls, and nothing
+    /// takes them along.
+    pub fn suspended(&self, now: f64) -> bool {
+        self.silent(now) && self.along.is_none()
+    }
+}
+
+impl Game {
+    /// Time passes for somebody whom nobody holds just now. True if that is so.
+    pub fn pass_without(&mut self, key: Key) -> bool {
+        let now = self.now;
+        let Some(player) = self.player_mut(key).filter(|player| player.silent(now)) else { return false };
+        if player.along.is_none() {
+            return player.hold_breath(now);
+        }
+        player.keep_up(now);
+        self.clock = true;
+        let Some(player) = self.player(key) else { return true };
+        if player.contact.quiet_for(now) > ALONE_MS {
+            self.let_go(key);
+        } else {
+            self.breathe(key);
+        }
+        if let Some(player) = self.player_mut(key).filter(|player| player.along.is_none()) {
+            // They hear of it when they are back.
+            player.contact.let_down = true;
+        }
+        true
+    }
+
+    /// The same between two breaths of everybody else, for whoever goes along:
+    /// they pass a bell, or the last place to turn back, in a moment. True
+    /// while there is somebody.
+    pub fn take_along(&mut self) -> bool {
+        let now = self.now;
+        let alone: Vec<Key> = self.players.iter().filter(|player| player.along.is_some() && player.silent(now)).map(|player| player.key).collect();
+        for key in &alone {
+            self.pass_without(*key);
+        }
+        !alone.is_empty()
+    }
+
+    /// Put somebody back beside the creature that they were with at `then`,
+    /// and take them as far as it has got since.
+    pub fn ride_on(&mut self, key: Key, was: Option<Riding>, then: f64) -> Rode {
+        let now = self.now;
+        let Some(was) = was else { return Rode::None };
+        let Some(player) = self.player(key) else { return Rode::None };
+        let world = of(player.b.at);
+        let Some(ride) = world.far.and_then(|far| far.rides.get(was.ride)) else { return Rode::Left };
+        // Somebody else may have taken their place.
+        let others = self.players.iter().filter(|other| other.key != key && of(other.b.at).is(world));
+        let taken: Vec<usize> = others.filter_map(|other| other.along.as_ref()).filter(|along| along.ride == was.ride).map(|along| along.place).collect();
+        let place = if taken.contains(&was.place) { (0..ride.places.len()).find(|place| !taken.contains(place)).unwrap_or(was.place) } else { was.place };
+        let Some(player) = self.player_mut(key) else { return Rode::None };
+        player.along = Some(Along { ride: was.ride, place, since: was.since, moved_at: then, off: pt(was.x, was.z), from: was.from, nearer: was.nearer });
+        if let Some(trip) = player.trip.as_mut() {
+            trip.breathes_from(then);
+        }
+        // Every breath on the way is one like any other, so each has its own moment.
+        let until = now.min(then + (ALONE_MS - was.alone).max(0.0));
+        let mut at = then.min(now);
+        loop {
+            at = (at + STEP_MS).min(until);
+            self.now = at;
+            if let Some(player) = self.player_mut(key) {
+                player.keep_up(at);
+            }
+            self.breathe(key);
+            if at >= until || self.player(key).map_or(true, |player| player.along.is_none()) {
+                break;
+            }
+        }
+        if until < now {
+            self.let_go(key);
+        }
+        self.now = now;
+        self.settle_down(key, at);
+        if self.player(key).map_or(false, |player| player.along.is_some()) { Rode::On } else { Rode::Left }
+    }
+
+    /// Whoever was let go at `then` has had the time since to come down.
+    fn settle_down(&mut self, key: Key, then: f64) {
+        let now = self.now;
+        let Some(player) = self.player_mut(key) else { return };
+        if let Some(trip) = player.trip.as_mut() {
+            trip.breathes_from(now);
+        }
+        // Under a leaf of their own they are as high as they were.
+        player.b.flight = player.b.flight.map(|flight| flight.later(now - then));
+        player.b.moved_at = Some(now);
+        // The ground may have gone from there since, as the ice does.
+        if player.along.is_none() && !player.airborne() {
+            player.b.at = footing(of(player.b.at), player.b.at, player.role, now);
+        }
+        self.clock = true;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::ground::{blocked, Role};
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::trip::Trip;
+    use crate::game::util::{dist, Rng};
+    use crate::game::worlds::{World, WORLDS};
+
+    const START: f64 = 1.8e12;
+    const HERE: &str = "{\"type\":\"here\",\"drawn\":true}";
+    const NO_PICTURE: &str = "{\"type\":\"here\",\"drawn\":false}";
+
+    fn say(game: &mut Game, key: Key, text: &str) {
+        game.message(key, &json::from_str(text).unwrap());
+    }
+
+    fn join(game: &mut Game, key: Key) {
+        game.join(key, "Ann", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+    }
+
+    /// Time goes by, on a clock like the server's, and with a page that says this every second.
+    fn wait(game: &mut Game, key: Key, seconds: u32, says: Option<&str>) {
+        for _ in 0..seconds.saturating_mul(10) {
+            game.now += 100.0;
+            let tick = ((game.now - START) / 100.0).floor() as i64;
+            if tick % 10 == 0 {
+                if let Some(says) = says {
+                    say(game, key, says);
+                    say(game, key, "{\"type\":\"heartbeat\"}");
+                }
+            }
+            if tick % 50 == 0 {
+                game.breathe_all();
+            }
+            game.fast_tick();
+        }
+    }
+
+    /// Every creature that takes company, and hours of the year at which it goes the way of somebody with full tanks.
+    fn rides() -> impl Iterator<Item = (&'static World, usize, u32)> {
+        let all = WORLDS.into_iter().flat_map(|world| (0..world.far.map_or(0, |far| far.rides.len())).map(move |ride| (world, ride)));
+        all.flat_map(|(world, ride)| (0..6).filter(move |hour| along(world, ride, *hour, 12).player(1).unwrap().along.is_some()).take(2).map(move |hour| (world, ride, hour)))
+    }
+
+    /// Ann goes along with this creature, and has for so many seconds.
+    fn along(world: &'static World, ride: usize, hour: u32, seconds: u32) -> Game {
+        let mut game = Game::new(true, START + world.year * f64::from(hour) / 6.0, Rng::replay(5), Store::memory());
+        (game.legends, game.rings_open, game.checks) = (true, true, true);
+        join(&mut game, 1);
+        let now = game.now;
+        let which = world.far.unwrap().rides[ride].which;
+        let middle = world.site().unwrap().creature(which, now);
+        let player = game.player_mut(1).unwrap();
+        player.arrive(footing(world, pt(middle.x + 1.0, middle.z + 1.0), Role::Hiker, now), now);
+        player.trip = Some(Trip::new(0.0, now));
+        (player.safe_until, player.spawn_until) = (0.0, 0.0);
+        say(&mut game, 1, HERE);
+        say(&mut game, 1, &format!("{{\"type\":\"play\",\"what\":\"along\",\"value\":{ride}}}"));
+        wait(&mut game, 1, seconds, Some(HERE));
+        game
+    }
+
+    fn stop(mut old: Game, seconds: f64) -> Game {
+        old.pause_everybody();
+        let mut game = Game::new(true, old.now + seconds * 1000.0, Rng::replay(7), old.store);
+        (game.legends, game.rings_open, game.checks) = (true, true, true);
+        game.load_paused();
+        game
+    }
+
+    fn air(game: &Game, key: Key) -> f64 {
+        game.player(key).unwrap().trip.as_ref().unwrap().air
+    }
+
+    fn told(game: &Game, key: Key, words: &str) -> bool {
+        game.outbox.iter().any(|one| matches!(one, Effect::Send(to, text) if *to == key && text.contains(words)))
+    }
+
+    fn notices(game: &Game, key: Key) -> Vec<&str> {
+        game.outbox.iter().filter_map(|one| if let Effect::Send(to, text) = one { (*to == key && text.contains("notice")).then_some(text.as_str()) } else { None }).collect()
+    }
+
+    /// Ways to be away for this many seconds, and to be back as player 2.
+    const WAYS: [(&str, u32, fn(Game, u32) -> Game); 6] = [
+        ("a cut", 3, cut),
+        ("a longer cut", 40, cut),
+        ("a dead wire, and a new page", 20, |mut game, seconds| {
+            wait(&mut game, 1, seconds, None);
+            join(&mut game, 2);
+            game
+        }),
+        ("a reload, and a page that builds the world", 12, |game, seconds| {
+            let mut game = cut(game, 2);
+            for _ in 2..seconds {
+                wait(&mut game, 2, 1, Some(NO_PICTURE));
+            }
+            game
+        }),
+        ("a stop of the server", 9, |game, seconds| {
+            let mut game = stop(game, f64::from(seconds));
+            join(&mut game, 2);
+            game
+        }),
+        ("three cuts, one after the other", 9, |game, seconds| {
+            let mut game = cut(cut(game, seconds / 3), 0);
+            for _ in 0..2 {
+                game.leave(2);
+                game.now += f64::from(seconds / 3) * 1000.0;
+                join(&mut game, 2);
+            }
+            game
+        }),
+    ];
+
+    fn cut(mut game: Game, seconds: u32) -> Game {
+        for key in [1, 2] {
+            game.leave(key);
+        }
+        game.now += f64::from(seconds) * 1000.0;
+        join(&mut game, 2);
+        game
+    }
+
+    #[test]
+    fn a_ride_goes_on_while_its_company_is_away() {
+        let mut all = 0;
+        for (world, ride, hour) in rides() {
+            for (how, seconds, away) in WAYS {
+                let what = format!("{} {ride} at {hour}, after {how}", world.id);
+                // Somebody whose line holds, in the same place at the same time.
+                let mut stays = along(world, ride, hour, 12);
+                wait(&mut stays, 1, seconds, Some(HERE));
+                let mut game = away(along(world, ride, hour, 12), seconds);
+                let (one, other) = (stays.player(1).unwrap(), game.player(2).unwrap());
+                if one.along.is_none() {
+                    // It was as far as their air goes.
+                    assert!(other.along.is_none(), "{what}");
+                    continue;
+                }
+                all += 1;
+                assert_eq!(one.along.as_ref().map(|along| (along.ride, along.place)), other.along.as_ref().map(|along| (along.ride, along.place)), "{what}");
+                assert!(dist(one.b.at, other.b.at) < 0.3, "{what}: {} m away", dist(one.b.at, other.b.at));
+                assert!((one.b.up(stays.now) - other.b.up(game.now)).abs() < 0.3, "{what}");
+                let more = air(&game, 2) - air(&stays, 1);
+                assert!(more.abs() < 2.1, "{what}: {more} s of air more");
+                assert!(told(&game, 2, "You went along with it meanwhile, and breathed on the way"), "{what}");
+                assert!(!told(&game, 2, "You are where you were") && !told(&game, 2, "off the ground"), "{what}");
+                // And on it goes.
+                wait(&mut game, 2, 3, Some(HERE));
+                wait(&mut stays, 1, 3, Some(HERE));
+                assert!(dist(stays.player(1).unwrap().b.at, game.player(2).unwrap().b.at) < 0.3, "{what}");
+            }
+        }
+        assert!(all > 40, "{all}");
+    }
+
+    #[test]
+    fn a_wire_that_comes_back_to_life_finds_them_still_beside_it() {
+        for (world, ride, hour) in rides() {
+            let mut stays = along(world, ride, hour, 12);
+            let mut game = along(world, ride, hour, 12);
+            wait(&mut stays, 1, 25, Some(HERE));
+            wait(&mut game, 1, 25, None);
+            say(&mut game, 1, HERE);
+            say(&mut game, 1, "{\"type\":\"heartbeat\"}");
+            let (one, other) = (stays.player(1).unwrap(), game.player(1).unwrap());
+            assert_eq!(one.along.is_some(), other.along.is_some(), "{} {ride} at {hour}", world.id);
+            if one.along.is_some() {
+                assert!(dist(one.b.at, other.b.at) < 0.3 && (air(&game, 1) - air(&stays, 1)).abs() < 2.1, "{} {ride} at {hour}", world.id);
+            }
+        }
+    }
+
+    #[test]
+    fn nobody_is_carried_for_longer_than_a_minute_or_without_air() {
+        for (world, ride, hour) in rides() {
+            let what = format!("{} {ride} at {hour}", world.id);
+            let mut minute = along(world, ride, hour, 12);
+            wait(&mut minute, 1, 60, Some(HERE));
+            minute.let_go(1);
+            let (place, breath) = (minute.player(1).unwrap().b.at, air(&minute, 1));
+            let far = |game: &Game, key: Key| {
+                let player = game.player(key).unwrap();
+                assert!(player.along.is_none(), "{what}");
+                assert!(!blocked(player.b.at, Role::Hiker) && !world.shut_now(player.b.at, game.now), "{what}: stuck");
+                assert!(air(game, key) >= player.walk_home(player.b.at), "{what}: {} s of air for a way of {}", air(game, key), player.walk_home(player.b.at));
+                dist(player.b.at, place)
+            };
+            // A tunnel, a night, a wire that is dead for as long as the trail
+            // waits, and a server that was off for an hour.
+            let mut dead = along(world, ride, hour, 12);
+            wait(&mut dead, 1, 70, None);
+            assert!(dead.player(1).unwrap().along.is_none(), "{what}");
+            join(&mut dead, 2);
+            let mut stopped = stop(along(world, ride, hour, 12), 3600.0);
+            join(&mut stopped, 2);
+            for game in [cut(along(world, ride, hour, 12), 90), cut(along(world, ride, hour, 12), 540), dead, stopped] {
+                let gone = far(&game, 2);
+                assert!(gone < 9.0, "{what}: {gone} m from where it was after a minute");
+                assert!((air(&game, 2) - breath).abs() < 7.0, "{what}: {} and {breath} s of air", air(&game, 2));
+                assert!(told(&game, 2, "It went on without you after a while, and you are where it left you"), "{what}");
+                // The next cut finds them there, and says nothing of it.
+                let mut game = game;
+                wait(&mut game, 2, 12, Some(HERE));
+                let was = game.player(2).unwrap().b.at;
+                game.outbox.clear();
+                game.leave(2);
+                join(&mut game, 3);
+                assert!(dist(game.player(3).unwrap().b.at, was) < 0.1, "{what}");
+                assert!(told(&game, 3, "You are where you were") && !told(&game, 3, "without you"), "{what}: {:?}", notices(&game, 3));
+            }
+        }
+    }
+
+    #[test]
+    fn whoever_takes_a_place_meanwhile_keeps_it() {
+        for (world, ride, hour) in rides() {
+            let mut game = along(world, ride, hour, 12);
+            game.leave(1);
+            game.join(5, "Ben", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+            let now = game.now;
+            let which = world.far.unwrap().rides[ride].which;
+            let middle = world.site().unwrap().creature(which, now);
+            let player = game.player_mut(5).unwrap();
+            player.arrive(footing(world, pt(middle.x + 1.0, middle.z + 1.0), Role::Hiker, now), now);
+            player.trip = Some(Trip::new(0.0, now));
+            say(&mut game, 5, &format!("{{\"type\":\"play\",\"what\":\"along\",\"value\":{ride}}}"));
+            wait(&mut game, 5, 2, Some(HERE));
+            join(&mut game, 2);
+            let place = |key: Key| game.player(key).unwrap().along.as_ref().map(|along| (along.ride, along.place));
+            assert!(place(5).is_some() && place(2).is_some() && place(5) != place(2), "{} {ride}: {:?} {:?}", world.id, place(5), place(2));
+        }
+    }
+}

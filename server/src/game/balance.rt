@@ -25,6 +25,14 @@ pub struct Stride {
     pub scale: f64,
 }
 
+impl Stride {
+    /// The same after a rest until now, for somebody who takes no step.
+    pub fn rested(self, now: f64) -> Stride {
+        let ms = recover(self.ms, now - self.at);
+        Stride { at: now, ms, locked: self.locked && ms < SPRINT_MS, running: false, scale: 0.0 }
+    }
+}
+
 fn recover(ms: f64, rest: f64) -> f64 {
     SPRINT_MS.min(ms + rest.max(0.0) * SPRINT_MS / RECOVERY_MS)
 }
@@ -182,6 +190,16 @@ mod tests {
             assert!(!state.running);
         }
         assert!(stride(Some(state), 20_100.0, true, false).running);
+    }
+
+    #[test]
+    fn a_rest_is_a_rest_with_and_without_a_step_after_it() {
+        let empty = run(stride(None, 0.0, false, false), 1, 120);
+        for (seconds, ms, locked) in [(0.0, 0.0, true), (4.0, 6000.0, true), (8.0, 12_000.0, false), (20.0, 12_000.0, false)] {
+            let rested = empty.rested(12_000.0 + seconds * 1000.0);
+            assert_eq!((rested.ms, rested.locked, rested.running), (ms, locked, false), "{seconds}");
+            assert_eq!(stamina_json(Some(rested), rested.at), stamina_json(Some(empty), rested.at).replace("true}", "false}"));
+        }
     }
 
     /// Whoever counts their air for the way home may have been bitten.

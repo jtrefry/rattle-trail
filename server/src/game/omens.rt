@@ -106,7 +106,7 @@ impl Kind {
         }
     }
 
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Kind::Starfall => "Starfall",
             Kind::Stag => "The Ghost Stag",
@@ -147,9 +147,9 @@ pub struct Mote {
 }
 
 /// Where Old Thunder is about to strike.
-struct Tell {
-    at: Pt,
-    hits: f64,
+pub struct Tell {
+    pub at: Pt,
+    pub hits: f64,
 }
 
 /// What one player has done in this event.
@@ -175,25 +175,27 @@ pub struct Omen {
     /// Where it began.
     pub center: Pt,
     pub motes: Vec<Mote>,
-    tells: Vec<Tell>,
-    shares: Vec<Share>,
-    gathered: usize,
+    pub tells: Vec<Tell>,
+    pub shares: Vec<Share>,
+    pub gathered: usize,
     pub next: f64,
     /// A pattern to copy.
     pub order: Vec<usize>,
-    stepped_at: f64,
-    shown_at: f64,
-    goal: usize,
-    ids: u32,
+    pub stepped_at: f64,
+    pub shown_at: f64,
+    pub goal: usize,
+    pub ids: u32,
     /// When the stag last walked with somebody.
-    walked_at: f64,
+    pub walked_at: f64,
     /// Until when the stag is startled.
-    shy_until: f64,
+    pub shy_until: f64,
     /// Who has been told of it.
-    told: Vec<Key>,
+    pub told: Vec<Key>,
     /// Who took part and has gone, by account, and as which player. They may
     /// be back, as either form.
-    gone: Vec<(String, Key)>,
+    pub gone: Vec<(String, Key)>,
+    /// Until when it stands still after a stop of the server, if nobody is there.
+    pub waits_until: f64,
 }
 
 impl Omen {
@@ -245,6 +247,7 @@ impl Game {
             self.notice(key, "Old Thunder settled while you were gone. You had a hand in it, so this is yours");
             self.thunder_pays(key, at);
         }
+        self.tell_missed(key, &account);
         let Some(omen) = self.omen.as_mut() else { return };
         let Some((_, was)) = omen.gone.iter().find(|(other, _)| *other == account).cloned() else { return };
         omen.gone.retain(|(other, _)| *other != account);
@@ -405,6 +408,7 @@ impl Game {
             shy_until: 0.0,
             told: Vec::new(),
             gone: Vec::new(),
+            waits_until: 0.0,
         };
         let (count, least, most) = match kind {
             Kind::Thunder => (SCALES, 3.4, 10.0),
@@ -465,6 +469,7 @@ impl Game {
     fn end_omen(&mut self, won: bool) {
         let here: Vec<Key> = self.keys().into_iter().filter(|key| self.omen_near(*key).is_some() && self.omen_calls(*key)).collect();
         let Some(omen) = self.omen.take() else { return };
+        self.end_for_the_absent(&omen);
         let world = omen.kind.world();
         let rest = if world == "thaw" { THAW_REST_MS } else { REST_MS };
         let due = self.now + rest + self.luck.drawf(120_001);
@@ -501,9 +506,6 @@ impl Game {
     pub fn omen_step(&mut self) -> Vec<Key> {
         let now = self.now;
         let Some(mut omen) = self.omen.take() else { return Vec::new() };
-        let dt = ((now - omen.stepped_at) / 1000.0).max(0.0).min(0.5);
-        omen.stepped_at = now;
-        omen.motes.retain(|mote| now < mote.until);
         let here = omen.kind.world();
         let around: Vec<(Key, Pt, bool)> = self
             .players
@@ -511,6 +513,13 @@ impl Game {
             .filter(|p| abroad(p) && stage(p.b.at) == here)
             .map(|p| (p.key, p.b.at, p.hiker()))
             .collect();
+        if omen.waits(now, around.is_empty()) {
+            self.omen = Some(omen);
+            return Vec::new();
+        }
+        let dt = ((now - omen.stepped_at) / 1000.0).max(0.0).min(0.5);
+        omen.stepped_at = now;
+        omen.motes.retain(|mote| now < mote.until);
         // Stars fall about whoever the event is about.
         let called: Vec<Pt> = self.players.iter().filter(|p| abroad(p) && stage(p.b.at) == here && omen.calls(p, now)).map(|p| p.b.at).collect();
         let mut won = false;

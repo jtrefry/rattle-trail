@@ -362,7 +362,7 @@ impl Game {
             out.raw("honors", &strings(&life.marks));
         }
         out.time("safeUntil", p.safe_until);
-        out.flag("held", p.silent(now));
+        out.flag("held", p.suspended(now));
         if hiker {
             out.raw("kit", &kit_json(&p.kit));
             if let Some(health) = p.health.to_json(now) {

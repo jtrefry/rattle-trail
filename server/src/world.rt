@@ -376,8 +376,10 @@ impl World {
                 self.with(|game| game.refuse(key, why));
             } else if self.with(|game| game.player(key).is_none()) {
                 // Just after a start, they wait for it here, and hold up nobody.
+                let heard = now_ms();
                 WORLDS.into_iter().for_each(survey);
-                let known = self.look_up(account, data);
+                let mut known = self.look_up(account, data);
+                known.waited = now_ms() - heard;
                 self.with(|game| game.join(key, account, data, known));
             }
             return;

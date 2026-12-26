@@ -52,13 +52,14 @@ async function player(name) {
   const say=message=>socket.send(JSON.stringify(message));
   const one={
     get you() { return view?.you; },
+    get omen() { return view?.omen; },
     get notes() { return notes; },
     get closed() { return closed; },
     /** How each of their connections ended, the first one first. */
     ends,
     say,
-    /** `again` is for a page that lost its connection and opens another. Which one that is can be given too. */
-    async join(role=view?.you.role ?? "hiker",{again=false,turn: which=++turn,quiet=false}={}) {
+    /** `again` is for a page that lost its connection and opens another. Which one that is can be given too, and when somebody pressed its button. */
+    async join(role=view?.you.role ?? "hiker",{again=false,turn: which=++turn,pressed=Date.now(),quiet=false}={}) {
       if (!again) page++;
       cookie??=(await fetch(url+"/session",{method:"POST"})).headers.get("set-cookie").split(";")[0];
       [notes,view,closed]=[[],undefined,undefined];
@@ -67,9 +68,10 @@ async function player(name) {
       mine.onmessage=({data})=>{ if (socket!==mine) return; const message=JSON.parse(data); if (message.type==="view") view=message; else notes.push(message); };
       mine.onclose=({code})=>{ ends[number]=code; if (socket===mine) closed=code; };
       await until("a socket",()=>mine.readyState===1);
-      say({type:"join",role,name,start:1,snakeId:role==="snake" && one.owns ? SNAKE.id : "local",page:name+page,turn:which});
+      say({type:"join",role,name,start:1,snakeId:role==="snake" && one.owns ? SNAKE.id : "local",page:name+(typeof again==="number" ? again : page),turn:which,asked:Date.now()-pressed});
       if (!quiet) await until("a view",()=>view?.you);
     },
+    get page() { return page; },
     drop() { socket.close(); },
     /** What the camp page would hear of the runs that wait. */
     async waits() { return (await (await fetch(url+"/legend",{headers:{Cookie:cookie}})).json()).waits; },
@@ -199,6 +201,35 @@ try {
   assert.deepEqual([out.closed,out.ends[stays]],[4002,undefined],"the late one took over");
   console.log("one page never takes itself for another window");
 
+  // A phone lost its wire, and its player went on at a computer. The phone finds the trail again, and nobody touches it.
+  await out.join("hiker");
+  const phone=out.page, pressed=Date.now();
+  await pause(300);
+  await out.join("hiker");
+  const desk=out.page, sat=Date.now();
+  const comesBack=async()=>{
+    const plays=out.ends.length-1;
+    await out.join("hiker",{again:phone,pressed,quiet:true});
+    await until("the end of the phone's connection",()=>out.closed);
+    assert.deepEqual([out.closed,out.ends[plays]],[4001,undefined],"the phone took the game away");
+  };
+  await comesBack();
+  // A crash forgets a second at most, and so also who was first in it.
+  await pause(1500);
+  await stop("SIGKILL");
+  await run();
+  // The phone is faster after a stop as well.
+  await out.join("hiker",{again:phone,pressed,quiet:true});
+  await until("the end of the phone's connection",()=>out.closed);
+  assert.equal(out.closed,4001);
+  await out.join("hiker",{again:desk,pressed:sat});
+  await comesBack();
+  const plays=out.ends.length-2;
+  await out.join("hiker",{again:phone});
+  await until("the end of the other one",()=>out.ends[plays]);
+  assert.equal(out.ends[plays],4001);
+  console.log("a page that comes back by itself does not take the game away, and a press does");
+
   // Going and coming back as another form carries nobody anywhere.
   await out.join("hiker");
   assert.notEqual(out.you.id,late);
@@ -225,6 +256,62 @@ try {
   await out.join("hiker");
   back();
   console.log("another form begins in the valley, and the hiker is where they were");
+
+  // On Vesper, beside a Pacer, which walks on whether anybody looks or not.
+  const setDown=async(x,z)=>{
+    await stop("SIGTERM");
+    rewrite(row=>row.world!=="valley" && !row.snake,{row:{world:"vesper",bites:0,trip:{x,z,air:240,most:240,pack:[],finds:[],outing:{world:"vesper",pack:[],since:Date.now(),troubles:[]}}}});
+    await run();
+    await out.join("hiker");
+    assert.equal(out.you.there?.id,"vesper");
+  };
+  await setDown(6000,2);
+  const pacer=()=>{ const [x,z]=out.you.there.creatures[0]; return {x,z}; };
+  await setDown(pacer().x+3,pacer().z);
+  await until("a walk under the Pacer",()=>{
+    const {you}=out, to=pacer(), away=apart(you,to), step=Math.min(1,.5/away);
+    if (you.along) return true;
+    if (away>2) out.say({type:"move",x:you.x+(to.x-you.x)*step,z:you.z+(to.z-you.z)*step});
+    out.say({type:"play",what:"along",value:0});
+  },600);
+  let covered=0;
+  const goesOn=async(how,back)=>{
+    // It stops to look now and then.
+    await until("a Pacer that walks",async()=>{ const was=pacer(); await pause(500); return apart(was,pacer())>.5; });
+    const from=pacer(), {air}=out.you.there.gauge, began=Date.now();
+    await back();
+    await pause(400);
+    const {you}=out, gone=(Date.now()-began)/1000, used=air-you.there.gauge.air;
+    assert.ok(you.along,`${how}: not under the Pacer any more, but ${apart(you,pacer())} m from it. ${JSON.stringify(out.notes.filter(note=>note.type==="notice"))}`);
+    assert.ok(apart(you,pacer())<6,`${how}: ${apart(you,pacer())} m from it`);
+    covered+=apart(from,pacer());
+    // Less if it leads them past a bell. `ride_on.rt` has the rest of it.
+    assert.ok(used<gone+6,`${how}: ${used} s of air in ${gone} s`);
+  };
+  await goesOn("a cut",async()=>{ out.drop(); await pause(3000); await out.join("hiker",{again:true}); });
+  await goesOn("a wire that nobody closes",async()=>{ await pause(9000); await out.join("hiker",{again:true}); });
+  await goesOn("a kill",async()=>{ await stop("SIGKILL"); await pause(2000); await run(); await out.join("hiker",{again:true}); });
+  assert.ok(covered>8,`it went only ${covered} m`);
+  console.log("a creature takes them along through a cut, a silence, and a kill");
+
+  // A great event is not over because the server was.
+  await setDown(6012,2);
+  await until("a great event",()=>{ out.say({type:"omen",kind:"sails"}); return out.omen; });
+  await until("a few sails",()=>out.omen.motes.length>2);
+  // They are written down once a second.
+  await pause(1100);
+  const event=out.omen;
+  await stop("SIGKILL");
+  // Its time stands still meanwhile, but for the second that a crash forgets, and what a busy computer needs.
+  await pause(12000);
+  await run();
+  await out.join("hiker",{again:true});
+  await until("the event",()=>out.omen);
+  assert.deepEqual([out.omen.kind,out.omen.got],[event.kind,event.got]);
+  const flying=out.omen.motes.map(([id])=>id);
+  assert.ok(event.motes.every(([id])=>flying.includes(id)),`${flying} of ${event.motes.map(([id])=>id)} still fly`);
+  assert.ok(event.left-out.omen.left<9000,`${event.left-out.omen.left} ms of it were gone`);
+  console.log("a great event goes on after a kill, with all that is left of it");
 } catch (error) {
   console.error(error,"\n"+log.split("\n").slice(-12).join("\n"));
   process.exitCode=1;

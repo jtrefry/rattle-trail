@@ -122,7 +122,7 @@ fn ann(game: &Game) -> (Key, &'static str) {
 
 /// What Ann has as this form, wherever that is now.
 fn had(game: &mut Game, role: &str) -> Option<Had> {
-    let mut rows = game.runs_of("Ann");
+    let mut rows = game.runs_waiting("Ann");
     game.store.put_list("left:Ann", &rows);
     rows.retain(|row| row.snake == (role == SNAKE));
     if let Some(player) = game.players.iter().find(|player| player.account == "Ann" && player.hiker() == (role == HIKER)) {
@@ -135,7 +135,7 @@ fn had(game: &mut Game, role: &str) -> Option<Had> {
 
 /// Every find that Ann has anywhere: with either form, at home, or where they fell.
 fn finds(game: &mut Game) -> f64 {
-    let rows = game.runs_of("Ann");
+    let rows = game.runs_waiting("Ann");
     game.store.put_list("left:Ann", &rows);
     let mut many: usize = rows.iter().map(|row| row.hiker_finds().len() + row.crawler_finds().len()).sum();
     for player in game.players.iter().filter(|player| player.account == "Ann") {

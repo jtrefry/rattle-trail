@@ -33,6 +33,8 @@ use super::lasting::Lasting;
 use super::legend::{Renown, Run};
 use super::longest::Longest;
 use super::look::Look;
+use super::newest::Newest;
+use super::omen_kept::Missed;
 use super::omens::{Kind, Omen};
 use super::records::{Journal, Life};
 use super::rides::Along;
@@ -675,6 +677,8 @@ pub struct Game {
     pub paused: Vec<Paused>,
     /// What this server remembers of runs that wait for their player.
     pub absent: Vec<Absent>,
+    /// Which of their pages everybody is at.
+    pub newest: Vec<Newest>,
     /// When this server started, or 0 if nobody said so.
     pub opened_at: f64,
     /// Who was the first to understand each creature.
@@ -698,6 +702,7 @@ pub struct Game {
     pub board_changed: bool,
     pub omen: Option<Omen>,
     pub last_omen: Option<Kind>,
+    pub missed: Vec<Missed>,
     pub rests: Vec<super::omens::Rest>,
 }
 
