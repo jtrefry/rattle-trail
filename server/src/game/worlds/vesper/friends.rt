@@ -41,6 +41,8 @@ const COOL_MS: f64 = 150_000.0;
 const LOOKS_MS: f64 = 9000.0;
 /// How long somebody keeps a hand on the thread of a kite, in milliseconds.
 const FEELS_MS: f64 = 4000.0;
+/// How long it takes to go down to the water, drink, and get up again.
+const DRINKS_MS: f64 = 4000.0;
 
 /// Who goes along with somebody here, and what they have from them. Times are
 /// those of the trail, and 0 is never.
@@ -267,6 +269,9 @@ pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
         }
         if friends.looked > 0.0 && now - friends.looked < LOOKS_MS {
             out.push(Mark { kind: "company", which: mine, at, value: (now - friends.looked) / 1000.0 });
+        }
+        if friends.drank > 0.0 && now - friends.drank < DRINKS_MS && friends.drank <= now {
+            out.push(Mark { kind: "drinks", which: mine, at, value: (now - friends.drank) / 1000.0 });
         }
         // Whoever does it for the first time is still at it.
         let first = player.run.holding.as_ref().filter(|holding| holding.id == "kite-3").map(|holding| holding.since);

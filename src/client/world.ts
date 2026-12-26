@@ -1295,7 +1295,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       const since=frame-(actor.touched ?? -9), eased=(leapt(person)-1)*2.2, light=lightness(underfoot.gravity);
       // Knees give a little when somebody comes down from high up.
       const soft=Math.max(since<.7 ? .75*Math.sin(Math.PI*since/.7) : 0,eased>0 && eased<1 ? (.36+.19*light)*Math.sin(Math.PI*eased) : 0);
-      actor.crouch = approach(actor.crouch || 0,(person.stance === "crouch" || winded(person) || settles(person.id) || troubles.kneels(person as Patient)) && water !== "swim" ? 1 : sky ? 0 : Math.max(soft,kneelsToDrink(person),pulling(person,actor.group.position) ? .3 : 0),dt,.09);
+      actor.crouch = approach(actor.crouch || 0,(person.stance === "crouch" || winded(person) || settles(person.id) || troubles.kneels(person as Patient)) && water !== "swim" ? 1 : sky ? 0 : Math.max(soft,cue?.low ?? 0,kneelsToDrink(person),pulling(person,actor.group.position) ? .3 : 0),dt,.09);
       poseCrouch(actor);
       showStagger(actor,person,trailTime(),reduceMotion);
     }

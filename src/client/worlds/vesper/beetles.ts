@@ -19,6 +19,8 @@ import type { Star } from "../star.ts";
 import { REGULAR } from "../thaw/shift.ts";
 import { sunHigh, sunny, sunWay } from "./light.ts";
 import { deckchair, LIES } from "./referee.ts";
+import { POOL, TARN } from "./river.ts";
+import { thawed } from "./water.ts";
 
 /** How many march in one column, and how far apart, in meters. */
 const MANY=12, APART=.62;
@@ -119,7 +121,7 @@ interface Column {
 }
 
 export function beetles(stage: Stage) {
-  const {realm,group,height,phone,sound}=stage, which=realm.creatures.flatMap((id,i)=>id==="mirror-beetle" ? [i] : []), count=MANY*which.length;
+  const {realm,group,height,phone,sound,cast}=stage, which=realm.creatures.flatMap((id,i)=>id==="mirror-beetle" ? [i] : []), count=MANY*which.length;
   const shape=beetle(phone ? 0 : 1), mood=new THREE.InstancedBufferAttribute(new Float32Array(3*count),3), crowd=new THREE.InstancedMesh(shape,polish(),count);
   shape.setAttribute("mood",mood);
   crowd.name="mirror-beetle";
@@ -138,6 +140,8 @@ export function beetles(stage: Stage) {
   group.add(rays);
   const columns: Column[]=which.map(()=>({spots:[],stands:0,gone:0,x:0,z:0})), at=new THREE.Vector3(), way=new THREE.Euler(0,0,0,"YXZ"), turn=new THREE.Quaternion(), size=new THREE.Vector3(), matrix=new THREE.Matrix4(), sun=new THREE.Vector3(), one={x:0,z:0,dx:0,dz:1};
   const sits=camper(stage);
+  let sipped=9;
+  const sip=(age: number)=>{ if (sipped<.8 && age>=.8) { sound.rustle(.35,.05,1500,.02); sound.tone(900,.12,.02,"sine",1300,.1); sound.tone(620,.1,.02,"sine",400,.9); } sipped=age; };
 
   /** A place this many meters behind the first. */
   const behind=({spots}: Column,far: number)=>{
@@ -208,6 +212,18 @@ export function beetles(stage: Stage) {
       if (away<16 && !now.still && lit>.1) for (let i=0;i<MANY;i++) if (Math.abs(rests-.35-DOWN*i)<=dt/2) sound.tone(2350+70*i,.09,.016*(1-away/16),"sine",2600+70*i);
     });
     crowd.visible=rays.visible=seen;
+    // The desert is still in their backs, so where they drink there is never any ice.
+    const [ax,az]=there.creatures[which[0] ?? -1] ?? [0,1e5], rested=columns[0]?.stands ?? 0, atTarn=Math.abs(ax-TARN.x)<45 && Math.abs(az-TARN.z)<4 && rested>6;
+    thawed.value.set(ax+(ax<TARN.x ? .9 : -.9),az,2.3*(atTarn ? rise(6,12,rested) : 0));
+    // Whoever drinks with them goes down on one knee, and takes some of it in a hand.
+    for (const mark of there.marks) {
+      if (mark.kind!=="drinks") continue;
+      const who=mark.which===1 ? now.you : (now.view.hikers ?? []).find(one=>Math.hypot(one.x-mark.x,one.z-mark.z)<1.5), age=mark.value;
+      if (!who) continue;
+      const water=[TARN,POOL].reduce((best,one)=>Math.hypot(one.x-who.x,one.z-who.z)<Math.hypot(best.x-who.x,best.z-who.z) ? one : best), up=rise(1.3,1.9,age), low=rise(0,.6,age)*(1-rise(2.9,3.7,age));
+      cast.push({id:who.id,faces:{x:water.x,z:water.z},low,hand:{x:.12-.1*up,y:.2+.88*up,z:.66-.42*up},steady:rise(.2,.8,age)*(1-rise(2.6,3.1,age))});
+      if (mark.which===1) sip(age);
+    }
     for (const flash of flashes) flash.visible=seen;
     crowd.instanceMatrix.needsUpdate=mood.needsUpdate=rays.instanceMatrix.needsUpdate=spots.needsUpdate=shades.needsUpdate=true;
     sits(now);

@@ -290,6 +290,8 @@ export interface Cue {
   staff?: THREE.Matrix4;
   /** Their free hand is here, from their feet up, and they face z. */
   hand?: { x: number; y: number; z: number };
+  /** They go down on their knees, this far, from 0 to 1. */
+  low?: number;
   /** Where their head is gets written here, for a hat. */
   head?: THREE.Matrix4;
   /** How far they have got with the staff or the hand, from 0 to 1. Without this, all the way. */

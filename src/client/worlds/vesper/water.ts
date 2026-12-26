@@ -14,6 +14,9 @@ import { hour } from "./bells.ts";
 import { AURORA, AURORA_BELOW } from "./flash.ts";
 import { ALWAYS, END, half, level, middle, POOL, REACH, SPRING, SWING, TAKES, TARN, X } from "./river.ts";
 
+/** Where warm backs have thawed the edge of the ice, and how far, in meters. The beetles write it. */
+export const thawed={value:new THREE.Vector3(0,0,0)};
+
 /** How far from the middle of the last pool the river runs into it. */
 const MOUTH=4.4;
 
@@ -82,10 +85,10 @@ export interface Shining { face: { value: THREE.Color }; sunAt: { value: THREE.V
 function look(shining: Shining,time: { value: number }) {
   const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.32,transparent:true,depthWrite:false,premultipliedAlpha:true});
   return rework(material,"vesper-water",shader=>{
-    Object.assign(shader.uniforms,shining,AURORA,{hour,time,grain:{value:grain()}});
+    Object.assign(shader.uniforms,shining,AURORA,{hour,time,thawed,grain:{value:grain()}});
     shader.vertexShader="attribute float depth;attribute vec4 run;varying float under;varying vec4 down;varying vec3 spot;\n"+shader.vertexShader
       .replace("#include <begin_vertex>","#include <begin_vertex>\nunder=depth;down=run;spot=(modelMatrix*vec4(position,1.)).xyz;");
-    shader.fragmentShader=`uniform vec3 face,sunAt;uniform float strength,hour,time;varying float under;varying vec4 down;varying vec3 spot;
+    shader.fragmentShader=`uniform vec3 face,sunAt;uniform vec3 thawed;uniform float strength,hour,time;varying float under;varying vec4 down;varying vec3 spot;
       ${AURORA_BELOW}
       vec3 lying;float solid,gleam;
       vec2 rnd(vec2 k){return fract(sin(vec2(dot(k,vec2(127.1,311.7)),dot(k,vec2(269.5,183.3))))*43758.5453);}
@@ -125,6 +128,7 @@ function look(shining: Shining,time: { value: number }) {
           gap=grown<1.02 ? mix(1.,-.02,smoothstep(comesBy-.16,comesBy+.1,grown)) : -1.;
         }
         solid=never ? 0. : smoothstep(gap-.03,gap+.03,edge+.05*(fine-.5));
+        solid*=smoothstep(-.04,.04,distance(spot.xz,thawed.xy)-thawed.z*(.85+.5*(fine-.5)));
         float line=(1.-smoothstep(.0,.02+.05*cracks,edge+.03*(fine-.5)))*cracks;
         // Long ones, that go through many.
         float vein=abs(texture2D(grain,down.xy*.021+.2).r-.5)+.35*abs(texture2D(grain,down.yx*.013).g-.5);
