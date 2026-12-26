@@ -15,6 +15,20 @@ const LOOKS=[{pupil:"slit",rare:"albino"},{pupil:"galaxy",rare:"goldenRattle"},{
 const snake=(i,x,z)=>({palette:"cream",pattern:"diamond",contrast:"high",headMark:"mask",belly:"rose",eye:"red",tailBand:"single",rattleCount:7,build:"medium",size:1,...LOOKS[i%LOOKS.length],
   id:"snake-"+i,x,z,stance:"coil",facingX:1,facingZ:0,hidden:false,eating:false,jumping:false,jumpUntil:0,rattled:false,markSeed:7,hue:4});
 
+test("the card reads what draws a hiker once, however often everybody comes back",{timeout:1200000,skip},async()=>{
+  const stage=await openStage({width:320,height:200,phone:false,realm,company:true});
+  try {
+    // With a new connection everybody has a new name, and is drawn anew.
+    const see=turn=>stage.run(`(async()=>{ for (let i=0;i<6;i++) { company.see({id:"me-${turn}",x:13,z:40},{hikers:[company.person({id:"friend-${turn}",x:15,z:41},1)]}); await new Promise(done=>setTimeout(done,16)); } return company.pictures(); })()`);
+    // Until nothing new comes for a while, they are not all there yet.
+    for (let same=0,last=-1;same<12;) { const now=await see(0); same=now===last ? same+1 : 0; last=now; }
+    const before=await stage.run("company.programs()");
+    for (let turn=1;turn<6;turn++) await see(turn);
+    assert.deepEqual(await stage.run("company.programs()"),before);
+    assert.deepEqual(stage.errors,[]);
+  } finally { stage.close(); }
+});
+
 for (const {phone,places} of [{phone:false,places:[null,"umbra",null]},{phone:true,places:[null]}]) test(`the card reads what draws a snake once, however many come and go${phone ? " on a phone" : ""}`,{timeout:1200000,skip},async()=>{
   const stage=await openStage({width:phone ? 195 : 320,height:phone ? 422 : 200,phone,realm,company:true});
   try {

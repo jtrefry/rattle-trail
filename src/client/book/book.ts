@@ -185,8 +185,8 @@ export function createBook(): Book {
   book.addEventListener("keydown",event=>{
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key.toLowerCase()==="j") { event.stopPropagation(); return book.close(); }
-    // As on the trail, F does what is at hand.
-    if (event.key.toLowerCase()==="f" && !event.repeat) return paper.querySelector<HTMLElement>(".through")?.click();
+    // As on the trail, F does what is at hand. The book may close then, and the trail must not hear the same key.
+    if (event.key.toLowerCase()==="f" && !event.repeat) { event.stopPropagation(); return paper.querySelector<HTMLElement>(".through")?.click(); }
     if (keeps(event.target)) return;
     if (event.key==="ArrowRight" || event.key==="ArrowLeft") {
       event.preventDefault();

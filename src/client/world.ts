@@ -55,6 +55,7 @@ import { createMarvels } from "./marvels.ts";
 import { createFar, glowing, ringHears } from "./far.ts";
 import { keepPrograms } from "./programs.ts";
 import type { Programs } from "./programs.ts";
+import { swingPast } from "./aside.ts";
 import { clearing, keepInSight } from "./part.ts";
 import { stoneRing } from "./worlds/props.ts";
 import type { Sound } from "./worlds/painter.ts";
@@ -520,6 +521,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   const eye = new THREE.Vector3();
   const lookDir = new THREE.Vector3();
   let cameraReach = Infinity;
+  /** How far it swings to one side to see past other hikers, as an angle. */
+  let swing = 0;
   /** Where the camera looked last, whether that was far away, and whether a world has said which way to look. */
   let wasX = NaN, wasZ = NaN, arrived = false, told = false;
   let cabinBlend = 0;
@@ -715,6 +718,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       // The first time there is nothing to compare with, and that is an arrival too.
       if (!(Math.hypot(focusX - wasX, focusZ - wasZ) <= 9)) arrived = !told;
       told = false;
+      const came = arrived;
       if (arrived && !indoor && !cabin && viewMode === "follow") {
         const solid = you.there ? far.solid : solidBlockers(false);
         if (solid.length) targetYaw = yaw = roomy(focus, yaw, 4.4, solid, !you.there);
@@ -736,12 +740,15 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       const outdoorPitch = viewMode === "trail" ? Math.max(pitch,.55) : you.line ? Math.max(pitch,.4) : self?.fallen ? Math.max(pitch,.12+.18*fallView) : followClose() > .35 ? pitch : Math.max(pitch,.5*beside);
       const cabinPitch = viewMode === "trail" ? 1.04 : .52;
       const trailPitch = THREE.MathUtils.lerp(outdoorPitch,Math.max(cabinPitch,pitch),cabinBlend);
+      const others = viewMode === "follow" ? (state.view.hikers || []).filter(one=>one.id!==you.id && Math.abs((one.up ?? 0)-(you.up ?? 0))<2) : [];
+      const aside = swingPast(focus,orbit,dist,others,snakeView ? .55*grown : 1);
+      swing = came ? aside : approach(swing,aside,dt,.2);
       const near = followClose();
       const lift = snakeView ? ((hatchling ? 0.24 : 0.39) * (1 - close) + 0.012 * close) * grown : 0.55 * (1 - near) + 0.02 * near;
       eye.set(
-        focus.x + Math.sin(orbit) * dist * Math.cos(trailPitch),
+        focus.x + Math.sin(orbit+swing) * dist * Math.cos(trailPitch),
         focus.y + lift + .22*laden + Math.sin(trailPitch) * dist,
-        focus.z + Math.cos(orbit) * dist * Math.cos(trailPitch),
+        focus.z + Math.cos(orbit+swing) * dist * Math.cos(trailPitch),
       );
       if (cabin) {
         roomFocus.copy(focus);
@@ -971,6 +978,13 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       return !raycaster.intersectObjects(solidBlockers(false),true).length;
     },
     yaw: () => yaw,
+    /** The same player, whose connection is new. Their body stays as it is. */
+    again(was: string, id: string) {
+      const actor=actors.get(was);
+      if (!actor || was===id) return;
+      actors.delete(was);
+      actors.set(id,actor);
+    },
     /** Where a scene has just sent the player, if it has. */
     strolled: () => far.strolled(),
     turn(delta: number) {
