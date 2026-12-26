@@ -24,6 +24,8 @@ try {
   assert.equal(await page.run(`document.getElementById("source").href`),"https://github.com/jtrefry/rattle-trail");
   await page.picture("gate");
   await page.click("sign");
+  // Somebody new is shown only what they need to set out. The rest is one button away.
+  await page.click("everything");
   await page.shown("outfit");
   await page.run(`document.getElementById("look-shirt").value="rust"`);
   await page.picture("outfit");

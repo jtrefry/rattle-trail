@@ -666,9 +666,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       if (Math.cos(toward-yaw)<.6) asked=[toward,-.3];
     }
     begun = shows ? own.id : "";
-    // Beside the hiker, and not behind their back.
+    // Beside the hiker, and not behind their back. A place to look round in is ahead.
     const spot = stories?.turnTo(), place = spot ? spot.x+","+spot.z : "", toSpot = spot ? Math.atan2(focusX-spot.x,focusZ-spot.z) : yaw, off = Math.atan2(Math.sin(toSpot-yaw),Math.cos(toSpot-yaw));
-    if (spot && faced!==place && Math.abs(Math.abs(off)-.55)>.25) asked=[toSpot-(off<0 ? -.5 : .5),-.24];
+    if (spot?.ahead ? faced!==place && Math.abs(off)>.2 : spot && faced!==place && Math.abs(Math.abs(off)-.55)>.25) asked=[toSpot-(spot!.ahead ? 0 : off<0 ? -.5 : .5),-.24];
     faced = place;
     beside = approach(beside,apart>.4 && apart<5 ? 1 : 0,dt,.6);
     const crouched = you && you.stance === "crouch";
@@ -715,6 +715,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       lookDir.set(-Math.sin(yaw)*Math.cos(gaze),Math.sin(gaze),-Math.cos(yaw)*Math.cos(gaze));
       camera.position.copy(eye);
     } else {
+      // Whoever leans on the rough wall of a mine is a little way into the rock that is drawn. The view starts from in front of it.
+      if (indoor) outOfTheRock(indoor,focus);
       // The first time there is nothing to compare with, and that is an arrival too.
       if (!(Math.hypot(focusX - wasX, focusZ - wasZ) <= 9)) arrived = !told;
       told = false;

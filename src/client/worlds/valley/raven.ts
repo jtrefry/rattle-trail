@@ -185,7 +185,7 @@ export const raven: Build=(at,{forest,ground,sound,still})=>{
   object.rotation.y=1e-9;
 
   let sits=0, heading=Math.PI/2, look=0, clock=0, spoke=-9, hops=-9, flight: {from: THREE.Vector3; to: THREE.Vector3; began: number; lasts: number} | null=null;
-  const where=stands[0]!.clone(), cue=cues(), dot=new V(), gift=new V(), rested=found.button.position.clone();
+  const where=stands[0]!.clone(), cue=cues(), dot=new V(), gift=new V(), step=new V(), rested=found.button.position.clone();
   const nearest=({you,view}: Now)=>[you,...view.hikers].reduce((best,one)=>Math.hypot(one.x-where.x,one.z-where.z)<Math.hypot(best.x-where.x,best.z-where.z) ? one : best,{x:1e4,z:1e4} as {x: number; z: number});
   const loud=(now: Now)=>.09/(1+Math.hypot(now.you.x-where.x,now.you.z-where.z)/9);
   /** Two words, the second lower than the first. */
@@ -219,6 +219,9 @@ export const raven: Build=(at,{forest,ground,sound,still})=>{
         leave(now,next<0 ? end : next);
       } else if (gap<15) speak(now);
     }
+    const scene=playing(now,"raven");
+    // Whoever is quick enough finds it there already.
+    if (scene && (flight || sits<end)) { sits=end; flight=null; where.copy(stands[end]!); }
     let open=0, beat=0, tilt=0;
     if (flight) {
       const t=(clock-flight.began)/flight.lasts;
@@ -242,8 +245,19 @@ export const raven: Build=(at,{forest,ground,sound,still})=>{
     look+=(wants-look)*Math.min(1,now.dt*9);
     body.position.set(where.x-at.x,where.y-at.y+.03*Math.max(0,Math.sin((clock-hops)*16))*(clock-hops<.2 ? 1 : 0),where.z-at.z);
     body.rotation.set(tilt*open,heading,0,"YXZ");
+    // When somebody looks at the row, it hops down to it, bends over the button, and pushes it with its beak.
+    const pushes=scene?.since("pushes") ?? -9, down=scene ? rise(.2,.7,scene.age)*(1-rise(5.3,5.9,scene.age)) : 0, much=rise(0,.9,pushes);
+    const bends=down*rise(-.45,-.05,pushes)*(1-rise(1.05,1.5,pushes));
+    if (down) {
+      found.object.updateWorldMatrix(true,false);
+      body.position.lerp(step.set(.1,.158,-.275+.15*much).applyMatrix4(found.object.matrixWorld).sub(object.position),down);
+      body.position.y+=.16*Math.sin(Math.PI*down);
+      body.rotation.set(.45*bends,heading+down*Math.atan2(Math.sin(at.turn-heading),Math.cos(at.turn-heading)),0,"YXZ");
+      open=.9*Math.sin(Math.PI*down);
+      beat=Math.sin(clock*24);
+    }
     const talks=clock-spoke, word=talks<TALK ? Math.max(0,Math.sin(talks*8.7))*(1-rise(.75,TALK,talks)) : 0;
-    it.head.rotation.set(-.12*word+(flight ? .1 : .16*Math.sin(now.time*1.3)*.4),look,0,"YXZ");
+    it.head.rotation.set(-.12*word+(flight ? .1 : .16*Math.sin(now.time*1.3)*.4)+.95*bends,look*(1-.9*down),0,"YXZ");
     it.head.position.z=.1+.022*word+.03*open;
     it.jaw.rotation.x=.42*word;
     it.body.rotation.x=-.12*word;
@@ -254,15 +268,15 @@ export const raven: Build=(at,{forest,ground,sound,still})=>{
       hand.rotation.z=s*(-.1+.55*Math.sin(clock*21-.9)*Math.min(1,Math.abs(beat)*3+.15));
       arm.scale.setScalar(Math.max(.01,open));
     }
-    // It pushes the button over, and waits.
-    const scene=playing(now,"raven"), mine=scene?.mine ? scene : null, much=mine ? rise(0,.9,mine.since("pushes")) : 0;
+    // It waits, with the button in front of whoever came.
+    const mine=scene?.mine ? scene : null;
     if (mine) {
       found.object.updateWorldMatrix(true,false);
-      now.close(dot.set(0,.2,.05).applyMatrix4(found.object.matrixWorld),gift.set(.12,.75,.95).applyMatrix4(found.object.matrixWorld),rise(0,1.1,mine.age)*mine.ending(1.4));
+      now.close(dot.set(.02,.26,0).applyMatrix4(found.object.matrixWorld),gift.set(.12,.75,.95).applyMatrix4(found.object.matrixWorld),rise(0,1.1,mine.age)*mine.ending(1.4));
     }
     cue(mine,"pushes",()=>speak(now));
     cue(mine,"pushes",()=>sound.tone(1900,.05,.03,"triangle",1500),.7);
-    found.button.position.set(rested.x-.03*much,rested.y-.0*much,rested.z+.15*much);
+    found.button.position.set(rested.x-.03*much,rested.y,rested.z+.15*much);
     found.button.visible=!now.known("raven") || much>0;
   }};
 };

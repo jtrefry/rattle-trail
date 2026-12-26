@@ -193,10 +193,12 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
 }
 
 export interface Close { at: THREE.Vector3; from: THREE.Vector3; share: number }
-/** Take the camera this share of the way to something small. */
-export function comeClose(camera: THREE.Camera,{at,from,share}: Close) {
-  const looks=camera.quaternion.clone();
+/** Take the camera this share of the way to something small. With `ground`, it goes over a mound that lies between, and not through it. */
+export function comeClose(camera: THREE.Camera,{at,from,share}: Close,ground?: (x: number,z: number) => number) {
+  const looks=camera.quaternion.clone(), over=({x,y,z}: THREE.Vector3)=>ground ? y-ground(x,z) : 0;
+  const low=Math.min(.9,over(camera.position),over(from));
   camera.position.lerp(from,share);
+  if (ground) camera.position.y+=Math.max(0,low-over(camera.position));
   camera.lookAt(at);
   camera.quaternion.slerpQuaternions(looks,camera.quaternion.clone(),Math.min(1,share*1.6));
   camera.updateMatrixWorld();

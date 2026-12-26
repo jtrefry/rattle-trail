@@ -5,6 +5,7 @@
 // glade by the ring, with a knitted blanket, a mug of tea, a lantern, and a
 // card. Whoever carried them home is always gone already.
 import * as THREE from "three";
+import { WAKES } from "../../../layout.ts";
 import { standardSurface } from "../../maps.ts";
 import { picture } from "../ink.ts";
 import { cord } from "../loft.ts";
@@ -150,7 +151,12 @@ export const waking: Build=(at,{forest,sound})=>{
   const ahead=new V(Math.sin(at.turn),0,Math.cos(at.turn)), world=(x: number,y: number,z: number)=>new V(x,y,z).applyAxisAngle(up,at.turn).add(new V(at.x,at.y,at.z));
   // Near enough to read the card. The mug comes up from there, as it does for whoever drinks from it.
   const middle=world(MUG.x+.1,SEAT+.1,0), eye=world(MUG.x+.02,SEAT+.46,.86), lips=new V(MUG.x+.03,SEAT+.33,.6), cue=cues(), night=new V(at.x,at.y,at.z).addScaledVector(ahead,.3);
+  let seen=-Infinity, woke=-Infinity;
   return {object,reach:44,move(now) {
+    // Whoever is suddenly here has just woken up. The first thing that they see is the bench, and the ring behind it.
+    if (now.time-seen>2 && Math.hypot(now.you.x-WAKES.x,now.you.z-WAKES.z)<4) woke=now.time;
+    seen=now.time;
+    if (now.time-woke<1) now.turn(-112.4,49,true);
     const scene=playing(now,"waking"), mine=scene?.mine ? scene : null, much=mine ? rise(0,1,mine.since("up"))*(1-rise(0,1,mine.since("down"))) : 0;
     if (mine) now.close(middle,eye,rise(0,1.1,mine.age)*mine.ending(1.6));
     tea.position.lerpVectors(MUG,lips,much);

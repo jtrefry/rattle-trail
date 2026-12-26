@@ -325,6 +325,8 @@ try {
   }
 
   await page.click("sign");
+  // Somebody new is shown only what they need to set out. The rest is one button away.
+  await page.click("everything");
   await page.click("hiker");
   // The gate beside the ring of stones.
   await page.run(`document.getElementById("start-point").value="1"`);

@@ -69,7 +69,7 @@ static VALLEY: [Other; 39] = [
     ("stall", "The Outfitter", "If it is not on the shelf, you do not need it. If you need it, it is not cheap."),
     ("raven", "What a raven has", "It is all in a neat row, from the largest to the smallest. Somebody has thought about this for a long time."),
     ("waking", "A blanket, and tea", "For whoever was carried home. The tea is always hot. Nobody has ever seen who makes it."),
-    ("mailbox", "A mailbox", "There is no house. There is no road, either."),
+    ("mailbox", "A mailbox", "The cabin has no number, and the trail has no name. Somebody delivers here anyway."),
     ("deer", "A mule deer", "It has decided that you are fine, as long as you go on being over there."),
     ("sign", "A signpost", "It has pointed the right way all its life, and hardly anybody has thanked it."),
     ("cabin", "A cabin", "Unlocked, warm, and nobody home. The walls keep snakes out. The hatch lets you down."),

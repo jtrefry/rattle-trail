@@ -713,7 +713,8 @@ function addForest(scene: THREE.Object3D, maps: WorldMaps) {
     Math.max(rocks.length, 1),
   );
   rocks.forEach((spot, index) => {
-    dummy.position.set(spot.x, groundHeight(spot.x, spot.z) + 0.22, spot.z);
+    // It leans, so its middle is low enough that no side of it is in the air.
+    dummy.position.set(spot.x, groundHeight(spot.x, spot.z) + 0.08, spot.z);
     dummy.scale.set(0.7 + spot.kind, 0.62 + 0.21 * spot.scale, 1.28);
     dummy.rotation.set(0.11, spot.scale * 8, 0.16);
     dummy.updateMatrix();

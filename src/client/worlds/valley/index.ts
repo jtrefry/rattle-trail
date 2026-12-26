@@ -58,10 +58,10 @@ export function valleyStories(home: Home,setting: Omit<Setting, "home">) {
   let stages=new Map<string, { x: number; z: number; far: number }>();
 
   /** Where a scene can be seen, once it has begun. */
-  let close: Close | null=null, turn: { x: number; z: number } | null=null;
+  let close: Close | null=null, turn: { x: number; z: number; ahead: boolean } | null=null;
   return {
   /** Take the camera to something small, if a scene has asked for it. */
-  comeClose(camera: THREE.Camera) { if (close?.share) comeClose(camera,close); },
+  comeClose(camera: THREE.Camera) { if (close?.share) comeClose(camera,close,ground); },
   /** What a scene has asked this player to turn to in this frame. */
   turnTo:()=>turn,
   stageOf:(id: string): { x: number; z: number } | undefined=>stages.get(id),
@@ -80,7 +80,7 @@ export function valleyStories(home: Home,setting: Omit<Setting, "home">) {
       realm:home, there, you, view, focus, camera, dt, still, time:still ? 0 : frame, away:0,
       known:id=>known.includes(id),
       close(at,from,share) { close={at,from,share}; },
-      turn(x,z) { turn={x,z}; },
+      turn(x,z,ahead=false) { turn={x,z,ahead}; },
       lamp(x,y,z,color,strength) {
         const light=forest.lights[lit++];
         if (!light) return;
