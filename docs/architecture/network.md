@@ -14,7 +14,7 @@ flowchart TB
     subgraph linode["Linode"]
         fw["Firewall<br/>web traffic from Cloudflare only"]
         caddy["Caddy, port 443<br/>TLS and compression"]
-        trail["Trail server, 127.0.0.1:8080<br/>Rattle, on rattle-web"]
+        trail["Trail server, 127.0.0.1:8080<br/>Rattle, on rattle-framework-web"]
         api["Game API, 127.0.0.1:8082<br/>Rattle, private"]
         trailrec[("Trail records")]
         apirec[("Game records")]

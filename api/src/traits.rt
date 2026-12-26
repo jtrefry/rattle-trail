@@ -6,7 +6,7 @@
 
 use json::{Number, Value};
 
-use tiny_api::axum::{random_bytes, HttpError};
+use api::axum::{random_bytes, HttpError};
 
 use crate::records::store_failed;
 

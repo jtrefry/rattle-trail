@@ -13,13 +13,16 @@ rattle_binary(
         "records-tests",
         "routes-tests",
         "season-tests",
+        "tests",
         "traits-tests",
     ],
     deps = [
         "@rattle//library/std",
-        "@rattle_crypto//:crypto",
-        "@rattle_json//:json",
-        "@rattle_tiny_api//:tiny_api",
+        "@rattle_framework_api//:api",
+        "@rattle_framework_crypto//:crypto",
+        "@rattle_framework_json//:json",
+        "@rattle_framework_store//:store",
+        "@rattle_framework_store_files//:store_files",
     ],
 )
 

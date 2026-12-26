@@ -5,7 +5,7 @@
 
 use json::{FromJson, Schema, ToJson};
 
-use tiny_api::axum::HttpError;
+use api::axum::HttpError;
 
 const BODIES: [&str; 2] = ["Female_Adult_01", "Male_Adult_01"];
 const SKINS: [&str; 6] = ["fair", "tan", "olive", "brown", "deep", "ruddy"];

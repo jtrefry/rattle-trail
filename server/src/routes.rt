@@ -10,10 +10,10 @@
 use std::sync::Arc;
 
 use axum::http::HeaderMap;
-use axum::ws::WebSocketUpgrade;
 use axum::{with, Answered, HttpError, Json, JsonText, Moment, Path, State, With};
 use json::{FromJson, Schema, ToJson, Value};
-use web::SignedIn;
+use session::SignedIn;
+use websocket::WebSocketUpgrade;
 
 use crate::accounts::{self, Player};
 use crate::game::home::home_json;

@@ -1,6 +1,6 @@
 # Trail server
 
-The Rattle Trail game server, in Rattle. It serves the page, gives each browser its account, and runs the live trail over WebSockets. It is built on [`rattle-web`](https://github.com/jtrefry/rattle-web).
+The Rattle Trail game server, in Rattle. It serves the page, gives each browser its account, and runs the live trail over WebSockets. It is built with [rattle-framework-web](https://github.com/jtrefry/rattle-framework-web), and with a small library each for [sessions](https://github.com/jtrefry/rattle-framework-session), [passkeys](https://github.com/jtrefry/rattle-framework-passkey), [WebSockets](https://github.com/jtrefry/rattle-framework-websocket) and [the browser's TypeScript](https://github.com/jtrefry/rattle-framework-typescript).
 
 | Part | What it holds |
 |---|---|

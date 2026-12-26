@@ -57,7 +57,7 @@ function remote(command,input="") {
 // comes to this computer.
 async function api(method,path,body) {
   const answer=await remote(`set -eu
-key=$(sed -n 's/^API_KEYS=//p' /etc/rattle/trail-api.env | tr -d "\\"'" | cut -d, -f1)
+key=$(sed -n 's/^API_KEYS=//p' /etc/rattle/trail-api.env | tr -d "\\"'" | cut -d, -f1 | sed 's/^[^:]*://')
 printf 'header = "Authorization: Bearer %s"\\n' "$key" >/dev/shm/stock.$$
 trap 'rm -f /dev/shm/stock.$$' EXIT
 curl -sS --fail-with-body -K /dev/shm/stock.$$ -X ${method} -H 'Content-Type: application/json' ${body ? "--data-binary @-" : ""} http://127.0.0.1:8082${path}`,

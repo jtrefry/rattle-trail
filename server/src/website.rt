@@ -11,7 +11,7 @@
 
 use axum::http::{HeaderMap, Response, StatusCode};
 use axum::{with, IntoResponse, Path, State};
-use web::{Assets, Html};
+use web::{Assets, Html, Page};
 
 use crate::game::book::{places_of, place_name, Life, Pages, PATH};
 use crate::game::found::Found;
@@ -243,7 +243,7 @@ impl App {
 
     fn show(&self, page: Option<Html>) -> Response {
         if let Some(page) = page {
-            return with(page).header("Cache-Control", A_WHILE).into_response();
+            return with(Page(page)).header("Cache-Control", A_WHILE).into_response();
         }
         let mut missing = Response::new(StatusCode::NOT_FOUND, crate::page::website::nothing(&self.site()).into_string());
         missing.set_header("Content-Type", "text/html; charset=utf-8");

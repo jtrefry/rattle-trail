@@ -11,10 +11,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::{SetCookie, StatusCode};
-use axum::ws::{Message, WebSocket, WebSocketSender};
 use axum::{log, pause, spawn, unix_time, Dict, Moment, Mutex, Remote, Watched};
 use json::{FromJson, ToJson, Value};
-use web::{Passkeys, Sessions};
+use passkey::Passkeys;
+use session::Sessions;
+use websocket::{Message, WebSocket, WebSocketSender};
 
 use crate::accounts::Record;
 use crate::config::Config;

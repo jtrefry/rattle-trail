@@ -1,10 +1,11 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-//! Routes. Every one needs a Bearer key, except health and the document.
+//! Routes. Every one needs a Bearer key, except health.
 
+use api::ApiKey;
+use api::axum::{HttpError, Json, Path, State};
 use json::{FromJson, Schema, ToJson, Value};
-use tiny_api::axum::{HttpError, Json, Path, State};
 
 use crate::accounts::{Account, Passkey};
 use crate::looks::Look;
@@ -94,7 +95,7 @@ struct Season {
     unix: i64,
 }
 
-tiny_api::routes! { Records {
+api::routes! { Records {
     /// Current season
     GET "/season" => season,
     /// All-time points
@@ -137,25 +138,26 @@ tiny_api::routes! { Records {
     POST "/passkeys/owner" => passkey_owner,
 } }
 
-fn season() -> Json<Season> {
+fn season(_: ApiKey) -> Json<Season> {
     let unix = unix_now();
     let month = month_of(unix);
     Json(Season { season: season_name(month).to_string(), month, unix })
 }
 
-fn totals(State(records): State<Records>) -> Answer<Totals> {
+fn totals(_: ApiKey, State(records): State<Records>) -> Answer<Totals> {
     records.totals().map(Json)
 }
 
-fn stock(State(records): State<Records>) -> Answer<Ready> {
+fn stock(_: ApiKey, State(records): State<Records>) -> Answer<Ready> {
     Ok(Json(Ready { ready: records.ready()? }))
 }
 
-fn draft(State(records): State<Records>, Json(body): Json<NewDraft>) -> Answer<Drafts> {
+fn draft(_: ApiKey, State(records): State<Records>, Json(body): Json<NewDraft>) -> Answer<Drafts> {
     Ok(Json(Drafts { snakes: records.draft(body.count)? }))
 }
 
 fn keep_pictures(
+    _: ApiKey,
     State(records): State<Records>,
     Path(id): Path<String>,
     Json(body): Json<NewPictures>,
@@ -163,35 +165,41 @@ fn keep_pictures(
     records.keep_pictures(&id, &body.pictures).map(Json)
 }
 
-fn newborns(State(records): State<Records>) -> Answer<Newborns> {
+fn newborns(_: ApiKey, State(records): State<Records>) -> Answer<Newborns> {
     Ok(Json(Newborns { newborns: records.newborns()? }))
 }
 
-fn create_newborns(State(records): State<Records>, Json(body): Json<NewNewborns>) -> Answer<Newborns> {
+fn create_newborns(_: ApiKey, State(records): State<Records>, Json(body): Json<NewNewborns>) -> Answer<Newborns> {
     Ok(Json(Newborns { newborns: records.create_newborns(body.count, &body.places)? }))
 }
 
-fn claim(State(records): State<Records>, Json(body): Json<NewClaim>) -> Answer<Value> {
+fn claim(_: ApiKey, State(records): State<Records>, Json(body): Json<NewClaim>) -> Answer<Value> {
     records.claim(&body.newbornId, &body.account).map(Json)
 }
 
-fn snake(State(records): State<Records>, Path(id): Path<String>) -> Answer<Value> {
+fn snake(_: ApiKey, State(records): State<Records>, Path(id): Path<String>) -> Answer<Value> {
     records.snake(&id).map(Json)
 }
 
-fn owned_snakes(State(records): State<Records>, Path(account): Path<String>) -> Answer<Owned> {
+fn owned_snakes(_: ApiKey, State(records): State<Records>, Path(account): Path<String>) -> Answer<Owned> {
     Ok(Json(Owned { snakes: records.owned_snakes(&account)? }))
 }
 
-fn account(State(records): State<Records>, Path(account): Path<String>) -> Answer<Account> {
+fn account(_: ApiKey, State(records): State<Records>, Path(account): Path<String>) -> Answer<Account> {
     records.account(&account).map(Json)
 }
 
-fn rename(State(records): State<Records>, Path(account): Path<String>, Json(body): Json<NewName>) -> Answer<Account> {
+fn rename(
+    _: ApiKey,
+    State(records): State<Records>,
+    Path(account): Path<String>,
+    Json(body): Json<NewName>,
+) -> Answer<Account> {
     records.rename(&account, &body.username).map(Json)
 }
 
 fn add_passkey(
+    _: ApiKey,
     State(records): State<Records>,
     Path(account): Path<String>,
     Json(passkey): Json<Passkey>,
@@ -200,6 +208,7 @@ fn add_passkey(
 }
 
 fn remove_passkey(
+    _: ApiKey,
     State(records): State<Records>,
     Path(account): Path<String>,
     Json(body): Json<PasskeyId>,
@@ -207,28 +216,33 @@ fn remove_passkey(
     records.remove_passkey(&account, &body.id).map(Json)
 }
 
-fn sign_out(State(records): State<Records>, Path(account): Path<String>) -> Answer<Account> {
+fn sign_out(_: ApiKey, State(records): State<Records>, Path(account): Path<String>) -> Answer<Account> {
     records.sign_out(&account).map(Json)
 }
 
-fn passkey_owner(State(records): State<Records>, Json(body): Json<PasskeyId>) -> Answer<Account> {
+fn passkey_owner(_: ApiKey, State(records): State<Records>, Json(body): Json<PasskeyId>) -> Answer<Account> {
     records.passkey_owner(&body.id).map(Json)
 }
 
-fn score(State(records): State<Records>, Json(body): Json<NewScore>) -> Answer<Totals> {
+fn score(_: ApiKey, State(records): State<Records>, Json(body): Json<NewScore>) -> Answer<Totals> {
     records.score(&body.id, &body.role, &body.account, body.points).map(Json)
 }
 
-fn leaders(State(records): State<Records>, Path(account): Path<String>) -> Answer<Leaders> {
+fn leaders(_: ApiKey, State(records): State<Records>, Path(account): Path<String>) -> Answer<Leaders> {
     let (hikers, snakes) = (records.leaders("hiker")?, records.leaders("snake")?);
     Ok(Json(Leaders { hikers, snakes, you: records.points(&account)? }))
 }
 
-fn look(State(records): State<Records>, Path(account): Path<String>) -> Answer<Look> {
+fn look(_: ApiKey, State(records): State<Records>, Path(account): Path<String>) -> Answer<Look> {
     records.look(&account).map(Json)
 }
 
-fn save_look(State(records): State<Records>, Path(account): Path<String>, Json(look): Json<Look>) -> Answer<Look> {
+fn save_look(
+    _: ApiKey,
+    State(records): State<Records>,
+    Path(account): Path<String>,
+    Json(look): Json<Look>,
+) -> Answer<Look> {
     records.save_look(&account, &look)?;
     Ok(Json(look))
 }
@@ -236,15 +250,11 @@ fn save_look(State(records): State<Records>, Path(account): Path<String>, Json(l
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tiny_api::axum::http::{HeaderMap, Method, Request, StatusCode, Uri, Version};
-    use tiny_api::axum::{api, call as answer};
-    use tiny_api::Kit;
+    use crate::records::tests::{test_records, KEY};
+    use api::axum::http::{HeaderMap, Method, Request, StatusCode, Uri, Version};
+    use api::axum::call as answer;
 
     const ACCOUNT: &str = "11111111111111111111111111111111";
-
-    fn test_records() -> Records {
-        Records::new(Kit::test("test-key"))
-    }
 
     fn request(method: Method, path: &str, key: Option<&str>, body: &str) -> Request {
         let mut headers = HeaderMap::new();
@@ -256,14 +266,13 @@ mod tests {
     }
 
     fn call(records: &Records, method: Method, path: &str, body: &str) -> (u16, String) {
-        let response = answer(records, &request(method, path, Some("test-key"), body));
+        let response = answer(records, &request(method, path, Some(KEY), body));
         (response.status().as_u16(), String::from_utf8(response.body().to_vec()).unwrap())
     }
 
     #[test]
     fn every_documented_route_but_health_needs_the_key() {
         let records = &test_records();
-        assert!(api::<Records>().problems().is_empty());
         let (status, body) = call(records, Method::Get, "/openapi.json", "");
         assert_eq!(status, 200);
         let document = json::from_str(&body).unwrap();
@@ -272,7 +281,7 @@ mod tests {
         };
         assert_eq!(paths.len(), 20);
         for (path, _) in paths {
-            if ["/health", "/ready", "/openapi.json"].contains(&path.as_str()) {
+            if ["/health", "/ready"].contains(&path.as_str()) {
                 continue;
             }
             for key in [None, Some("wrong")] {

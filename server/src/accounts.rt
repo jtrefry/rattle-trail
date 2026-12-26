@@ -11,7 +11,8 @@
 use axum::http::StatusCode;
 use axum::{shown, with, Cookies, HttpError, Json, State, With};
 use json::{FromJson, Schema, ToJson};
-use web::{Accounts, Passkey, PasskeyError, SignedIn};
+use passkey::{Passkey, PasskeyError};
+use session::{Accounts, SignedIn};
 
 use crate::routes::App;
 

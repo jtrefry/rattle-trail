@@ -97,7 +97,7 @@ if [ -e "$compiler" ] && ! ours "$work/rattle"; then
   echo "keeping your own compiler: $compiler"
 else
   mkdir -p "$work/rattle/rattle/build"
-  fetch 'jtrefry/rattle-tiny-api/releases/[^ ]+/rattle' COMPILER_SHA256 "$compiler"
+  fetch 'jtrefry/rattle-framework-api/releases/[^ ]+/rattle' COMPILER_SHA256 "$compiler"
 fi
 
 if ! command -v bazel >/dev/null; then
