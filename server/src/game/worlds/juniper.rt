@@ -9,7 +9,7 @@ use super::mines::{ground, way_in, way_out, Shaft, Survey};
 use super::{Link, Walls, World};
 use crate::game::legend::SKY_MS;
 use crate::game::land::{thing, Thing};
-use crate::game::moments::{moment, step, tells, Gives, Kind, Moment, When};
+use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
 use crate::game::util::Pt;
 
 /// The entrance in the valley, and the foot of the ladder below.
@@ -54,7 +54,8 @@ pub static WORLD: World = World {
             when: &[When::Unlit],
             says: "In the dark there is a hum, very even, and a breath of cool, clean air. It does not smell like a mine at all.",
             shown: "seam",
-            ..moment("hum", Kind::Secret, Pt { x: ORIGIN + 70.0, z: -82.0 })
+            at: At::One(&SEAMS),
+            ..moment("hum", Kind::Secret, SEAMS[0])
         },
         Moment {
             act: "Take the one that hums",
@@ -79,10 +80,14 @@ const fn arrow(x: f64, z: f64, turn: f64) -> Thing {
     Thing { turn, ..thing("arrow", Pt { x: ORIGIN + x, z }, 0.0) }
 }
 
-pub static THINGS: [Thing; 19] = [
+/// One at the very end of the mine, and one round the first corner.
+static SEAMS: [Pt; 2] = [Pt { x: ORIGIN + 70.0, z: -82.0 }, Pt { x: ORIGIN + 63.0, z: 91.0 }];
+
+pub static THINGS: [Thing; 20] = [
     thing("lamp", Pt { x: ORIGIN + 50.7, z: 94.2 }, 0.0),
     // Straight, white, and thin. No mine has one of these.
-    Thing { turn: PI, ..thing("seam", Pt { x: ORIGIN + 70.0, z: -82.0 }, 0.0) },
+    Thing { turn: PI, ..thing("seam", SEAMS[0], 0.0) },
+    Thing { turn: PI, ..thing("seam", SEAMS[1], 0.0) },
     arrow(41.3, 12.9, -2.68),
     arrow(48.3, 13.5, -2.70),
     arrow(55.3, 15.8, -2.80),

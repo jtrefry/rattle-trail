@@ -1,15 +1,16 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// One deer. Its walk is always the same, to the step. It takes four minutes, and
-// goes by the server's clock, so that two people can stand there and agree.
+// One deer. Its walk is always the same, to the step. It goes by the server's
+// clock, so that two people can stand there and agree. `deer_at` in
+// `server/src/game/worlds/valley.rt` is the same walk: change both together.
 import * as THREE from "three";
 import { createAnimal } from "procedural-animals";
 import type { Animal } from "procedural-animals";
 import { trailTime } from "../../clock.ts";
 import type { Build } from "./setting.ts";
 
-const ROUND=240, STOPS: [x: number, z: number][]=[[96.4,20],[95.4,37],[99.4,60]];
+const ROUND=104, STOPS: [x: number, z: number][]=[[96.4,20],[95.4,37],[99.4,60]];
 /** How much of each part of the way it stands still, at the end of it, looking at nothing. */
 const WAITS=.14;
 

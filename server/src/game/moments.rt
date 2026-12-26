@@ -20,6 +20,7 @@ use super::state::{Game, Key, Player, SnakeRef, Stance};
 use super::terrain::rise;
 use super::util::{dist, pt, Pt};
 use super::omens::stage;
+use super::worlds::valley::deer_at;
 use super::worlds::{of, vesper, Air, World};
 
 pub struct Moment {
@@ -162,6 +163,8 @@ pub enum At {
     Here(Pt),
     /// At any of these, whichever is the nearest.
     One(&'static [Pt]),
+    /// Beside the deer of the valley, wherever its walk has brought it.
+    Deer,
     /// Beside a creature, by its place in the world's list.
     With(usize),
     /// Beside the nearest of these, by a name that `Life::model` could use.
@@ -476,6 +479,7 @@ impl Game {
         match (moment.at, world.site()) {
             (At::Here(at), _) => at,
             (At::One(spots), _) => spots.first().copied().unwrap_or(pt(-9999.0, -9999.0)),
+            (At::Deer, _) => deer_at(self.now),
             (At::With(which), Some(site)) => site.creature(which, self.now),
             // Nobody is ever here. Where the nearest of its kind is depends on
             // who asks: see `Game::lesson`.
@@ -1441,17 +1445,21 @@ mod tests {
                     continue;
                 }
                 let near = |kind: &str| {
-                    let At::Here(at) = moment.at else { return false };
-                    if kind == "ledge" {
-                        return world.ledge_at(at).is_some();
-                    }
-                    let here = |thing: &Thing| thing.kind == kind && dist(thing.at, at) < moment.range + 4.0;
-                    world.things().iter().any(here)
+                    let spots = match moment.at {
+                        At::Here(at) => vec![at],
+                        At::One(spots) => spots.to_vec(),
+                        _ => return false,
+                    };
+                    spots.into_iter().all(|at| {
+                        let here = |thing: &Thing| thing.kind == kind && dist(thing.at, at) < moment.range + 4.0;
+                        if kind == "ledge" { world.ledge_at(at).is_some() } else { world.things().iter().any(here) }
+                    })
                 };
                 let creature = |kind: &str| {
                     match moment.at {
                         At::With(which) => world.far.and_then(|far| far.creatures.get(which)).map_or(false, |creature| creature.id == kind),
                         At::Any(model) => model == kind && world.far.map_or(false, |far| far.creatures.iter().any(|creature| creature.id == kind)),
+                        At::Deer => kind == "deer",
                         At::Here(_) | At::One(_) | At::Them => false,
                     }
                 };

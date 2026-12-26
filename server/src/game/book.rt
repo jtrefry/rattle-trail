@@ -468,7 +468,9 @@ fn entry(moment: &Moment, known: bool, hint: Option<&str>) -> String {
     if known && !moment.wobble.is_empty() {
         out.str("wobble", moment.wobble);
     }
-    if matches!(moment.kind, Kind::Ending) {
+    // The gift is where the story of the valley ends, and its payment is the
+    // morning after.
+    if matches!(moment.kind, Kind::Ending) || moment.id == "gift" {
         out.bool("ending", true);
     }
     out.finish()

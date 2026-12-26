@@ -97,10 +97,11 @@ export const bell: Build=(at,{scene: world,forest,sound})=>{
     laid++;
   };
   return {object,reach:80,leave() { glints.visible=false; },move(now) {
-    const scene=playing(now,"midnight"), hung=forest.pickTarget.getObjectByName("bell");
+    // By day it is only a bell.
+    const midnight=playing(now,"midnight"), scene=midnight ?? playing(now,"bell"), hung=forest.pickTarget.getObjectByName("bell");
     const age=scene?.age ?? 99;
     if (hung) { hung.rotation.x=.3*Math.sin(age*2.35+.4)*Math.exp(-age*.2)*(age<20 ? 1 : 0); }
-    glints.visible=scene!==null && mineAt(now.you.x)!==null;
+    glints.visible=midnight!==null && mineAt(now.you.x)!==null;
     if (laid<RAYS && now.away<30 && --wait<0) { wait=scene ? 0 : 5; lay(); }
     if (!scene) { rung=false; played=GLINTS; return; }
     if (!rung) {
@@ -109,6 +110,7 @@ export const bell: Build=(at,{scene: world,forest,sound})=>{
       if (played<0) played=GLINTS;
       if (age<2) for (const [i,hz] of [164,329,394,498,693,927].entries()) for (const delay of [0,2.6]) sound.tone(hz,5.2-i*.5,(delay ? .025 : .085)/(1+i),"sine",hz,delay);
     }
+    if (!midnight) return;
     look.uniforms.age!.value=age;
     look.uniforms.fade!.value=1-rise(20,27,age);
     // The rock itself shimmers while they ring.

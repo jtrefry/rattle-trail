@@ -12,7 +12,7 @@ import { loft } from "../loft.ts";
 import type { Ring } from "../loft.ts";
 import { rise, speck } from "../painter.ts";
 import { matte, put } from "../props.ts";
-import { playing } from "../scene.ts";
+import { playing, playingHere } from "../scene.ts";
 import { beginner, rest } from "./setting.ts";
 import type { Build } from "./setting.ts";
 
@@ -144,7 +144,7 @@ export const numberedStone: Build=(at,{forest,sound})=>{
     pen.fillStyle=shine; pen.fillRect(0,0,512,256);
     pen.strokeStyle="#5c615e"; pen.lineWidth=4; pen.strokeRect(12,12,488,232);
     pen.fillStyle="#23292a"; pen.font="bold 30px ui-monospace,monospace"; pen.fillText("STONE, RIVER, ORDINARY",40,62);
-    pen.font="bold 54px ui-monospace,monospace"; pen.fillText("No. 0417-000912",40,134,432);
+    pen.font="bold 54px ui-monospace,monospace"; pen.fillText("No. 0417-0009"+(11+Math.round(at.z/22)),40,134,432);
     for (let i=0,x=40;x<470;i++) { const w=2+Math.floor(4*speck(i,8)); pen.fillRect(x,162,w,50); x+=w+3+Math.floor(4*speck(i,9)); }
     for (const [x,y] of [[26,26],[486,26],[26,230],[486,230]]) { pen.beginPath(); pen.arc(x!,y!,5,0,7); pen.fill(); }
   })}));
@@ -165,7 +165,7 @@ export const numberedStone: Build=(at,{forest,sound})=>{
   const lying=new THREE.Quaternion(), shown=new THREE.Quaternion(), basis=new THREE.Matrix4(), to=new V(-.7,.3,-.7), up=new V(), across=new V();
   let heard="";
   return {object,move(now) {
-    const scene=playing(now,"serial"), high=scene ? scene.through("lift",1.5)*(1-scene.through("down",.9)) : 0, t=scene ? scene.since("lift") : -1, back=scene ? scene.since("down") : -1;
+    const scene=playingHere(now,"serial",at), high=scene ? scene.through("lift",1.5)*(1-scene.through("down",.9)) : 0, t=scene ? scene.since("lift") : -1, back=scene ? scene.since("down") : -1;
     if (scene) {
       // Whoever lifts it sees what is underneath.
       const who=beginner(now,scene);

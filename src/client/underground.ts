@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { fissures } from "../passages.ts";
 import { heights } from "./high-country.ts";
-import { CELL, tunnelOpen, cavePoint, mineFloor } from "../mines.ts";
+import { CELL, tunnelOpen, cavePoint, mineBlocked, mineFloor } from "../mines.ts";
 import { makeFlame } from "./flame.ts";
 import { mulberry32 } from "./maps.ts";
 import type { WorldMaps } from "./maps.ts";
@@ -79,6 +79,17 @@ function stalagmites(mine: Mine,group: THREE.Object3D,stone: THREE.MeshStandardM
   }
 }
 
+/** How far a wall comes into its passage, with a little to spare. */
+const ROUGH=.62;
+/** The walls are rougher than the rules know, so somebody close to one could have their eyes behind it. This moves the eyes, and not the body. */
+export function outOfTheRock(mine: Mine,eye: THREE.Vector3) {
+  const {x,z}=eye;
+  if (!mineBlocked(mine,x,z,ROUGH)) return;
+  for (const far of [.12,.24,.36,.5]) for (let i=0;i<12;i++) {
+    const a=i/12*2*Math.PI, nx=x+far*Math.sin(a), nz=z+far*Math.cos(a);
+    if (!mineBlocked(mine,nx,nz,ROUGH)) { eye.x=nx; eye.z=nz; return; }
+  }
+}
 export function buildMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps, color: number) => THREE.Object3D) {
   const group = new THREE.Group();
   group.userData.cameraBlock = true;

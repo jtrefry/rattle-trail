@@ -12,7 +12,7 @@ import { picture } from "../ink.ts";
 import { cord, loft } from "../loft.ts";
 import type { Ring } from "../loft.ts";
 import { rise, speck } from "../painter.ts";
-import { crystal, matte, put } from "../props.ts";
+import { crystal, matte, put, weld } from "../props.ts";
 import { playing } from "../scene.ts";
 import { rest, toHands } from "./setting.ts";
 import type { Build, Forest, Now, Spot } from "./setting.ts";
@@ -214,14 +214,102 @@ export function getUsedToTheDark({you,dt}: Pick<Now, "you" | "dt">) {
   for (const one of arrows.values()) one.opacity=.92*dark*dark;
 }
 
+let chalk: THREE.MeshStandardMaterial | null=null;
+/** What the torch shows in the same place, in every passage of the loop: whoever drew the arrows has been here before, and so has everybody. */
+const chalked=()=>chalk??=new THREE.MeshStandardMaterial({...OVER,roughness:1,emissive:0xffffff,emissiveIntensity:.05,map:picture(1024,512,pen=>{
+  pen.fillStyle=pen.strokeStyle="#e4e2da"; pen.lineCap="round"; pen.textAlign="center"; pen.textBaseline="top";
+  pen.font="700 150px 'Segoe Print','Comic Sans MS',cursive"; pen.fillText("HERE BEFORE",512,60,960);
+  // They have counted, too, and then lost count.
+  pen.lineWidth=15; for (let i=0;i<4;i++) { pen.beginPath(); pen.moveTo(330+58*i,300); pen.lineTo(318+58*i,440); pen.stroke(); }
+  pen.beginPath(); pen.moveTo(280,410); pen.lineTo(560,330); pen.stroke(); pen.font="700 170px 'Segoe Print','Comic Sans MS',cursive"; pen.fillText("?",690,282);
+  pen.globalCompositeOperation="destination-out";
+  for (let i=0;i<1500;i++) { pen.globalAlpha=.3+.6*speck(i,3); pen.beginPath(); pen.arc(1024*speck(i,1),512*speck(i,2),1+4*speck(i,4)**2,0,7); pen.fill(); }
+})});
+/** A candle lantern that has burned down. There is one below each mark, and they all lie on the same side. */
+function lanternOut() {
+  const one=new THREE.Group(), iron=matte(0x3b342d,{metalness:.5,roughness:.6}), wax=matte(0xd8cdb2,{roughness:.8});
+  for (const y of [0,.2]) put(one,new THREE.CylinderGeometry(.075,.075,.012,18),iron,0,y,0);
+  for (let i=0;i<4;i++) { const a=i*Math.PI/2+.4; put(one,new THREE.CylinderGeometry(.005,.005,.2,6),iron,.066*Math.cos(a),.1,.066*Math.sin(a)); }
+  put(one,new THREE.ConeGeometry(.08,.07,18),iron,0,.24,0); put(one,new THREE.TorusGeometry(.03,.005,6,16),iron,0,.3,0); put(one,new THREE.CylinderGeometry(.024,.03,.02,12),wax,0,.016,0);
+  one.rotation.set(0,0,Math.PI/2-.12);
+  one.position.y=.085;
+  return weld(one);
+}
+
 /** `at.turn` looks at the wall, and the next arrow in the server's list is where this one points. */
-export const arrow: Build=(at,{home,forest})=>{
-  const object=new THREE.Group(), all=home.things.find(({kind})=>kind==="arrow")!.at;
+export const arrow: Build=(at,{home,forest,ground})=>{
+  const object=new THREE.Group(), lantern=lanternOut(), all=home.things.find(({kind})=>kind==="arrow")!.at;
   const which=Math.max(0,all.findIndex(([x,z])=>Math.abs(x!-at.x)+Math.abs(z!-at.z)<.1)), [x,z]=all[(which+1)%all.length]!;
   // To somebody who looks at the wall, their right hand is this way.
   const right=(x!-at.x)*-Math.cos(at.turn)+(z!-at.z)*Math.sin(at.turn)>0;
-  const mark=marked(object,forest,at,1.45,[1.5,.75],glowing(!right,which));
-  return {object,reach:26,move() { const wall=mark(); if (wall) wall.mark.visible=dark>.01; }};
+  const mark=marked(object,forest,at,1.5,[1.5,.75],glowing(!right,which)), words=marked(object,forest,at,1.02,[.86,.43],chalked());
+  let laid=false;
+  return {object,reach:26,move() {
+    const wall=mark();
+    words();
+    if (!wall) return;
+    wall.mark.visible=dark>.01;
+    if (laid) return;
+    laid=true;
+    // An arm's length from the wall, and always to the left of the words.
+    const out=.62, side=-.5, x=wall.at.x-Math.sin(at.turn)*out-Math.cos(at.turn)*side, z=wall.at.z-Math.cos(at.turn)*out+Math.sin(at.turn)*side, stands=new THREE.Group();
+    stands.rotation.y=-object.rotation.y;
+    stands.position.copy(object.position).negate().applyAxisAngle(object.up,stands.rotation.y);
+    lantern.position.add(new THREE.Vector3(x,ground(x,z),z));
+    lantern.rotation.y=at.turn+.5;
+    stands.add(lantern);
+    object.add(stands);
+  }};
+};
+
+/** The words of the shift, on two planks. */
+export const bellBoard: Build=(at,{forest})=>{
+  const object=new THREE.Group(), hung=new THREE.Group(), wood=sawnPine(0x9a7a54), stand=carpentry(hung,wood);
+  for (const [y,wide] of [[.2,1.02],[-.02,.98],[-.24,1.04]] as const) stand.box(stand.wood,0,y,0,wide,.21,.03);
+  for (const x of [-.38,.38]) stand.box(stand.wood,x,0,-.024,.07,.68,.02);
+  stand.finish();
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(.96,.64),new THREE.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:.9,map:picture(960,640,pen=>{
+    pen.clearRect(0,0,960,640); pen.fillStyle="#f1ead8"; pen.textAlign="center"; pen.textBaseline="top";
+    pen.font="700 104px Georgia,serif"; pen.fillText("SHIFT BELL",480,44);
+    pen.font="600 50px Georgia,serif"; pen.fillText("Upper level, east end.",480,196); pen.fillText("Follow the white bells.",480,262);
+    pen.font="700 56px Georgia,serif"; pen.fillText("ONCE, AT MIDNIGHT",480,372);
+    pen.fillStyle="#2c2620"; pen.font="italic 44px 'Segoe Print','Comic Sans MS',cursive"; pen.fillText("then keep quiet. it is worth it",480,500);
+  })}));
+  face.position.z=.018;
+  hung.add(face);
+  object.add(hung);
+  let placed=false;
+  return {object,move() {
+    if (placed) return;
+    const wall=rockFrom(forest,at,1.5);
+    if (wall) { placed=true; object.position.copy(wall.at).addScaledVector(new THREE.Vector3(Math.sin(at.turn),0,Math.cos(at.turn)),-.16); object.rotation.y=at.turn+Math.PI; }
+  }};
+};
+
+const lime=new Map<boolean, THREE.MeshStandardMaterial>();
+/** A bell and an arrow in old white paint, for whoever comes with a torch. */
+function limed(left: boolean) {
+  let one=lime.get(left);
+  if (!one) lime.set(left,one=new THREE.MeshStandardMaterial({...OVER,roughness:.95,emissive:0xffffff,emissiveIntensity:.1,map:picture(1024,512,pen=>{
+    pen.strokeStyle=pen.fillStyle="#efe9da"; pen.lineCap=pen.lineJoin="round"; pen.lineWidth=30;
+    const flip=(x: number)=>left ? 1024-x : x;
+    // The bell.
+    pen.beginPath(); pen.moveTo(flip(110),350); pen.bezierCurveTo(flip(170),300,flip(130),130,flip(250),120); pen.bezierCurveTo(flip(370),130,flip(330),300,flip(390),350); pen.closePath(); pen.stroke();
+    pen.beginPath(); pen.arc(flip(250),398,24,0,7); pen.fill(); pen.beginPath(); pen.moveTo(flip(250),112); pen.lineTo(flip(250),78); pen.stroke();
+    // And where it is.
+    pen.beginPath(); pen.moveTo(flip(500),262); pen.lineTo(flip(910),246); pen.moveTo(flip(800),150); pen.lineTo(flip(914),246); pen.lineTo(flip(806),352); pen.stroke();
+    // It has been there for a hundred years.
+    pen.globalCompositeOperation="destination-out";
+    for (let i=0;i<900;i++) { pen.globalAlpha=.25+.6*speck(i,3); pen.beginPath(); pen.arc(1024*speck(i,1),512*speck(i,2),1+5*speck(i,4)**3,0,7); pen.fill(); }
+  })}));
+  return one;
+}
+export const whiteBell: Build=(at,{home,forest})=>{
+  const object=new THREE.Group(), spots=(kind: string)=>home.things.find(one=>one.kind===kind)?.at ?? [], all=spots("white-bell"), goal=spots("bell")[0]!;
+  const which=all.findIndex(([x,z])=>Math.abs(x!-at.x)+Math.abs(z!-at.z)<.1), [x,z]=all[which+1] ?? goal;
+  const right=(x!-at.x)*-Math.cos(at.turn)+(z!-at.z)*Math.sin(at.turn)>0;
+  const mark=marked(object,forest,at,1.5,[1.3,.65],limed(!right));
+  return {object,reach:26,move() { mark(); }};
 };
 
 /** A hairline in the rock, perfectly straight, and white light behind it. Nobody would mine a thing like that. */

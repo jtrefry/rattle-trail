@@ -52,6 +52,12 @@ export function playing({there,realm}: Stage,id: string): Play | null {
   return {...scene,since,through:(step,seconds)=>rise(0,seconds,since(step)),ending:seconds=>1-rise(lasts-seconds,lasts,age)};
 }
 
+/** The same for one of several places where it can happen: only if it is this one. */
+export function playingHere(stage: Stage,id: string,at: { x: number; z: number },within=4) {
+  const scene=playing(stage,id);
+  return scene && Math.hypot(scene.x-at.x,scene.z-at.z)<within ? scene : null;
+}
+
 type Scenes=There["scenes"];
 
 /** Views come a few times a second, and sometimes one is late. This makes the ages in them go on evenly, and never back. */

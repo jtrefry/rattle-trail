@@ -12,7 +12,7 @@ import { deer } from "./deer.ts";
 import { halving, shingle } from "./growing.ts";
 import { hive } from "./hive.ts";
 import { bush } from "./knitter.ts";
-import { arrow, backSoon, canteen, getUsedToTheDark, hummingCrystal, lamp, seam } from "./mines.ts";
+import { arrow, backSoon, canteen, getUsedToTheDark, hummingCrystal, lamp, seam, bellBoard, whiteBell } from "./mines.ts";
 import { chest, nest, notice, thread } from "./mittens.ts";
 import { bell, bullfrog } from "./night.ts";
 import { finishSign, mailbox, numberedStone } from "./oddities.ts";
@@ -23,7 +23,7 @@ import { stumpTop } from "./stump.ts";
 
 /** Everything that `THINGS` in the server's valley and mines may name. */
 export const MODELS: Record<string, Build>={
-  arrow, "back-soon":backSoon, bell, bullfrog, bush, canteen, chest, deer, "finish-sign":finishSign, halving, hive,
+  arrow, "back-soon":backSoon, bell, "bell-board":bellBoard, "white-bell":whiteBell, bullfrog, bush, canteen, chest, deer, "finish-sign":finishSign, halving, hive,
   "humming-crystal":hummingCrystal, lamp, mailbox, nest, notice, "numbered-stone":numberedStone, regular, ring, seam, shingle, stage:concertGround, "stump-top":stumpTop, thread,
 };
 /** Things this near are drawn, unless they say otherwise. */

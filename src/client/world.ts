@@ -14,7 +14,7 @@ import { CABINS, RING, waterMode, waterSurface } from "../layout.ts";
 import { LOOK_BODIES, lookKey, normalizeLook } from "../look.ts";
 import { mineAt, veinAt } from "../mines.ts";
 import { animateFire } from "./flame.ts";
-import { torchModel } from "./underground.ts";
+import { outOfTheRock, torchModel } from "./underground.ts";
 import { dress } from "./wardrobe.ts";
 import { giveHand, holdOut, riverGear, poseGear, restoreGrip } from "./angler.ts";
 import { burdenInView, poseBurden } from "./burden.ts";
@@ -217,6 +217,8 @@ interface Bodies {
 
 /** How far the view from behind can tilt up, in radians. */
 const LOOK_UP = -0.9;
+/** Scenes that a hiker sits down for, or that are all round them. */
+const SITTING = ["concert","ring-hum","frog-3","midnight","bell"];
 
 /** Draw on a canvas, or say in simple words that this browser cannot. */
 function drawer(options: THREE.WebGLRendererParameters) {
@@ -506,6 +508,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   let cabinBlend = 0;
   /** How far the camera has come round to the side of whoever has both arms full, from 0 to 1. */
   let laden = 0;
+  /** From 0 to 1: how far the camera has gone to the side, because something happens right in front of the hiker. */
+  let beside = 0;
+  const happens = new THREE.Vector3();
   const roomEye = new THREE.Vector3();
   const roomFocus = new THREE.Vector3();
   const headFocus = new THREE.Vector3();
@@ -632,6 +637,10 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     const reveal = cabin && viewMode !== "eyes";
     cabinBlend = approach(cabinBlend,reveal ? 1 : 0,dt,.16);
     laden = approach(laden,you.load && viewMode==="follow" ? 1 : 0,dt,.5);
+    const own = viewMode==="follow" && !snakeView ? you.home?.scenes.find(one=>one.mine && !SITTING.includes(one.id) && one.age<one.lasts-1.5) : undefined;
+    const apart = own ? Math.hypot(own.x-focusX,own.z-focusZ) : 0;
+    if (own) happens.set(own.x,0,own.z);
+    beside = approach(beside,apart>.4 && apart<5 ? 1 : 0,dt,.6);
     const crouched = you && you.stance === "crouch";
     const hop = self && !self.fallen ? self.up ?? 0 : 0;
     const swimming = you && you.role !== "snake" && (you.water === "swim" || waterMode(focusX, focusZ) === "swim");
@@ -670,6 +679,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     let ahead: THREE.Vector3 | null = null;
     if (viewMode === "eyes") {
       eye.set(focus.x, focus.y, focus.z);
+      if (indoor) outOfTheRock(indoor,eye);
       const slope=indoor && focusZ<0 ? (floorHeight(focusX,focusZ-2)-floorHeight(focusX,focusZ+2))/4 : 0;
       const gaze=pitch+Math.atan(slope)*Math.cos(yaw);
       lookDir.set(-Math.sin(yaw)*Math.cos(gaze),Math.sin(gaze),-Math.cos(yaw)*Math.cos(gaze));
@@ -692,7 +702,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       const fallView=self?.fallen && !reduceMotion ? THREE.MathUtils.smoothstep(self.fall!.time,0,1.6) : 0;
       // A slight orbit lets the player see past the pack as the knees give.
       // From a little to one side, everybody sees what is in their own arms.
-      const orbit=yaw-1.03*fallView-.5*laden;
+      // And nobody's own back is in front of what they have just begun.
+      const toward=Math.atan2(focus.x-happens.x,focus.z-happens.z)-yaw, turned=Math.atan2(Math.sin(toward),Math.cos(toward));
+      const orbit=yaw-1.03*fallView-.5*laden-beside*(turned<0 ? -1 : 1)*Math.max(0,.8-Math.abs(turned));
       const dist = Math.max(minDist, snakeView ? farDist * (1 - close) + 0.045 * grown * close : farDist-.85*fallView-.55*laden);
       const outdoorPitch = viewMode === "trail" ? Math.max(pitch,.55) : you.line ? Math.max(pitch,.4) : self?.fallen ? Math.max(pitch,.12+.18*fallView) : followClose() > .35 ? pitch : Math.max(pitch,0);
       const cabinPitch = viewMode === "trail" ? 1.04 : .52;
@@ -749,6 +761,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     const look=viewMode==="eyes" ? eye.clone().add(lookDir) : ahead ? camera.position.clone().add(ahead) : focus.clone();
     // They still see where they are going.
     if (viewMode==="follow" && laden>0) { look.x-=.8*laden*Math.sin(yaw); look.z-=.8*laden*Math.cos(yaw); }
+    if (viewMode==="follow" && beside>0) { look.x+=.42*beside*(happens.x-look.x); look.z+=.42*beside*(happens.z-look.z); }
     // A snake lies toward the bottom, where the buttons are, so aim under it, but not so far that a hiker loses their head.
     if (snakeView && viewMode === "follow" && !cabin) look.y -= (camera.aspect < 1 ? .14 : .08)*camera.position.distanceTo(focus);
     // Below level the camera stays put behind the player and looks up instead.

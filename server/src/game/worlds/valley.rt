@@ -25,7 +25,7 @@ const MAX_X: f64 = 200.0;
 
 /// The Mitten Problem, some secrets, and what a tonic can use. The browser
 /// draws what stands there, and each step, in `src/client/worlds/valley/`.
-static MOMENTS: [Moment; 20] = [
+static MOMENTS: [Moment; 21] = [
     Moment {
         act: "Read the notice",
         when: &[When::Hiker],
@@ -121,12 +121,20 @@ static MOMENTS: [Moment; 20] = [
         ..moment("concert", Kind::Secret, Pt { x: 48.0, z: 37.6 })
     },
     Moment {
+        at: At::One(&FORDS),
         act: "Look under the stone",
-        when: &[When::Crouched],
         says: "It is an ordinary river stone. Underneath, very small and very neat, is a serial number.",
         scene: 9.0,
         steps: &[step("lift", 0.0), tells("number", 1.8), step("down", 7.0)],
-        ..moment("serial", Kind::Secret, NORTH_FORD)
+        ..moment("serial", Kind::Secret, FORDS[0])
+    },
+    Moment {
+        at: At::Deer,
+        range: 13.0,
+        hold: 2.5,
+        says: "A deer walks past, stops, and looks at nothing. You have a feeling that it has done that before. It has. It is the same walk each time, to the step.",
+        shown: "deer",
+        ..moment("deer", Kind::Trace, Pt { x: 95.4, z: 37.0 })
     },
     // How the pond's frogs live.
     Moment {
@@ -233,7 +241,7 @@ static BESIDE_LOGS: [Pt; 5] =
     [Pt { x: 48.0, z: 37.6 }, Pt { x: 30.0, z: 67.6 }, Pt { x: 12.0, z: 12.4 }, Pt { x: 17.0, z: 31.4 }, Pt { x: 29.3, z: 40.67 }];
 
 /// What stands there for all of that. Nothing here is in anybody's way.
-pub static THINGS: [Thing; 22] = [
+pub static THINGS: [Thing; 24] = [
     thing("notice", Pt { x: -76.0, z: 37.6 }, 0.0),
     // The top of a stump, for when it is needed.
     thing("stump-top", stump::AT, 0.0),
@@ -244,6 +252,8 @@ pub static THINGS: [Thing; 22] = [
     thing("bush", Pt { x: -61.0, z: 17.3 }, 0.0),
     Thing { turn: 0.5, ..thing("mailbox", Pt { x: 54.8, z: 47.4 }, 0.0) },
     thing("numbered-stone", Pt { x: 40.9, z: 18.9 }, 0.0),
+    thing("numbered-stone", Pt { x: 40.9, z: 40.9 }, 0.0),
+    thing("numbered-stone", Pt { x: 40.9, z: 62.9 }, 0.0),
     // Five small seats beside every hollow log that lies in the dry. Which log
     // they belong to, and which side of it is free, the page sees from here.
     thing("stage", Pt { x: 51.0, z: 33.0 }, 0.0),
@@ -270,7 +280,32 @@ pub static THINGS: [Thing; 22] = [
 /// Before the doorstep of the cave, at the top of the climb. From the trail
 /// there is nothing to see.
 const NEST: Pt = Pt { x: 70.6, z: 56.9 };
-const NORTH_FORD: Pt = Pt { x: 40.0, z: 18.0 };
+/// Under one stone at each of the three crossings there is a number.
+static FORDS: [Pt; 3] = [Pt { x: 40.0, z: 18.0 }, Pt { x: 40.0, z: 40.0 }, Pt { x: 40.0, z: 62.0 }];
+
+/// Where the deer walks, there and back, and how many seconds that takes. It
+/// stands still for a while at the end of each part. `deer.ts` draws it, and
+/// is the same.
+const DEER: [Pt; 3] = [Pt { x: 96.4, z: 20.0 }, Pt { x: 95.4, z: 37.0 }, Pt { x: 99.4, z: 60.0 }];
+const DEER_ROUND: f64 = 104.0;
+const DEER_WAITS: f64 = 0.14;
+
+pub fn deer_at(now: f64) -> Pt {
+    let turns = now / 1000.0 / DEER_ROUND;
+    let quarters = (turns - turns.floor()) * 4.0;
+    let [north, middle, south] = DEER;
+    let (from, to, part) = if quarters < 1.0 {
+        (north, middle, quarters)
+    } else if quarters < 2.0 {
+        (middle, south, quarters - 1.0)
+    } else if quarters < 3.0 {
+        (south, middle, quarters - 2.0)
+    } else {
+        (middle, north, quarters - 3.0)
+    };
+    let gone = (part / (1.0 - DEER_WAITS)).min(1.0);
+    pt(from.x + (to.x - from.x) * gone, from.z + (to.z - from.z) * gone)
+}
 const POND: Pt = Pt { x: 20.0, z: 58.0 };
 
 pub static WORLD: World = World {

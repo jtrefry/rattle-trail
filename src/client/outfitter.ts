@@ -28,7 +28,13 @@ const SMALL_TALK=[
   "Air is the only thing here that nobody has ever brought back",
   "If it is hot, take the canteen. If it is cold, take the coat. If it is quiet, take a friend",
 ];
-let talked=0;
+let talked=0, wished=false;
+/** What it says after whoever has talked to it and walks away. It is only ever said once. */
+export function farewell() {
+  if (!talked || wished) return "";
+  wished=true;
+  return "\u201cHave a nice session,\u201d says the Outfitter. Then: \u201cSeason. Have a nice season.\u201d";
+}
 /** What the Outfitter has to say, to whoever stands at the counter. */
 export function smallTalk(you: You) {
   const lines=you.ring?.some(door=>door.kit) ? SMALL_TALK : HOW_TO;

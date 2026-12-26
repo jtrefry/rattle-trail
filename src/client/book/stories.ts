@@ -25,6 +25,11 @@ function storiesOf(worlds: Planet[]): Story[] {
 }
 
 const told=(pieces: Piece[])=>pieces.filter(piece=>piece.known);
+/** How much of a story somebody has. How it ends is not one of its pieces: that comes after them. */
+function counted(pieces: Piece[],missing=0) {
+  const body=pieces.filter(piece=>!piece.ending), have=told(body).length, many=body.length+missing;
+  return have<many ? share(have,plural(many,"piece")) : "All but the end";
+}
 
 /** What the page of a world says of its story. */
 export function soFar(book: Book,worlds: Planet[],at: Planet): Node[] {
@@ -32,7 +37,7 @@ export function soFar(book: Book,worlds: Planet[],at: Planet): Node[] {
   if (!story) return [];
   const {id,question,pieces,overhead}=story, have=told(pieces), last=have.at(-1), many=pieces.length+overhead, all=have.length===many;
   return [make("h4","","Its story so far"),make("p","question",question),
-    make("p","",all ? "You know all of it." : have.length ? `You have ${share(have.length,many)} pieces.${overhead ? ` ${overhead} of them are on the world overhead.` : ""} The last one:` : "You have none of it yet."),
+    make("p","",all ? "You know all of it." : have.length ? `${pieces.some(piece=>!piece.ending && !piece.known) || overhead ? `You have ${counted(pieces,overhead)}.` : "You have everything but the end."}${overhead ? ` ${overhead} of them are on the world overhead.` : ""} The last one:` : "You have none of it yet."),
     ...(last?.text && !all ? [make("blockquote","",last.text)] : []),button("Read the story",()=>book.open("stories",id))];
 }
 
@@ -64,9 +69,9 @@ export function storyLeaves(worlds: Planet[],stamp: (at: Planet) => Node): Leaf[
   return storiesOf(worlds).map(({id,name,question,worlds: on,pieces: here,overhead})=>{
     const pieces=[...here,...Array.from({length:overhead},(): Piece=>({known:false}))], have=told(pieces).length, all=have===pieces.length, last=pieces.filter(piece=>piece.ending), sorted=[...pieces.filter(piece=>!piece.ending),...last];
     const list=(some: Piece[])=>make("ol","story","",...some.map(row));
-    return {id,title:name,about:`${names(on.map(at=>at.name))}. ${all ? "All of it" : share(have,plural(pieces.length,"piece"))}`,
+    return {id,title:name,about:`${names(on.map(at=>at.name))}. ${all ? "All of it" : counted(pieces)}`,
       stamp:()=>stamp(on[0]!),
-      plate:()=>[make("div","frontispiece","",trail(sorted),make("p","",question),make("p","tally",all ? "You know." : share(have,plural(pieces.length,"piece"))))],
+      plate:()=>[make("div","frontispiece","",trail(sorted),make("p","",question),make("p","tally",all ? "You know." : counted(pieces)))],
       // One that is on two worlds is told world by world, and then as one.
       words:()=>on.length>1 ? [...on.flatMap(at=>[make("h4","",inOrOn(at.name).replace(/^./,first=>first.toUpperCase())),list(at.full!.pieces.filter(piece=>!piece.ending))]),make("h4","","Between them"),list(last)]
         : overhead ? [list(here.filter(piece=>!piece.ending)),make("h4","","Overhead"),make("p","",`${plural(overhead,"piece")} of this story lie on the other world, the one in the sky here.`),make("h4","","Between them"),list(last)] : [list(sorted)]};

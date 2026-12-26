@@ -11,7 +11,7 @@ import { over } from "./brink.ts";
 import { ailsOf, setupCare, TROUBLES } from "./care.ts";
 import { $, make } from "./dom.ts";
 import { sayCompany } from "./company.ts";
-import { atCounter, setupOutfitter, smallTalk } from "./outfitter.ts";
+import { atCounter, farewell, setupOutfitter, smallTalk } from "./outfitter.ts";
 import { setupDoors } from "./doors.ts";
 import { clock, drawGauge, runOn, sayOut, worry } from "./gauge.ts";
 import { ringHears } from "./far.ts";
@@ -84,6 +84,7 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
     const speak=()=>$("talk-toggle").click();
     const plays=(type: "play" | "gear",list: Doable[] = [])=>list.map(({what,value,words})=>({words,kind:what==="air" ? value ? "shares urgent" : "shares" : what==="along" ? "passes" : "",press:what==="speak" ? speak : ()=>send({type,what,value:what==="beat" ? tap() : value})}));
     const chat=atCounter(you), acts: { words: string; press(): void; kind?: string }[]=[...plays("play",you.there?.acts),...plays("gear",you.handy ?? []),...offers(you)];
+    if (!chat) { const words=farewell(); if (words) say(words); }
     if (chat) acts.push({words:"Talk to the Outfitter",press:()=>{ if (now) say(smallTalk(now)); }});
     const key=JSON.stringify([you.there?.acts,you.handy,you.leaves,choosing,chat]);
     $("acts").hidden=!acts.length;

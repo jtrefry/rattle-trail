@@ -85,10 +85,12 @@ static VALLEY: [Other; 36] = [
 ];
 
 /// The mines, both of them.
-static MINES: [Other; 33] = [
+static MINES: [Other; 35] = [
     ("vein", "Something shining in the wall", "Four good swings, and it may decide to come with you."),
     ("canteen", "A canteen", "On a nail, and full. Somebody meant to come back for it."),
     ("bell", "A small brass bell", "A long way from any door, and from anybody who might open one."),
+    ("bell-board", "A board for the shift", "Somebody has kept it dusted."),
+    ("white-bell", "A bell, in white paint", "With an arrow. Whoever painted it was in no doubt."),
     ("back-soon", "A small sign, on a chain", "It is about somebody who is not here just now."),
     ("lamp", "A brass lamp", "Behind the pump, where a careful person would leave it."),
     ("seam", "A straight, white seam", "The others in this mine all wander about. This one knows where it is going."),

@@ -9,7 +9,7 @@ use super::mines::{ground, way_in, way_out, Shaft, Survey};
 use super::{Link, Walls, World};
 use crate::game::legend::SKY_MS;
 use crate::game::land::{thing, Thing};
-use crate::game::moments::{moment, step, tells, Gives, Kind, Moment, When};
+use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
 use crate::game::util::Pt;
 
 /// The entrance in the valley, and the foot of the ladder below.
@@ -42,17 +42,33 @@ pub static WORLD: World = World {
         },
         Moment {
             act: "Ring the bell",
-            when: &[When::Hiker, When::Phase(0.77, 0.89)],
+            when: &[When::Hiker, When::Phase(MIDNIGHT.0, MIDNIGHT.1)],
             says: "You ring it once. Then, a very long way off, hundreds of small glass bells answer.",
             scene: 28.0,
             steps: &[step("ring", 0.0), step("answer", 4.0), tells("bells", 7.5), step("fade", 21.0)],
-            ..moment("midnight", Kind::Secret, Pt { x: ORIGIN + 105.0, z: -42.0 })
+            ..moment("midnight", Kind::Secret, UNDER_THE_BELL)
+        },
+        Moment {
+            act: "Ring the bell",
+            when: &[When::Hiker, When::Phase(MIDNIGHT.1, MIDNIGHT.0)],
+            says: "You ring it once. It goes all through the mine, and comes back alone. Scratched in the post, under the rope: MIDNIGHT. THEN LISTEN.",
+            scene: 9.0,
+            steps: &[step("ring", 0.0), tells("alone", 4.2)],
+            ..moment("bell", Kind::Trace, UNDER_THE_BELL)
+        },
+        Moment {
+            act: "Read the board",
+            range: 2.6,
+            says: "SHIFT BELL. Upper level, east end. Follow the white bells. To be rung ONCE, at midnight. Under that, in pencil: \"Then keep quiet. It is worth it.\"",
+            shown: "bell-board",
+            ..moment("bell-board", Kind::Trace, Pt { x: ORIGIN + 69.6, z: 105.0 })
         },
         Moment {
             act: "Read the sign",
             says: "A small sign on a chain: BACK IN FIVE MINUTES. The paint is very old.",
             shown: "back-soon",
-            ..moment("back-soon", Kind::Trace, Pt { x: ORIGIN + 70.0, z: -77.0 })
+            at: At::One(&BACK_SOON),
+            ..moment("back-soon", Kind::Trace, BACK_SOON[0])
         },
     ],
     lasting: &[],
@@ -60,11 +76,30 @@ pub static WORLD: World = World {
     far: None,
 };
 
-pub static THINGS: [Thing; 3] = [
+/// When the bell is answered, in shares of a day.
+const MIDNIGHT: (f64, f64) = (0.77, 0.89);
+const UNDER_THE_BELL: Pt = Pt { x: ORIGIN + 105.0, z: -42.0 };
+/// Before each of the two signs. Whoever hung them was out twice.
+static BACK_SOON: [Pt; 2] = [Pt { x: ORIGIN + 70.0, z: -77.0 }, Pt { x: ORIGIN + 63.0, z: 98.0 }];
+
+/// A white bell on the wall that `turn` faces, and an arrow to the next one in
+/// the list. The last points to the bell itself.
+const fn white_bell(x: f64, z: f64, turn: f64) -> Thing {
+    Thing { turn, ..thing("white-bell", Pt { x: ORIGIN + x, z }, 0.0) }
+}
+
+pub static THINGS: [Thing; 10] = [
     // On the pillar in the middle of the stope, where the lamp by the water finds it.
     Thing { turn: -FRAC_PI_2, ..thing("canteen", Pt { x: ORIGIN + 37.0, z: 35.3 }, 0.0) },
     thing("bell", Pt { x: ORIGIN + 105.0, z: -44.4 }, 0.0),
     Thing { turn: PI, ..thing("back-soon", Pt { x: ORIGIN + 70.0, z: -78.4 }, 0.0) },
+    Thing { turn: PI, ..thing("back-soon", Pt { x: ORIGIN + 63.0, z: 97.0 }, 0.0) },
+    Thing { turn: -FRAC_PI_2, ..thing("bell-board", Pt { x: ORIGIN + 69.6, z: 105.0 }, 0.0) },
+    white_bell(77.0, 98.0, PI),
+    white_bell(112.0, 91.0, FRAC_PI_2),
+    white_bell(112.0, 63.0, FRAC_PI_2),
+    white_bell(110.5, 18.1, FRAC_PI_2),
+    white_bell(119.0, -7.0, FRAC_PI_2),
 ];
 
 pub const WAY_IN: Link = way_in(TOP, FOOT);

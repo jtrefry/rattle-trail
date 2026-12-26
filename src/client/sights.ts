@@ -149,6 +149,8 @@ export function setupSights({canvas,send,sights,names,at}: Tools) {
       if (tap || now-looked>200) {
         looked=now;
         const all=sights();
+        // What only the dark shows is gone as soon as there is light.
+        if (looking?.what==="arrow" && !all.some(one=>one.what==="arrow")) looking=null;
         if (tap) {
           const one=at(tap,all,26);
           tap=null;
