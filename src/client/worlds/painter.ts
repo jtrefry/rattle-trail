@@ -93,6 +93,8 @@ export interface Cover {
   tint?: number | THREE.Color;
   /** The light that comes through its leaves. */
   through?: Through;
+  /** For what is so dark by day that nobody would see it at night: how far it comes up then. See `starlit` in `thin.ts`. */
+  black?: number;
   /** How far the dark spot under each reaches, in meters. */
   shade?: number;
   /** Meters between one and the next, where it is thickest. */
@@ -138,6 +140,8 @@ export interface Light {
   sun: number | THREE.Color;
   strength: number;
   from: [x: number, y: number, z: number];
+  /** How dark its shadows are, from 0 to 1. At 0 none is drawn, which saves a third of the work: for when all the light there is comes from the stars. */
+  shadows?: number;
   /** Overhead, and where it meets the ground: toward the sun, and away from it if that is another color. */
   sky: number | THREE.Color;
   horizon: number | THREE.Color;

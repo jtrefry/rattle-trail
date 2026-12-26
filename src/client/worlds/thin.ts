@@ -39,6 +39,33 @@ export function letThrough<T extends THREE.Material>(material: T,{color,much,sha
   });
 }
 
+/** How much of the dark eyes are used to by now, from 0 to 1. It is the `gloom` of the world that is drawn. */
+export const DARK={airDark:{value:0}};
+/**
+ * A leaf that is black by day would be a hole in the night. Eyes that are used
+ * to the dark see little color, and more of what is dark. So the darkest shades
+ * come up, most of them toward the blue of the stars, and the veins stay the
+ * lightest thing on it. What the sky gives also lies along its edge, and slides
+ * over it where one looks along it. By day nothing changes. `much` is how far
+ * it comes up: less for what lies in the light of the ground. `share` is the
+ * picture that `letThrough` has.
+ */
+export function starlit<T extends THREE.Material>(material: T,much=1,share?: string): T {
+  return rework(material,"starlit"+(share ? "-share" : ""),shader=>{
+    Object.assign(shader.uniforms,DARK,{nightly:{value:much}});
+    if (share) shader.uniforms.throughShare={value:surface(share)};
+    shader.fragmentShader="uniform float airDark,nightly;\n"+shader.fragmentShader
+      .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+        float most_=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));
+        vec3 night_=airDark*nightly*mix(diffuseColor.rgb/max(most_,1e-4),vec3(.74,.85,1.),.62)*mix(sqrt(most_),most_,smoothstep(.04,.4,most_));
+        // A lamp is close and strong, and shows less of it than the whole sky does.
+        diffuseColor.rgb=max(diffuseColor.rgb,.5*night_);`)
+      .replace("#include <lights_fragment_begin>",`#include <lights_fragment_begin>
+        float edge_=${share ? "pow(texture2D(throughShare,vMapUv).r,2.)" : "0."},along_=pow(1.-abs(dot(normal,geometryViewDir)),3.);
+        reflectedLight.indirectDiffuse+=irradiance*(.45*night_+airDark*nightly*vec3(.7,.83,1.)*(.12*edge_+.2*along_));`);
+  });
+}
+
 /**
  * For anything that is cut out of a picture. Its edges are smooth without being
  * see-through, so it needs no sorting. What it says about alpha is only for

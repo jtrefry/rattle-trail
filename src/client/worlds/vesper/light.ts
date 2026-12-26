@@ -48,15 +48,15 @@ const dim=(...stops: readonly (readonly [meters: number, much: number])[])=>(met
 const LOOK={
   sun:ramp([[-70,0xff3a14],[0,0xff6630],[110,0xff8a48],[260,0xffae74],[470,0xffd8ae],[720,0xfff4e4]]),
   strength:dim([-75,0],[-20,1.3],[60,2.9],[260,3.7],[720,5.6]),
-  sky:ramp([[-300,0x000103],[-190,0x03040c],[-90,0x0c0c22],[0,0x231c44],[110,0x3f3058],[270,0x7a5468],[470,0xc09880],[720,0xf6e4cc]]),
-  horizon:ramp([[-300,0x000103],[-190,0x060815],[-95,0x240d18],[-20,0x7c2a20],[70,0xb84a28],[200,0xcf6a34],[330,0xe89a5c],[500,0xffd8a8],[720,0xfffaf0]]),
-  lee:ramp([[-300,0x000103],[-190,0x04050e],[-90,0x0a0b1e],[0,0x17142e],[110,0x2b2140],[270,0x5c4256],[470,0xb0907e],[720,0xf4e4d0]]),
+  sky:ramp([[-300,0x000103],[-190,0x080a1a],[-90,0x0e0e26],[0,0x231c44],[110,0x3f3058],[270,0x7a5468],[470,0xc09880],[720,0xf6e4cc]]),
+  horizon:ramp([[-300,0x000103],[-190,0x0b0e1f],[-95,0x240d18],[-20,0x7c2a20],[70,0xb84a28],[200,0xcf6a34],[330,0xe89a5c],[500,0xffd8a8],[720,0xfffaf0]]),
+  lee:ramp([[-300,0x000103],[-190,0x090b1b],[-90,0x0c0d22],[0,0x17142e],[110,0x2b2140],[270,0x5c4256],[470,0xb0907e],[720,0xf4e4d0]]),
   glow:ramp([[-150,0x000000],[-60,0x4a100a],[20,0xb03614],[130,0xc85a28],[330,0xe89a5c],[720,0xffffff]]),
   bounce:ramp([[-300,0x010102],[-100,0x0c0c1a],[0,0x34222e],[110,0x583a40],[300,0x9a6a58],[720,0xffe8cc]]),
   // From the west, where the sky burns, for as long as it does.
   west:ramp([[-300,0x8a94aa],[-190,0x959eb1],[-90,0xa098aa],[-10,0xb89c9c],[90,0xc6aaa0],[270,0xd0b8a6],[470,0xdcc8b8],[720,0xfff2e2]]),
   face:ramp([[-120,0xc81a04],[0,0xff3a10],[110,0xff5a1c],[260,0xff863c],[470,0xffd0a0],[720,0xffffff]]),
-  fill:dim([-300,.03],[-190,.22],[-90,1.1],[0,2.6],[110,3.3],[300,3.3],[720,3.6]),
+  fill:dim([-300,.03],[-190,.42],[-90,1.1],[0,2.6],[110,3.3],[300,3.3],[720,3.6]),
 };
 
 const from=new THREE.Vector3(), at=new THREE.Vector3(), STARLIGHT=new THREE.Color(0x8fa6e0);
@@ -67,6 +67,8 @@ export function light(now: Now,middle: number): Light {
   return {
     sun:stars>0 ? STARLIGHT : LOOK.sun(meters),
     strength:stars || strength,
+    // Between the two there is a stretch where neither gives any, so nobody sees the shadows go.
+    shadows:stars>0 ? 0 : 1,
     from:stars>0 ? [-14,30,10] : [way.x,way.y,way.z],
     sky:LOOK.sky(meters),horizon:LOOK.horizon(meters),lee:LOOK.lee(meters),glow:LOOK.glow(meters),bounce:LOOK.bounce(meters),
     disc:sunWay(meters,at).toArray(),

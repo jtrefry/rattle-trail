@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { phone, speck } from "../painter.ts";
 import { clad } from "../surfaces.ts";
-import { cutOut, EDGES, letThrough } from "../thin.ts";
+import { cutOut, EDGES, letThrough, starlit } from "../thin.ts";
 import type { Through } from "../thin.ts";
 
 export const FADED=new THREE.Color(3.4,2.7,2.5);
@@ -22,8 +22,11 @@ export function fallen(seed: number,long: number,parts=phone ? 2 : 3): THREE.Buf
     at.setXYZ(i,a*Math.cos(turn)+b*Math.sin(turn),.012+long*curl*(.9*s*s+.6*t*t*(1+1.4*t)+.12*Math.sin(9*t+seed)*s),b*Math.cos(turn)-a*Math.sin(turn));
     uv.setXY(i,(seed%3+uv.getX(i))/3,uv.getY(i));
   }
+  // Its upper side faces up.
+  const faces=shape.index!;
+  for (let i=0;i<faces.count;i+=3) { const first=faces.getX(i); faces.setX(i,faces.getX(i+1)); faces.setX(i+1,first); }
   shape.computeVertexNormals();
   return shape;
 }
 /** What they are made of, for any that are not part of the cover. */
-export const faded=()=>clad("vesper-sail-cut","faded",map=>letThrough(cutOut(new THREE.MeshLambertMaterial({map,color:OLD,...EDGES})),{...FAINT,much:.08}));
+export const faded=()=>clad("vesper-sail-cut","faded",map=>starlit(letThrough(cutOut(new THREE.MeshLambertMaterial({map,color:OLD,...EDGES})),{...FAINT,much:.08}),.75,FAINT.share));

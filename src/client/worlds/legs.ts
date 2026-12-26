@@ -95,8 +95,11 @@ export function makeLegs(look: LegLook,material: THREE.Material,claw: { shape: T
   shape.setAttribute("uv",new THREE.BufferAttribute(grains,2));
   shape.setIndex(faces);
   const object=new THREE.Group(), legs=new THREE.Mesh(shape,material), claws=new THREE.InstancedMesh(claw.shape,claw.look,claw.many*hips.length);
-  legs.frustumCulled=claws.frustumCulled=false;
-  legs.castShadow=claws.castShadow=true;
+  // They bend anew in every frame, but never reach out of this.
+  shape.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,(thigh+shin)/2,0),Math.max(...hips.map(([x,,z])=>Math.hypot(x,z)))+thigh+shin);
+  claws.boundingSphere=shape.boundingSphere;
+  // The foot has a shadow. That of a toe would be a picture more for the card, and as large as a thumb.
+  legs.castShadow=true;
   legs.receiveShadow=claws.receiveShadow=true;
   object.add(legs,claws);
 

@@ -7,6 +7,7 @@ import { legSkin, makeLegs } from "../legs.ts";
 import type { LegLook } from "../legs.ts";
 import { noise, phone, rise, speck, underfoot } from "../painter.ts";
 import type { Companion, Creature } from "../painter.ts";
+import { oneBody } from "../one-body.ts";
 import { foliage, limb, lump, matte, painted, put } from "../props.ts";
 import { makeTread } from "../tread.ts";
 import type { Gait } from "../tread.ts";
@@ -43,6 +44,7 @@ export function pacer(): Creature {
   body.add(head);
   put(body,limb([[0,4.5,-2.9],[0,4.1,-3.8],[.1,3.4,-4.4]],.45,.08,7),matte(0x6e4a52));
   object.add(body);
+  oneBody(object);
   const tread=makeTread(object,PACES), legs=makeLegs(LEGS,legSkin(),{shape:claw(),look:matte(0x7d6656,{roughness:.62}),many:3},!phone);
   object.add(legs.object);
   return {object,move({time,there}) {

@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { partLeaves } from "../part.ts";
 import { rework } from "../rework.ts";
 import { clad, surface } from "./surfaces.ts";
+import { starlit } from "./thin.ts";
 
 interface Wear {
   /** A tint over the picture. */
@@ -28,8 +29,8 @@ export const bark=(name: string,{color=0xffffff,roughness=.8,deep=1,parts=false}
  * from above and from the sides, `size` meters wide, wherever the stone stands,
  * so no two of them look the same.
  */
-export const stony=(name: string,{color=0xffffff,roughness=.88,deep=1,size=1.6}: Wear & { size?: number }={})=>clad(name,"stony"+[color,roughness,deep,size],map=>
-  rework(new THREE.MeshStandardMaterial({color,roughness,vertexColors:true}),"stony",shader=>{
+export const stony=(name: string,{color=0xffffff,roughness=.88,deep=1,size=1.6,black=0}: Wear & { size?: number; /** How far a dark one comes up at night, as in `starlit`. */ black?: number }={})=>clad(name,"stony"+[color,roughness,deep,size,black],map=>{
+  const look=rework(new THREE.MeshStandardMaterial({color,roughness,vertexColors:true}),"stony",shader=>{
     Object.assign(shader.uniforms,{stoneSkin:{value:map},stoneBump:{value:surface(name+"-bump")},stoneLay:{value:new THREE.Vector2(1/size,deep)}});
     shader.vertexShader="varying vec3 stoneAt,stoneWay;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
       vec4 stands=vec4(position,1.);vec3 faces=normal;
@@ -46,4 +47,6 @@ export const stony=(name: string,{color=0xffffff,roughness=.88,deep=1,size=1.6}:
         vec2 a=texture2D(stoneBump,lies.zy).xy*2.-1.,b=texture2D(stoneBump,lies.xz).xy*2.-1.,c=texture2D(stoneBump,lies.xy).xy*2.-1.;
         normal=normalize(normal+mat3(viewMatrix)*(stoneLay.y*(vec3(0.,a.y,a.x)*stoneShare.x+vec3(b.x,0.,b.y)*stoneShare.y+vec3(c,0.)*stoneShare.z)));
       }`);
-  }));
+  });
+  return black ? starlit(look,black) : look;
+});

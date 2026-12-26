@@ -16,6 +16,7 @@ import type { Painter } from "./painter.ts";
 import { grain } from "./props.ts";
 import { bothWays } from "./squares.ts";
 import { stack, surface } from "./surfaces.ts";
+import { starlit } from "./thin.ts";
 
 /** One picture that lies on the ground. */
 export interface Layer {
@@ -39,6 +40,8 @@ export interface Ground {
   trail: Layer;
   /** Where the shape of the ground is finer than its squares, such as hollows and ruts. Everything there is still in `height`. */
   fine?: readonly Fine[];
+  /** How far its darkest parts come up at night, as in `starlit`. */
+  black?: number;
 }
 /** A part of the ground, with a point every `apart` meters. */
 export interface Fine { west: number; east: number; north: number; south: number; apart: number }
@@ -198,6 +201,7 @@ export function makeSoil(painter: Painter & { ground: Ground },cells: number,hol
     }
     const own={shares:{value:dotted(lies,SHARES,THREE.RGBAFormat)},wear:{value:dotted(wear,WEAR,THREE.RGFormat)}};
     const look=rework(new THREE.MeshLambertMaterial({vertexColors:true}),"ground"+count,change(own));
+    if (ground.black) starlit(look,ground.black);
     const mesh=new THREE.Mesh(shape,look);
     mesh.position.set(x0+TILE/2,0,z0+TILE/2);
     mesh.receiveShadow=true;

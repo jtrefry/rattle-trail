@@ -17,10 +17,11 @@ import type { Air, Creature, Cue, Light, Model, Now, Painter, Sound, Source, Sta
 import { makeSoil, TILE } from "./worlds/ground.ts";
 import { bothWays, drawPlainly, PLAINLY } from "./worlds/squares.ts";
 import type { Shade } from "./worlds/ground.ts";
-import { breathe, breatheHome, AIR, HEAVEN } from "./worlds/haze.ts";
+import { breathe, breatheHome, lostAt, AIR, HEAVEN } from "./worlds/haze.ts";
 import { evenly } from "./worlds/scene.ts";
 import { CALM, WIND } from "./worlds/wind.ts";
 import { gather, keepOnly, nearer } from "./worlds/surfaces.ts";
+import { DARK } from "./worlds/thin.ts";
 import { buildLedges, dipping, holes, ledgePictures, levelled, nearLedge } from "./worlds/ledge.ts";
 import { growCover } from "./worlds/cover.ts";
 import { makePrints } from "./worlds/prints.ts";
@@ -219,7 +220,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     const creature: Creature=painter.creatures?.[id]?.() ?? {object:new THREE.Group()};
     group.add(creature.object);
     partCreature(creature.object);
-    return {is:id,creature,stroll:makeStroll(),...room(new THREE.Box3().setFromObject(creature.object))};
+    const box=new THREE.Box3().setFromObject(creature.object);
+    return {is:id,creature,stroll:makeStroll(),...room(box),reaches:reaching(creature.object,box)};
   });
   const company=makeCompany(realm.rides,creatures.map(one=>one.creature),group);
   const treads=realm.rides.flatMap(ride=>{ const tread=treadOf(creatures[ride.which]!.creature.object); return tread ? [{tread,walk:makeWalk(ride.way,length)}] : []; });
@@ -363,6 +365,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     const style=renderer.domElement.style, filter=drain>.01 ? "saturate("+(1-.9*drain).toFixed(2)+")" : "";
     if (style.filter!==filter) style.filter=filter;
   }
+  function shadowed(much: number) { sun.shadow.intensity=much; sun.shadow.autoUpdate=much>0; }
   const gaze=new THREE.Vector3();
   function shine(light: Light,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,lit: boolean) {
     sun.visible=true;
@@ -370,6 +373,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     sun.intensity=light.strength;
     sun.position.set(...light.from).normalize().multiplyScalar(34).add(focus);
     shadowGap(sun);
+    shadowed(light.shadows ?? 1);
     if (light.fillColor===undefined) ambient.color.set(light.sky).lerp(tint.set(0xffffff),.35); else ambient.color.set(light.fillColor);
     ambient.position.set(...light.fillFrom ?? [0,1,0]);
     ambient.groundColor.set(light.bounce);
@@ -381,6 +385,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     scene.environmentIntensity=.16*light.fill;
     renderer.toneMappingExposure=1.08;
     breathe(light,dome.air);
+    DARK.airDark.value=light.gloom ?? 0;
     // Eyes get used to the dark, and lose its colors. For more than this, there is a lamp to pack.
     if (light.gloom && !lit) {
       lamp.color.set(0xa9c0e6);
@@ -418,6 +423,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       world.close=undefined;
       fade(0);
       breatheHome();
+      shadowed(1);
+      DARK.airDark.value=0;
       ambient.position.set(0,1,0);
       ambient.color.set(0xdaebff);
       ambient.groundColor.set(0x957150);
@@ -483,9 +490,10 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
         glow.emissiveIntensity=glowing(Math.hypot(x-focus.x,z-focus.z),heard,now.time);
       });
       sources.forEach((source,i)=>source.show(there.full.includes(i),now));
-      creatures.forEach(({creature,stroll})=>{
+      creatures.forEach(({creature,stroll,tall,reaches})=>{
         const {object,move}=creature;
-        object.visible=Math.hypot(object.position.x-focus.x,object.position.z-focus.z)<reach+60;
+        // Once the haze has taken all of it, it is not drawn. Whoever looks may be a little lower than the player.
+        object.visible=Math.hypot(object.position.x-focus.x,object.position.z-focus.z)<Math.min(reach+60,lostAt(light,object.position.y+tall-focus.y+3)+reaches);
         if (object.visible) move?.(now,stroll.pace);
       });
       prints?.follow();
@@ -511,6 +519,12 @@ export const ringHears=(you: You,view: View)=>
 export const glowing=(away: number,heard: boolean,time: number)=>
   (heard ? 2.2 : .35)*Math.max(0,1-away/(heard ? 26 : 9))*(1+.25*Math.sin(time*(heard ? 9 : 1.6)));
 
+/** How far a creature reaches from where it is, with some room to move. One that no haze touches, or whose size nobody can tell beforehand, can be seen from anywhere. */
+function reaching(creature: THREE.Object3D,{min,max}: THREE.Box3) {
+  let clear=max.x<min.x;
+  creature.traverse(one=>{ if (one instanceof THREE.Mesh) for (const look of [one.material].flat() as THREE.Material[]) clear||=!one.frustumCulled || !("fog" in look) || !look.fog; });
+  return clear ? Infinity : 4+1.2*Math.hypot(Math.max(-min.x,max.x),Math.max(-min.z,max.z));
+}
 /** How much room a model takes, for whoever looks at it. What is drawn elsewhere has none of its own, and is as large as a person. */
 const room=(box: THREE.Box3)=>box.isEmpty() ? {tall:1.7,wide:1} : {tall:Math.max(.25,box.max.y),wide:Math.max(.25,(box.max.x-box.min.x+box.max.z-box.min.z)/2)};
 

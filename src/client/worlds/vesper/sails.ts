@@ -13,19 +13,42 @@ import { rework } from "../../rework.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { bark } from "../clad.ts";
 import { noise, phone, rise, speck } from "../painter.ts";
+import type { Things } from "../../api.ts";
 import type { Model } from "../painter.ts";
 import { limb, put } from "../props.ts";
 import { clad, surface } from "../surfaces.ts";
-import { cutOut, EDGES, letThrough } from "../thin.ts";
+import { cutOut, EDGES, letThrough, starlit } from "../thin.ts";
 import { WIND, WINDY } from "../wind.ts";
 
 /** How every sail stands now: `x` is how far it leans back to look at the sun, in radians, and `y` how far it has closed for the night, from 0 to 1. */
 export const pose={value:new THREE.Vector2(.15,0)};
 
+/** One dot for each square meter of the wood: how far a leaf that is tied there can lean back before it meets the tree behind it, in radians. */
+const WIDE=128, space=new THREE.DataTexture(new Float32Array(WIDE*WIDE).fill(2),WIDE,WIDE,THREE.RedFormat,THREE.FloatType), corner=new THREE.Vector2();
+const SPACE={space:{value:space},corner:{value:corner}};
+/** A leaf that leans on somebody else's trunk lets the tip of it through. So each looks at who stands behind it. `trees` are as the server tells of them. */
+export function makeSpace(trees: Things["at"],middle: { x: number; z: number }) {
+  const all=space.image.data as Float32Array;
+  corner.set(Math.floor(middle.x)-WIDE/2,Math.floor(middle.z)-WIDE/2);
+  all.fill(2);
+  for (const [x,z,,size] of trees) {
+    const i=Math.floor(Math.fround(x))-corner.x, j=Math.floor(Math.fround(z))-corner.y;
+    if (i<0 || j<0 || i>=WIDE || j>=WIDE) continue;
+    for (const [ox,oz,,other] of trees) {
+      // From the leaf to the limbs of the tree behind it, which reach out toward the sun, and how far up the two of them can meet.
+      const gap=ox-x-.3*size-.6*other, high=Math.min(8.7*size,10.9*other-size);
+      if (ox-x<.5 || ox-x>7 || Math.abs(oz-z)>2.9*size+1.6*other) continue;
+      all[j*WIDE+i]=Math.min(all[j*WIDE+i]!,Math.max(0,Math.atan2(gap-.07*high*high/(8.7*size),high)));
+    }
+  }
+  space.needsUpdate=true;
+}
+
 /** Lean back, close, and belly in the wind. `tied` is where a sail is tied to its pole, and how tall it is. */
 const sailing=(shader: Parameters<THREE.Material["onBeforeCompile"]>[0])=>{
-  Object.assign(shader.uniforms,WIND,{pose});
-  shader.vertexShader=`attribute vec4 tied;uniform vec2 pose;${WINDY}
+  Object.assign(shader.uniforms,WIND,SPACE,{pose});
+  shader.vertexShader=`attribute vec4 tied;uniform vec2 pose,corner;uniform highp sampler2D space;${WINDY}
+    float room(vec2 root){ivec2 at=ivec2(floor(root)-corner);return any(lessThan(at,ivec2(0))) || any(greaterThanEqual(at,ivec2(${WIDE}))) ? 2. : texelFetch(space,at,0).r;}
     vec3 lean(vec3 v,float by){float c=cos(by),s=sin(by);return vec3(v.x*c+v.y*s,v.y*c-v.x*s,v.z);}
     vec3 shut(vec3 v,float by){float c=cos(by),s=sin(by);return vec3(v.x*c-v.z*s,v.y,v.x*s+v.z*c);}
   `+shader.vertexShader
@@ -39,7 +62,7 @@ const sailing=(shader: Parameters<THREE.Material["onBeforeCompile"]>[0])=>{
       vec2 blown=push(root+vec2(0.,hung.z));
       float flap=sin(breeze*(2.2+mood)+root.x*.7+root.y*.9+up*4.+hung.z*.8);
       hung.x+=tied.w*up*(.05*blown.x*(.4+3.*aside)+.045*length(blown)*flap*aside);
-      float back=pose.x*(.85+.3*mood)+.012*flap*length(blown),fold=sign(hung.z)*pose.y*(.8+.4*mood)*smoothstep(0.,.3,up);
+      float back=min(pose.x*(.85+.3*mood),room(root))+.012*flap*length(blown),fold=sign(hung.z)*pose.y*(.8+.4*mood)*smoothstep(0.,.3,up);
       hung=tied.xyz+lean(shut(hung,fold),back);`)
     // The light comes from behind a leaf, so it would lie in its own shadow, in stripes. It looks half a meter nearer to the sun, where only another leaf can be in the way.
     .replace("#include <shadowmap_vertex>",`#include <shadowmap_vertex>
@@ -67,7 +90,7 @@ function drinking(map: THREE.Texture) {
   // The back never sees the sun, so it never had a reason to be quite so black. All its veins show.
   rework(leaf,"back",shader=>{ shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb*=vec3(3.4,3.1,3.8);"); });
   letThrough(leaf,{color:0xff4a18,much:1.2,both:.015,round:.5,narrow:5,share:"vesper-sail-share"});
-  return partLeaves(leaf);
+  return partLeaves(starlit(leaf,1,"vesper-sail-share"));
 }
 /** For one that the wind has torn off. */
 export const loose=()=>clad("vesper-sail-cut","loose",drinking);
@@ -107,6 +130,13 @@ function sail(one: Sail,across: number,up: number): THREE.BufferGeometry {
 
 /** One leaf by itself, with its middle at the middle. */
 export const looseSail=(tall: number,which: number)=>sail({at:[0,-tall/2,0],tall,wide:.74*tall,which},6,6);
+
+/** The point this far along a limb of so many straight pieces, where it is drawn, and not where its curve would be. What grows there is joined to it. */
+function along(points: Spot[],steps: number,share: number): Spot {
+  const line=new THREE.CatmullRomCurve3(points.map(one=>new THREE.Vector3(...one))), piece=Math.min(steps-1,Math.floor(share*steps));
+  const {x,y,z}=line.getPointAt(piece/steps).lerp(line.getPointAt((piece+1)/steps),share*steps-piece);
+  return [x,y,z];
+}
 
 /** Silver bark over a limb. It is darker near the ground, and the picture runs along it. */
 function silver(points: [x: number, y: number, z: number][],thick: number,thin: Parameters<typeof limb>[2],around: number,steps: number,knots=steps): THREE.BufferGeometry {
@@ -185,9 +215,9 @@ function build({trunk,top,bow,foot,tall,wide,which}: Tree,seed: number,how: "fin
   }
   // On the dark side of the bark, and not in it.
   const leaf: Sail={at:[1.25*trunk,foot,mast(foot+.4*tall)[2]],tall,wide,which}, [x,y,z]=leaf.at;
-  // The stalk of the leaf.
-  const low=mast(y-.7);
-  if (how!=="shade") wood.push(silver([low,[(low[0]+x)/2+.06,y-.4,(low[2]+z)/2],[x-.02,y+.04,z],[x-.03,y+.22*tall,z]],trunk*.42,pointed(trunk*.42),fine ? 5 : 3,fine ? 6 : 3,twin ? 6 : undefined));
+  // The stalk of the leaf. It ends just above where the leaf is tied. Higher up the leaf leans one way and then another with the sun, and would let the tip of it through.
+  const low=mast(y-.7), stalk=trunk*.42;
+  if (how!=="shade") wood.push(silver([low,[(low[0]+x)/2+.06,y-.4,(low[2]+z)/2],[x-.02,y-.02,z],[x-.01,y+.13,z]],stalk,along=>stalk*(1-along)**.5+.003,fine ? 5 : 3,fine ? 6 : 3,twin ? 6 : undefined));
   /** Just in front of the leaf, on the sunny side of it, where it leans on whatever is there. */
   const against=(up: number,out: number): Spot=>[x+cup(leaf,up,out)-.09,y+tall*up,z+out];
   const pairs=near ? 7 : fine || twin ? 4 : 2;
@@ -195,12 +225,14 @@ function build({trunk,top,bow,foot,tall,wide,which}: Tree,seed: number,how: "fin
     const start=.03+.72*(i+.75*roll(i*7+side+3))/pairs, end=Math.min(.95,start+.17+.12*roll(i+side*3+40)), out=side*.45*wide*broad(end)*(.8+.25*roll(i*5+side+70));
     // It sets out sideways, and then remembers where the light is.
     const from=mast(y+tall*start), tip=against(end,out), half=against(start*.6+end*.4,.52*out), mid: Spot=[half[0]-.1-.22*roll(i+side*11+90),half[1]-.12,half[2]], thick=trunk*(.33-.16*i/pairs);
-    const gone=(fine || twin) && roll(i*3+side+130)>.86;
-    wood.push(silver(gone ? [from,mid,[(mid[0]+tip[0])/2,(mid[1]+tip[1])/2-.05,(mid[2]+tip[2])/2]] : [from,mid,tip],thick,(gone ? snapped : pointed)(thick),near ? 5 : 3,near ? 6 : fine ? 4 : 2,near ? 6 : fine || twin ? 4 : 2));
+    const gone=(fine || twin) && roll(i*3+side+130)>.86, steps=near ? 6 : fine ? 4 : 2;
+    const line: Spot[]=gone ? [from,mid,[(mid[0]+tip[0])/2,(mid[1]+tip[1])/2-.05,(mid[2]+tip[2])/2]] : [from,mid,tip];
+    wood.push(silver(line,thick,(gone ? snapped : pointed)(thick),near ? 5 : 3,steps,near ? 6 : fine || twin ? 4 : 2));
     if (!fine && !twin || faint || gone) continue;
     // Twigs, most of them bare for ever.
+    const inner=Math.hypot(mid[0]-from[0],mid[1]-from[1],mid[2]-from[2]), outer=Math.hypot(tip[0]-mid[0],tip[1]-mid[1],tip[2]-mid[2]);
     const twig=(share: number,climb: number,long: number)=>{
-      const a: Spot=[mid[0]+(tip[0]-mid[0])*share,mid[1]+(tip[1]-mid[1])*share,mid[2]+(tip[2]-mid[2])*share];
+      const a=along(line,steps,(inner+outer*share)/(inner+outer));
       wood.push(silver([a,[a[0]-.2*long,a[1]+climb*.5,a[2]+side*long*.6],[a[0]-.16*long,a[1]+climb*1.2,a[2]+side*long*.85]],thick*.34,pointed(thick*.34),3,near ? 3 : fine ? 2 : 1,near ? 3 : 2));
     };
     twig(.02,.16*tall*(.7+.6*roll(i+side+160)),.09*wide);

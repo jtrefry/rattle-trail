@@ -17,7 +17,7 @@ import { finds } from "./finds.ts";
 import { blankStone, cover, ice, iceTree, kite, redRock, stone } from "./land.ts";
 import { faceOf, light, lightHigh, starry, sunny, sunWay } from "./light.ts";
 import { embers, pacer, shadeling } from "./life.ts";
-import { beside, pose, sailTree } from "./sails.ts";
+import { beside, makeSpace, pose, sailTree } from "./sails.ts";
 import { dent, FINE, polish, seated, seats } from "./seats.ts";
 
 /** The server's middle of Vesper. */
@@ -54,6 +54,7 @@ export const vesper: Painter={
     layers:[{picture:"vesper-sand",size:3.6,deep:.8},{picture:"vesper-crust",size:3.1},{picture:"vesper-litter",size:2.3,deep:1.2},{picture:"vesper-frost",size:3.3}],
     trail:{picture:"vesper-trail",size:2.7},
     fine:[FINE],
+    black:.24,
     shares(x,z,steep,share) {
       const east=x-X+22*noise(x/30,z/30), mild=rise(-300,-170,east)*(1-rise(120,230,east)), trees=wood(x,z), rough=noise(x/5.3,z/5.3)+.5*noise(x/1.9,z/1.9);
       // Sand gathers where it is flat, and leaves lie wherever a tree has dropped them.
@@ -229,6 +230,7 @@ function build(stage: Stage) {
   // The Listening Ice is as flat as the lake, and holds as much sky.
   const mirror=pool(height,{west:ICE.x-46,east:ICE.x+46,north:ICE.z-46,south:ICE.z+46,level:-.02,deep:0x1d5a78,rough:.012,air,heavens:inTheLake,uniforms:lakeLight});
   group.add(lake.mesh,mirror.mesh);
+  makeSpace(stage.realm.things.filter(one=>one.kind==="sail-tree").flatMap(one=>one.at),WOOD);
   const small=drift(stage,wood), drifting=clouds(sky,air,.34);
   // The second chair, for whoever turned the first.
   const second=deckchair(1);

@@ -12,7 +12,7 @@ import { herd } from "./herd.ts";
 import type { Sight as Seen } from "./herd.ts";
 import { grain, weld } from "./props.ts";
 import { surface } from "./surfaces.ts";
-import { cutOut, EDGES, letThrough, sheets } from "./thin.ts";
+import { cutOut, EDGES, letThrough, sheets, starlit } from "./thin.ts";
 import type { Cut } from "./thin.ts";
 import type { Shade } from "./ground.ts";
 import { shy } from "./shy.ts";
@@ -40,7 +40,7 @@ function find({view: {snakes},you,focus}: Now,height: Painter["height"]) {
 }
 
 /** Bends in the wind, lies down round a snake, and thins out to nothing where it ends, so that nobody sees it come. */
-function sprouting({sway=0,glow=0,grown={value:1},picture,tint=0xffffff,through,also}: Cover,low: boolean) {
+function sprouting({sway=0,glow=0,grown={value:1},picture,tint=0xffffff,through,black,also}: Cover,low: boolean) {
   const leaf=picture
     ? cutOut(new THREE.MeshLambertMaterial({map:surface(picture),color:tint,...EDGES}))
     : new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.85});
@@ -66,6 +66,7 @@ function sprouting({sway=0,glow=0,grown={value:1},picture,tint=0xffffff,through,
     if (glow) shy(shader);
   });
   if (picture && through) letThrough(leaf,through);
+  if (picture && black) starlit(leaf,black,through?.share);
   if (picture) partLeaves(leaf,low ? "low" : "leaf");
   // Two that differ only in `also` must not share a program.
   if (also) rework(leaf,"also"+also,also);

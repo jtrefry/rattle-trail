@@ -6,7 +6,7 @@ import * as THREE from "three";
 import type { Omen } from "../api.ts";
 import { speck, underfoot } from "../worlds/painter.ts";
 import type { Now, Stage } from "../worlds/painter.ts";
-import { swarm } from "../worlds/props.ts";
+export { sparks } from "./sparks.ts";
 
 /** One event on the page. `strong` goes from 0 to 1 as it begins, and back to 0 at its end. */
 export type Show=(event: Omen,now: Now,strong: number)=>void;
@@ -81,33 +81,6 @@ export function counter() {
     const now=got*100+held, more=now>was;
     was=now;
     return more;
-  };
-}
-
-const MOST=40;
-/** A small burst, where something was caught. */
-export function sparks(parent: THREE.Object3D,color: number) {
-  const all=swarm(parent,new THREE.OctahedronGeometry(.05),new THREE.MeshBasicMaterial({color,fog:false}),MOST);
-  const flying=Array.from({length:MOST},()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,left:0}));
-  let next=0;
-  for (let i=0;i<MOST;i++) all.place(i,0,-90,0,0);
-  return {
-    burst(x: number,y: number,z: number,many=14) {
-      for (let i=0;i<many;i++) {
-        const turn=2.4*i, out=1.2+1.6*Math.random();
-        flying[next]={x,y,z,vx:out*Math.sin(turn),vy:1.4+2*Math.random(),vz:out*Math.cos(turn),left:.9};
-        next=(next+1)%MOST;
-      }
-    },
-    fly(dt: number) {
-      flying.forEach((one,i)=>{
-        if (one.left<=0) return;
-        one.left-=dt;
-        one.vy-=4*dt;
-        one.x+=one.vx*dt; one.y+=one.vy*dt; one.z+=one.vz*dt;
-        all.place(i,one.x,one.y,one.z,Math.max(0,one.left/.9));
-      });
-    },
   };
 }
 
