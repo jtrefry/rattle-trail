@@ -39,9 +39,9 @@ const LEAST=5, MOST=512;
 interface Drawn { id: string; x: number; y: number; r: number; near: number; /** It stands in front of what somebody looks at, so it is only a line. */ hides: boolean }
 type Box=[left: number, top: number, right: number, bottom: number];
 
-/** A system on a sheet of paper, seen the way `now` holds it. Sheets of one name share what is painted for them. */
-export function orrery(planet: Planet,canvas: HTMLCanvasElement,now: Hold,sheet: string) {
-  const {system}=planet, middle=system.find(one=>!one.around) ?? system[0]!, pen=drawOn(canvas);
+/** A system on a sheet of paper, seen the way `now` holds it. Sheets of one name share what is painted for them. `swift` is for a map that moves. */
+export function orrery(planet: Planet,canvas: HTMLCanvasElement,now: Hold,sheet: string,swift=false) {
+  const {system}=planet, middle=system.find(one=>!one.around) ?? system[0]!, pen=drawOn(canvas,swift);
   const suns=system.filter(one=>one.shape==="sun");
   let wide=0, high=0, ratio=1, time=0, looking="";
   const holds=new Map(system.map(body=>[body.id,body]));
@@ -66,26 +66,30 @@ export function orrery(planet: Planet,canvas: HTMLCanvasElement,now: Hold,sheet:
 
   // ---- Drawing ----
 
-  /** A path that a hand would draw: never quite round, and pressed harder here than there. */
-  function orbit(body: Body,at: Map<string, Point>,front: boolean) {
-    const about=at.get(body.around!)!, middle=onSheet(about), mine=body.id===planet.id, odd=9*chance(body.id,3);
-    const steps=Math.round(clamp(body.away*scale()/3,72,420)), others=front ? spots.filter(({id,hides})=>id!==body.around && !hides) : [];
-    const point=(i: number)=>{
+  /** The way round somebody, as a hand would draw it: never quite round. */
+  function track(body: Body,at: Map<string, Point>) {
+    const about=at.get(body.around!)!, odd=9*chance(body.id,3), steps=Math.round(clamp(body.away*scale()/3,72,420));
+    return Array.from({length:steps+1},(_,i)=>{
       const {x,z}=along(body,i/steps), a=TAU*i/steps, spot=onSheet({x:about.x+x,z:about.z+z});
       return {x:spot.x+.4*Math.sin(23*a+odd),y:spot.y+.4*Math.sin(31*a+2*odd),near:spot.near};
-    };
+    });
+  }
+
+  /** Half of it, pressed harder here than there. `middle` is how near the one is that it goes round. */
+  function orbit(body: Body,line: ReturnType<typeof track>,middle: number,front: boolean) {
+    const mine=body.id===planet.id, odd=9*chance(body.id,3), steps=line.length-1, others=front ? spots.filter(({id,hides})=>id!==body.around && !hides) : [];
     pen.strokeStyle=mine ? RED : SOFT;
     pen.globalAlpha=front ? .75 : .4;
-    let one=point(0), down=false;
+    let down=false;
     /** Lift the pen, and put what it drew on the sheet. */
     const lift=()=>{ if (down) pen.stroke(); down=false; };
     for (let i=0;i<steps;i++) {
-      const from=one, to=one=point(i+1);
+      const from=line[i]!, to=line[i+1]!;
       // It presses harder here than there, which is enough to change now and then.
       if (i%6===0) lift();
-      if ((from.near>=middle.near)!==front || Math.max(from.x,to.x)<0 || Math.min(from.x,to.x)>wide || Math.max(from.y,to.y)<0 || Math.min(from.y,to.y)>high
+      if ((from.near>=middle)!==front || Math.max(from.x,to.x)<0 || Math.min(from.x,to.x)>wide || Math.max(from.y,to.y)<0 || Math.min(from.y,to.y)>high
         // It goes in front of what it goes round, and of nobody else.
-        || others.some(({x,y,r})=>Math.hypot(from.x-x,from.y-y)<r)) { lift(); continue; }
+        || others.some(({x,y,r})=>(from.x-x)**2+(from.y-y)**2<r*r)) { lift(); continue; }
       if (!down) {
         pen.lineWidth=(mine ? 1.5 : .9)*(1+.3*Math.sin(17*TAU*i/steps+odd));
         pen.beginPath();
@@ -261,8 +265,8 @@ export function orrery(planet: Planet,canvas: HTMLCanvasElement,now: Hold,sheet:
     // From the far side to the near one. The far half of a path lies behind everybody, and the near half in front of what it goes round.
     const jobs: { near: number; draw(): void }[]=[];
     for (const body of system) if (body.around && body.away) {
-      const about=onSheet(at.get(body.around)!).near, moon=holds.get(body.around)?.shape!=="sun" && holds.get(body.around)?.size;
-      jobs.push({near:moon ? about-body.away-.01 : -Infinity,draw:()=>orbit(body,at,false)},{near:about+.001,draw:()=>orbit(body,at,true)});
+      const line=track(body,at), about=onSheet(at.get(body.around)!).near, moon=holds.get(body.around)?.shape!=="sun" && holds.get(body.around)?.size;
+      jobs.push({near:moon ? about-body.away-.01 : -Infinity,draw:()=>orbit(body,line,about,false)},{near:about+.001,draw:()=>orbit(body,line,about,true)});
     }
     for (const {id,x,y,r,near,hides} of spots) {
       const body=holds.get(id)!, out=body.shape==="sun" ? r+Math.min(1.4*r,130) : r*reachOf(body);

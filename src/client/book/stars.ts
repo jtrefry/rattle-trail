@@ -44,7 +44,7 @@ export function starMap(planet: Planet,clock: () => number,told: (id: string) =>
   canvas.setAttribute("aria-label",`Star map: ${middle.name}, and all that goes round it. Arrow keys turn it. Plus moves in on ${within(planet.name)}, and minus moves out.`);
 
   let looking="", ahead=0, winding=0, frame=0, last=0, drawn=0, hands=0;
-  const now: Hold={yaw:.5,tilt:.95,x:0,z:0,half:0}, {draw,reach,at:spotAt}=orrery(planet,canvas,now,"map/"), whole=now.half=reach("");
+  const now: Hold={yaw:.5,tilt:.95,x:0,z:0,half:0}, {draw,reach,at:spotAt}=orrery(planet,canvas,now,"map/",true), whole=now.half=reach("");
   const to: Hold={...now}, sizes=new Map(system.map(({id,size})=>[id,size]));
   const time=()=>clock()+ahead;
 

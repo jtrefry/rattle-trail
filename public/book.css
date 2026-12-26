@@ -18,6 +18,8 @@
 #journal-book>:focus-visible,#journal-tabs :focus-visible,#journal-turn :focus-visible { outline-color:#ffd9a0 }
 
 /* The tabs stick out of the edge of the pages. */
+/* The cover takes long to paint. So whatever changes on it is painted by itself. */
+#journal-tabs,#journal-turn { will-change:transform }
 #journal-tabs { grid-area:tabs; display:flex; flex-direction:column; gap:5px; padding:16px 12px 0 0 }
 #journal-tabs button { display:flex; align-items:center; gap:.55rem; width:158px; min-height:46px; padding:.3rem .8rem .3rem .7rem; text-align:left; font:600 1rem/1.1 var(--book); color:var(--pen); background:linear-gradient(90deg,#0003,transparent 14px),var(--tint); border:0; border-radius:0 9px 9px 0; margin-right:14px; width:144px; box-shadow:1px 2px 3px #0006 }
 #journal-tabs button:nth-child(3n+1) { --tint:#dcc9a0 } #journal-tabs button:nth-child(3n+2) { --tint:#cfc6a2 } #journal-tabs button:nth-child(3n) { --tint:#dcbd97 }
