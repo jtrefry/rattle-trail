@@ -70,3 +70,15 @@ test("the Long Dark is black with stars at every hour, and the far west is white
     assert.deepEqual(stage.errors,[]);
   } finally { stage.close(); }
 });
+
+test("whoever opens the page in the dark sees the ground at once",{timeout:patience(120000),skip},async()=>{
+  // Starlight throws no shadows, and nothing has thrown one before this picture.
+  const stage=await openStage({width:120,height:76,realm:()=>bare});
+  try {
+    await stage.enter("vesper");
+    await stage.draw("vesper",{x:X-95,z:45,yaw:270,pitch:-20,phase:.75},12);
+    assert.equal(await stage.run('document.querySelector("canvas").getContext("webgl2").getError()'),0,"the card could not draw something");
+    const [,ground]=await stage.run("stage.bright(2)");
+    assert.ok(ground.most>ground.middle+.02,`the ground is as flat as the sky: ${JSON.stringify(ground)}`);
+  } finally { stage.close(); }
+});

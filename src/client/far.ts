@@ -367,7 +367,12 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     const style=renderer.domElement.style, filter=drain>.01 ? "saturate("+(1-.9*drain).toFixed(2)+")" : "";
     if (style.filter!==filter) style.filter=filter;
   }
-  function shadowed(much: number) { sun.shadow.intensity=much; sun.shadow.autoUpdate=much>0; }
+  function shadowed(much: number) {
+    sun.shadow.intensity=much;
+    sun.shadow.autoUpdate=much>0;
+    // Whatever can have a shadow on it needs a map of them, even an empty one, or the card draws none of it. Whoever wakes up in the dark has no map yet.
+    if (!sun.shadow.map) sun.shadow.needsUpdate=true;
+  }
   const gaze=new THREE.Vector3();
   function shine(light: Light,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,lit: boolean) {
     sun.visible=true;
