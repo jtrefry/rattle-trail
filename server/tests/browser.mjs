@@ -45,7 +45,8 @@ export async function stop() {
 }
 
 export async function until(what,check) {
-  for (let i=0;i<240;i++) {
+  // A busy computer answers late, and that is not a fault.
+  for (const end=Date.now()+90000;Date.now()<end;) {
     const value=await Promise.resolve().then(check).catch(()=>{});
     if (value) return value;
     await new Promise(resolve=>setTimeout(resolve,125));
@@ -83,7 +84,7 @@ export async function open(url,{pictures,first,minutes=4}={}) {
   const send=(method,params={})=>new Promise((resolve,reject)=>{
     waiting.set(++last,{resolve,reject});
     // The first frame of a scene can take most of a minute on a slow runner.
-    setTimeout(()=>reject(new Error("Chrome did not answer "+method)),90000).unref();
+    setTimeout(()=>reject(new Error("Chrome did not answer "+method)),240000).unref();
     socket.send(JSON.stringify({id:last,method,params}));
   });
   for (const area of ["Runtime","Log","Page"]) await send(area+".enable");

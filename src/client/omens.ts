@@ -14,6 +14,9 @@ const BESIDE=9;
 
 export interface OmenLine {
   title: string;
+  /** Which way, and how far: this stays, whatever else is on the screen. */
+  way: string;
+  /** What else there is to know. */
   note: string;
   /** Something is about to land here. */
   alarm: boolean;
@@ -21,9 +24,11 @@ export interface OmenLine {
 
 export function omenLine(omen: Omen,you: You,yaw: number): OmenLine {
   const seconds=Math.ceil(omen.left/1000);
+  const [way,...note]=(omen.need && omen.got>=omen.need && omen.kind!=="stag" && omen.kind!=="thunder" ? "You did it · Stay and watch, if you like" : words(omen,you,yaw)).split(" · ");
   return {
     title:omen.name+" · "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),
-    note:omen.need && omen.got>=omen.need && omen.kind!=="stag" && omen.kind!=="thunder" ? "You did it. Stay and watch, if you like" : words(omen,you,yaw),
+    way:way!,
+    note:note.map(part=>" · "+part).join(""),
     alarm:omen.kind==="thunder" && omen.tells.some(([x,z])=>Math.hypot(x-you.x,z-you.z)<1.7),
   };
 }

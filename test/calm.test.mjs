@@ -45,7 +45,7 @@ function stage() {
   let now=0;
   return {turns,log,
     say:(name,more={})=>turns.say({ms:1000,draw:()=>log.push(name),erase:()=>log.push("-"+name),read:()=>log.push(name+" read"),...more}),
-    wait(ms,held=false) { for (const end=now+ms;now<end;) { now+=100; turns.tick(now,held); } return log.splice(0); }};
+    wait(ms,held=false,danger=false) { for (const end=now+ms;now<end;) { now+=100; turns.tick(now,held,danger); } return log.splice(0); }};
 }
 
 test("messages take turns, and a tip lets the others go first",()=>{
@@ -58,6 +58,53 @@ test("messages take turns, and a tip lets the others go first",()=>{
   assert.deepEqual(wait(100),["-tip","tip read"]);
 });
 
+test("in danger nothing comes by itself, also no story, but for what helps or was asked for",()=>{
+  const {say,wait}=stage(), danger=ms=>wait(ms,true,true);
+  say("rank"); say("diamondbacks",{now:true}); say("tip",{late:true});
+  assert.deepEqual(danger(5000),[]);
+  say("step aside",{late:true,helps:true});
+  assert.deepEqual(danger(300),["step aside"]);
+  // A story does not take its place, and what somebody asked for does.
+  say("the long mound",{now:true});
+  assert.deepEqual(danger(300),[]);
+  assert.deepEqual(danger(1000),["-step aside","step aside read"]);
+  say("sign",{now:true,helps:true});
+  assert.deepEqual(danger(1200),["sign","-sign","sign read"]);
+  assert.deepEqual(wait(3300),["diamondbacks","-diamondbacks","diamondbacks read","the long mound","-the long mound","the long mound read","rank","-rank","rank read","tip"]);
+});
+
+test("a story that is up when a snake comes near goes, and goes on after it",()=>{
+  const {say,wait}=stage(), shares=[];
+  say("story",{now:true,ms:6000,go:share=>shares.push(share)});
+  assert.deepEqual(wait(4000),["story"]);
+  assert.deepEqual(wait(3000,true,true),["-story"]);
+  assert.deepEqual(wait(100),["story"]);
+  // From a little before where it was.
+  assert.ok(shares.at(-1)>.35 && shares.at(-1)<.5,String(shares.at(-1)));
+  assert.deepEqual(wait(3600),["-story","story read"]);
+});
+
+test("one whose moment has not come lets the others go on",()=>{
+  const {say,wait}=stage();
+  let dark=true;
+  say("soon it will be dark",{when:()=>!dark}); say("rank");
+  assert.deepEqual(wait(1100),["rank","-rank","rank read"]);
+  dark=false;
+  assert.deepEqual(wait(100),["soon it will be dark"]);
+});
+
+test("a slow computer shows nothing for longer than a fast one, and nobody reads behind a dialog",()=>{
+  const {turns,log}=stage();
+  turns.say({ms:9000,draw:()=>log.push("tip"),erase:()=>log.push("gone"),read:()=>log.push("read")});
+  for (const now of [0,3000,6000,8900]) turns.tick(now,false);
+  assert.deepEqual(log.splice(0),["tip"]);
+  turns.rest(60000);
+  turns.tick(60050,false);
+  assert.deepEqual(log.splice(0),[]);
+  turns.tick(60200,false);
+  assert.deepEqual(log,["gone","read"]);
+});
+
 test("in danger they wait, and what was cut off comes back",()=>{
   const {say,wait}=stage();
   say("one"); say("two");
@@ -65,7 +112,7 @@ test("in danger they wait, and what was cut off comes back",()=>{
   assert.deepEqual(wait(5000,true),["-one"]);
   assert.deepEqual(wait(100),["one"]);
   // This time it was nearly read, so it does not come a third time.
-  assert.deepEqual(wait(800),[]);
+  assert.deepEqual(wait(850),[]);
   assert.deepEqual(wait(100,true),["-one","one read"]);
   assert.deepEqual(wait(100),["two"]);
 });
@@ -119,14 +166,6 @@ test("the end of a story is for whoever is part of it, and for whoever stands ne
   assert.equal(seesAnEnd(you()),false);
 });
 
-test("time behind a dialog does not count as reading",()=>{
-  const {turns,say,log}=stage();
-  say("one",{ms:4000});
-  turns.tick(100,false);
-  turns.tick(60000,false);
-  assert.deepEqual(log,["one"]);
-});
-
 test("the same news is one card with a number, and what people say is not",()=>{
   const cards=createCards(4,1000);
   for (let i=0;i<5;i++) cards.add("","Picked in time","+4 XP");
@@ -162,8 +201,8 @@ test("the panel shows eight slots: what is packed, the finds by threes, and room
   assert.deepEqual(slotsOf([0,1,2,3],12),["packed","packed","packed","packed",[0,1,2],[3],[],[]]);
   assert.deepEqual(slotsOf([],24),Array(8).fill([]));
   const ring="Carry it home through the ring";
-  assert.equal(packNote(0,12,ring),"No finds yet · Room for 12");
-  assert.equal(packNote(1,12,ring),"1 find · Room for 11");
+  assert.equal(packNote(0,12,ring),"No finds yet · Room for 12 · 3 go in a slot");
+  assert.equal(packNote(1,12,ring),"1 find · Room for 11 more · 3 go in a slot");
   assert.equal(packNote(12,12,ring),"Pack full · Carry it home through the ring");
   assert.equal(packNote(0,0,ring),"All kit · No room for finds");
 });

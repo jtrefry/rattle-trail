@@ -11,7 +11,7 @@ import {omenLine} from "../src/client/omens.ts";
 const message=(name,log,more={})=>({ms:1000,draw:()=>log.push(name),erase:()=>log.push("-"),...more});
 
 test("on a first walk it is quiet for a while after each message",()=>{
-  const log=[], turns=createTurns(), tick=now=>turns.tick(now,false,turns.free(now)+9000);
+  const log=[], turns=createTurns(), tick=now=>turns.tick(now,false,false,turns.free(now)+9000);
   turns.say(message("one",log));
   turns.say(message("two",log));
   for (let now=0;now<=1100;now+=100) tick(now);
@@ -24,7 +24,7 @@ test("on a first walk it is quiet for a while after each message",()=>{
 
 test("what helps at once, and what somebody asked for, does not wait for that",()=>{
   for (const how of ["now","soon"]) {
-    const log=[], turns=createTurns(), tick=now=>turns.tick(now,false,turns.free(now)+9000);
+    const log=[], turns=createTurns(), tick=now=>turns.tick(now,false,false,turns.free(now)+9000);
     turns.say(message("one",log));
     for (let now=0;now<=1100;now+=100) tick(now);
     turns.say(message("two",log,{[how]:true}));

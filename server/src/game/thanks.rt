@@ -95,7 +95,7 @@ impl Game {
             text.push_str(&format!(" So did {more} more."));
         }
         text.push_str(" They say thank you.");
-        self.recount(key, "Somebody needed it", &text, "we watched them find it. we said nothing. it was hard");
+        self.mention(key, "Somebody needed it", &text, "we watched them find it. we said nothing. it was hard");
         for owed in &waiting {
             let earned = if owed.pays { pay(35.0, 8.0) } else { pay(0.0, 0.0) };
             self.deed(key, &[("help", 1.0)], earned, WHY);

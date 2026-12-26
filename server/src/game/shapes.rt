@@ -409,6 +409,9 @@ struct Tale {
     quiet: Option<bool>,
     /// The world it is told in.
     world: String,
+    /// They asked for it, or it helps them there and then. So it does not wait
+    /// for a snake to go.
+    asked: Option<bool>,
 }
 
 #[derive(Schema)]

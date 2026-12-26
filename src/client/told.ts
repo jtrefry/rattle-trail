@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 // The words of a story. They are about what somebody is looking at, so they
-// are told there and then, and not a minute later beside another stone. A long
-// one comes in parts, so that it covers little. The journal has all of it.
+// are told there and then, and not a minute later beside another stone. In
+// danger only those come that they asked for. A long one comes in parts, so
+// that it covers little. The journal has all of it.
 import type { Message } from "./calm.ts";
 import { $, make } from "./dom.ts";
 import { wobbly } from "./handwriting.ts";
@@ -33,11 +34,12 @@ export function partAt(all: string[],share: number): number {
 /** Whoever has gone this far from where they read it has something else before their eyes, in meters. */
 const GONE=6;
 
-export function story(title: string,text: string,wobble: string,where: () => { x: number; z: number } | null): Message {
+export function story(title: string,text: string,wobble: string,where: () => { x: number; z: number } | null,asked=false): Message {
   const said=parts(text), all=wobble ? [...said,wobble] : said;
   let nodes: HTMLElement[]=[], read: { x: number; z: number } | null=null;
   return {
     now:true,
+    helps:asked,
     // Long enough for a slow reader, because a part does not come back.
     ms:Math.max(3600,1600+70*(title.length+text.length+wobble.length)+400*(all.length-1)),
     draw() {

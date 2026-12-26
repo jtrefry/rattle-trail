@@ -508,7 +508,7 @@ pub struct Run {
     pub prey: u32,
     pub glanced: bool,
     /// Tips that were sent in this run.
-    pub tips: Vec<&'static str>,
+    pub tips: Vec<(&'static str, f64)>,
     /// How far they are, if this is their first walk.
     pub first: FirstWalk,
 }

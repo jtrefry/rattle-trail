@@ -6,7 +6,8 @@
 //! world they are in.
 //!
 //! A tip counts as told when the page says that somebody had time to read it.
-//! One that waited until the end of a run comes again in the next.
+//! Until then it is sent again whenever it is true again, because the page
+//! shows one only while it is true (`src/client/tips.ts`).
 
 use json::Value;
 
@@ -94,6 +95,9 @@ impl Tip {
     }
 }
 
+/// The same tip is not sent twice within this time, in milliseconds.
+const APART: f64 = 20_000.0;
+
 /// Whether a tip is true wherever somebody goes. One about a place is not
 /// shown any more once they have left, so it has to be told again there.
 pub fn goes_along(id: &str) -> bool {
@@ -103,19 +107,17 @@ pub fn goes_along(id: &str) -> bool {
 impl Game {
     /// Something has just happened that a tip may explain.
     pub fn tip(&mut self, key: Key, after: &str) {
-        let practice = !self.legends;
+        let (practice, now) = (!self.legends, self.now);
         let Some(player) = self.player_mut(key) else { return };
         if practice || player.drill || player.finished {
             return;
         }
         let (role, world) = (player.role, stage(player.b.at));
         let Some(tip) = TIPS.iter().find(|tip| tip.fits(after, role, world)) else { return };
-        // It is on its way, so it is not sent again in this run. The next great
-        // event is another chance to read about them.
-        if !player.run.tips.contains(&tip.id) {
-            player.run.tips.push(tip.id);
-        } else if tip.place != Where::Event {
-            return;
+        match player.run.tips.iter_mut().find(|(id, _)| *id == tip.id) {
+            Some((_, sent)) if now - *sent < APART => return,
+            Some((_, sent)) => *sent = now,
+            None => player.run.tips.push((tip.id, now)),
         }
         let account = player.account.clone();
         if has(&self.profile(&account).tips, tip.id) {
@@ -164,7 +166,7 @@ impl Game {
         }
     }
 
-    /// Nerve that somebody can see, on the panel and in what a find is worth.
+    /// Nerve that somebody can see, on the panel and in what their finds are worth.
     /// It means nothing to whoever has none with them.
     pub fn tip_nerve(&mut self, key: Key) {
         if self.player(key).map_or(false, |player| player.run.nerve >= 1.25 && !player.run.satchel.is_empty()) {
@@ -287,6 +289,7 @@ mod tests {
         let mut game = trail("hiker");
         sent(&mut game);
         for _ in 0..2 {
+            game.now += 300_000.0;
             game.tip(1, "omen");
         }
         assert_eq!(sent(&mut game), ["omen", "omen"]);
@@ -294,6 +297,37 @@ mod tests {
         read(&mut game, "omen");
         game.tip(1, "omen");
         assert!(sent(&mut game).is_empty());
+    }
+
+    /// The page drops one that is not true any more before anybody has read it.
+    #[test]
+    fn a_tip_that_nobody_has_read_comes_again_when_it_is_true_again() {
+        let mut game = trail("hiker");
+        sent(&mut game);
+        for _ in 0..3 {
+            game.tip(1, "warning");
+        }
+        assert_eq!(sent(&mut game), ["warning"]);
+        game.now += APART;
+        game.tip(1, "warning");
+        assert_eq!(sent(&mut game), ["warning"]);
+        read(&mut game, "warning");
+        game.now += APART;
+        game.tip(1, "warning");
+        assert!(sent(&mut game).is_empty());
+    }
+
+    #[test]
+    fn nobody_hears_of_nerve_who_carries_nothing() {
+        let mut game = trail("hiker");
+        sent(&mut game);
+        game.player_mut(1).unwrap().run.nerve = 2.0;
+        game.tip_nerve(1);
+        assert!(sent(&mut game).is_empty());
+        let find = super::super::goods::find_by("sailscrap").unwrap();
+        game.player_mut(1).unwrap().run.satchel.push(find);
+        game.tip_nerve(1);
+        assert_eq!(sent(&mut game), ["nerve"]);
     }
 
     #[test]

@@ -26,7 +26,7 @@ test("the front row is there to clap",()=>{
 
 const you={x:0,z:0};
 const event=more=>({kind:"sails",name:"Loose Sails",left:65000,x:0,z:0,got:1,need:5,held:0,motes:[[1,0,-20,0,0],[2,0,8,0,0]],tells:[],...more});
-const note=(more,yaw=0)=>omenLine(event(more),you,yaw).note;
+const note=(more,yaw=0)=>{ const line=omenLine(event(more),you,yaw); return line.way+line.note; };
 
 test("the line at the top says which way, what to do, and how much is done",()=>{
   assert.equal(omenLine(event(),you,0).title,"Loose Sails · 1:05");
@@ -34,7 +34,9 @@ test("the line at the top says which way, what to do, and how much is done",()=>
   assert.match(note({kind:"seeds",motes:[]}),/^Wait for one to let go/);
   assert.match(note({kind:"spring",x:0,z:-30}),/^↑ 30 m · Catch up with it/);
   assert.match(note({kind:"spring",x:0,z:-3}),/^Keep up with it/);
-  assert.equal(note({got:5}),"You did it. Stay and watch, if you like");
+  assert.equal(note({got:5}),"You did it · Stay and watch, if you like");
+  // The way is by itself, because it stays on a phone when the rest goes.
+  assert.equal(omenLine(event(),you,0).way,"↓ 8 m");
 });
 
 test("a hum has no arrow, only how close it is",()=>{

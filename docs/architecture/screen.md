@@ -18,6 +18,7 @@ flowchart LR
 | File | What it holds |
 |---|---|
 | `src/client/calm.ts` | When there is danger, whose turn it is, and the cards at the side |
+| `src/client/tips.ts` | When each tip is true |
 | `src/client/far-panel.ts` | The panel on a far world |
 | `src/client/first-walk.ts` | What somebody new sees, and when the rest of the screen comes |
 | `server/src/game/newcomer.rt` | Who is new, and what waits until they have brought something home |
@@ -34,6 +35,8 @@ flowchart LR
 ## Rules
 
 - **In danger the middle is clear.** Danger is air of less than 20 seconds more than the way home takes, a snake within 8 meters, or one that rattles or is about to lunge within 12. A snake player is busy while a hiker is within 8 meters. It lasts a second and a half longer than its cause. The middle is the middle half of the width and the middle third of the height.
+- **In danger nothing comes by itself.** Messages, stories, and cards wait until the snake is gone or there is air again. Only what helps right now comes, at the side: the tip about a rattle, the answer to something they just did (`asked` in a `tale`), and what another player says. The end of a story goes on.
+- **A tip is true while it is on the screen.** `src/client/tips.ts` says of each when that is. One that is over before anybody has read it goes, and the server sends it again when it is true again. In the middle of a great event tips wait, but for the one about events.
 - **A tip about a world is only shown there.** Somebody who leaves before they have read it is told again when they come back.
 - **A phone names no key.** The key of a button is in a `kbd`, which the style leaves out there, and a line that needs one has other words for a finger (`src/client/keys.ts`). Whatever a key does has a button: Jump and Crouch are beside Say, for the thumb that does not walk.
 - **Only what can be done is offered.** `src/client/legs.ts` knows what the legs of a hiker can do at this moment, for the buttons and for the line of keys. The server says when they have nothing to do up there (`aloft`).
@@ -43,11 +46,11 @@ flowchart LR
 - **Whoever arrives can see.** The camera turns to where there is room behind them, and no trunk before either shoulder (`roomy` in `src/client/world.ts`).
 - **At a ring on a phone, messages wait too.** The choices need the room. With one choice there is room for both.
 - **How to make a find safe is said in one place.** `how_to_bank` in `server/src/game/legend.rt` says it, for a hiker or a snake, at home or away. The panel, the journal, and a full pack all repeat its words.
-- **The words of a story do not wait.** They are about what somebody is looking at, so they come there and then: before all other messages, and also in danger, at the end of a story, and at a ring on a phone. There they are at the side. On a phone they always are: a story is about what somebody sees, so on an upright one it is a strip under the gauge, in place of the event. A long story comes in parts of at most 120 letters, and the journal has all of it (`src/client/told.ts`). The next thing somebody reads takes their place, and they come back after it only to whoever is still there. A small note about a creature waits eight seconds at most.
+- **The words of a story wait only for danger.** They are about what somebody is looking at, so they come there and then: before all other messages, and also at the end of a story, and at a ring on a phone. There they are at the side. On a phone they always are: a story is about what somebody sees, so on an upright one it is a strip under the gauge, in place of the event. A long story comes in parts of at most 120 letters, and the journal has all of it (`src/client/told.ts`). The next thing somebody reads takes their place, and they come back after it only to whoever is still there. A small note about a creature waits eight seconds at most.
 - **Nothing covers the end of a story.** The server says which scene is one (`ending`). For whoever is part of it, or within 40 meters, or on the world under it, the cards, the tips, and the event wait until it is over, and the gauge is there only when it matters.
 - **What somebody began goes first.** While a scene of their own goes on, for 40 seconds at most, news of anything else waits (`watches` in `src/client/calm.ts`).
 - **A dead connection says so.** After three seconds the page says that the trail cannot be heard, above everything but the panel. The picture goes dark, as it only shows what was last heard, and all other messages wait. It also says what is safe. Over an open book, map, or bag it goes on top (`raiseUnheard` in `src/client/main.ts`).
-- **Messages wait.** What was cut off comes back, unless it was nearly read. News of an event that is over is dropped.
+- **Messages wait.** What was cut off comes back and goes on where it was, unless it was nearly read. News of an event that is over is dropped.
 - **What is about one world stays there.** The server says in which world something was gained, told, or begun. Give a message or a card its `world`, and it goes when the player leaves there, also from the middle of the screen. What is true anywhere, such as a rank or a find, has none.
 - **When there is no picture, that is said in the middle,** as there is nothing to cover. See [when the graphics card starts again](worlds.md#when-the-graphics-card-starts-again).
 - **A tip goes last,** after everything that has just happened. It goes by itself, and is read once in a player's life: their record remembers it, whatever screen they play on. It is about the world they are in, and a test looks for the valley's words in the tips of the others. One that was put aside before it was read comes back, unless they have done what it is about meanwhile. **Show the tips again**, in How to play, begins over.

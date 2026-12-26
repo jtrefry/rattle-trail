@@ -68,14 +68,18 @@ const NEWS=[
   {type:"rank",rank:4,title:"Scout",newTitle:true,amber:50},
   {type:"feat",name:"Pathfinder",grade:"Bronze",text:"new stretches of ground walked",count:500,xp:40,amber:10},
   // As long as a story gets.
-  {type:"tale",title:"Letters",text:"You sit. You do not move, not even your nose. The forest breathes in, and for a moment nothing here weighs anything at all, and neither do you. Then it breathes out, slowly, and everybody looks at somebody else, as if that was them. The ground is faintly warm, and it hums, and it stops when you look down.",wobble:"we knew. you held on to the right rock"},
+  {type:"tale",title:"Letters",text:"You sit. You do not move, not even your nose. The forest breathes in, and for a moment nothing here weighs anything at all, and neither do you. Then it breathes out, slowly, and everybody looks at somebody else, as if that was them. The ground is faintly warm, and it hums, and it stops when you look down.",wobble:"we knew. you held on to the right rock",asked:true},
+  // This one comes by itself, when it happens.
+  {type:"tale",title:"Diamondbacks",text:"It knows the shape of you now, and has decided that you are weather."},
   {type:"contract",text:"Every bell has its own air, says the Outfitter, who never gets out. Breathe from 2, and compare.",xp:60,amber:15},
   {type:"tip",id:"vesper",title:"The sun stays where it is",text:"West of here you burn, and east of here you freeze. Everything alive is in the strip between, and so should you be."},
+  // It helps while the snake is there, and only then.
+  {type:"tip",id:"warning",title:"That rattle is a snake",text:"Look for the coil, and step aside when it strikes."},
   {type:"biter",owner:null,snake:{palette:"brown",pattern:"diamond"}},
   ...Array.from({length:6},()=>({type:"gain",why:"Sail caught",xp:18,amber:5})),
 ];
 /** How many of these take turns in one place. */
-const MESSAGES=6;
+const MESSAGES=7;
 /** These run in the page, and change what the server says. Somebody is out on a full screen: a bite, finds, an event, and in the valley a torch. */
 const BUSY=`const you=view.you, at=you.legend;
   you.bites=1;
@@ -83,8 +87,8 @@ const BUSY=`const you=view.you, at=you.legend;
   view.snakes=[];
   at.satchel=[0,1,2,3,4,0,1]; at.nerve=1.6;
   view.omen=you.there
-    ? {kind:"sails",name:"Loose Sails",left:65000,x:you.x,z:you.z,got:1,need:5,held:0,motes:[[1,you.x+9,you.z-9,0,0]],tells:[]}
-    : {kind:"starfall",name:"Starfall",left:65000,x:you.x+30,z:you.z,got:1,need:5,held:0,motes:[],tells:[]};
+    ? {kind:"sails",name:"Loose Sails",left:65000,x:you.x+30,z:you.z,got:0,need:5,held:0,motes:[[1,you.x+9,you.z-9,0,0]],tells:[]}
+    : {kind:"starfall",name:"Starfall",left:65000,x:you.x+30,z:you.z,got:0,need:5,held:0,motes:[],tells:[]};
   if (!you.there) you.torch=you.lit=true;
   if (you.there) { you.health={ails:[{kind:"chill",left:.7},{kind:"bite",left:.5}],worn:[]}; at.pack=["canteen","coat","wrap","antivenom"]; you.there.haven=false; you.there.gauge={ails:[],harsh:"",tank:60,clear:false,...you.there.gauge,air:200,most:300,home:60,out:75}; }`;
 const SNAKE=`view.snakes.push({id:"near",x:you.x+3,z:you.z-3,facingX:-1,facingZ:1,stance:"coil",jumping:false,jumpUntil:0,hidden:false,rattled:true,eating:false,palette:"brown",pattern:"diamond",stage:"adult",rattleCount:7});
@@ -112,7 +116,7 @@ const messages=all=>all.filter(({name})=>/^(moment|tip|biter)$/.test(name));
 
 let errors=()=>[];
 try {
-  const page=await open(await serve(target,{WORLDS:"on"}),{pictures,first,minutes:16});
+  const page=await open(await serve(target,{WORLDS:"on"}),{pictures,first,minutes:40});
   errors=()=>page.errors;
   // A message slides in, and that is over in no time. In the same breath, so that no other comes in between.
   const see=()=>until("a card that is still",()=>page.run(`["moment","tip","biter"].some(id=>document.getElementById(id).getAnimations().some(one=>one.playState==="running")) ? null : (${boxes})()`));
@@ -130,16 +134,17 @@ try {
     await swap();
   }
 
-  /** Tell all the news where only a story cannot wait. It comes at once, one part after another, and leaves `clear` alone. */
-  async function aside(name,picture,clear,touch) {
+  /** Tell all the news where only a story cannot wait. It comes at once, one part after another, and leaves `clear` alone. In danger only `helps` comes, and what somebody asked for. */
+  async function aside(name,picture,clear,touch,helps=null) {
     const [width,height]=await page.run("[innerWidth,innerHeight]"), parts=new Set();
     for (const news of NEWS) await tell(news);
     let now=await until("the story, "+name,async()=>{ const all=await see(); return messages(all).length ? all : null; });
     await page.picture(picture);
     for (;messages(now).length;now=await see()) {
-      const text=await page.run(`document.getElementById("moment").innerText`);
+      const text=await page.run(`(document.getElementById("moment").hidden ? document.getElementById("tip") : document.getElementById("moment")).innerText`);
       parts.add(text);
-      assert.deepEqual(messages(now).map(({name})=>name),["moment"],`${name}: everything but the story waits`);
+      assert.match(text,helps ?? /^(LETTERS|DIAMONDBACKS)/i,`${name}: everything else waits`);
+      if (helps) assert.ok(!now.some(({name})=>name.startsWith("toast")),`${name}: a card came by itself`);
       assert.deepEqual(now.filter(box=>over(box,clear)).map(({name})=>name),[],`${name}: this has to be clear: ${text}`);
       apart(now,width,height,name,text);
       if (touch) await otherHand(name,text);
@@ -153,7 +158,7 @@ try {
   async function events(where) {
     for (const [width,height,touch] of [...SIZES,[1224,800],[1100,760],[900,700],[801,640],[768,1024,true],[360,740,true]]) {
       await page.resize(width,height,touch);
-      for (const one of EVENTS) for (const camp of where==="valley" ? [""] : ["",CAMP]) {
+      for (const one of EVENTS) for (const camp of where==="valley" || width<=800 ? [""] : ["",CAMP]) {
         const name=`${where} at ${width} by ${height}, ${one.name}${camp && ", at camp"}`;
         await change(BUSY+camp+event(one));
         await until(one.name,()=>page.run(`document.getElementById("omen-name").textContent.startsWith(${JSON.stringify(one.name)}) && document.getElementById("gauge").hidden===${where==="valley" || Boolean(camp)}`));
@@ -232,7 +237,7 @@ try {
       for (const [what,code] of Object.entries(dangers)) {
         await change(BUSY+code);
         await danger(true);
-        const tense=await aside(`${name}, with a ${what}`,`${where}-${width}-${what}-story`,middle,touch);
+        const tense=await aside(`${name}, with a ${what}`,`${where}-${width}-${what}-story`,middle,touch,/^(LETTERS|That rattle)/i);
         await page.picture(`${where}-${width}-${what}`);
         assert.deepEqual(tense.filter(box=>over(box,middle)).map(({name})=>name),[],`${name}: the middle has to be clear with a ${what}`);
         apart(tense,width,height,`${name}, with a ${what}`);

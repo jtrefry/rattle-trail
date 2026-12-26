@@ -29,7 +29,7 @@ export function packNote(finds: number,room: number,bank: string,seeds: string[]
   // What is left to do with it comes first.
   if (finds>=room) return "Pack full · "+bank;
   if (seeds.length) return "Seeds from "+seeds.join(" and ");
-  return finds ? finds+(finds===1 ? " find" : " finds")+" · Room for "+(room-finds) : "No finds yet · Room for "+room;
+  return (finds ? finds+(finds===1 ? " find" : " finds") : "No finds yet")+" · Room for "+(room-finds)+(finds ? " more" : "")+" · "+EACH+" go in a slot";
 }
 
 export function drawFarPanel(you: You,world: Realm | null) {
@@ -49,7 +49,7 @@ export function drawFarPanel(you: You,world: Realm | null) {
   if ($("slot-row").dataset.key===key) return;
   $("slot-row").dataset.key=key;
   $("slot-row").replaceChildren(...slotsOf(mine.satchel,mine.room).map(slot=>
-    slot==="packed" ? make("i","packed") : make("i","","",...slot.map(rarity=>make("b","rarity-"+rarity)))));
+    slot==="packed" ? make("i","packed") : make("i","","",...Array.from({length:EACH},(_,i)=>make("b",slot[i]===undefined ? "free" : "rarity-"+slot[i])))));
   setText($("slot-note"),packNote(mine.satchel.length,mine.room,mine.bank,mine.seeds ?? []));
   // It is only on the screen while there is something to do about it.
   $("slot-note").className=mine.satchel.length>=mine.room ? "full" : mine.seeds?.length ? "" : "aloud";

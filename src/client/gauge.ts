@@ -21,7 +21,7 @@ export function advice({air,home,to,clear}: Gauge): string {
   const spare=air-home;
   if (clear) return "Good air · Mask off";
   if (!home) return "Free air";
-  if (spare<0) return "Too far to walk · Run, or find air";
+  if (spare<0) return "Too far · Run, or find air";
   if (spare<20) return to ? "Go there now" : "Turn back now";
   if (spare<60) return to ? "Think about air" : "Think about home";
   return "Air to spare";
@@ -29,9 +29,9 @@ export function advice({air,home,to,clear}: Gauge): string {
 
 export const clock=(seconds: number)=>Math.floor(seconds/60)+":"+String(Math.floor(seconds%60)).padStart(2,"0");
 
-const WAITS: Record<string, string>={clear:", stopped in clear air",still:", stopped until you get somewhere",helped:", on more than two tanks"};
-/** The watch for the longest time out, and why it stands still if it does. Nothing at home. */
-export const sayOut=({out,waits}: Gauge)=>out==null ? "" : clock(out)+(waits ? WAITS[waits] ?? "" : "");
+const WAITS: Record<string, string>={clear:" · Waits in clear air",still:" · Waits until you get somewhere, and your air does not",helped:" · Not for the board, on more than two tanks"};
+/** The watch for the longest time out. In the panel it is there only while it goes on, and in the journal it says `why` it does not. Nothing at home. */
+export const sayOut=({out,waits}: Gauge,why=false)=>out==null || (!why && (waits==="clear" || waits==="still")) ? "" : clock(out)+(why && waits ? WAITS[waits] ?? "" : "");
 
 export function drawGauge(gauge: Gauge | null | undefined) {
   $("gauge").hidden=!gauge;

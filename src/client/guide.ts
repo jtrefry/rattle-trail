@@ -4,9 +4,10 @@
 // How to play: the page itself, and tips that each appear once in a player's
 // life. The server says when, and remembers which were read: see `tips.rt`.
 import { api } from "./api.ts";
-import type { ToPlayer, ToTrail } from "./api.ts";
+import type { ToPlayer, ToTrail, View, You } from "./api.ts";
 import type { Turns } from "./calm.ts";
 import { $ } from "./dom.ts";
+import { helps, holds, timely } from "./tips.ts";
 
 /** Where a browser kept the tips it had shown, before the server did. */
 const STORE="trail-tips";
@@ -27,12 +28,14 @@ const SOON_MS=2000;
 /** Whoever has done what a tip is about needs no more of it than they have seen. */
 const DID: {[type in ToPlayer["type"]]?: string[]}={find:["hiker"],bank:["find-hiker","find-snake","find-far"]};
 
-/** `place` is the world that the player is in, and `event` whether a great event is on there. */
-export function setupGuide(turns: Turns,send: (message: ToTrail) => void,place: () => string,event: () => boolean) {
+/** `seen` is the last view, and `points` how many craft points are left to spend. */
+export function setupGuide(turns: Turns,send: (message: ToTrail) => void,seen: () => { you: You; view: View } | null,points: () => number) {
   /** Read here long ago. The server may send one of them before it has heard so. */
   let old: string[]=[];
   /** What was on the screen in this run, at least for a moment. */
   const begun=new Set<string>();
+  /** Where and when each was heard that nobody has read yet. The server sends one again when it is true again. */
+  const heard=new Map<string, { at: number; x?: number; z?: number }>();
   $("tip-done").onclick=()=>turns.next();
   for (const node of document.querySelectorAll<HTMLElement>(".how-open")) node.onclick=()=>{
     if ($("menu").open) $("menu").close();
@@ -52,11 +55,12 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,place: 
   };
 
   return {
-    stop:()=>turns.clear(),
+    stop() { turns.clear(); heard.clear(); },
     /** A run begins. */
     begin() {
       turns.clear();
       begun.clear();
+      heard.clear();
       const tips=remembered();
       if (tips.length) send({type:"read",tips:old=tips});
       $("tips-again").textContent="Show the tips again";
@@ -68,11 +72,19 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,place: 
       if (done.length) send({type:"read",tips:done});
       old.push(...done);
       if (message.type!=="tip" || old.includes(message.id)) return;
-      const {id,title,text,world}=message, heard=performance.now();
+      const {id,title,text,world}=message, waits=heard.has(id);
+      heard.set(id,{at:performance.now(),x:seen()?.you.x,z:seen()?.you.z});
+      if (waits) return;
+      const now=()=>{
+        const {you,view}=seen()!, {at,x=you.x,z=you.z}=heard.get(id)!;
+        return {you,view,points:points(),waited:performance.now()-at,gone:Math.hypot(you.x-x,you.z-z)};
+      };
       let there=false, up=false;
       turns.say({
         late:!SOON.includes(id),
         soon:SOON.includes(id),
+        helps:helps(id),
+        when:()=>!seen() || timely(id,now()),
         // Long enough to read twice.
         ms:4000+90*text.length,
         draw() {
@@ -85,14 +97,16 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,place: 
           $("tip").hidden=true;
           up=false;
         },
-        // Once they have left, or the event is over, it is not true any more.
         still() {
-          const here=(!world || place()===world) && (id!=="omen" || event());
+          if (!seen()) return true;
+          const about=now(), here=(!world || (about.you.there?.id ?? "valley")===world) && holds(id,about);
           there ||= here;
-          if (!up && old.includes(id)) return false;
-          return here || !there && performance.now()-heard<SOON_MS;
+          // What they have done meanwhile needs no words, unless they are reading them.
+          const still=(up || !old.includes(id)) && (here || !there && about.waited<SOON_MS);
+          if (!still) heard.delete(id);
+          return still;
         },
-        read() { send({type:"read",tips:[id]}); },
+        read() { heard.delete(id); send({type:"read",tips:[id]}); },
       });
     },
   };

@@ -269,7 +269,7 @@ impl Game {
                 Some(place) if place <= SHOWN => format!("{} on two tanks, and home again. That is number {place} on the board for {world}.", clock(best.seconds)),
                 _ => format!("{} on two tanks, and home again. It is your own longest on {world}.", clock(best.seconds)),
             };
-            self.recount(key, "Your longest time out", &text, "");
+            self.mention(key, "Your longest time out", &text, "");
         }
         self.keep_longest();
     }

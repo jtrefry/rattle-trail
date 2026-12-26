@@ -361,7 +361,7 @@ mod tests {
                 }));
                 let at = (0..90).map(|k| start(20.0 + f64::from(k))).find(clear).unwrap_or_else(|| panic!("no way to the {side:?} of {}", world.id));
                 let mut game = there(How::Runs, at);
-                let told = |game: &Game| game.player(1).unwrap().run.tips.iter().filter(|id| id.ends_with("-end")).count();
+                let told = |game: &Game| game.player(1).unwrap().run.tips.iter().filter(|(id, _)| id.ends_with("-end")).count();
                 assert_eq!(told(&game), 0);
                 go(&mut game, How::Runs, heads.x.atan2(heads.z), 5.0);
                 let player = game.player(1).unwrap();

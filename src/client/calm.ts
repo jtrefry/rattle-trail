@@ -39,12 +39,16 @@ export interface Message {
   ms: number;
   /** A tip lets everything else go first. */
   late?: boolean;
-  /** It is about what somebody is looking at, so it does not wait for anything. */
+  /** It is about what somebody is looking at, so it goes before all others. */
   now?: boolean;
   /** It helps with what has just happened to them, so it does not wait for a quiet minute. */
   soon?: boolean;
   /** The world that it is about, if it is about one. Whoever leaves there is done with it. */
   world?: string;
+  /** It is what they asked for, or it helps them there and then. Nothing else comes in danger. */
+  helps?: boolean;
+  /** Whether its moment has come. Until then the others go on. */
+  when?(): boolean;
   /** Whether it is still true. News of an event that is over is not news. */
   still?(): boolean;
   /** Every frame, how much of its time is over, from 0 to 1. */
@@ -55,18 +59,23 @@ export interface Message {
 
 /** Two that come this close together are about the same thing, in milliseconds. */
 const TOGETHER=1000;
+/** What was cut off after this much of its time was read. If not, it goes on from a little before, in milliseconds. */
+const READ=.85, AGAIN=1500;
+/** The longest that one picture may take, in milliseconds. A slow computer reads no slower than a fast one. */
+const LONGEST=5000;
 
 /** Messages that share one place on the screen, and take turns there. */
 export function createTurns() {
-  const waiting: Message[]=[];
-  let up: Message | null=null, seen=0, last=0, over=-Infinity;
+  const waiting: Message[]=[], spent=new WeakMap<Message, number>();
+  let up: Message | null=null, seen=0, last=0, danger=false, over=-Infinity;
   const end=()=>{ if (up) over=last; up?.erase(); up=null; };
   return {
     /** Since when nothing has been there, or `now` while something is. */
     free:(now: number)=>up ? now : over,
     say(message: Message) {
       // Whoever reads the next thing is done with the last one, unless they are still there after it.
-      if (message.now && up?.now && seen>TOGETHER) {
+      if (message.now && up?.now && seen>TOGETHER && (message.helps || !danger)) {
+        spent.set(up,seen);
         waiting.unshift(message,up);
         end();
         return;
@@ -74,29 +83,37 @@ export function createTurns() {
       const at=message.late ? -1 : waiting.findIndex(message.now ? one=>!one.now : one=>one.late);
       waiting.splice(at<0 ? waiting.length : at,0,message);
     },
-    /** Every frame. While it is `held`, only what cannot wait is shown, and what was up comes back later. Until `quiet`, nothing new begins that could wait. */
-    tick(now: number,held: boolean,quiet=-Infinity) {
-      // A page that slept, or that was behind a dialog, has not been read.
-      seen+=Math.max(0,Math.min(1500,now-last));
+    /** Every frame. While it is `held`, only the words of a story are shown, and in `peril` only what helps. What was up comes back later. Until `quiet`, nothing new begins that could wait. */
+    tick(now: number,held: boolean,peril=false,quiet=-Infinity) {
+      danger=peril;
+      const may=(one: Message)=>(danger ? one.helps : !held || one.now || one.helps) && one.when?.()!==false;
+      const begins=(one: Message)=>may(one) && (now>=quiet || one.now || one.soon || one.helps);
+      seen+=Math.max(0,Math.min(LONGEST,now-last));
       last=now;
       if (up) {
-        const message=up, first=waiting.findIndex(one=>!one.now), waits=!message.now && (held || Boolean(waiting[0]?.now));
-        const untrue=!message.now && message.still?.()===false, done=seen>=message.ms*(waits ? .7 : 1);
+        const message=up, waits=!may(message) || !message.now && waiting.some(one=>one.now && may(one));
+        const untrue=!message.now && message.still?.()===false, done=seen>=message.ms*(waits || untrue ? READ : 1);
         if (untrue || done || waits) end();
         if (done) message.read?.();
-        else if (waits && !untrue) waiting.splice(first<0 ? waiting.length : first,0,message);
+        else if (waits && !untrue) {
+          const first=waiting.findIndex(one=>message.now || !one.now);
+          spent.set(message,seen);
+          waiting.splice(first<0 ? waiting.length : first,0,message);
+        }
       }
-      while (!up && waiting.length && (!held || waiting[0]!.now)) {
-        const at=now<quiet ? waiting.findIndex(one=>one.now || one.soon) : 0;
-        if (at<0) break;
-        const message=waiting.splice(at,1)[0]!;
-        if (message.still?.()===false) continue;
+      for (let i=0;!up && i<waiting.length;) {
+        const message=waiting[i]!, untrue=message.still?.()===false;
+        if (!untrue && !begins(message)) { i++; continue; }
+        waiting.splice(i,1);
+        if (untrue) continue;
         up=message;
-        seen=0;
+        seen=Math.max(0,(spent.get(message) ?? 0)-AGAIN);
         message.draw();
       }
       up?.go?.(seen/up.ms);
     },
+    /** Nobody sees any of it: it is behind a dialog, or the page was. */
+    rest(now: number) { last=now; },
     /** Somebody has read it. */
     next() {
       const message=up;
@@ -151,12 +168,13 @@ export function createCards(most=4,ms=4500) {
         cards.splice(cards.findLastIndex(one=>small(one)===least),1);
       }
     },
+    rest(now: number) { last=now; },
     /** Since when there has been no card, or `now` while there is one. It counts only for one at a time. */
     free:(now: number)=>one ? now : over,
     /** The cards to show now. While they are `held`, only what somebody says is, and with `none` not even that. The others do not grow old.
      *  With `quiet` they come one at a time, the oldest first, and nothing that could wait comes before then. */
     tick(now: number,held: boolean,none=false,quiet?: number): Card[] {
-      const gone=Math.max(0,Math.min(1500,now-last));
+      const gone=Math.max(0,Math.min(LONGEST,now-last));
       last=now;
       if (quiet!==undefined) {
         if (one && !cards.includes(one)) one=null;

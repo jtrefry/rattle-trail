@@ -417,7 +417,7 @@ There is one at a time in the whole game, where somebody is. A far world has its
 
 | World | Event | What to do |
 |---|---|---|
-| Vesper | Loose Sails | The wind blows black sails into the sun, and the tear in each still glows. They outrun you, so get in front of them, and catch five |
+| Vesper | Loose Sails | The wind blows black sails toward the light, and the tear in each still glows. They outrun you, so get in front of them, and catch five |
 | Plume | Everything Lets Go | Seeds fall up, and wait a moment overhead. Jump, and catch five |
 | Thaw | A Lost Season | A round of the other season runs in circles. Run with it, and pick eight of its flowers before they close. It is mild inside |
 | Umbra | Something Is Humming | Each note is a ring on the ground. Follow the rings back to where they begin, four times |

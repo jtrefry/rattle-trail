@@ -176,7 +176,7 @@ const far = setupFar({
 });
 const first = createFirstWalk({tell:(title,detail)=>legend.moment("rank","While you walked",title,detail),hint:()=>refreshHint()});
 const legend = setupLegend({audio,book,atlas,turns,first,playing:()=>!play.hidden});
-const lessons = setupGuide(turns,send,() => you?.there?.id ?? "valley",() => Boolean(view?.omen && !view.omen.quiet));
+const lessons = setupGuide(turns,send,() => you && view ? {you,view} : null,() => legend.points());
 /** The names of what the player looks at. */
 const names = setupSights({canvas,send,sights:()=>world && you ? world.sights(you,view,legend.landmarks()) : [],at:(point,all,spread)=>world?.sightAt(point,all,spread) ?? null});
 const moves = setupMoves(send);
@@ -745,6 +745,9 @@ window.addEventListener("keydown", (event) => {
 window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
 window.addEventListener("blur", letGo);
 document.addEventListener("visibilitychange", () => {
+  // Nobody reads a page that is behind another.
+  turns.rest(performance.now());
+  legend.rest(performance.now());
   if (document.hidden) {
     audio.quiet();
     running = false;
@@ -1460,7 +1463,7 @@ function fieldAction(you: You, world: World, now: number) {
     return "Cooked salmon · 24 seconds of sprint";
   }
   if (refuge(you)) return "Cabin refuge · Safe from bites";
-  if (you.safeUntil!>now) return "Safe departure · "+Math.ceil((you.safeUntil!-now)/1000)+" s";
+  if (you.safeUntil!>now) return "Nothing bites you for "+Math.ceil((you.safeUntil!-now)/1000)+" s";
   if (you.line) {
     const line=you.line;
     if (line.reel!=null) return "Reeling in…";
@@ -1718,8 +1721,8 @@ function fly(now: You, finger: ReturnType<typeof pad.way>, time: number) {
 
 /** What the screen says now, over the trail. Behind a dialog, and until there is something to see of a new world, it all waits. */
 function say(you: You) {
-  if (keepMessage(you)) return;
   const now=performance.now();
+  if (keepMessage(you)) { turns.rest(now); legend.rest(now); return; }
   const danger=calm(now,inDanger(you,view)), end=seesAnEnd(you);
   // On a phone the choices at a ring need the room, so everything else comes after them.
   const held=danger || (small.matches && !$("doors").hidden && $("doors").childElementCount>1), aside=held || end;
@@ -1728,13 +1731,13 @@ function say(you: You) {
   // Somebody new hears one thing at a time, and then has a while to look about.
   const rest=first.rest(), said=legend.free(now), quiet=rest ? Math.max(turns.free(now),said)+rest : undefined;
   // A card that is up is read to the end.
-  turns.tick(now,aside || watches(you) || (rest>0 && said===now),quiet);
+  turns.tick(now,aside || watches(you) || (rest>0 && said===now),danger && !end,quiet);
   // A phone has room for a story only at the edge, whatever goes on.
   play.classList.toggle("aside",aside || (small.matches && !$("moment").hidden && $("moment").className==="tale"));
   // There a message has the room of the cards as well, so they wait for it, and a name waits for them all.
   // What a story says is at the side while the rest waits, and that is where the cards are on a wide screen.
   const told=!$("moment").hidden, message=told || !$("tip").hidden || !$("biter").hidden;
-  legend.drawCards(now,end || ((rest>0 || small.matches) && (held || message)),aside && told,quiet);
+  legend.drawCards(now,danger || end || ((rest>0 || small.matches) && (held || message)),aside && told,quiet);
   names.tick(now,you.there?.id ?? "valley",you,world?.yaw() ?? 0,held,message || end || ((rest>0 || small.matches) && $("toasts").childElementCount>0) || (quiet!==undefined && now<quiet),rest>0);
 }
 

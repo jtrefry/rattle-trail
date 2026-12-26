@@ -380,6 +380,16 @@ impl Player {
 /// Whoever goes this far from a scene, in meters, has seen enough of it.
 const WATCHED: f64 = 25.0;
 
+/// How the page tells something.
+enum Said {
+    /// A note at the edge of the screen.
+    Quietly,
+    /// It came by itself, so in danger it waits.
+    ByItself,
+    /// It is what they asked for, or it helps them there and then.
+    Asked,
+}
+
 impl Game {
     pub fn spot_of(&self, world: &World, moment: &Moment) -> Pt {
         match (moment.at, world.site()) {
@@ -852,7 +862,14 @@ impl Game {
         }
         self.keep_profile(&account, &profile);
         let quiet = matches!(moment.kind, Kind::Life(_, 1));
-        self.say_so(key, moment.title(), moment.says, moment.wobble, quiet);
+        let how = if quiet {
+            Said::Quietly
+        } else if moment.act.is_empty() {
+            Said::ByItself
+        } else {
+            Said::Asked
+        };
+        self.say_so(key, moment.title(), moment.says, moment.wobble, how);
         if let Some(player) = self.player_mut(key).filter(|_| quiet) {
             player.run.met_at = now;
         }
@@ -895,13 +912,17 @@ impl Game {
         }
     }
 
-    /// Say something to one player, in the page's quiet way.
+    /// Tell one player what they asked for, or what has just become of them.
     pub fn recount(&mut self, key: Key, title: &str, text: &str, wobble: &str) {
-        self.say_so(key, title, text, wobble, false);
+        self.say_so(key, title, text, wobble, Said::Asked);
     }
 
-    /// The same. With `quiet`, it is a note at the edge of the screen.
-    fn say_so(&mut self, key: Key, title: &str, text: &str, wobble: &str, quiet: bool) {
+    /// Tell one player something that can wait until no snake is near.
+    pub fn mention(&mut self, key: Key, title: &str, text: &str, wobble: &str) {
+        self.say_so(key, title, text, wobble, Said::ByItself);
+    }
+
+    fn say_so(&mut self, key: Key, title: &str, text: &str, wobble: &str, how: Said) {
         if text.is_empty() {
             return;
         }
@@ -914,7 +935,8 @@ impl Game {
         if !wobble.is_empty() {
             out.str("wobble", wobble);
         }
-        out.flag("quiet", quiet);
+        out.flag("quiet", matches!(how, Said::Quietly));
+        out.flag("asked", matches!(how, Said::Asked));
         self.send(key, out.finish());
     }
 

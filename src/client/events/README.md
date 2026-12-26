@@ -4,7 +4,7 @@ One at a time, in the whole game, and only where people are. The rules are in `s
 
 | File | World | What happens |
 |---|---|---|
-| `sails.ts` | Vesper | The wind blows a row of black sails into the sun |
+| `sails.ts` | Vesper | The wind blows a row of black sails toward the light |
 | `seeds.ts` | Plume | The seeds fall, which is up |
 | `spring.ts` | Thaw | A piece of another season runs in circles |
 | `hum.ts` | Umbra | Something hums, and every note is a ring on the ground |

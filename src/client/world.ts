@@ -138,6 +138,8 @@ interface Drawn extends Glider {
   /** A scene draws them itself. */
   gone?: boolean;
   snakePending?: boolean;
+  /** Since when, in seconds. */
+  snakeFrom?: number;
   /** When it could not be built. A plain one stands in for it until it is. */
   snakeFailed?: number;
   sign?: Sign;
@@ -582,7 +584,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     forest.paintInterior(you,state.view);
     const self = you && actors.get(you.id);
     if (self) {
-      self.group.visible = viewMode !== "eyes" && !self.animal && (!self.snakePending || Boolean(self.snakeFailed));
+      self.group.visible = viewMode !== "eyes" && isPlain(self,frame);
       if (self.animal) self.animal.object.visible = viewMode !== "eyes" && !you.hollow && !you.passageUntil && !self.gone;
     }
     // Use the interpolated trail position for the camera. A lunge or a
@@ -731,8 +733,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     const floor = surface != null ? surface + (snakeView ? 0.04 : 0.12) : groundHeight(camera.position.x, camera.position.z) + underfoot.dip(camera.position.x, camera.position.z) + clearance;
     if (camera.position.y < floor) camera.position.y = floor;
     const look=viewMode==="eyes" ? eye.clone().add(lookDir) : ahead ? camera.position.clone().add(ahead) : focus.clone();
-    // An upright phone has buttons over the lower third, so aim under the snake.
-    if (snakeView && viewMode === "follow" && camera.aspect < 1 && !cabin) look.y -= .14*camera.position.distanceTo(focus);
+    // A snake lies toward the bottom, where the buttons are, so aim under it.
+    if (snakeView && viewMode === "follow" && !cabin) look.y -= (camera.aspect < 1 ? .14 : .2)*camera.position.distanceTo(focus);
     // Below level the camera stays put behind the player and looks up instead.
     if (viewMode === "follow" && !ahead && pitch < 0 && followClose() <= .35 && !cabin)
       look.y += Math.hypot(look.x-camera.position.x,look.z-camera.position.z)*Math.tan(-pitch);
@@ -1075,7 +1077,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actor.targetX=THREE.MathUtils.lerp(person.flingFrom.x,person.x,t);
       actor.targetZ=THREE.MathUtils.lerp(person.flingFrom.z,person.z,t);
     }
-    if (person.role === "snake") ensureTrailSnake(scene, actor, person);
+    if (person.role === "snake") ensureTrailSnake(scene, actor, person, frame);
     const flew=Boolean(actor.sky), sky=actor.sky=person.bites>=3 ? null : (actor.follow ??= follower())(person,dt);
     if (flew && !sky) actor.touched=frame;
     // In a world that comes round to itself, go on from the other end.
@@ -1190,8 +1192,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
         }
       }
       else {
-        // Wait for the real snake, and show a plain one only if it cannot be built.
-        actor.group.visible = Boolean(actor.snakeFailed);
+        actor.group.visible = isPlain(actor,frame);
         poseSnake(actor, person, frame);
       }
     }
@@ -1458,7 +1459,7 @@ function placeUnclaimed(scene: THREE.Scene, actors: Actors, items: NewbornSeen[]
       actor = { group: snakeMesh(colorFor(look), scale, look), lookKey: lookKeyNow, alive: true };
       actors.set(id, actor);
       scene.add(actor.group);
-      ensureTrailSnake(scene, actor, { ...look, x: item.x, z: item.z, stance: "coil", stage: item.stage, facingX: 0, facingZ: 1 } as SnakeLook as Person);
+      ensureTrailSnake(scene, actor, { ...look, x: item.x, z: item.z, stance: "coil", stage: item.stage, facingX: 0, facingZ: 1 } as SnakeLook as Person, frame);
     }
     const dx=item.x-(actor.targetX ?? item.x), dz=item.z-(actor.targetZ ?? item.z);
     const distance=Math.hypot(dx,dz);
@@ -1521,11 +1522,17 @@ function snakeWater(x: number, z: number) {
   return waterSurface(x, z);
 }
 
-function ensureTrailSnake(scene: THREE.Scene, actor: Drawn, person: Person) {
+/** The real snake takes a moment to draw, and on a busy computer many. Nobody waits for longer than this to see one, in seconds. */
+const PLAIN_AFTER = .8;
+/** Whether a plain snake stands in for the real one: it takes long, or it could not be built the last time. */
+const isPlain = (actor: Drawn,frame: number)=>!actor.animal && (!actor.snakePending || Boolean(actor.snakeFailed) || frame-actor.snakeFrom!>PLAIN_AFTER);
+
+function ensureTrailSnake(scene: THREE.Scene, actor: Drawn, person: Person, frame: number) {
   if (actor.animal || actor.snakePending) return;
   // Its builder comes from the server, which may have been away for a moment.
   if (actor.snakeFailed && performance.now() - actor.snakeFailed < 10000) return;
   actor.snakePending = true;
+  actor.snakeFrom = frame;
   actor.alive = true;
   const look = { ...person, stance: person.stance || "coil" };
   createTrailSnake(look, {

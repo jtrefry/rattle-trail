@@ -52,6 +52,7 @@ fn news(page: &mut Html) {
         gauge(part);
         part.element("div", &[("id", "omen"), ("hidden", "")], |part| {
             part.element_text("strong", &[("id", "omen-name")], "");
+            part.element_text("span", &[("id", "omen-way")], "");
             part.element_text("span", &[("id", "omen-note")], "");
         });
         part.element_text("div", &[("id", "moment"), ("role", "status"), ("hidden", "")], "");

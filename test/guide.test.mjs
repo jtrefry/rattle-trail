@@ -20,12 +20,14 @@ function open(storage={getItem:()=>null,removeItem() {}}) {
   };
   globalThis.document={getElementById:node,querySelectorAll:()=>[]};
   globalThis.localStorage=storage;
-  const sent=[], turns=createTurns(), guide=setupGuide(turns,message=>sent.push(message),()=>where.world);
+  // Somebody with a find in the pack, on whichever world.
+  const where={world:"valley",you:{},view:{},points:1};
+  const seen=()=>({you:{role:"hiker",x:0,z:0,bites:1,legend:{satchel:[1],nerve:1.5,glints:[[1,3,0,0,"jay"]]},...(where.world==="valley" ? {} : {there:{id:where.world,haven:false,dials:[0],gauge:{clear:false}}}),...where.you},view:{snakes:[],hikers:[],...where.view}});
+  const sent=[], turns=createTurns(), guide=setupGuide(turns,message=>sent.push(message),seen,()=>where.points);
   let now=0, held=false;
-  const where={world:"valley"};
   guide.begin();
-  return {guide,node,sent,where,hold(on) { held=on; },title(later=100) {
-    turns.tick(now+=later,held);
+  return {guide,node,sent,where,hold(on) { held=on; },title(later=100,danger=false) {
+    turns.tick(now+=later,held || danger,danger);
     return node("tip").hidden ? null : node("tip-title").textContent;
   }};
 }
@@ -91,6 +93,86 @@ test("a tip that waited for its turn in one world is not shown in the next",t=>{
   for (let i=0;i<100;i++) assert.notEqual(title(),"Somebody chose this gray");
 });
 
+/** What each tip is about, and a moment when that is over: for a hiker with one bite, one find, and one craft point. */
+const OVER={
+  hiker:{you:{legend:{satchel:[1],nerve:1.5,glints:[[1,60,0,0,"jay"]]}}}, snake:{you:{role:"hiker"}},
+  "find-hiker":{you:{legend:{satchel:[],nerve:1.5}}}, "find-snake":{you:{role:"snake",legend:{satchel:[],nerve:1}}}, "find-far":{you:{legend:{satchel:[],nerve:1.5}}},
+  bank:{later:70000}, nerve:{you:{legend:{satchel:[],nerve:2}}}, warning:{later:7000}, bite:{you:{bites:0}}, "bite-far":{you:{bites:0}},
+  omen:{view:{omen:null}}, rank:{points:0}, air:{you:{role:"snake"}},
+};
+const tips=[...read("server/src/game/tips.rt").split("#[cfg(test)]")[0].matchAll(/tip\("([\w-]+)", "\w+", Where::(\w+)(?:\("(\w+)"\))?, "([^"]+)"/g)].map(([,id,place,world,title])=>({id,place,world,title}));
+
+test("no tip is shown when it is not true any more, and each comes again when it is",t=>{
+  assert.ok(tips.length>=28,String(tips.length));
+  for (const {id,place,world,title:name} of tips) {
+    const {guide,node,sent,where,title}=open(), role=id.endsWith("snake") ? "snake" : "hiker";
+    const home=world ?? (place==="Far" ? "vesper" : "valley"), about={...tip(id,name),...(place==="Anywhere" ? {} : {world:home})};
+    let clock=1000;
+    const mock=t.mock.method(performance,"now",()=>clock);
+    const set=over=>Object.assign(where,{world:home,points:1,...over,you:{role,...over.you},view:{...(id==="omen" ? {omen:{got:0,held:0,x:90,z:0}} : {}),...over.view}});
+    set({});
+    // Another one is up, and before its turn comes it is not true any more.
+    guide.hear({type:"tip",id:"first",title:"First",text:"Wait."});
+    assert.equal(title(),"First");
+    guide.hear(about);
+    const over=OVER[id] ?? (id.endsWith("-end") ? {you:{x:50}} : {world:"hall"===home ? "gray" : "hall"});
+    set(over);
+    clock+=over.later ?? 3000;
+    node("tip-done").onclick();
+    assert.equal(title(),null,id+" is shown when it is over");
+    assert.ok(!sent.some(({tips})=>tips.includes(id)),id+" was not read");
+    // Now it is true again.
+    set({});
+    guide.hear(about);
+    assert.equal(title(),name,id);
+    // It goes at once when it is over, if that is before anybody has read it.
+    set(over);
+    clock+=over.later ?? 3000;
+    assert.equal(title(),null,id+" stays when it is over");
+    mock.mock.restore();
+  }
+});
+
+test("a rattle is said there and then, once, and never at camp",()=>{
+  const {guide,where,title}=open();
+  guide.hear(tip("nerve","Your nerve is rising"));
+  assert.equal(title(100,true),null);
+  guide.hear(tip("warning","That rattle is a snake"));
+  guide.hear(tip("warning","That rattle is a snake"));
+  assert.equal(title(100,true),"That rattle is a snake");
+  where.world="vesper";
+  where.you={there:{id:"vesper",haven:true,dials:[]}};
+  assert.equal(title(),"Your nerve is rising");
+});
+
+test("nobody reads of other things in the middle of a great event, or of the dark to come in the dark",()=>{
+  const {guide,where,title}=open();
+  where.world="umbra";
+  where.view={omen:{got:1,held:0,x:90,z:0}};
+  guide.hear({...tip("umbra","Soon it will be dark"),world:"umbra"});
+  assert.equal(title(),null);
+  guide.hear({...tip("omen","A great event"),world:"umbra"});
+  assert.equal(title(),"A great event");
+  where.view={};
+  assert.equal(title(),"Soon it will be dark");
+  where.you={there:{id:"umbra",haven:false,dials:[1],gauge:{}}};
+  assert.equal(title(),null);
+  where.you={};
+  assert.equal(title(),"Soon it will be dark");
+});
+
+test("a tip that was almost read before somebody left is not told again",()=>{
+  const {guide,sent,where,title}=open();
+  where.world="gray";
+  guide.hear({...tip("gray","Somebody chose this gray"),world:"gray"});
+  // It takes 4000 ms, and 90 more for each of 13 letters.
+  title();
+  title(4600);
+  where.world="valley";
+  assert.equal(title(),null);
+  assert.deepEqual(sent,[{type:"read",tips:["gray"]}]);
+});
+
 test("what a browser remembered is told once, and not shown again",()=>{
   const memory=new Map([["trail-tips",'["hiker","bank"]']]);
   const {guide,sent,title}=open({getItem:key=>memory.get(key) ?? null,removeItem:key=>memory.delete(key)});
@@ -104,8 +186,8 @@ test("what a browser remembered is told once, and not shown again",()=>{
 
 test("the game goes on where a browser keeps nothing",()=>{
   const blocked=()=>{ throw Error("blocked"); }, {guide,title}=open({getItem:blocked,removeItem:blocked});
-  guide.hear(tip("snake","Hunt from cover"));
-  assert.equal(title(),"Hunt from cover");
+  guide.hear(tip("hiker","Look for glints"));
+  assert.equal(title(),"Look for glints");
 });
 
 test("the page has every part the guide uses, and says what the server does",()=>{
