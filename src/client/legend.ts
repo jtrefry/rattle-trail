@@ -6,6 +6,7 @@
 import { drawing } from "./book/drawings.ts";
 import { createCards } from "./calm.ts";
 import type { Card, Turns } from "./calm.ts";
+import type { FirstWalk } from "./first-walk.ts";
 import { sayOut } from "./gauge.ts";
 import { omenLine } from "./omens.ts";
 import { story } from "./told.ts";
@@ -36,9 +37,9 @@ interface Earned {
 
 const count=(value: number)=>Math.floor(value).toLocaleString("en-US");
 
-interface Tools { audio: Audio; book: Book; atlas: ReturnType<typeof setupAtlas>; turns: Turns; playing: () => boolean }
+interface Tools { audio: Audio; book: Book; atlas: ReturnType<typeof setupAtlas>; turns: Turns; first: Pick<FirstWalk, "keeps" | "early">; playing: () => boolean }
 
-export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
+export function setupLegend({audio,book,atlas,turns,first,playing}: Tools) {
   // Nothing here is drawn before the first answer.
   let data: Legend=null!, busy=false, tasks: Contract[]=[], here="valley";
   let earned: Earned={xp:0,amber:0,finds:0,best:null,ranks:0};
@@ -71,8 +72,8 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
   const cards=createCards(), drawn=new Map<Card, HTMLElement>();
   const toast=cards.add;
   /** Put the cards at the side as they should be now. A card that stays is not drawn again. */
-  function drawCards(now: number,held: boolean,none=false) {
-    const shown=cards.tick(now,held,none);
+  function drawCards(now: number,held: boolean,none=false,quiet?: number) {
+    const shown=cards.tick(now,held,none,quiet);
     for (const [card,node] of drawn) if (!shown.includes(card)) { node.remove(); drawn.delete(card); }
     shown.toReversed().forEach(card=>{
       let node=drawn.get(card);
@@ -87,7 +88,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
   }
 
   /** Something bigger, for the middle of the screen, when there is time for it. */
-  function moment(kind: string,small: string,title: string,detail: string,still?: () => boolean) {
+  function moment(kind: string,small: string,title: string,detail: string,still?: () => boolean,world?: string) {
     turns.say({
       draw() {
         $("moment").className=kind;
@@ -98,9 +99,12 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       // Long enough to read.
       ms:Math.max(3600,1600+55*(title.length+detail.length)),
       still,
+      world,
     });
   }
 
+  /** Before anything is safe at home, numbers mean nothing. What to say of a few things instead, by their first word. */
+  const EARLY: Record<string, string>={Discovered:"Your map has it now",Close:"It missed you"};
   const worth=({xp,amber}: {xp: number, amber: number})=>[xp && "+"+count(xp)+" XP",amber && "+"+count(amber)+" amber"].filter(Boolean).join(" · ");
 
   /** A message from the trail. Returns whether it was one of these. */
@@ -117,7 +121,8 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       if (message.why==="Close call!") audio.closeCall();
       earned.xp+=message.xp; earned.amber+=message.amber;
       // The same friend can be helped any number of times, and pays only a few times a day.
-      toast(message.why==="Close call!" ? "scare" : "",message.why,worth(message) || (message.why==="Close call!" ? "Nerve up" : "Paid in thanks"));
+      toast(message.why==="Close call!" ? "scare" : "",message.why,first.early() ? EARLY[message.why.split(" ")[0]!] ?? "" :
+        worth(message) || (message.why==="Close call!" ? "Nerve up" : "Paid in thanks"),undefined,message.world);
       return true;
     case "find": {
       earned.finds++;
@@ -135,23 +140,28 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       if (message.lost) audio.lost(); else audio.banked(message.finds.length);
       moment(message.lost ? "lost" : "banked",message.why,
         message.lost ? message.lost+(message.lost===1 ? " find lost" : " finds lost") : message.finds.length+(message.finds.length===1 ? " find banked" : " finds banked"),
+        (message.lost ? message.finds.length===1 ? "The best one is safe · " : "The best "+message.finds.length+" are safe · " : "")+
         (message.nerve>1 ? "Nerve ×"+message.nerve.toFixed(2)+" · " : "")+worth(message)+(fresh ? " · "+fresh+" new" : ""));
       return true;
     }
     case "contract":
       earned.xp+=message.xp; earned.amber+=message.amber;
+      if (first.keeps(message)) return true;
       audio.banked(6);
       moment("contract","Request answered",message.text,worth(message));
       return true;
     case "feat":
       earned.xp+=message.xp; earned.amber+=message.amber;
+      if (first.keeps(message)) return true;
       moment("feat","Feat · "+message.grade,message.name,message.text[0]!.toUpperCase()+message.text.slice(1)+": "+count(message.count)+" · "+worth(message));
       return true;
     case "mastery":
+      if (first.keeps(message)) return true;
       moment("feat","Snake mastery","Level "+message.level,"This snake knows you better");
       return true;
     case "rank":
       earned.ranks++;
+      if (first.keeps(message)) return true;
       audio.fanfare();
       moment("rank",message.newTitle ? "New title" : "Rank up",message.newTitle ? message.title : "Rank "+message.rank,
         "Rank "+message.rank+" · +"+message.amber+" amber · A craft point to spend at camp");
@@ -162,10 +172,10 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       return true;
     case "tale": {
       // Meeting somebody is a small thing, and happens often. Whatever else is told is longer than a toast.
-      if (message.quiet) toast("note",message.title,message.text);
+      if (message.quiet) toast("note",message.title,message.text,undefined,message.world);
       else {
         audio.found(1);
-        turns.say(story(message.title,message.text,message.wobble ?? "",()=>run));
+        turns.say({...story(message.title,message.text,message.wobble ?? "",()=>run),world:message.world});
       }
       learn();
       return true;
@@ -177,13 +187,13 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       return true;
     case "omen": {
       audio.omen();
-      const mine=++event, world=here;
-      moment("omen","Great event",message.name,message.text,()=>mine===event && here===world);
+      const mine=++event;
+      moment("omen","Great event",message.name,message.text,()=>mine===event,message.world);
       return true;
     }
     case "omenOver":
       event++;
-      toast("omen",message.name,message.text);
+      toast("omen",message.name,message.text,undefined,message.world);
       return true;
     }
     return false;
@@ -205,7 +215,12 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
   }
 
   function hud(you: You,view: View,yaw: number) {
-    here=you.there?.id ?? "valley";
+    const world=you.there?.id ?? "valley";
+    if (world!==here) {
+      here=world;
+      turns.enter(here);
+      cards.enter(here);
+    }
     run=you;
     // Out on a far world the journal has all of this.
     const mine=you.legend, brief=Boolean(you.there);
@@ -235,7 +250,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       if (mine.satchel.length) toast("lost","Your pack is full",mine.bank+", and there is room again");
       else toast("lost","Your pack is all kit","There is no room for a find. Pack less next time");
     }
-    const omen=view.omen && omenLine(view.omen,you,yaw);
+    const omen=view.omen && !view.omen.quiet && omenLine(view.omen,you,yaw);
     $("omen").hidden=!omen;
     if (omen) {
       setText($("omen-name"),omen.title);
@@ -412,7 +427,9 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
   $("open-journal").onclick=$("journal-btn").onclick=()=>open();
 
   return {
-    hear, hud, open, toast, notes, drawCards,
+    hear, hud, open, toast, moment, notes, drawCards,
+    /** Since when there has been no card. */
+    free:cards.free,
     /** What the server last said, once it has. */
     data:()=>data as Legend | null,
     /** What the page of a creature says of whoever was the first to understand it. */

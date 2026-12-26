@@ -39,6 +39,7 @@ pub mod moments;
 pub mod morph;
 pub mod names;
 pub mod nearer;
+pub mod newcomer;
 pub mod next;
 pub mod omens;
 pub mod out;

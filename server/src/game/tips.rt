@@ -49,9 +49,9 @@ const HIKER: Option<Role> = Some(Role::Hiker);
 const SNAKE: Option<Role> = Some(Role::Snake);
 
 static TIPS: [Tip; 28] = [
-    Tip { role: HIKER, ..tip("hiker", "arrive", Where::Valley, "Look for glints", "A glint is a find above a glowing ring. More appear as you reach new ground. Walk over one to put it in your pack. It is yours for good once you bank it.") },
+    Tip { role: HIKER, ..tip("hiker", "glint", Where::Valley, "Something glints", "It is a find, above a glowing ring. Walk over it to put it in your pack. More appear as you reach new ground.") },
     Tip { role: SNAKE, ..tip("snake", "arrive", Where::Anywhere, "Hunt from cover", "Hide in the brush and wait. When a hiker comes close, press Space or tap Bite. Walk over glints to collect finds too.") },
-    Tip { role: HIKER, ..tip("find-hiker", "find", Where::Valley, "In your pack", "Step inside a cabin or reach an east gate to bank it. There is a cabin on each side of the river.") },
+    Tip { role: HIKER, ..tip("find-hiker", "find", Where::Valley, "In your pack", "Step inside a cabin or reach an east gate to bank it. There is a cabin on each side of the river, and your map shows both.") },
     Tip { role: SNAKE, ..tip("find-snake", "find", Where::Anywhere, "In your pack", "Press Hide in cover to bank it. At home a hollow log will do as well.") },
     tip("bank", "bank", Where::Valley, "Safely banked", "These finds are yours for good. Open your journal to see your collections."),
     tip("nerve", "nerve", Where::Anywhere, "Your nerve is rising", "The longer you carry your finds, the more they are worth: up to three times as much."),
@@ -219,21 +219,24 @@ mod tests {
     #[test]
     fn a_tip_is_read_once_in_a_life_on_any_screen() {
         let mut game = trail("hiker");
+        game.tip(1, "glint");
         assert_eq!(sent(&mut game), ["hiker"]);
         // Nobody had time for it, so it comes again on the next run.
         game.leave(1);
         join(&mut game, 1, "hiker");
+        game.tip(1, "glint");
         assert_eq!(sent(&mut game), ["hiker"]);
         read(&mut game, "hiker");
         assert_eq!(game.profile("aa").tips, ["hiker"]);
         // Another browser of the same player has nothing to remember.
         game.leave(1);
         join(&mut game, 2, "hiker");
+        game.tip(2, "glint");
         assert!(sent(&mut game).is_empty());
         // Unless they ask for all of them again.
         game.legend_act("aa", "tips", "").unwrap();
-        game.tip(2, "arrive");
-        game.tip(2, "arrive");
+        game.tip(2, "glint");
+        game.tip(2, "glint");
         assert_eq!(sent(&mut game), ["hiker"]);
     }
 

@@ -9,6 +9,9 @@ import { directionArrow } from "./navigation.ts";
 import { nearest as copy } from "./events/stage.ts";
 import { SIGNS } from "./events/lamps.ts";
 
+/** How near the stag somebody walks beside it, in meters: `BESIDE` in `omens.rt`. */
+const BESIDE=9;
+
 export interface OmenLine {
   title: string;
   note: string;
@@ -35,7 +38,12 @@ function words(omen: Omen,you: You,yaw: number): string {
   const next=closest();
   switch (kind) {
     case "starfall": return (next ? to(next[1],next[2])+" to a star" : "Watch the sky")+" · "+(got ? "Gathered "+got : "Gather all you can");
-    case "stag": return place()+" · Beside it "+got+"/"+need+" s";
+    case "stag": {
+      if (got>=need) return "It gave you a gift. Walk on with it, if you like";
+      const far=away(omen.x,omen.z), so=got ? " · "+got+"/"+need+" s" : "";
+      if (held) return "It took fright. Go slowly, and it waits for you"+so;
+      return to(omen.x,omen.z)+(far>BESIDE ? " · Go up to it slowly, and it waits" : got ? " · Walk with it" : " · Walk with it. It likes company")+so;
+    }
     case "thunder": return place()+" · Scales "+got+"/"+need;
     case "rush": return place()+" · "+(got ? "Gathered "+got : "Gather all you can");
     case "sails": return (next ? to(next[1],next[2])+" · Stand in front of it" : "More are coming")+" · Caught "+got+"/"+need;

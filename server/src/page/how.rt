@@ -85,7 +85,7 @@ const MORE: [(&str, &str); 10] = [
     ),
     (
         "Great events",
-        "Follow the arrow at the top of the screen. The Ghost Stag: stay within a few steps of it for 40 seconds. It walks only while somebody is near, and you may stop and come back. Then it gives you a tuft of spirit fur, or now and then its legendary antler. Starfall: reach fallen stars before they cool. Amber Rush: gather all the amber you can in two minutes. Old Thunder: gather a giant rattler's scales, and leave any ground that glows red. Gifts go in your pack, so bank them. Each of the other worlds has an event of its own.",
+        "Follow the arrow at the top of the screen. The Ghost Stag: go up to it slowly, and it waits for you. Then walk beside it for 40 seconds. If you run, it trots ahead, and stops to look back. You may leave and come back. After that it gives you a tuft of spirit fur, or now and then its legendary antler. Starfall: reach fallen stars before they cool. Amber Rush: gather all the amber you can in two minutes. Old Thunder: gather a giant rattler's scales, and leave any ground that glows red. Gifts go in your pack, so bank them. Each of the other worlds has an event of its own.",
     ),
     (
         "What is that?",

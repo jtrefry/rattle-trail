@@ -19,6 +19,8 @@ function remembered(): string[] {
   } catch { return []; }
 }
 
+/** What to do about what has just happened. */
+const SOON=["warning"];
 /** A tip may be here before the view that it is about, but never by more than this. */
 const SOON_MS=2000;
 
@@ -60,7 +62,8 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,place: 
       const {id,title,text,world}=message, heard=performance.now();
       let there=false;
       turns.say({
-        late:true,
+        late:!SOON.includes(id),
+        soon:SOON.includes(id),
         // Long enough to read twice.
         ms:4000+90*text.length,
         draw() {

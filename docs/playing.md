@@ -14,6 +14,8 @@ On rattletrail.com you make a passkey before you enter the trail for the first t
 
 ## Your first hike
 
+The first time, the screen begins with almost nothing on it: where to go, how to walk, and the menu. Each other line and button comes when it first means something, and the great events wait until you have brought your first find home. **Show every button**, in the menu, brings all of it at once.
+
 Practice records go in `server/data`. Enter a trail name and select **Continue**. Your hiker, snakes and cumulative score across both roles are saved for that browser on this machine. A second browser profile joins the same game as another player.
 
 Choose a western trailhead and reach any gold gate on the east side. Use **M** for the map, **WASD** to move, drag to look and scroll to zoom. Hold **Shift** while moving on dry ground to sprint for up to 12 seconds. Release early to recharge while walking, or empty the meter and wait 8 seconds for a full recovery. **C** crouches, **Space** jumps and **E** climbs. In Eyes view A and D turn. In High view click a destination to walk there. Press **Esc** for controls. **Leave game** opens a confirmation. Entry positions rotate within your chosen trailhead. You are hidden and immune for eight seconds. The eastern gate approach protects you while you cross to save. Listen for rattles and give coiled snakes room. One bite occasionally throws off your stride. A second bite brings stronger, more frequent changes of direction. Stop or correct your line as the hiker catches their balance. Three bites end the run. NPC ambushes are separate from the player count used for scoring.
@@ -150,7 +152,7 @@ A glint is a find lying on the trail, floating above a glowing ring. More appear
 - The journal has a next step on its first page, and keeps what you have noticed: the valley has a story, and some secrets.
 - Your pack has eight slots. Charms, medicines, and what you find share them. If it is full, a find stays on the trail, but whatever somebody gives you or you win goes home by itself. Cook two common finds into a medicine at a cabin stove, or leave one on the trail for somebody else.
 - Every few minutes something happens to everybody in a world. In the valley it is a starfall, a ghost stag, an amber rush, or the giant rattler Old Thunder, and each far world has its own. Follow the arrow at the top of the screen.
-- Stay within 9 meters of the **Ghost Stag** for 40 seconds, all at once or in parts. It walks only while somebody is near. It pays a little every 10 seconds, then gives you a tuft of spirit fur, or about one time in eleven its legendary antler.
+- Go up to the **Ghost Stag** slowly, and walk beside it for 40 seconds, all at once or in parts, within 9 meters. It waits for whoever comes, and walks no faster than they do. Whoever runs at it startles it: it trots ahead, and stops to look back. It pays a little every 10 seconds, then gives you a tuft of spirit fur, or about one time in eleven its legendary antler.
 - Night falls every 29 minutes. Some things are found only then.
 
 Point at something, tap it, or face it for a moment, and its name appears with one line about it. A place has a name once you have been there.

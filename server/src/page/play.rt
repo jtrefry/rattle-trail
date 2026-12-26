@@ -91,7 +91,7 @@ fn readout(page: &mut Html) {
         part.element_text("button", &[("type", "button"), ("id", "stats-toggle"), ("aria-controls", "stats")], "");
         part.element_text("strong", &[("id", "objective")], "");
         part.element_text("div", &[("id", "meters")], "");
-        part.element("div", &[("class", "track")], |part| {
+        part.element("div", &[("class", "track"), ("id", "progress-track")], |part| {
             part.element_text("div", &[("id", "progress")], "");
         });
         part.element_text("div", &[("id", "stats-row")], "");
@@ -105,7 +105,7 @@ fn readout(page: &mut Html) {
         part.element_text("div", &[("id", "kit"), ("hidden", "")], "");
         part.element_text("div", &[("id", "protection"), ("hidden", "")], "");
         part.element_text("div", &[("id", "balance"), ("hidden", "")], "");
-        part.element("div", &[("id", "stamina"), ("hidden", "")], |part| {
+        part.element("div", &[("id", "stamina"), ("class", "full"), ("hidden", "")], |part| {
             part.element_text("span", &[("id", "stamina-label")], "Sprint");
             part.element("div", &[("class", "track")], |part| {
                 part.element_text("div", &[("id", "energy")], "");
@@ -113,11 +113,11 @@ fn readout(page: &mut Html) {
             part.element_text("span", &[("id", "energy-time")], "12 s");
         });
         part.element("div", &[("id", "legend"), ("hidden", "")], |part| {
-            part.element("div", &[], |part| {
+            part.element("div", &[("id", "legend-line")], |part| {
                 part.element_text("strong", &[("id", "legend-rank")], "");
                 part.element_text("span", &[("id", "legend-amber")], "");
             });
-            part.element("div", &[("class", "track")], |part| {
+            part.element("div", &[("class", "track"), ("id", "legend-track")], |part| {
                 part.element_text("div", &[("id", "legend-xp")], "");
             });
             part.element("div", &[("id", "nerve")], |part| {

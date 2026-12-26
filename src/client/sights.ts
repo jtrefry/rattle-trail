@@ -132,8 +132,9 @@ export function setupSights({canvas,send,sights,at}: Tools) {
   }
 
   return {
-    /** Call for each frame. `careful` is whether the player has something better to look at, and `reading` whether a message is up. */
-    tick(time: number,place: string,from: { x: number; z: number },yaw: number,careful: boolean,reading: boolean) {
+    /** Call for each frame. `careful` is whether the player has something better to look at, and `reading` whether a message is up.
+     *  With `once`, nothing that somebody only faces is named to them again. */
+    tick(time: number,place: string,from: { x: number; z: number },yaw: number,careful: boolean,reading: boolean,once=false) {
       now=time;
       if (place!==world) { world=place; known.clear(); asked.clear(); named.clear(); looking=faced=null; }
       if (careful) { looking=faced=tap=null; return draw(); }
@@ -152,7 +153,7 @@ export function setupSights({canvas,send,sights,at}: Tools) {
         }
         const ahead=sightAhead(from,yaw,all)?.what;
         if (faced?.what!==ahead) faced=ahead ? {what:ahead,since:now} : null;
-        if (!looking && !reading && faced && now-faced.since>FACED && now-(named.get(faced.what) ?? -Infinity)>AGAIN) look(faced.what,"faces");
+        if (!looking && !reading && faced && now-faced.since>FACED && (once ? !named.has(faced.what) : now-(named.get(faced.what) ?? -Infinity)>AGAIN)) look(faced.what,"faces");
       }
       if (looking && (now>looking.until || (reading && looking.how==="faces"))) looking=null;
       draw();

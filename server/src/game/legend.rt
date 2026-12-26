@@ -26,6 +26,7 @@ use super::ground::{blocked, in_water, on_trail, Role};
 use super::lasting::Shown;
 use super::moments::Holding;
 use super::names::within;
+use super::newcomer::FirstWalk;
 use super::next::{also, next, then, Breath, Reader};
 use super::omens::stage;
 use super::out::{array, as_num, num_in, quoted, str_in, text_of, Out};
@@ -508,6 +509,8 @@ pub struct Run {
     pub glanced: bool,
     /// Tips that were sent in this run.
     pub tips: Vec<&'static str>,
+    /// How far they are, if this is their first walk.
+    pub first: FirstWalk,
 }
 
 impl Run {
@@ -523,6 +526,7 @@ impl Run {
         self.warmed = was.warmed;
         self.prey = was.prey;
         self.sprouts = was.sprouts;
+        self.first = was.first;
     }
 }
 
@@ -562,6 +566,7 @@ impl Default for Run {
             prey: 0,
             glanced: false,
             tips: Vec::new(),
+            first: FirstWalk::default(),
         }
     }
 }
@@ -723,6 +728,10 @@ impl Game {
         let gift = if profile.gift > 0.0 && profile.gift != today { 15.0 + 2.0 * profile.days.min(30.0) } else { 0.0 };
         profile.gift = today;
         profile.amber += gift;
+        let first = FirstWalk::begin(&profile, self.now);
+        if let Some(player) = self.player_mut(key) {
+            player.run.first = first;
+        }
         // Whoever goes on has used up their charm already.
         let stopped = self.take_paused(key);
         let left = if stopped.is_none() { self.take_left(key) } else { None };
@@ -859,8 +868,10 @@ impl Game {
             self.renown(&account, &name, &profile);
         }
         if !why.is_empty() {
+            let world = self.player(key).map_or("valley", |player| stage(player.b.at));
             let mut out = Out::new();
             out.str("type", "gain");
+            out.str("world", world);
             out.str("why", why);
             out.num("xp", round(pay.xp * (1.0 + 0.05 * profile.perk("scholar"))));
             out.num("amber", round(pay.amber));
@@ -1192,6 +1203,7 @@ impl Game {
             self.reach_place(key);
             self.see_ledge(key);
         }
+        self.tip_glint(key);
         for glint in picked {
             self.pick_up(key, glint.find, glint.at, night);
             self.jar_up(key, glint.find.id);
@@ -1399,6 +1411,7 @@ impl Game {
             self.margin(key, "spilled");
         } else {
             self.tip(key, "bank");
+            self.first_bank(key);
         }
         self.pay_for(key, kept, nerve);
     }
@@ -1443,6 +1456,7 @@ impl Game {
             player.run.nerve = (player.run.nerve - 0.5).max(1.0);
         }
         self.tip(key, "bite");
+        self.keep_busy(key);
     }
 
     /// A crossing pays by how clean it was.
@@ -1519,6 +1533,7 @@ impl Game {
             out.raw("seeds", &super::out::strings(&seeds));
         }
         out.raw("glints", &array(&glints));
+        out.flag("fresh", player.run.first.new && player.run.first.banked_at == 0.0);
         let mut all = Out::new();
         all.raw("legend", &out.finish());
         all.into_fields()
@@ -1819,6 +1834,7 @@ mod tests {
         for kind in omens::kinds().filter(|kind| kind.world() == "valley") {
             let mut game = trail("hiker");
             game.player_mut(1).unwrap().b.at = pt(-53.0, 41.0);
+            game.player_mut(1).unwrap().run.first = FirstWalk::default();
             game.begin_omen(kind, pt(-53.0, 41.0));
             let mut shown = 0;
             for step in 0..2500 {

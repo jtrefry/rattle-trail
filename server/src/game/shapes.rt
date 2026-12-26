@@ -407,6 +407,8 @@ struct Tale {
     wobble: Option<String>,
     /// For the edge of the screen, and not for the middle.
     quiet: Option<bool>,
+    /// The world it is told in.
+    world: String,
 }
 
 #[derive(Schema)]
@@ -564,6 +566,8 @@ struct Gain {
     why: String,
     xp: f64,
     amber: f64,
+    /// The world it was gained in.
+    world: String,
 }
 
 #[derive(Schema)]
@@ -647,12 +651,14 @@ struct Tasks {
 #[derive(Schema)]
 struct OmenBegins {
     kind: OmenKind,
+    world: String,
     name: String,
     text: String,
 }
 
 #[derive(Schema)]
 struct OmenOver {
+    world: String,
     name: String,
     text: String,
     won: bool,
@@ -1475,6 +1481,8 @@ struct Standing {
     bundle: Vec<String>,
     /// The worlds whose seeds are in a pocket.
     seeds: Option<Vec<String>>,
+    /// This is their first walk: nothing of theirs was ever safe at home before it.
+    fresh: Option<bool>,
 }
 
 #[derive(Schema)]
@@ -1712,7 +1720,10 @@ struct Omen {
     got: f64,
     need: f64,
     /// Carried and not handed in, or how far into a pattern.
+    /// For the stag, 1 while somebody has startled it.
     held: f64,
+    /// It is about others so far: a newcomer sees it, and nothing asks them to join in.
+    quiet: Option<bool>,
     /// Things to gather: id, x, z, milliseconds until each lands, and how
     /// high it is.
     motes: Vec<(f64, f64, f64, f64, f64)>,

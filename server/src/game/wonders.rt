@@ -608,6 +608,7 @@ mod tests {
         let player = game.player_mut(key).unwrap();
         player.b.at = world.keep_in(pt(camp.x + x, camp.z + z));
         player.spawn_until = 0.0;
+        player.run.first = Default::default();
     }
 
     /// What was sent to this player of these types, since the last time.

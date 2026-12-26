@@ -566,12 +566,17 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
       const dx=omen.x-event.x, dz=omen.z-event.z, away=Math.hypot(dx,dz);
       const ease=away>12 ? 1 : 1-Math.exp(-dt*3.5);
       event.x+=dx*ease; event.z+=dz*ease;
-      if (away>.08) event.heading+=Math.atan2(Math.sin(Math.atan2(dx,dz)-event.heading),Math.cos(Math.atan2(dx,dz)-event.heading))*Math.min(1,dt*3);
+      // It looks where it goes, and while it waits, at whoever comes.
+      const near=Math.hypot(you.x-event.x,you.z-event.z), beside=near<9, waits=away<=.08;
+      const way=waits ? near<30 ? Math.atan2(you.x-event.x,you.z-event.z) : event.heading : Math.atan2(dx,dz);
+      event.heading+=Math.atan2(Math.sin(way-event.heading),Math.cos(way-event.heading))*Math.min(1,dt*(waits ? 1.2 : 3));
       model.group.position.set(event.x,ground(event.x,event.z),event.z);
       model.group.rotation.y=event.heading;
       model.ghost.uniforms.time!.value=still ? 0 : frame;
-      for (const [i,leg] of model.legs.entries()) leg.rotation.x=away>.08 && !still ? .42*Math.sin(frame*5+(i%3 ? Math.PI : 0)) : 0;
-      if (!still && Math.random()<.5) pool.add(event.x+(Math.random()-.5)*1.4,model.group.position.y+Math.random()*2.4,event.z+(Math.random()-.5)*1.4,0,.35,0,.1,0x9fdcff,.13,1.8);
+      for (const [i,leg] of model.legs.entries()) leg.rotation.x=waits || still ? 0 : (omen.held ? .6 : .36)*Math.sin(frame*(omen.held ? 11 : 5)+(i%3 ? Math.PI : 0));
+      // More of its light comes off while somebody walks with it, and some goes to them.
+      if (!still && beside && Math.random()<.3) pool.add(event.x,model.group.position.y+1.3,event.z,(you.x-event.x)*.55,.5,(you.z-event.z)*.55,.2,0xd8f4ff,.12,1.6);
+      if (!still && Math.random()<(beside ? .9 : .5)) pool.add(event.x+(Math.random()-.5)*1.4,model.group.position.y+Math.random()*2.4,event.z+(Math.random()-.5)*1.4,0,.35,0,.1,0x9fdcff,.13,1.8);
     }
     if (omen.kind==="thunder") {
       model.group.position.set(omen.x,ground(omen.x,omen.z),omen.z);

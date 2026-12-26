@@ -19,6 +19,7 @@ use super::wear::found_in;
 use super::state::{Game, Key, Player, SnakeRef, Stance};
 use super::terrain::rise;
 use super::util::{dist, pt, Pt};
+use super::omens::stage;
 use super::worlds::{of, Air, World};
 
 pub struct Moment {
@@ -852,6 +853,9 @@ impl Game {
         if let Some(player) = self.player_mut(key).filter(|_| quiet) {
             player.run.met_at = now;
         }
+        if let Kind::Life(..) = moment.kind {
+            self.keep_reading(key);
+        }
         match moment.gives {
             Gives::Ingredient(id) => self.take_home(key, id),
             Gives::Find(id) => {
@@ -898,8 +902,10 @@ impl Game {
         if text.is_empty() {
             return;
         }
+        let world = self.player(key).map_or("valley", |player| stage(player.b.at));
         let mut out = Out::new();
         out.str("type", "tale");
+        out.str("world", world);
         out.str("title", title);
         out.str("text", text);
         if !wobble.is_empty() {

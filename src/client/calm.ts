@@ -41,6 +41,10 @@ export interface Message {
   late?: boolean;
   /** It is about what somebody is looking at, so it does not wait for anything. */
   now?: boolean;
+  /** It helps with what has just happened to them, so it does not wait for a quiet minute. */
+  soon?: boolean;
+  /** The world that it is about, if it is about one. Whoever leaves there is done with it. */
+  world?: string;
   /** Whether it is still true. News of an event that is over is not news. */
   still?(): boolean;
   /** Every frame, how much of its time is over, from 0 to 1. */
@@ -55,9 +59,11 @@ const TOGETHER=1000;
 /** Messages that share one place on the screen, and take turns there. */
 export function createTurns() {
   const waiting: Message[]=[];
-  let up: Message | null=null, seen=0, last=0;
-  const end=()=>{ up?.erase(); up=null; };
+  let up: Message | null=null, seen=0, last=0, over=-Infinity;
+  const end=()=>{ if (up) over=last; up?.erase(); up=null; };
   return {
+    /** Since when nothing has been there, or `now` while something is. */
+    free:(now: number)=>up ? now : over,
     say(message: Message) {
       // Whoever reads the next thing is done with the last one, unless they are still there after it.
       if (message.now && up?.now && seen>TOGETHER) {
@@ -68,20 +74,22 @@ export function createTurns() {
       const at=message.late ? -1 : waiting.findIndex(message.now ? one=>!one.now : one=>one.late);
       waiting.splice(at<0 ? waiting.length : at,0,message);
     },
-    /** Every frame. While it is `held`, only what cannot wait is shown, and what was up comes back later. */
-    tick(now: number,held: boolean) {
+    /** Every frame. While it is `held`, only what cannot wait is shown, and what was up comes back later. Until `quiet`, nothing new begins that could wait. */
+    tick(now: number,held: boolean,quiet=-Infinity) {
       // A page that slept, or that was behind a dialog, has not been read.
       seen+=Math.max(0,Math.min(1500,now-last));
       last=now;
       if (up) {
         const message=up, first=waiting.findIndex(one=>!one.now), waits=!message.now && (held || Boolean(waiting[0]?.now));
-        const over=!message.now && message.still?.()===false, done=seen>=message.ms*(waits ? .7 : 1);
-        if (over || done || waits) end();
+        const untrue=!message.now && message.still?.()===false, done=seen>=message.ms*(waits ? .7 : 1);
+        if (untrue || done || waits) end();
         if (done) message.read?.();
-        else if (waits && !over) waiting.splice(first<0 ? waiting.length : first,0,message);
+        else if (waits && !untrue) waiting.splice(first<0 ? waiting.length : first,0,message);
       }
       while (!up && waiting.length && (!held || waiting[0]!.now)) {
-        const message=waiting.shift()!;
+        const at=now<quiet ? waiting.findIndex(one=>one.now || one.soon) : 0;
+        if (at<0) break;
+        const message=waiting.splice(at,1)[0]!;
         if (message.still?.()===false) continue;
         up=message;
         seen=0;
@@ -94,6 +102,12 @@ export function createTurns() {
       const message=up;
       end();
       message?.read?.();
+    },
+    /** They are in another world now, and what was about the last one stays there. */
+    enter(world: string) {
+      const left=(one: Message)=>one.world!==undefined && one.world!==world;
+      for (let i=waiting.length;i-->0;) if (left(waiting[i]!)) waiting.splice(i,1);
+      if (up && left(up)) end();
     },
     clear() {
       waiting.length=0;
@@ -108,6 +122,8 @@ export interface Card {
   kind: string; title: string; detail: string; find?: string; many: number; ms: number;
   /** How long it is worth waiting for, in milliseconds. */
   waits: number;
+  /** The world that it is about, if it is about one. */
+  world?: string;
 }
 /** A note is about a creature that is there now. Later it would be beside another one. */
 const NOTE_WAITS=8000;
@@ -117,11 +133,13 @@ const small=({kind}: Card)=>kind==="note" ? 2 : kind==="" || kind==="say" ? 1 : 
 
 /** Cards at the side, the newest first. The same news twice is one card with a number on it. */
 export function createCards(most=4,ms=4500) {
-  let cards: Card[]=[], last=0;
+  let cards: Card[]=[], last=0, one: Card | null=null, over=-Infinity;
+  /** What somebody has just picked up, or got away from, is there at once. */
+  const atOnce=(card: Card)=>Boolean(card.find) || card.kind==="scare" || card.kind==="say";
   return {
-    add(kind: string,title: string,detail: string,find?: string) {
+    add(kind: string,title: string,detail: string,find?: string,world?: string) {
       const say=kind==="say", same=!say && cards.find(one=>one.kind===kind && one.title===title && one.detail===detail);
-      const card=same || {kind,title,detail,find,many:0,ms,waits:kind==="note" ? NOTE_WAITS : Infinity};
+      const card=same || {kind,title,detail,find,many:0,ms,waits:kind==="note" ? NOTE_WAITS : Infinity,world};
       // One card for each hiker, so that a talkative one never fills the screen.
       if (say) cards=cards.filter(one=>one.kind!==kind || one.title!==title);
       card.many++;
@@ -133,15 +151,25 @@ export function createCards(most=4,ms=4500) {
         cards.splice(cards.findLastIndex(one=>small(one)===least),1);
       }
     },
-    /** The cards to show now. While they are `held`, only what somebody says is, and with `none` not even that. The others do not grow old. */
-    tick(now: number,held: boolean,none=false): Card[] {
+    /** Since when there has been no card, or `now` while there is one. It counts only for one at a time. */
+    free:(now: number)=>one ? now : over,
+    /** The cards to show now. While they are `held`, only what somebody says is, and with `none` not even that. The others do not grow old.
+     *  With `quiet` they come one at a time, the oldest first, and nothing that could wait comes before then. */
+    tick(now: number,held: boolean,none=false,quiet?: number): Card[] {
       const gone=Math.max(0,Math.min(1500,now-last));
       last=now;
-      const shown=none ? [] : held ? cards.filter(one=>one.kind==="say").slice(0,1) : cards;
+      if (quiet!==undefined) {
+        if (one && !cards.includes(one)) one=null;
+        if (!held && !none) one??=cards.findLast(card=>now>=quiet || atOnce(card)) ?? null;
+      } else one=null;
+      const shown=none ? [] : quiet!==undefined ? one && (!held || one.kind==="say") ? [one] : [] : held ? cards.filter(one=>one.kind==="say").slice(0,1) : cards;
       for (const card of cards) if (shown.includes(card)) card.ms-=gone; else card.waits-=gone;
       cards=cards.filter(one=>one.ms>0 && one.waits>0);
+      if (one && !cards.includes(one)) { one=null; over=now; }
       return shown.filter(one=>one.ms>0);
     },
+    /** They are in another world now, and what was about the last one stays there. */
+    enter(world: string) { cards=cards.filter(one=>one.world===undefined || one.world===world); },
     clear() { cards=[]; },
   };
 }

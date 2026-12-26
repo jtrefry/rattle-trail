@@ -161,7 +161,11 @@ export function bitten({ owner, snake }: Biter,turns: Turns) {
   const name = "Bitten by "+(owned ? snakeName(snake) : owner ? `${owner}'s standard diamondback` : `a wild ${kind}`);
   const special = snake.epic ? "Epic "+words(snake.epic) : snake.rare ? "Rare "+words(snake.rare) : kind;
   $("result-biter").hidden = !owned;
+  const bitten = performance.now();
   turns.say({
+    // Who it was matters while it still hurts.
+    soon: true,
+    still: () => owned || performance.now()-bitten < 20000,
     draw() {
       $("biter-name").textContent = name;
       $("biter-traits").textContent = owned ? `${special} · Played by ${owner}` : "";

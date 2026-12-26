@@ -13,14 +13,15 @@ export function directionArrow(bearing: number) {
   return ["↑","↖","←","↙","↓","↘","→","↗"][(Math.round(bearing * 4 / Math.PI) % 8 + 8) % 8];
 }
 
-export function updateCompass(you: You, yaw: number) {
+/** Which way to go, and how far. With `brief`, not whether they are on the trail, which means nothing to somebody new. */
+export function updateCompass(you: You, yaw: number, brief=false) {
   const gate = FINISHES.reduce((best, next) => Math.abs(you.z - next.z) < Math.abs(you.z - best.z) ? next : best);
   const dx = gate.x - you.x;
   const dz = gate.z - you.z;
   const bearing = Math.atan2(-dx, -dz) - yaw;
   const arrow = directionArrow(bearing);
   const terrain = you.water || (onTrail(you.x, you.z) ? "On trail" : "Off trail");
-  return arrow + " " + Math.round(Math.hypot(dx, dz)) + " m to gate · " + terrain;
+  return arrow + " " + Math.round(Math.hypot(dx, dz)) + " m to gate" + (brief ? "" : " · " + terrain);
 }
 
 export function recordSurvey(visited: Set<Cell>,you: You) {

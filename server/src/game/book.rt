@@ -254,8 +254,11 @@ impl Game {
             let mut steps = (1..=3).filter_map(|step| world.step_of(life, step));
             steps.find(|step| !player.knows(&step.name_in(world)))
         };
+        if player.is_busy(self.now) {
+            return None;
+        }
         // Meeting everybody at once would be rude, and hard to read.
-        let soon = self.now - player.run.met_at < MEETING_MS;
+        let soon = self.now - player.run.met_at < player.takes_time(self.now).unwrap_or(MEETING_MS);
         let left: Vec<&'static Moment> = world
             .pages?
             .lives
@@ -803,6 +806,7 @@ mod tests {
         let player = game.player_mut(1).unwrap();
         player.b.at = tree;
         player.spawn_until = 0.0;
+        player.run.first = Default::default();
         let step = |game: &Game| (1..=3).rev().find(|step| game.player(1).unwrap().knows(&format!("valley/pine-{step}"))).unwrap_or(0);
         let mut wait = |game: &mut Game, seconds: u32| {
             for tenth in 1..=seconds * 10 {

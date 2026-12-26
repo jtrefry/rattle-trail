@@ -19,6 +19,8 @@ flowchart LR
 |---|---|
 | `src/client/calm.ts` | When there is danger, whose turn it is, and the cards at the side |
 | `src/client/far-panel.ts` | The panel on a far world |
+| `src/client/first-walk.ts` | What somebody new sees, and when the rest of the screen comes |
+| `server/src/game/newcomer.rt` | Who is new, and what waits until they have brought something home |
 | `server/src/game/tips.rt` | Every tip, when it matters, and who has read it |
 | `src/client/shadow.ts` | How close a shadow comes to whoever throws it, for a high sun and a low one, and the soft dark under a snake, so that it lies on the ground in the shade as well |
 | `src/client/unheard.ts` | When the trail cannot be heard, and the way back to it |
@@ -36,6 +38,7 @@ flowchart LR
 - **A phone names no key.** The key of a button is in a `kbd`, which the style leaves out there, and a line that needs one has other words for a finger (`src/client/keys.ts`). Whatever a key does has a button: Jump and Crouch are beside Say, for the thumb that does not walk.
 - **Nobody is told of what is not there.** A snake hears of the practice hiker only while they are near, with the way to them (`src/client/ambush.ts`).
 - **Who has no name is called by where they are.** "Give the hiker beside you some air" says who, and "Give hiker some air" does not (`called` in `server/src/game/names.rt`).
+- **Nothing hides the hiker.** Leaves and trunks between the camera and them open, no wider than they are, and with an edge like that of a bush (`partLeaves` in `src/client/part.ts`). Only a wall or a rock brings the camera closer.
 - **Whoever arrives can see.** The camera turns to where there is room behind them (`roomy` in `src/client/world.ts`).
 - **At a ring on a phone, messages wait too.** The choices need the room. With one choice there is room for both.
 - **How to make a find safe is said in one place.** `how_to_bank` in `server/src/game/legend.rt` says it, for a hiker or a snake, at home or away. The panel, the journal, and a full pack all repeat its words.
@@ -43,14 +46,36 @@ flowchart LR
 - **Nothing covers the end of a story.** The server says which scene is one (`ending`). For whoever is part of it, or within 40 meters, or on the world under it, the cards, the tips, and the event wait until it is over, and the gauge is there only when it matters.
 - **What somebody began goes first.** While a scene of their own goes on, for 40 seconds at most, news of anything else waits (`watches` in `src/client/calm.ts`).
 - **A dead connection says so.** After three seconds the page says that the trail cannot be heard, above everything but the panel. The picture goes dark, as it only shows what was last heard, and all other messages wait. It also says what is safe. Over an open book, map, or bag it goes on top (`raiseUnheard` in `src/client/main.ts`).
-- **Messages wait.** What was cut off comes back, unless it was nearly read. News of an event that is over, or of another world, is dropped.
+- **Messages wait.** What was cut off comes back, unless it was nearly read. News of an event that is over is dropped.
+- **What is about one world stays there.** The server says in which world something was gained, told, or begun. Give a message or a card its `world`, and it goes when the player leaves there, also from the middle of the screen. What is true anywhere, such as a rank or a find, has none.
 - **When there is no picture, that is said in the middle,** as there is nothing to cover. See [when the graphics card starts again](worlds.md#when-the-graphics-card-starts-again).
 - **A tip goes last,** after everything that has just happened. It goes by itself, and is read once in a player's life: their record remembers it, whatever screen they play on. It is about the world they are in, and a test looks for the valley's words in the tips of the others. **Show the tips again**, in How to play, begins over.
 - **One that cannot be drawn never stops the picture.** Whatever goes wrong with one hiker or one snake stays with them: they lose their things, or stand still, the console says why once, and three seconds later they get another chance (`src/client/spare.ts`).
 - **The same news twice is one card** with a number on it. Everybody who speaks has one card.
 - **If too many cards come at once,** a note about a creature goes first, then a few points or old words. The card of a find stays.
-- **On a far world the panel has three things:** the place, the bites, and the pack, slot by slot. The sprint bar is there only while it fills. The first page of the journal has the rest: what the finds are worth, points, rank, amber, and the time out.
+- **The sprint bar is there only while it fills,** in the valley and away.
+- **On a far world the panel has three things:** the place, the bites, and the pack, slot by slot. The first page of the journal has the rest: what the finds are worth, points, rank, amber, and the time out.
 - **On a far world all of it together covers less than a sixth of a screen of 1000 by 625.**
+
+## A first walk
+
+Whoever has never found anything, nor been to another world, is new: the server says so in `you.legend.fresh`, once a run. Their screen begins with where to go, how to walk, and the menu. Everything else comes when it first means something, one part at a time, and glows for a moment:
+
+| What comes | When |
+|---|---|
+| The bites | At the first one |
+| The pack, and then the map and the journal | With the first find |
+| How to run and jump | After 14 meters |
+| The way to say something | When somebody is near |
+| Nerve | When it is worth something |
+| Rank, points, requests, the views, the way to become a snake, and the way out | One after another, after something is safe in a cabin |
+
+`PARTS` in `first-walk.ts` is that table. A new line or button that a stranger cannot use yet gets a row there, with its id and when it is due. Until then it has the attribute `data-later`, and `calm.css` hides it. The same goes for the rest:
+
+- **Nothing is lost, only its moment changes.** A key works before its button is there. "Show every button", in the menu, brings all of it at once. Ranks, requests, and feats from before the first bank are counted as always, and told in one message after it. Whoever walks for seven minutes without bringing anything home gets everything all the same.
+- **One thing, and then nine quiet seconds.** `turns.tick` and `drawCards` take `quiet`, the time before which nothing new begins. Only what cannot wait does not ask: a story that somebody walked up to, a find, a close call, and a tip about what to do now (`soon`).
+- **The first great event comes after the first bank,** and then after a few minutes more. Somebody beside them may have theirs: a newcomer sees it, and hears of it when they walk up to it.
+- **The journal's pages wait** through the first forty seconds, and after a bite, a bank, and each page.
 
 ## The name of a thing
 
@@ -77,6 +102,8 @@ turns.say({
   ms:4000,
   // Left out if it has stopped by the time there is room to say so.
   still:()=>raining,
+  // Only if it is about one world.
+  world:"vesper",
 });
 ```
 

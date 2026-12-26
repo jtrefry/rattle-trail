@@ -37,6 +37,7 @@ import { sayWhileLost } from "./lost.ts";
 import { setupGuide } from "./guide.ts";
 import { setupSights } from "./sights.ts";
 import { makeSpare } from "./spare.ts";
+import { createFirstWalk } from "./first-walk.ts";
 import { createCalm, createTurns, inDanger, seesAnEnd, watches } from "./calm.ts";
 import { drawFarPanel } from "./far-panel.ts";
 import { setupTalk } from "./talk.ts";
@@ -168,8 +169,9 @@ const far = setupFar({
   look:to=>atlas.look(to),
   say:words=>{ notice(words,7000); world?.nod(); },
 });
-const legend = setupLegend({audio,book,atlas,turns,playing:()=>!play.hidden});
-const lessons = setupGuide(turns,send,() => you?.there?.id ?? "valley",() => Boolean(view?.omen));
+const first = createFirstWalk({tell:(title,detail)=>legend.moment("rank","While you walked",title,detail),hint:()=>refreshHint()});
+const legend = setupLegend({audio,book,atlas,turns,first,playing:()=>!play.hidden});
+const lessons = setupGuide(turns,send,() => you?.there?.id ?? "valley",() => Boolean(view?.omen && !view.omen.quiet));
 /** The names of what the player looks at. */
 const names = setupSights({canvas,send,sights:()=>world && you ? world.sights(you,view,legend.landmarks()) : [],at:(point,all,spread)=>world?.sightAt(point,all,spread) ?? null});
 const moves = setupMoves(send);
@@ -344,7 +346,7 @@ $("map-btn").onclick = () => {
     $("map-note").textContent=realmKey(realm,known);
     return $("map").showModal();
   }
-  drawMap($("chart"), you, world!.yaw(), surveyed, you.legend ? legend.landmarks() : [], view.omen ?? null);
+  drawMap($("chart"), you, world!.yaw(), surveyed, you.legend ? legend.landmarks() : [], view.omen?.quiet ? null : view.omen ?? null);
   const mine = mineAt(you.x);
   if (mine) $("field-notes").hidden=true;
   else showNotes(you);
@@ -691,6 +693,7 @@ window.addEventListener("keydown", (event) => {
   if (key === "m" && $("map").open) return $("map").close();
   if (key === "j" && $("journal-book").open) return $("journal-book").close();
   if (document.querySelector("dialog[open]")) return;
+  first.knows(key);
   if (talk.key(key,event.repeat)) return event.preventDefault();
   if (key === "escape") {
     event.preventDefault();
@@ -951,6 +954,8 @@ function hear(data: ToPlayer) {
     talk.clear();
     carried.clear();
     lessons.begin();
+    // Whoever only lost the connection has had their first steps.
+    if (play.hidden) first.begin(lessons.hear);
     names.clear();
     forgetBite();
     messageUntil=0;
@@ -983,7 +988,8 @@ function hear(data: ToPlayer) {
     cancelAnimationFrame(frameId);
     frameId = requestAnimationFrame(frame);
   }
-  lessons.hear(data);
+  first.saw(data);
+  if (data.type!=="tip" || !first.keeps(data)) lessons.hear(data);
   names.hear(data);
   if (legend.hear(data)) return;
   if (data.type==="strike" && role==="snake") {
@@ -1127,6 +1133,7 @@ function applyView(data: View) {
     if (you.flight && !previous?.flight && flights++<2 && matchMedia("(pointer:coarse)").matches) notice("Lean with the round control, and pull it back to slow down. You land where your shadow is");
   }
   den.watch(you);
+  first.watch(you,data);
   talk.watch(you,data.hikers);
   moves(you);
   if (previous?.id===you.id && previous.there?.id!==you.there?.id) {
@@ -1184,7 +1191,7 @@ function applyView(data: View) {
   $("slots").hidden=true;
   if (you.there) drawFarPanel(you,world.realm());
   else $("objective").textContent = you.cellar ? "Basement · Choose an exit" : mine ? mine.name+(you.drill ? " · Practice" : "") : you.drill ? "Practice" : hiker ? "East crossing" : "Western diamondback";
-  if (hiker && !you.there) $("stats-row").textContent = `${you.bites}/3 bites　 ${you.score} pts　 ${you.total} total`;
+  if (hiker && !you.there) $("stats-row").textContent = `${you.bites}/3 bites`+(first.early() ? "" : `　 ${you.score} pts　 ${you.total} total`);
   $("honors").hidden=!you.honors?.length;
   if (you.honors?.length) {
     $("honors").textContent="◇ "+you.honors.at(-1);
@@ -1490,7 +1497,7 @@ function guide(you: You, world: World) {
     const stats=(you.there ? "" : you.score+" pts　 ")+you.stance+"　 "+status;
     if ($("stats-row").textContent!==stats) $("stats-row").textContent=stats;
   }
-  let meters = you.there ? far.meters(you,world.yaw()) : snake ? (you.water || "On land") : updateCompass(you, world.yaw());
+  let meters = you.there ? far.meters(you,world.yaw()) : snake ? (you.water || "On land") : updateCompass(you, world.yaw(), first.early());
   if (snake && view.signal && !you.bond) {
     const arrow=directionArrow(view.signal.sector*Math.PI/4-world.yaw());
     meters=arrow+(view.signal.fresh ? " Fresh vibrations" : " Newborn scent");
@@ -1572,6 +1579,8 @@ function guide(you: You, world: World) {
     if (entranceAt(you.x,you.z)) text = you.pick ? "Gear equipped" : "Take your gear before descending";
   } else if (now - runStarted < 6000) {
     text = you.drill ? "Practice · No rewards" : STARTS[$("start-point").selectedIndex]!.name+" · Reach any gate in the east";
+  } else if (first.early()) {
+    // Signs of snakes mean something to whoever has brought something home.
   } else if (view.newborns.length) {
     const here = view.newborns[0];
     text = (leadFor(here.traits?.lineage)?.name || "Newborn") + " nearby · Look for the heart";
@@ -1645,6 +1654,7 @@ function refreshHint() {
       : mode === "eyes"
         ? "W S crawl. A D or left right arrows turn. C coil. Space bite. Drag to look."
         : "WASD crawl. Shift burst. C coil. Space bite. Drag to look.")
+    : mode==="follow" && first.legs()<2 ? (first.legs() ? "WASD walk. Shift runs. Space jumps. Drag to look." : "WASD walk. Drag to look.")
     : (mode === "trail"
       ? "WASD or click to walk. Shift sprint. C crouch. Space jump. E climb. Right-drag to look."
       : mode === "eyes"
@@ -1700,12 +1710,14 @@ function say(you: You) {
   play.classList.toggle("careful",danger);
   play.classList.toggle("finale",end);
   play.classList.toggle("aside",aside);
-  turns.tick(now,aside || watches(you));
+  // Somebody new hears one thing at a time, and then has a while to look about.
+  const rest=first.rest(), quiet=rest ? Math.max(turns.free(now),legend.free(now))+rest : undefined;
+  turns.tick(now,aside || watches(you),quiet);
   // There a message has the room of the cards as well, so they wait for it, and a name waits for them all.
   // What a story says is at the side while the rest waits, and that is where the cards are on a wide screen.
   const told=!$("moment").hidden, message=told || !$("tip").hidden || !$("biter").hidden;
-  legend.drawCards(now,end || (small.matches && (held || message)),aside && told);
-  names.tick(now,you.there?.id ?? "valley",you,world?.yaw() ?? 0,held,message || end || (small.matches && $("toasts").childElementCount>0));
+  legend.drawCards(now,end || ((rest>0 || small.matches) && (held || message)),aside && told,quiet);
+  names.tick(now,you.there?.id ?? "valley",you,world?.yaw() ?? 0,held,message || end || ((rest>0 || small.matches) && $("toasts").childElementCount>0) || (quiet!==undefined && now<quiet),rest>0);
 }
 
 const picture=makeSpare();
