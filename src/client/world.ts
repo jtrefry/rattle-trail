@@ -50,7 +50,7 @@ import type { Noise } from "./body-audio.ts";
 import { collapseClip } from "./collapse.ts";
 import { createMarvels } from "./marvels.ts";
 import { createFar, glowing, ringHears } from "./far.ts";
-import { clearing } from "./part.ts";
+import { clearing, keepInSight } from "./part.ts";
 import { stoneRing } from "./worlds/props.ts";
 import type { Sound } from "./worlds/painter.ts";
 import { poseSettle, settles } from "./settle.ts";
@@ -415,6 +415,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     blockers = forest.surface.children.filter((child) => (child.userData.solid || child.userData.cameraBlock) && !(insideCabin && child.userData.cabin));
     return blockers;
   }
+  /** What moves the camera behind a hiker. A trunk in the way does not: it opens for them, as the leaves do, so the view stays calm in the thick of the woods. */
+  const walls = (insideCabin: boolean) => solidBlockers(insideCabin).filter((one) => one.name !== "camera-trunks");
 
   canvas.addEventListener("pointerdown", (event) => {
     // A mouse walks with a click in the high view, and looks with the other
@@ -485,6 +487,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   const roomEye = new THREE.Vector3();
   const roomFocus = new THREE.Vector3();
   const headFocus = new THREE.Vector3();
+  const bodyFocus = new THREE.Vector3();
   const raycaster = new THREE.Raycaster();
 
   function resize() {
@@ -688,11 +691,11 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       const reach = lookDir.length() || 1;
       lookDir.multiplyScalar(1 / reach);
       {
-        // From right behind them: a trunk that they lean on must not be passed over.
+        // From right behind them: a wall that they lean on must not be passed over.
         const start = 0.12, clear = Math.min(0.45, Math.max(0.12, reach * 0.35)) - start;
         raycaster.set(focus.clone().addScaledVector(lookDir, start), lookDir);
         raycaster.far = reach;
-        const hits = raycaster.intersectObjects(you.there ? far.solid : indoor ? [forest.pickTarget] : solidBlockers(Boolean(reveal)), true);
+        const hits = raycaster.intersectObjects(you.there ? far.solid : indoor ? [forest.pickTarget] : (snakeView ? solidBlockers : walls)(Boolean(reveal)), true);
         // Pull in immediately to avoid clipping. Ease out when the
         // obstacle clears instead of popping back at the edge of a trunk.
         let limit = reach;
@@ -708,7 +711,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
         }
       }
       camera.position.copy(eye);
-      // With a tree at their back the camera would be in their pack, so then it is in their eyes.
+      // With a wall at their back the camera would be in their pack, so then it is in their eyes.
       if (self && !snakeView && !self.fallen && wall == null && cameraReach < 1.1 && followClose() < .1) {
         self.group.visible = false;
         ahead = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
@@ -784,6 +787,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
 
     clearing.reach.value=viewMode==="eyes" || far.close>.3 ? 0 : camera.position.distanceTo(focus);
     renderer.getDrawingBufferSize(clearing.screen.value);
+    // Their eyes, or what they hold up, are at the middle of the picture, and the rest of a hiker is below.
+    keepInSight(camera,snakeView ? focus : bodyFocus.copy(focus).setY(focus.y-.3),snakeView ? [.9*grown,.5*grown] : [.62,1.05]);
     poseEyesPick(you, viewMode, camera, drive, heldPick);
     stepChips(scene, chips, you, dt);
     showLeaps(actors,state,camera);

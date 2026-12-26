@@ -665,7 +665,7 @@ function addForest(scene: THREE.Object3D, maps: WorldMaps) {
   const pines = [...layout.pines, ...beyond.pines], oaks = [...layout.oaks, ...beyond.oaks];
   const stands: THREE.InstancedMesh[] = [];
   const tint = new THREE.Color();
-  const bark = standardSurface(maps.bark, { bumpScale: 0.18 });
+  const bark = partLeaves(standardSurface(maps.bark, { bumpScale: 0.18 }),"limb");
   const trees = standing = [...pines, ...oaks];
   const trunks = new THREE.InstancedMesh(treeTrunkGeometry(),bark,trees.length);
   trees.forEach(({x,z,kind,scale},i) => {
