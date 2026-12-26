@@ -59,15 +59,20 @@ function streams(height: Painter["height"]) {
   }
   return pieces;
 }
+/** How far out the first rings of the tarn lie, in meters, because a stone looks out of its middle. */
+const ROUND_STONE=[0,.45,.7,.95,1.2,1.5,1.9,2.6,3.8];
 /** Still water, in rings round its middle, so that its shore is as round as it is. */
 function still(height: Painter["height"],{x: mx,z: mz,long,wide,level: top}: { x: number; z: number; long: number; wide: number; level: number }) {
   const sheet=new Sheet(), rings=phone ? 12 : 20, around=phone ? 48 : 84;
-  for (let j=0;j<=rings;j++) for (let i=0;i<=around;i++) {
-    // Closer together toward the shore, where there is more to see.
-    const out=1.22*Math.sqrt(j/rings), turn=2*Math.PI*i/around, x=mx+long*out*Math.sin(turn), z=mz+wide*out*Math.cos(turn);
-    sheet.add(x,top,z,top-height(x,z),x-mx,z-mz,out/.95,0);
-    if (j && i===around) sheet.join((j-1)*(around+1),j*(around+1),around);
-  }
+  // Closer together toward the shore, where there is more to see.
+  const shares=Array.from({length:rings+1},(_,j)=>1.22*Math.sqrt(j/rings)), near=mx===TARN.x ? ROUND_STONE : [], far=shares.filter(out=>!near.length || out*wide>4.6);
+  [...near.map(meters=>[meters,meters,meters/wide] as const),...far.map(out=>[long*out,wide*out,out] as const)].forEach(([east,south,out],j)=>{
+    for (let i=0;i<=around;i++) {
+      const turn=2*Math.PI*i/around, x=mx+east*Math.sin(turn), z=mz+south*Math.cos(turn);
+      sheet.add(x,top,z,top-height(x,z),x-mx,z-mz,out/.95,0);
+    }
+    if (j) sheet.join((j-1)*(around+1),j*(around+1),around);
+  });
   return sheet.shape();
 }
 

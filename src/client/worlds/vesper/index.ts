@@ -66,7 +66,7 @@ import { windblown } from "./windblown.ts";
 const ICE={x:X+420,z:60};
 const WOOD={x:X-95,z:45};
 const FROZEN=new THREE.Color(0x4d6484), FROSTED=new THREE.Color(0xc4d4e6);
-const BLEACHED=new THREE.Color(2.5,2.3,2.05), WARM=new THREE.Color(1.35,1.02,.8), GLASS=new THREE.Color(0x3e6f86), MUD=new THREE.Color(0x4a3438);
+const BLEACHED=new THREE.Color(2.5,2.3,2.05), WARM=new THREE.Color(1.35,1.02,.8), GLASS=new THREE.Color(0x3e6f86), MUD=new THREE.Color(0x4a3438), STONE=new THREE.Color(1.5,1.25,1.12);
 
 /** From 0 on dry land to 1 in the tarn or the river. */
 const wet=(x: number,z: number)=>Math.max(inTarn(x,z),bank(x,z,1.3));
@@ -125,7 +125,7 @@ export const vesper: Painter={
       // Bare and trampled, where so many have sat or waited.
       const bare=.86*trodden(x,z);
       for (let i=0;i<4;i++) share[i]!*=1-bare;
-      share[0]+=1.4*bare;
+      share[0]+=1.4*bare+3*onStone(x,z);
     },
   },
   // The pictures have their own colors. This is what the place does to them.
@@ -133,7 +133,7 @@ export const vesper: Painter={
     const x=round(farX), east=x-X+22*noise(x/30,z/30), water=inTarn(x,z), shore=bank(x,z,1.5+.6*noise(x/2,z/2)), ice=glassy(x,z);
     // Under the trees the ground is old leaves, gone pale.
     color.setScalar(.86+.62*wood(x,z)).lerp(WARM,rise(110,330,-east)*inland(x,z));
-    if (water) color.lerp(MUD,rise(-.05,.3,water));
+    if (water) color.lerp(MUD,rise(-.05,.3,water)).lerp(STONE,rise(.35,.75,onStone(x,z)));
     if (shore) color.lerp(MUD,.86*shore);
     if (ice) color.lerp(GLASS,ice);
     // Where the light has been longest, there is no color left in it.
