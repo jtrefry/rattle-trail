@@ -21,15 +21,16 @@ use crate::game::worlds::{Act, Mark};
 
 /// The middle of the Flats, and where the thread comes down.
 pub const FLATS: Pt = at(-470.0, 110.0);
-pub const THREAD: Pt = at(-470.0, 134.0);
+pub const THREAD: Pt = at(-470.0, 86.0);
 /// How many shadows are in a row, and how many rows.
 const WIDE: i32 = 6;
 const DEEP: i32 = 4;
 /// How far apart they are, in meters.
 const APART: f64 = 5.6;
 const ROWS: f64 = 5.0;
-/// Where the first row begins, seen from the middle.
-const TOP: f64 = -20.0;
+/// Where the first row begins, seen from the middle. Whoever comes from the
+/// camp comes from the north, and has them right in front.
+const TOP: f64 = 20.0;
 /// They slide this far to each side, in this many seconds, and then they drop
 /// a step of this many meters.
 const SLIDES: f64 = 5.5;
@@ -77,12 +78,12 @@ fn shadow(row: i32, place: i32, age: f64) -> Pt {
     // The step comes at the end of each turn, quickly.
     let down = STEP * (turn + ((part - 0.9) / 0.1).max(0.0));
     let left = (f64::from(place) - 0.5 * f64::from(WIDE - 1)) * APART;
-    pt(FLATS.x + left + aside, FLATS.z + TOP - f64::from(row) * ROWS + down)
+    pt(FLATS.x + left + aside, FLATS.z + TOP + f64::from(row) * ROWS - down)
 }
 
 /// Nothing stands on the floor of the dance: a rock would be in everybody's way.
 pub fn floor() -> impl Iterator<Item = Pt> {
-    (-4..=4).flat_map(|x| (-4..=5).map(move |z| pt(FLATS.x + 5.4 * f64::from(x), FLATS.z + 5.4 * f64::from(z))))
+    (-4..=4).flat_map(|x| (-5..=4).map(move |z| pt(FLATS.x + 5.4 * f64::from(x), FLATS.z + 5.4 * f64::from(z))))
 }
 
 /// How long it is from the count of three to the bow, in seconds.
@@ -104,7 +105,7 @@ pub fn tend(game: &mut Game) -> bool {
         let hangs = game.kept.vesper.kites.hangs(now);
         if time && !hangs && game.players.iter().any(|player| dances(player, now, BEGINS)) {
             game.kept.vesper.kites = Dance { start: now, thread: 0.0 };
-            tell(game, "Shadows of kites, in rows. They slide to one side, and wait for you. Do not let one touch you");
+            tell(game, "Shadows of kites, in rows. They wait for you. Do not let one touch you");
             game.mark_stale();
             return true;
         }
@@ -127,7 +128,7 @@ pub fn tend(game: &mut Game) -> bool {
     };
     if age > READY && game.players.iter().any(touched) {
         game.kept.vesper.kites.start = now;
-        tell(game, "A shadow went over your foot. All the kites go back to the top, and wait until you are ready");
+        tell(game, "A shadow went over your foot. All of them go back, and wait for you");
         game.mark_stale();
     }
     true
@@ -190,7 +191,7 @@ mod tests {
     fn dance(careful: bool) -> (u32, bool) {
         let mut game = game("hiker", FLATS);
         game.now = (1.8e12 / SWING).floor() * SWING + 0.3 * SWING;
-        let (mut again, mut spot) = (0, pt(FLATS.x, FLATS.z + 8.0));
+        let (mut again, mut spot) = (0, pt(FLATS.x, FLATS.z - 8.0));
         game.player_mut(1).unwrap().b.at = FLATS;
         assert!(tend(&mut game));
         let mut start = game.kept.vesper.kites.start;
@@ -233,12 +234,12 @@ mod tests {
     #[test]
     fn the_page_draws_them_where_they_are() {
         let places = [
-            (0, 0, 0.0, -489.5, 90.0),
-            (0, 5, 5.5, -456.0, 90.0),
-            (2, 3, 9.0, -463.9, 83.2),
-            (3, 1, 17.75, -473.45, 83.0),
-            (1, 4, 33.0, -467.1, 104.2),
-            (3, 5, 70.0, -461.5, 113.4),
+            (0, 0, 0.0, -489.5, 130.0),
+            (0, 5, 5.5, -456.0, 130.0),
+            (2, 3, 9.0, -463.9, 136.8),
+            (3, 1, 17.75, -473.45, 137.0),
+            (1, 4, 33.0, -467.1, 115.8),
+            (3, 5, 70.0, -461.5, 106.6),
         ];
         for (row, place, age, x, z) in places {
             assert!(dist(shadow(row, place, age), at(x, z)) < 0.01, "{row}, {place} after {age}");

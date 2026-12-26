@@ -15,22 +15,22 @@ import { cues, playing } from "../scene.ts";
 import { flyer, kiteSkin, SPAN } from "./kites.ts";
 
 /** The middle of the Flats and the place of the thread, from the middle of the world. */
-export const FLATS={x:-470,z:110}, THREAD={x:-470,z:134};
+export const FLATS={x:-470,z:110}, THREAD={x:-470,z:86};
 export const WIDE=6, DEEP=4;
-const APART=5.6, ROWS=5, TOP=-20, SLIDES=5.5, TURN=5, STEP=3.2, TURNS=12, READY=3;
+const APART=5.6, ROWS=5, TOP=20, SLIDES=5.5, TURN=5, STEP=3.2, TURNS=12, READY=3;
 
 /** Where a shadow is, `age` seconds after they began, from the middle of the world. */
 export function shadowAt(row: number,place: number,age: number): [x: number, z: number] {
   const turns=Math.min(TURNS,Math.max(0,(age-READY)/TURN)), turn=Math.floor(turns), part=turns-turn;
   const aside=(turn%2 ? -1 : 1)*(2*part-1)*SLIDES, down=STEP*(turn+Math.max(0,(part-.9)/.1));
-  return [FLATS.x+(place-.5*(WIDE-1))*APART+aside,FLATS.z+TOP-row*ROWS+down];
+  return [FLATS.x+(place-.5*(WIDE-1))*APART+aside,FLATS.z+TOP+row*ROWS-down];
 }
 
 /** How high the kite comes from, in meters. */
 const HIGH=38;
 
 export function dance(stage: Stage) {
-  const {realm,group,height,sound,close,phone}=stage, X=realm.camp.x, count=WIDE*DEEP;
+  const {realm,group,height,sound,close,phone,cast,stroll}=stage, X=realm.camp.x, count=WIDE*DEEP;
   // The shape of a kite as light that is not there, with the bright line that glass has round every shadow.
   const shades=new THREE.InstancedBufferAttribute(new Float32Array(3*count),3), sheet=new THREE.PlaneGeometry(1,1,1,1).rotateX(-Math.PI/2);
   sheet.setAttribute("mood",shades);
@@ -74,9 +74,9 @@ export function dance(stage: Stage) {
 
   const matrix=new THREE.Matrix4(), turn=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), size=new THREE.Vector3(), at=new THREE.Vector3(), from=new THREE.Vector3();
   const spots=Array.from({length:count},()=>new THREE.Vector3(NaN)), cue=cues(), floor=(x: number,z: number)=>height(X+x,z);
-  let age=0, share=0, bows=99, step=-1, beat=0;
+  let age=0, share=0, bows=99, step=-1, beat=0, went=false;
   return (now: Now)=>{
-    const {there,dt,focus,you}=now, mark=there.marks.find(one=>one.kind==="dance"), hangs=there.marks.find(one=>one.kind==="thread"), scene=playing(now,"first-landing");
+    const {there,dt,focus,you,view}=now, mark=there.marks.find(one=>one.kind==="dance"), hangs=there.marks.find(one=>one.kind==="thread"), scene=playing(now,"first-landing");
     // It goes on evenly between two views. One that is much younger than it was has begun again.
     if (mark) { const off=mark.value-(age+dt); age=share===0 || Math.abs(off)>.6 ? mark.value : age+dt+off*Math.min(1,dt*3); bows=0; }
     else if (hangs) bows=Math.max(bows,hangs.value,bows+dt);
@@ -95,7 +95,7 @@ export function dance(stage: Stage) {
         const counts=mark && age<READY ? .35*Math.max(0,Math.sin(age*2*Math.PI))*(now.still ? .4 : 1) : 0, bow_=mark ? 0 : Math.sin(Math.PI*rise(.4+.35*row,2.2+.35*row,bows));
         const drop=turns>0 && turns<TURNS ? Math.max(0,(turns%1-.9)/.1) : 0;
         shades.setXYZ(i,share*(1-.25*counts),beat+i,Math.min(1,.9*bow_+.25*Math.sin(Math.PI*drop)));
-        turn.setFromAxisAngle(up,Math.PI+(turns>0 && mark ? (Math.floor(turns)%2 ? -1 : 1)*.12*(1-drop) : 0));
+        turn.setFromAxisAngle(up,turns>0 && mark ? (Math.floor(turns)%2 ? 1 : -1)*.12*(1-drop) : 0);
         all.setMatrixAt(i,matrix.compose(at.set(X+spot.x,floor(spot.x,spot.z)+.05,spot.z),turn,size.set(7.2*(1+.12*counts),1,7.2*(1+.12*counts))));
       }
       all.instanceMatrix.needsUpdate=shades.needsUpdate=true;
@@ -115,6 +115,14 @@ export function dance(stage: Stage) {
     const goes=scene ? 1-scene.through("comes",1) : 1;
     thread.visible=bow.visible=falls>0 && goes>0;
     if (thread.visible) { thread.position.set(bx,by,THREAD.z); thread.rotation.z=.012*Math.sin(beat*1.1+1); bow.position.set(bx,by,THREAD.z); bow.rotation.y=now.still ? 0 : beat; bow.scale.setScalar(goes); }
+    // Whoever pulls takes the thread just above its bow, and lets go when it goes slack.
+    if (!scene) went=false;
+    else if (scene.age<2.4) {
+      const who=scene.mine ? you : (view.hikers ?? []).find(one=>Math.hypot(one.x-scene.x,one.z-scene.z)<1.5);
+      const dx=who ? who.x-bx : 0, dz=who ? who.z-THREAD.z : 0, long=Math.hypot(dx,dz);
+      if (scene.mine && !went) { went=true; if (long>.8) stroll(bx+.62*dx/long,THREAD.z+.62*dz/long); }
+      if (who && long<1.3) cast.push({id:who.id,faces:{x:bx,z:THREAD.z},hand:{x:.05,y:by-height(who.x,who.z)+.12,z:Math.min(.6,long)},steady:rise(0,.3,scene.age)*(1-rise(1.8,2.3,scene.age))});
+    }
     body.visible=Boolean(scene);
     dust.visible=false;
     if (scene) {
@@ -131,9 +139,11 @@ export function dance(stage: Stage) {
       flap.value=(.22+.30*quick*Math.sin(scene.age*3))*(1-sits)*(1-rise(-1.5,-.3,lands)*(lands<0 ? 1 : 0))+rise(-1.5,-.2,lands)*(1-sits)*(.25+.38*quick*Math.sin(scene.age*9))*(1-rise(1.5,4,rises))+sits*(-.16+.04*Math.sin(scene.age*2));
       for (const touch of [.1,1.7]) { const part=(lands-touch)/1.3; if (part>0 && part<1) { dust.visible=true; dust.position.set(X+THREAD.x,ground+.06,THREAD.z); dust.scale.setScalar(1.2+3*part); (dust.material as THREE.MeshBasicMaterial).opacity=.5*(1-part); } }
       if (scene.mine && !now.still) {
-        at.copy(body.position); at.y+=.2;
-        const dx=focus.x-at.x, dz=focus.z-at.z, long=Math.max(.5,Math.hypot(dx,dz)), back=Math.max(6.5,long+3.2);
-        from.set(X+THREAD.x+(focus.x-X-THREAD.x)/long*back,0,THREAD.z+(focus.z-THREAD.z)/long*back);
+        // From the side, so that nobody's back is between them and the kite.
+        const side=Math.atan2(focus.x-X-THREAD.x,focus.z-THREAD.z)+.95, landed=rise(5,.5,body.position.y-ground);
+        at.copy(body.position); at.y+=.2+.5*landed;
+        at.x+=.3*landed*(focus.x-at.x); at.z+=.3*landed*(focus.z-at.z);
+        from.set(X+THREAD.x+7.4*Math.sin(side),0,THREAD.z+7.4*Math.cos(side));
         from.y=height(from.x,from.z)+1.9;
         close(at,from,rise(.4,1.6,scene.age)*scene.ending(2.5));
       }

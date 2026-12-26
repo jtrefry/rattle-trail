@@ -270,7 +270,7 @@ These were settled while the creatures were built:
 - **Embers settle on the still.** Four seconds without a step, and they come down. They warm you against the cold as long as you do not run. Too much heat, a white sun or a run sends them off.
 - **Mooring kites fold with the signs of a flare,** all within half a second, with the edge to the sun. Afterwards they open one by one, because each has to be sure for itself. Whoever has put a hand on a thread before can do it again, and learns how many minutes there are until the next flare.
 - **Mirror beetles walk to the water in two columns,** from the hot sand to the tarn and to the last pool of the river. They march, stop, tip their backs to the sun, and one flash runs down the line toward the water. Whoever drinks beside them stays cool for two and a half minutes.
-- **The dance on the Glass Flats** begins when a hiker comes to its middle, and never when a flare would come in between. There are twelve turns of five seconds each. A shadow that touches anybody sends all of them back to the top, and it costs nothing else. Friends can dance together, and one of them can spoil it for all. The thread hangs for a minute.
+- **The dance on the Glass Flats** begins when a hiker comes to its middle, and never when a flare would come in between. The rows come from the south, so whoever comes from the camp has them right in front. There are twelve turns of five seconds each. A shadow that touches anybody sends all of them back to the top, and it costs nothing else. Friends can dance together, and one of them can spoil it for all. The thread hangs for a minute.
 
 These were settled while the camp, the bells and the last pool were built:
 
