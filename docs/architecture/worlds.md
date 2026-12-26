@@ -223,7 +223,7 @@ To see something old, stop the practice server, make its `since` smaller in `las
 
 `omens.rt` says when, and `wonders.rt` has the rules of the ones away from the valley. One runs at a time in the whole game, but each world waits for its own: the first comes 100 seconds after somebody arrives, and the next one 4.5 to 6.5 minutes after the last. Whoever goes out and in again brings none sooner.
 
-- **It is something one does.** `nobody_wins_an_event_by_standing_still` plays every event with somebody who never moves. A new event has to pass it.
+- **It is something one does.** Count only what somebody did: a catch is for whoever has moved since it came, and a walk counts only while they walk. `nobody_wins_an_event_by_standing_still` plays every event with somebody who never moves, and `nobody_wins_an_event_by_standing_in_the_best_place` goes once to everything that there is to get, and stands there. A new event has to pass both.
 - **It can be seen at every time of the year, and heard.** Look at it at four times of the year, `clock:vesper,0.05` with the pilot, and by lamplight. Color is never the only sign.
 - **Its name fits.** `server/tests/screen.mjs` tries every name on every width.
 

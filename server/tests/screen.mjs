@@ -97,6 +97,8 @@ const SNAKE=`view.snakes.push({id:"near",x:you.x+3,z:you.z-3,facingX:-1,facingZ:
 // With the longest name there can be.
 const FAR=`you.x+=27; you.company={id:"friend",name:"Maximiliana Featherstone",part:"guide",tied:false,at:{x:you.x-60,z:you.z+40}}; Object.assign(you.there.gauge,{ails:[],over:null,relief:"friend"});`;
 const LOW=`you.there.gauge.air=70;`;
+/** Hurt, with no medicine for it in the pack. */
+const BARE=`at.pack=at.pack.filter(id=>!["wrap","antivenom"].includes(id));`;
 /** At a ring that leads to many worlds, beside a friend who has been to all of them. */
 const RING=`you.ring=["Vesper","Plume","Thaw","Umbra","Hither","Yon"].map((name,i)=>({to:name.toLowerCase(),name,open:i<5,here:i%3,kit:true}));
   you.company={id:"friend",name:"Juniper Wells",part:"guide",tied:false};`;
@@ -188,6 +190,13 @@ try {
           return seen;
         })()`);
         for (const [name,all,text] of seen) apart(all,width,height,`${where} at ${width} by ${height}, ${name}${camp && ", at camp"}`,text);
+      }
+      // What ails somebody, where there is no button for it.
+      await change(BUSY+BARE);
+      await until("what ails them",()=>page.run(`document.querySelectorAll("#ails .ail").length>0 && !document.querySelector("#care-acts button")`));
+      for (const words of [true,false]) {
+        await page.run(`(ail=>{ if (ail.classList.contains("brief")===${words}) ail.click(); })(document.querySelector("#ails .ail"))`);
+        apart(await see(),width,height,`${where} at ${width} by ${height}, without medicine${words ? ", and with what helps" : ""}`);
       }
       // The longest story beside all of it, one part after another.
       await change(BUSY);
