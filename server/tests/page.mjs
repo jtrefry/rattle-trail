@@ -24,6 +24,8 @@ try {
   await page.picture("gate");
   await page.click("sign");
   await page.shown("outfit");
+  // Somebody new sees only their hiker at first. The clothes and the snake are behind this.
+  await page.click("everything");
   await page.run(`document.getElementById("look-shirt").value="rust"`);
   await page.picture("outfit");
   // On a small screen the buttons are folded into one, and fold after a choice.
