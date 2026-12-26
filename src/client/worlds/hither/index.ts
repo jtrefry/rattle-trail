@@ -45,6 +45,7 @@ function height(x: number,z: number) {
   return roll*calm*rise(1.1,2.1,lagoon)-.75*(1-rise(.72,1.12,lagoon))-.24*Math.max(0,z-STAIRS.z-1.2);
 }
 
+// No picture on the website yet: hither. See NOT_YET in tools/pictures/shots.mjs.
 export const hither: Painter={
   height,
   soil(x,z,color) {

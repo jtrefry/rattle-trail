@@ -74,6 +74,7 @@ const chatter=(time: number,seed: number)=>rise(-.1,.5,Math.sin(time*.9+seed*2.3
 /** It was in the middle of a word when the frost came, to somebody who came from the camp. */
 const CAMPWARD=Math.atan2(-92,-34);
 
+// No picture on the website yet: thaw-clink. See NOT_YET in tools/pictures/shots.mjs.
 export function clink(): Creature {
   const object=new THREE.Group(), way=new THREE.Vector3();
   const homes=Array.from({length:5},(_,i)=>({x:i ? 1.4*Math.sin(i*2.4) : 0,z:i ? 1.4*Math.cos(i*2.4) : 0,turn:i ? i*2.4+Math.PI+.5*speck(i,3) : CAMPWARD}));

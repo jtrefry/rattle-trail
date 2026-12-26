@@ -123,6 +123,7 @@ export function wildBell() {
   return one;
 }
 
+// No picture on the website yet: vesper-bell. See NOT_YET in tools/pictures/shots.mjs.
 /** One that somebody can breathe from. It fills when the light passes, and sinks once it is empty. */
 export function breathBell(): Source {
   const own={value:.08}, seed=Math.floor(60*speck(count++,3)), object=bell(.42,seed,glassy(own),true);

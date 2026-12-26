@@ -23,6 +23,10 @@ pub struct Card {
     pub path: String,
     /// The name of its picture, or nothing until somebody has taken it.
     pub picture: String,
+    /// It is a painting, and not from the game.
+    pub painted: bool,
+    /// Why there is no picture.
+    pub excuse: &'static str,
     pub name: &'static str,
     pub line: &'static str,
 }
@@ -83,6 +87,11 @@ pub struct Tie {
 const WIDE: (&str, &str) = ("1600", "900");
 const PRINT: (&str, &str) = ("960", "720");
 
+/// What is in the picture, for whoever does not see it.
+fn says(card: &Card) -> String {
+    if card.painted { format!("{}, painted in the field journal", card.name) } else { format!("{}, in the game", card.name) }
+}
+
 fn picture(page: &mut Html, card: &Card, wide: bool, sizes: &str, first: bool) {
     if card.picture.is_empty() {
         return;
@@ -91,7 +100,7 @@ fn picture(page: &mut Html, card: &Card, wide: bool, sizes: &str, first: bool) {
     let small = if wide { "800" } else { "480" };
     let full = format!("/journal/pictures/{}.webp", card.picture);
     let set = format!("/journal/pictures/{}-small.webp {small}w, {full} {width}w", card.picture);
-    let alt = format!("{}, in the game", card.name);
+    let alt = says(card);
     page.void(
         "img",
         &[
@@ -140,7 +149,7 @@ fn sheet(site: &Site, meta: &Meta, class: &str, body: impl FnOnce(&mut Html)) ->
                 shared("og:image:type", "image/webp");
                 shared("og:image:width", width);
                 shared("og:image:height", height);
-                shared("og:image:alt", &format!("{}, in the game", card.name));
+                shared("og:image:alt", &says(card));
             }
             head.void("meta", &[("name", "twitter:card"), ("content", "summary_large_image")]);
             head.void("link", &[("rel", "stylesheet"), ("href", site.style)]);
@@ -183,26 +192,15 @@ fn section(page: &mut Html, class: &str, title: &str, body: impl FnOnce(&mut Htm
     });
 }
 
-/// What stands on the card of somebody who has no picture yet, in turn.
-const NO_PICTURE: [&str; 5] = [
-    "The picture did not come out",
-    "It moved",
-    "This one is mostly thumb",
-    "You had to be there",
-    "The lens was foggy. So was the photographer",
-];
-
 /// Cards as pictures that somebody has stuck in.
 fn prints(page: &mut Html, cards: &[Card], wide: bool, empty: usize) {
-    let mut missing = 0usize;
     page.element("ul", &[("class", if wide { "prints wide" } else { "prints" })], |list| {
         for card in cards {
             list.element("li", &[], |item| {
                 item.element("a", &[("href", &card.path)], |link| {
                     picture(link, card, wide, if wide { "(min-width: 760px) 460px, 92vw" } else { "(min-width: 760px) 300px, 46vw" }, false);
                     if card.picture.is_empty() {
-                        link.element_text("i", &[], NO_PICTURE.iter().copied().nth(missing % NO_PICTURE.len()).unwrap_or(""));
-                        missing = missing.saturating_add(1);
+                        link.element_text("i", &[], card.excuse);
                     }
                     link.element_text("strong", &[], card.name);
                     link.element_text("span", &[], card.line);
@@ -229,7 +227,7 @@ fn invite(page: &mut Html, title: &str, words: &str) {
 }
 
 pub fn front(site: &Site, front: &Front) -> Html {
-    let about = "Every world, creature, and rattlesnake that hikers have found so far on the other side of a ring of stones.";
+    let about = "The valley, and what hikers have found so far beyond its ring of stones: worlds, creatures, and rattlesnakes, with corrections by the snakes.";
     let picture_of = front.worlds.last().map(|card| (card, true));
     let meta = Meta { title: "The field journal of Rattle Trail", about, path: "/journal", picture: picture_of };
     sheet(site, &meta, "front", |main| {

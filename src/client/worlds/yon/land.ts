@@ -18,6 +18,7 @@ const leafy=painted({side:THREE.DoubleSide});
 const model=(fill: (group: THREE.Group)=>void): Model=>()=>{ const group=new THREE.Group(); fill(group); return group; };
 const small=(shape: THREE.BufferGeometry): Model=>()=>new THREE.Group().add(new THREE.Mesh(shape,painted()));
 
+// No picture on the website yet: yon-lean-tree. See NOT_YET in tools/pictures/shots.mjs.
 /** Every tree leans toward the other world, for its light. Each has trays of leaves, and seeds on strings. */
 export const leanTree=(seed: number): Model=>()=>{
   const tree=new THREE.Group(), lean=new THREE.Group(), bark=matte(0x7a5638), high=3.6+.7*seed, over=1.3+.35*seed;

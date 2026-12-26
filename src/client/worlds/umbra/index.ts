@@ -41,6 +41,7 @@ const ASH=new THREE.Color(0x9189a3), LICHEN=new THREE.Color(0xa99a63), MOSS=new 
 const sky=new THREE.Color(), horizon=new THREE.Color(), bounce=new THREE.Color(), sun=new THREE.Color(), night=new THREE.Color();
 const fade=(into: THREE.Color,day: number,dark: number,share: number)=>into.setHex(day).lerp(night.setHex(dark),share);
 
+// No picture on the website yet: umbra. See NOT_YET in tools/pictures/shots.mjs.
 export const umbra: Painter={
   height, under,
   pictures:["umbra-seat","umbra-seat-bump","umbra-cliff","umbra-cliff-bump","umbra-lamp-cut","umbra-moss","umbra-moss-bump","umbra-strands-cut","umbra-bark","umbra-bark-bump"],

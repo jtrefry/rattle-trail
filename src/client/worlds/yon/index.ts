@@ -56,6 +56,7 @@ function height(x: number,z: number) {
   return roll*calm*(1-brine)-.42*brine;
 }
 
+// No picture on the website yet: yon. See NOT_YET in tools/pictures/shots.mjs.
 export const yon: Painter={
   height,
   soil(x,z,color) {

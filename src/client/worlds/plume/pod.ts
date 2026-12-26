@@ -136,6 +136,7 @@ const skin=()=>clad("plume-leaf-cut","pod",map=>letThrough(rework(cutOut(
 
 let shapes: { plant: THREE.BufferGeometry[]; skins: THREE.BufferGeometry[] } | undefined;
 
+// No picture on the website yet: plume-pod. See NOT_YET in tools/pictures/shots.mjs.
 export function breathPod(): Source {
   shapes ??= {plant:[plant(true),plant(false)],skins:[skins(true),skins(false)]};
   const object=new THREE.Group(), root=new THREE.Bone(), bones=[root];

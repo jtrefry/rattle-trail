@@ -12,13 +12,17 @@ import { lightRattle } from "./umbra/rattle.ts";
 export const FINISHES: Partial<Record<string, Finish>>={
   // Pale scales throw the heat back. Dark ones keep what little there is.
   "vesper-sun":{dark:0xa8764a,light:0xfff1d6,share:.62},
+  // No picture on the website yet: vesper-dark-side. See NOT_YET in tools/pictures/shots.mjs.
   "vesper-dark":{dark:0x0c1022,light:0x6d7fae,share:.6},
   // Green as leaves from above, and pale as the sky from below.
   "plume-glider":{dark:0x2a5a2a,light:0xc6f07e,share:.6,dress:flatten},
+  // No picture on the website yet: plume-old-garden. See NOT_YET in tools/pictures/shots.mjs.
   // It has not moved for so long that it is mostly garden.
   "plume-old":{dark:0x26331c,light:0x86a052,share:.66,dress:gardened},
+  // No picture on the website yet: thaw-night-shift. See NOT_YET in tools/pictures/shots.mjs.
   thaw:{dark:0x4b6480,light:0xf4faff,share:.6},
   umbra:{dark:0x1c1830,light:0xb9b2dc,share:.6,dress:lightRattle},
   hither:{dark:0x123a66,light:0x8fd4ea,share:.65},
+  // No picture on the website yet: yon-second-shift. See NOT_YET in tools/pictures/shots.mjs.
   yon:{dark:0x8a4a0c,light:0xffd56a,share:.65},
 };

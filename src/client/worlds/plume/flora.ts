@@ -179,6 +179,7 @@ const sprig=(seed: number): Model=>plainer((one,near)=>{
 });
 
 export const flora: Record<string, Model | Model[]>={
+  // No picture on the website yet: plume-trunk. See NOT_YET in tools/pictures/shots.mjs.
   trunk:[trunk(1),trunk(2),trunk(3),trunk(4)],
   tower:model(tree=>{
     // Whoever goes up beside it comes out over the top of it.
@@ -228,7 +229,9 @@ export const flora: Record<string, Model | Model[]>={
   crown:[crown(1),crown(2),crown(3)],
   sprig:[sprig(1),sprig(2),sprig(3)],
   fern:[fern(1),fern(2),fern(3)],
+  // No picture on the website yet: plume-leaf. See NOT_YET in tools/pictures/shots.mjs.
   leaf:fallenLeaf,
+  // No picture on the website yet: plume-lantern. See NOT_YET in tools/pictures/shots.mjs.
   lantern:[1,2,3].map(seed=>plainer((one,near)=>{
     const caps=([[[0,1.9,1.15],[.36,1.25,.62]],[[0,1.35,.8],[-.5,.95,.55],[.42,.7,.42]],[[0,2.5,.7]]] as [number, number, number][][])[seed-1]!;
     caps.forEach(([aside,up,wide],i)=>{

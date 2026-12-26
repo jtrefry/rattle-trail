@@ -33,7 +33,7 @@ const snake=(name,look,looks,shot)=>{
 
 const LIVES=[
   snake("valley-diamondback",[-12,17,.25],{},{sky:.42}),
-  {name:"valley-mouse",world:"valley",look:[18,22,.16],eye:[16.6,20.6,.42],lens:30,wait:7000,prey:[["mouse",-.35,-.2]],
+  {name:"valley-mouse",world:"valley",look:[18,22,.16],eye:[16.6,20.6,.42],lens:30,wait:16000,prey:[["mouse",-.35,-.2]],
     snakes:[{x:.95,z:.6,facingX:-.8,facingZ:-.6,stage:"adult",rattleCount:7}],sky:.42},
   {name:"valley-lizard",world:"valley",look:[48,38,.06],eye:[47.72,38.42,.17],lens:26,prey:[["lizard",0,0]],sky:.42},
   {name:"valley-frog",world:"valley",look:[48,17,.45],eye:[48.9,16.1,.95],lens:32,sky:.42},
@@ -53,7 +53,8 @@ const LIVES=[
   life("vesper-sail-tree","sail-tree",{away:15,up:1.6,aim:4,from:80,lens:48}),
   life("vesper-ice-tree","ice-tree",{phase:.26,away:8,up:1.4,aim:2,from:90,lens:44}),
   snake("vesper-sun-side",at("vesper",-262,-34,.3),{finish:"vesper-sun"},{from:80}),
-  snake("vesper-dark-side",at("vesper",128,30,.3),{finish:"vesper-dark"},{from:80,phase:.26}),
+  // With its back to the dark, where the sun has never been.
+  snake("vesper-dark-side",at("vesper",330,30,.3),{finish:"vesper-dark"},{from:250,phase:.26}),
   snake("vesper-old-glass",at("vesper",-350,96,1.4),{finish:"vesper-sun",size:4.6},{from:70,away:11,up:1.7,lens:44,hikers:[[-6,-2,90]]}),
 
   life("plume-drifter","drifter",{away:19,up:2,aim:0,from:40,lens:46}),
@@ -112,21 +113,55 @@ export const SHOTS=[...WORLDS,...LIVES];
  * better with none than with a poor one. The model itself has a line that says
  * so. Whoever makes a better model takes that line out, and then the test asks
  * for the picture: take it by name, look hard at it, and take the name off
- * this list.
+ * this list. A world on it has its page all the same, with the journal's
+ * painting of it: see GLOBES.
  */
 export const NOT_YET={
+  "plume":["src/client/worlds/plume/index.ts","all of it is yellow fog, over one plain trunk"],
+  "thaw":["src/client/worlds/thaw/index.ts","white ground with sticks in it"],
+  "umbra":["src/client/worlds/umbra/index.ts","dark blue bars, and nothing to say how large they are"],
+  "hither":["src/client/worlds/hither/index.ts","smooth pillars with paper trees on them"],
+  "yon":["src/client/worlds/yon/index.ts","two bent clay pipes, and bare ground"],
   "valley-trout":["src/client/scenery.ts","smooth shapes with a paper tail"],
-  "valley-stag":["src/client/marvels.ts","rings and tubes of light, and no stag yet"],
   "valley-thunder":["src/client/marvels.ts","a smooth dome with a pattern on it, and a ball for a head"],
+  "valley-stag":["src/client/marvels.ts","rings and tubes of light, and no stag yet"],
   "vesper-ember":["src/client/worlds/vesper/life.ts","flat yellow pentagons"],
   "vesper-kite":["src/client/worlds/vesper/land.ts","a flat board with steps cut into it"],
+  "vesper-bell":["src/client/worlds/vesper/bells.ts","a glass bulb on red straw"],
   "vesper-ice-tree":["src/client/worlds/vesper/land.ts","a bent pipe with bent pipes on it"],
-  "plume-comb":["src/client/worlds/plume/flora.ts","a flat fan of orange plastic"],
+  "vesper-dark-side":["src/client/worlds/finishes.ts","it sat in warm red light, and its colors are for the cold and the dark"],
   "plume-snowherd":["src/client/worlds/plume/life.ts","a loaf on bent sticks"],
+  "plume-comb":["src/client/worlds/plume/flora.ts","a flat fan of orange plastic"],
+  "plume-trunk":["src/client/worlds/plume/flora.ts","a smooth post in smooth fog"],
+  "plume-lantern":["src/client/worlds/plume/flora.ts","a plastic toadstool"],
+  "plume-pod":["src/client/worlds/plume/pod.ts","soap bubbles on bent wire"],
+  "plume-leaf":["src/client/worlds/plume/flora.ts","flat, with straight cut edges, on flat ground"],
+  "plume-old-garden":["src/client/worlds/finishes.ts","a salad on a snake, beside a tree of green lumps"],
+  "thaw-clink":["src/client/worlds/thaw/life.ts","smooth rubber frogs"],
   "thaw-giant-flower":["src/client/worlds/thaw/land.ts","folded paper bells, over paper petals"],
-  "umbra-vent":["src/client/worlds/umbra/life.ts","dark lumps, with balls for mussels"],
+  "thaw-larch":["src/client/worlds/thaw/land.ts","a pole with straight poles on it"],
+  "thaw-old-air":["src/client/worlds/thaw/oldair.ts","a lump of blue glass with a few corners"],
+  "thaw-night-shift":["src/client/worlds/finishes.ts","it floats on snow that shows no mark of it"],
   "umbra-ear-tree":["src/client/worlds/umbra/land.ts","copper plates with a ball in each"],
+  "umbra-vent":["src/client/worlds/umbra/life.ts","dark lumps, with balls for mussels"],
+  "hither-looker":["src/client/worlds/hither/life.ts","a fir cone with painted goggles"],
   "hither-garden":["src/client/worlds/hither/life.ts","flat paper stars on straight sticks"],
-  "yon-garden":["src/client/worlds/hither/life.ts","flat paper stars on straight sticks"],
+  "hither-willow":["src/client/worlds/hither/land.ts","strips of paper on a pipe"],
   "yon-post":["src/client/worlds/hither/life.ts","a crumpled bag for a shell, and balls for eyes"],
+  "yon-lean-tree":["src/client/worlds/yon/land.ts","brown trays on pipes"],
+  "yon-garden":["src/client/worlds/hither/life.ts","flat paper stars on straight sticks"],
+  "yon-second-shift":["src/client/worlds/finishes.ts","a brown snake on brown ground, in blades as wide as its neck"],
 };
+
+/** The worlds of NOT_YET, as globes.mjs paints them until then: where their suns are, and which side of them we see. globe.ts says what each word means. */
+const EARLY={id:"early",light:"#f4dfa6",dark:"#b08a4c"}, GOLDIE={id:"goldie",light:"#e9b949",dark:"#a9702a"}, COIN={id:"coin",light:"#f0ead8",dark:"#a79c7f"};
+const MILK={id:"milk",light:"#f7f3e6",dark:"#aab0bd"}, MARMALADE={id:"marmalade",light:"#ec9440",dark:"#94481d"};
+export const GLOBES=[
+  // It is at its best in the dark, when the moss glows.
+  {world:"umbra",tilt:.3,turned:.1,suns:[{...EARLY,x:-.96,z:-.28,at:[190,250,84]}]},
+  {world:"plume",tilt:.3,turned:.35,suns:[{...GOLDIE,x:-.72,z:.69,at:[190,230,92]}]},
+  // Half of it is still under the ice, and the other half is in flower.
+  {world:"thaw",tilt:.32,turned:.2,warm:.64,suns:[{...COIN,x:-.72,z:.69,at:[190,230,80]}]},
+  {world:"hither",tilt:.3,turned:.15,suns:[{...MILK,x:-.72,z:.69,at:[170,210,78]},{...MARMALADE,x:.9,z:.43,at:[1440,330,60]}]},
+  {world:"yon",tilt:.3,turned:.6,suns:[{...MARMALADE,x:-.72,z:.69,at:[180,240,74]},{...MILK,x:-.35,z:.93,at:[330,110,50]}]},
+];

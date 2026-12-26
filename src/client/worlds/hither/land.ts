@@ -70,6 +70,7 @@ export function lilies({group,height}: Stage) {
 // ---- What stands ----
 
 const LEAF=[[0x26646a,0x64b4aa,0xb4ead2],[0x2a6a5c,0x68b08e,0xc8e8a8],[0x3c5a86,0x84a0d0,0xdcd4fa]] as const;
+// No picture on the website yet: hither-willow. See NOT_YET in tools/pictures/shots.mjs.
 /** Everything on it hangs, as if it were listening. */
 function willow(parent: THREE.Object3D,seed: number,size=1) {
   const tree=new THREE.Group(), bark=matte([0x59626a,0x655c5c,0x50606a][seed%3]!), [dark,middle,bright]=LEAF[seed%3]!, high=3.3+.35*seed, bend=.55*(seed-2);

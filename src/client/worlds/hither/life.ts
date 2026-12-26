@@ -74,6 +74,7 @@ export function garden(petal: number,heart: number): Source & { show(full: boole
   }};
 }
 
+// No picture on the website yet: hither-looker. See NOT_YET in tools/pictures/shots.mjs.
 /** As tall as a door, all eyes, and not looking at you. */
 export function looker(): Creature {
   const object=new THREE.Group(), body=new THREE.Group(), fur=painted({side:THREE.DoubleSide,roughness:1}), skin=matte(0x7a819c,{roughness:1}), dark=matte(0x20222e,{roughness:.2});

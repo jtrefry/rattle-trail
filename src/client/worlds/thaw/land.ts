@@ -216,6 +216,7 @@ const blueIce=(seed: number): Model=>model(one=>{
 });
 
 export const plants: Record<string, Model | Model[]>={
+  // No picture on the website yet: thaw-larch. See NOT_YET in tools/pictures/shots.mjs.
   larch:kinds(larch(1),larch(3),larch(2)),
   "thin-larch":thinLarch,
   boulder:kinds(boulder(1),boulder(2),boulder(3)),

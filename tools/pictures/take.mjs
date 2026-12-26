@@ -47,7 +47,7 @@ async function serve(folder) {
   const port=20000+Math.floor(Math.random()*20000);
   const server=spawn(SERVER,[],{env:{PATH:process.env.PATH,RATTLE_ENV:"local",TRAIL_FAST:"1",WORLDS:"on",PORT:String(port),DATA_DIR:join(work,"data"),PUBLIC_DIR:folder},stdio:"ignore"});
   stops.push(()=>server.kill());
-  for (let i=0;i<100;i++) { try { await fetch(`http://127.0.0.1:${port}/`); return `http://localhost:${port}/`; } catch { await nap(100); } }
+  for (let i=0;i<600;i++) { try { await fetch(`http://127.0.0.1:${port}/`); return `http://localhost:${port}/`; } catch { await nap(100); } }
   throw new Error("the server did not start");
 }
 

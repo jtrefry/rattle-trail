@@ -16,6 +16,7 @@ import { breathPod } from "./pod.ts";
 import { roosts } from "./sky.ts";
 import { story } from "./story.ts";
 
+// No picture on the website yet: plume. See NOT_YET in tools/pictures/shots.mjs.
 export const plume: Painter={
   height,
   soil,

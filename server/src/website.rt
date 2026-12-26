@@ -13,7 +13,7 @@ use axum::http::{HeaderMap, Response, StatusCode};
 use axum::{with, IntoResponse, Path, State};
 use web::{Assets, Html};
 
-use crate::game::book::{places_of, place_name, Life, Pages, PATH};
+use crate::game::book::{places_of, place_name, Being, Life, Pages, PATH};
 use crate::game::found::Found;
 use crate::game::guests::ends_it;
 use crate::game::ties::who_leans_on;
@@ -27,6 +27,27 @@ use crate::routes::App;
 /// A new find is on the website within minutes, and a crowd of readers costs
 /// the trail nothing.
 const A_WHILE: &str = "public, max-age=300";
+
+/// The worlds whose picture is the journal's painting of them, until the game
+/// draws them well enough: those of `NOT_YET` in `tools/pictures/shots.mjs`.
+const PAINTED: [&str; 5] = ["umbra", "plume", "thaw", "hither", "yon"];
+
+/// What stands on the card of somebody who has no picture yet: whoever can
+/// walk away, and whoever cannot.
+const MOVED: [&str; 5] = [
+    "The picture did not come out",
+    "Somebody moved",
+    "This one is mostly thumb",
+    "You had to be there",
+    "The lens was foggy. So was the photographer",
+];
+const STOOD_STILL: [&str; 5] = [
+    "It held perfectly still. The photographer did not",
+    "The picture did not come out",
+    "You had to be there",
+    "This one is mostly thumb",
+    "The lens was foggy. So was the photographer",
+];
 
 /// What the trail knows, copied so that nobody on it waits for a reader.
 struct News<'a> {
@@ -83,13 +104,25 @@ impl<'a> News<'a> {
     }
 
     fn card(&self, world: &'static World, pages: &'static Pages) -> Card {
-        Card { path: format!("/journal/{}", world.id), picture: self.picture(world.id.to_owned()), name: world.name, line: pages.line }
+        Card {
+            path: format!("/journal/{}", world.id),
+            picture: self.picture(world.id.to_owned()),
+            painted: PAINTED.contains(&world.id),
+            excuse: "",
+            name: world.name,
+            line: pages.line,
+        }
     }
 
     fn card_of(&self, world: &'static World, life: &'static Life) -> Card {
+        // It is about them, so it is the same wherever their card hangs.
+        let excuses: &[&'static str] = if matches!(life.kind, Being::Plant) { &STOOD_STILL } else { &MOVED };
+        let place = world.pages.map_or(0, |pages| pages.lives.iter().take_while(|other| other.id != life.id).count());
         Card {
             path: format!("/journal/{}/{}", world.id, life.id),
             picture: self.picture(format!("{}-{}", world.id, life.id)),
+            painted: false,
+            excuse: excuses.iter().copied().nth(place % MOVED.len()).unwrap_or(""),
             name: life.name,
             line: world.step_of(life, 1).map_or("", |step| step.says),
         }

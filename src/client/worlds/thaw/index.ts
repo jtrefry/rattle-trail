@@ -73,6 +73,7 @@ const mix=THREE.MathUtils.lerp;
 /** How far one can see from the high rocks: 0 is into the haze, and 1 is over the whole valley. */
 const clearing=({focus}: Now)=>rise(.35,.95,climbed(focus.x,focus.z))*Math.max(rise(20.5,22,season.minute)*(1-rise(41,45,season.minute)),early.value.w);
 
+// No picture on the website yet: thaw. See NOT_YET in tools/pictures/shots.mjs.
 export const thaw: Painter={
   height,soil,under:stairUnder,over:(x,z)=>iceOver(x,z,height),
   trail:0xa98f62,

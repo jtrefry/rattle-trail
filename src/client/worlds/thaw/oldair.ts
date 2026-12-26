@@ -94,6 +94,7 @@ function silver() {
 /** The strings: where each begins, how it leans, and how many there are in it. The last ones are on their way out. */
 const STRINGS=phone ? 5 : 7, LONG=phone ? 5 : 7, FIZZ=6;
 
+// No picture on the website yet: thaw-old-air. See NOT_YET in tools/pictures/shots.mjs.
 /** A block of old ice. While it has air for this player it has bubbles, and it fizzes. In summer it is a puddle. */
 export function airBlock(): Source {
   const object=new THREE.Group(), ice=new THREE.Group(), spent={value:0};
