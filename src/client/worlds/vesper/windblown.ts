@@ -72,7 +72,8 @@ export function windblown({group,height}: Stage) {
         grains=vec3(position.x*.5*from.z*.06+age*.05,position.y*wide*1.5+when.w*7.,when.w);
         seen=when.z*step(0.,age)*step(age,1.)*smoothstep(0.,.18,age)*(1.-smoothstep(.62,1.,age))*smoothstep(-.02,.06,t);
         vec4 view=viewMatrix*vec4(p,1.);
-        seen*=smoothstep(1.2,3.5,-view.z)*(1.-veiled(p-cameraPosition));
+        // Not right in front of anybody, where it would be lines and not sand.
+        seen*=smoothstep(2.5,9.,-view.z)*(1.-veiled(p-cameraPosition));
         gl_Position=projectionMatrix*view;
       }`,
     fragmentShader:`uniform vec3 tint;uniform float much;uniform sampler2D grain;varying float seen;varying vec2 at;varying vec3 grains;

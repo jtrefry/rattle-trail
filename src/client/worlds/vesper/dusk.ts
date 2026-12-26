@@ -66,7 +66,9 @@ export function dusk(stage: Stage) {
 
   // ---- The skitters ----
 
-  const COUNT=phone ? 12 : 22, shape=skitter(), run=new THREE.InstancedBufferAttribute(new Float32Array(2*COUNT),2), look=rework(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}),"skitter",shader=>{
+  /** How wide the strip is in which they run past whoever is there, in meters. */
+  const WIDE=46;
+  const COUNT=phone ? 17 : 30, shape=skitter(), run=new THREE.InstancedBufferAttribute(new Float32Array(2*COUNT),2), look=rework(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}),"skitter",shader=>{
     shader.uniforms.breeze=WIND.breeze;
     shader.vertexShader="attribute float part;attribute vec2 run;varying float lamp;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
       // 1 to 4 are its feet, 5 its tail, and 6 whatever shines.
@@ -107,7 +109,7 @@ export function dusk(stage: Stage) {
     let near=99;
     for (let i=0;i<COUNT;i++) {
       // Each has its own place in the dark, and keeps it until the light is too close.
-      const own=5+44*speck(i,2)**1.4, step=2.6+2.8*speck(i,3), lane=focus.z+((speck(i,4)*64-focus.z)%64+64)%64-32, along=(line+own)/step, n=Math.floor(along), part=along-n, dash=rise(.0,.34,part);
+      const own=4+34*speck(i,2)**1.3, step=3.2+3.2*speck(i,3), lane=focus.z+((speck(i,4)*WIDE-focus.z)%WIDE+WIDE)%WIDE-WIDE/2, along=(line+own)/step, n=Math.floor(along), part=along-n, dash=rise(.0,.34,part);
       // Going back it is the same way, so they walk it slowly, nose down.
       const goes=pace>0 ? dash : rise(.2,.95,part), x=(n+goes)*step, z=lane+1.4*noise(n*3.1+i,2)+(1.4*noise((n+1)*3.1+i,2)-1.4*noise(n*3.1+i,2))*goes;
       const moves=pace>0 ? Number(part<.34)*Math.sin(Math.PI*Math.min(1,part/.34)) : .35*Number(part>.2 && part<.95);
@@ -121,7 +123,7 @@ export function dusk(stage: Stage) {
       const sits=(1-runs)*rise(.1,.5,Math.sin(time*.7+i*2.1));
       way.set(-.75*sits,pace>0 || flees>0 ? Math.atan2(flees>0 ? dx : 1,flees>0 ? dz : .3*Math.sin(n*4+i)) : -Math.PI/2+.3*Math.sin(n*4+i)+.5*Math.sin(time*.4+i)*(1-runs),0);
       spot.set(px,high+(still ? 0 : .10*Math.abs(Math.sin(time*13+i))*runs)+.03*sits,pz);
-      pack.setMatrixAt(i,matrix.compose(spot,turn.setFromEuler(way),size.setScalar((1.15+.6*speck(i,6))*lit)));
+      pack.setMatrixAt(i,matrix.compose(spot,turn.setFromEuler(way),size.setScalar((1.65+.75*speck(i,6))*lit)));
       run.setXY(i,time*2.6+i*.37,runs);
     }
     pack.instanceMatrix.needsUpdate=true;
@@ -141,17 +143,18 @@ function skitter() {
     plain.setAttribute("part",new THREE.BufferAttribute(new Float32Array(at.count).fill(part),1));
     parts.push(plain);
   };
-  const DARK=0x2a2438, PALE=0x8a7c9c;
+  // Pale below and on the ears, so that one sees them go.
+  const DARK=0x584a78, PALE=0xe2d8f4;
   add(lump(.085,3,.08,2).scale(.85,.9,1.35).translate(0,.13,-.02),0,PALE,DARK);
   add(lump(.055,4,.06,2).scale(.85,.85,1.2).translate(0,.19,.11),0,PALE,DARK);
   for (const x of [-1,1]) {
-    add(new THREE.SphereGeometry(.05,6,5).scale(.32,1.25,.6).rotateZ(-x*.35).rotateX(-.3).translate(x*.042,.265,.085),0,0x4a3f5c,0xc08a98);
+    add(new THREE.SphereGeometry(.05,6,5).scale(.32,1.25,.6).rotateZ(-x*.35).rotateX(-.3).translate(x*.042,.265,.085),0,0x9a86b4,0xf0b4c0);
     add(limb([[x*.05,.13,.05],[x*.055,.06,.075],[x*.055,0,.085]],.014,.010,4,3),x<0 ? 1 : 2,DARK,DARK);
     add(limb([[x*.06,.14,-.07],[x*.085,.085,-.02],[x*.08,.05,-.10],[x*.08,0,-.05]],.027,.011,4,5),x<0 ? 3 : 4,DARK,DARK);
     add(new THREE.SphereGeometry(.0125,6,5).translate(x*.038,.205,.155),6,0xffc070);
   }
   add(limb([[0,.13,-.12],[0,.15,-.24],[0,.24,-.36],[0,.34,-.42]],.012,.005,4,8),5,DARK,DARK);
-  add(new THREE.SphereGeometry(.022,7,6).scale(1,1.3,1).translate(0,.36,-.425),6,0x7af0d8);
+  add(new THREE.SphereGeometry(.034,7,6).scale(1,1.3,1).translate(0,.37,-.425),6,0x7af0d8);
   const count=parts.reduce((sum,one)=>sum+one.attributes.position!.count,0), whole=new THREE.BufferGeometry();
   for (const [name,wide] of [["position",3],["normal",3],["color",3],["part",1]] as const) {
     const all=new Float32Array(wide*count);
