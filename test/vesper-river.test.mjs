@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The river of Vesper, as the page draws it: water in the light, and a road in

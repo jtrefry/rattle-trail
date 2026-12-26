@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Water that has never seen the sky. It lies in a mine, as still as anything

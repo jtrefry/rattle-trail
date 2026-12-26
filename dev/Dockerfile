@@ -1,4 +1,3 @@
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 #
 # Linux with the Rattle tools, to build and play the game on any computer

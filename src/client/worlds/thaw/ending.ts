@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The Night Shift, and how it ends. Somebody rings the bell, the Long Mound

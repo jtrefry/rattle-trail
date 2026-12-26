@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // The inside of a rattlesnake's mouth, after photographs: a hollow roof and

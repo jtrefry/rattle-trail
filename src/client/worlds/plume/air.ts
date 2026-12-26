@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Everything that hangs, falls, or climbs in the air of Plume. All of it goes

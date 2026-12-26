@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What a flare looks like: the sun boils, then everything that sees it goes

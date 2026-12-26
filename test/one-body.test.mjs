@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A creature that is drawn as one skin must stand and move exactly as it did

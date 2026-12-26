@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Accounts, passkeys, and choosing a snake, against a running trail and API.

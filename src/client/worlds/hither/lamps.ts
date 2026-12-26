@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The big lamps at the two camps. A flash of one is a light in the sky of the

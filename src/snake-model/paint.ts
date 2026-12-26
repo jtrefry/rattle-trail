@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // The colors and markings of a snake, painted on a map of its skin.

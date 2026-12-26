@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How a rattlesnake sits for its portrait: coiled, with its head up, and its

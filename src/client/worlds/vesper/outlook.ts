@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The view from the top of the Sunstair. Only what is near is ever built, and

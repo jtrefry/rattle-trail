@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Fetches scans that are in the public domain (CC0) from Poly Haven and

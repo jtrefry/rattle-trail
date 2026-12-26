@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The end of Plume's story. Somebody steps into the warm wind beside the

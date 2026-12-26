@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Bell Hollow. The ground is a bowl with ledges, great petals of stone stand

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Somebody was in both mines before anybody else, and left a few things. Two of

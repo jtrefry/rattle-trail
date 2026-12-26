@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A hiker costs a phone little, with all that they carry and their shadow, and

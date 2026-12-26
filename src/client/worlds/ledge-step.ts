@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // One step of a stair, for somebody very large: courses of cut stone, and a

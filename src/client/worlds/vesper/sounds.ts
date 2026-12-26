@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What Vesper sounds like when nobody says anything. The wind goes by in the

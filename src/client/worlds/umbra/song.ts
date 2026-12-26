@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Somebody sings to a lamplighter. It lights up from top to bottom, with all

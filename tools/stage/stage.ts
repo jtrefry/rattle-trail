@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A far world with nobody in it. `stage.mjs` opens this page, says where the

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The shape of the Sunstair, and nothing else, so that the ground and whatever

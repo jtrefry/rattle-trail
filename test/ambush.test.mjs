@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The line that tells a snake about the practice hiker, for keys and for a finger.

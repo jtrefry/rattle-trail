@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // The profile of a snake or a hiker. Camp opens your own snake's, the player

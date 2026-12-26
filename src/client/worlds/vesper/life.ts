@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Dot the Shadeling, the companion of whoever has found all of Vesper's set.

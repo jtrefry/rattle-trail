@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A jump is a jump on every world. Where little pulls, it is only longer.

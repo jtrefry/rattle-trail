@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // Three.js writes the whole lighting out once for each lamp. Umbra has 16, so the

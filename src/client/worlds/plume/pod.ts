@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The breath-pod. When the forest breathes in, clean air comes down, and this

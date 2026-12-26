@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // A map of a snake's skin: along it from the snout to the rattle, and around

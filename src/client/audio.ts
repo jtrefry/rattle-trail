@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 import { forestAudio, playRattle, playTick, warningMix, distantMix } from "./forest-audio.ts";

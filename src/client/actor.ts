@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Someone who is drawn: a hiker, a snake, or a thing that moves.

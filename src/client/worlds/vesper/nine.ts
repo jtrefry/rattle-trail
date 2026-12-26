@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The nine old bells in the middle of Bell Hollow. Each stands on a round

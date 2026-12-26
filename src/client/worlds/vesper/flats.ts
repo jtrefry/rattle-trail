@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The Glass Flats. A flare melted the sand here, and it set as green glass: a

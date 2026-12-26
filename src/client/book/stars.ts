@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The star map, in pen and wash. A system can be turned, moved in on, and

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Brown and green under the forest, thick and yellow in the fog, and a clear

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Sunlight that is not the same everywhere. A world has one sun, and as a rule

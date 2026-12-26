@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // Builds a whole snake away from the page, from its shape to its last marking,

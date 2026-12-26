@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Small noises of a hiker's own: a cough, chattering teeth, a rattle at the

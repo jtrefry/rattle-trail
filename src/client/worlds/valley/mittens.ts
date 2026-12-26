@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The Mitten Problem, as anybody can see it: a notice, a drawer, a thread, and

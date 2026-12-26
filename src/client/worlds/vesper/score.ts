@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The scoreboard of the Bet, and the marks all along the Sunstair: one for each

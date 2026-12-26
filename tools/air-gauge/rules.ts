@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The rules of the air gauge test: a flat world, a light line that moves, air,

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Written by tools/page-ids.mjs from the page in server/src/page/. Do not edit

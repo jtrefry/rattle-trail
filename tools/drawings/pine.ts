@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A ponderosa pine to draw from. The valley paints its pines on flat sheets, so

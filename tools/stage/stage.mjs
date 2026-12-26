@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Stand anywhere in a far world, at any hour, and take a picture of it. It is

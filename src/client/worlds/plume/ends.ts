@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Where Plume ends. On the floor the roots of the next trees grow into each

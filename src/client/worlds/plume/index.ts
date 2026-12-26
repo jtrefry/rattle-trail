@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How Plume looks: a forest on top of a forest, over a floor of fog, and a

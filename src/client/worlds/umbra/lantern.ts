@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The lamplighters. Each hangs a few paper husks out to listen with, and there

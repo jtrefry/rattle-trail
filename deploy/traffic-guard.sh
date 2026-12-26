@@ -1,5 +1,4 @@
 #!/bin/sh
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 #
 # Keep outgoing traffic inside the server's monthly allowance, so a flood

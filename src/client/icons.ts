@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A small drawing of each thing that goes in a pack, in lines, for a page.

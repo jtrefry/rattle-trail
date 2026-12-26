@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The last thing in the last tonic. Somebody who has never bitten anyone comes

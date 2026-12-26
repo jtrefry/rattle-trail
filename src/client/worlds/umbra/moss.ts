@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The moss of the Quiet. It lies over every bough in cushions, one over the

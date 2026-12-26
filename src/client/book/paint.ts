@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Asks for a planet to be painted: by a worker, or on an old browser by the page.

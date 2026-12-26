@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Which version of a hiker is drawn. `hiker-light.ts` makes those of the body,

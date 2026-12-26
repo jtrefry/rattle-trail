@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The ends of a far world. Nobody can walk out of one: the server turns them

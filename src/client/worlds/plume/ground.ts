@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The shape of Plume: great roots above a floor of fog in the west, and the

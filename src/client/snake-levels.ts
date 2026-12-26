@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // Which version of a snake is drawn. `../snake-model/light.ts` makes them, and

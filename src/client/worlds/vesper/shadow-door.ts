@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The blank stone in Sail Wood, and the door on it. The door is a drawing that

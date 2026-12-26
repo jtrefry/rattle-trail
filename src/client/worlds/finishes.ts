@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How the rattlesnakes of other worlds look, by the server's name for each.

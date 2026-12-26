@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What somebody says out loud in a scene, over their head, for everybody to read.

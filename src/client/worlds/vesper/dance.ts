@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The dance on the Glass Flats. Rows of kites slide over it, so high that only

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The Frost Orchard. Fog comes out of the dark on the wind, and freezes to

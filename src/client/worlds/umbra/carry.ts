@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Two places on Umbra where a voice goes further than it should: a canyon that

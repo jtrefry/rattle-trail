@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What a creature's feet leave in the ground. `tread.ts` knows where every foot

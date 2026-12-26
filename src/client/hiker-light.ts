@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A hiker's body as one shape, in several versions, all of them ranges in one

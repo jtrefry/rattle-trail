@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Many copies of one shape, of which only those in sight are drawn. A phone

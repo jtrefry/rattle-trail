@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Two flowers that never meet. The frost flower grows in the east. It is a knot

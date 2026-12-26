@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Where Thaw ends. The ice came this far, and then it stopped. In front of it

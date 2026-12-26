@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The light in the rattles of Umbra. Living things glow in the hollow rings.

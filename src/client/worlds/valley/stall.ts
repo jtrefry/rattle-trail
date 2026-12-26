@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The Outfitter's stall by the ring: a counter, a striped awning, shelves with

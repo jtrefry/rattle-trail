@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // One deer. Its walk is always the same, to the step. It goes by the server's

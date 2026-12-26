@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Whatever a hiker carries, they can be drawn, and so can everybody near them.

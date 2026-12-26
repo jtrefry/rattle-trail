@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What to ask of a graphics card that has too little room. A weak phone has, and

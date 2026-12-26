@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A world as the journal paints it, on a wide sheet of paper, for the website.

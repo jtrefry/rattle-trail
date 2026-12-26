@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Every third Tuesday, beside any hollow log that lies in the dry. A vole, two

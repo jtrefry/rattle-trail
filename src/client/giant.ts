@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How a giant lies in its coil. A hiker looks down on a usual snake, and sees

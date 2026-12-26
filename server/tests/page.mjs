@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Plays the page in headless Chrome, as a hiker and as a snake, against a

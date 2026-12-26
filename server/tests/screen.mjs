@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Measures what covers the screen, in headless Chrome: in the valley and on

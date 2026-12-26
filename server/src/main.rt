@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! The Rattle Trail game server: the page, sign-in, and the live trail.

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // Marks that tell a snake to keep from a snake to avoid, by shape as well as

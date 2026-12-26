@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The ledges that only a rope reaches: a flat rock as high as a house, or a

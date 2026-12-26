@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How finely each snake is drawn, picture by picture, on a phone that is slow.

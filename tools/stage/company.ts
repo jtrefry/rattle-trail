@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The game's own picture with hikers in it, and no server. `openStage` opens

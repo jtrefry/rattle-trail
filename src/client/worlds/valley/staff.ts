@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A walking stick with a rattlesnake carved round it, head up, as somebody would

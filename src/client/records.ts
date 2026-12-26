@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 import { distinction } from "../reputation.ts";
 import { api } from "./api.ts";

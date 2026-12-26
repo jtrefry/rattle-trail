@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The whistle vine: hollow stems of different lengths, as in an organ. Each

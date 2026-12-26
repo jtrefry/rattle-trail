@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Draws the surface pictures, in Chrome. `make.mjs` opens it. A recipe is a bit

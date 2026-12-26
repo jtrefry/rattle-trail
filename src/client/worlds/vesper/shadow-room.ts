@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The room below the door in the shadow. Somebody keeps a lamp lit in it, and

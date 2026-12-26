@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 /** How one rattle sounds. A cutoff makes it far away. */

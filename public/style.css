@@ -1,4 +1,4 @@
-/* Copyright 2026 James Trefry • SPDX-License-Identifier: MIT */
+/* SPDX-License-Identifier: MIT */
 :root { --pad:1.6rem; --gap:.7rem; color-scheme:dark; --cream:#fff2d3; --gold:#ffb656; --ink:#0c201e; --line:#fff2d342; --glass:#0a211fee; font:16px/1.45 system-ui,sans-serif; color:var(--cream); background:var(--ink) }
 * { box-sizing:border-box }
 body,h1,h2,p { margin:0 }

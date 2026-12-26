@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What the screen on the "Rattle Trail" rack shows: real code, copied word

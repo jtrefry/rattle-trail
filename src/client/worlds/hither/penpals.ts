@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The end of *Pen Pals*, on both worlds at once. Somebody on Hither holds a

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What somebody left for whoever needs it: a tank of air, or a medicine. It

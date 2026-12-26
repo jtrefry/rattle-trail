@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The trees of Sail Wood. Each has one black leaf, as large as a sail, and a

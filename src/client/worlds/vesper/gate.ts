@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The Furnace Gate: two red pillars, and beyond them only light. The sun stands

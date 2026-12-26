@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A board at a camp, where hikers leave marks for each other in chalk. The

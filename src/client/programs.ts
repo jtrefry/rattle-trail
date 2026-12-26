@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // The programs that draw snakes, read by the graphics card before anybody needs them.

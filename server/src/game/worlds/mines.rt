@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! How a mine is cut from its survey. Mirrors `src/mines.ts`, which draws them

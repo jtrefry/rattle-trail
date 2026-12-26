@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A hiker who tips a hat. It lives in the pack, comes out for the occasion,

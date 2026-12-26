@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What a hiker's own skin and clothes show: frost, a burn, a swollen bite,

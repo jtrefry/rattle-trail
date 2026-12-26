@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A thing from a pack that is not on anybody: in a hand, or left on a rock.

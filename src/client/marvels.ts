@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The trail's marvels: finds that glint in the grass, companions, trails of

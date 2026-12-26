@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Where each thing hangs on a pack, and how it is turned: left, up, and ahead

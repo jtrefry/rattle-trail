@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 // Walk through a running connected trail as a new player: sign in,
 // make a passkey, save a look, read the API, and join over the WebSocket in both roles.

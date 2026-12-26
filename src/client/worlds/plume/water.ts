@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Water that hangs in the air: single drops, and the veil of the finest ones.

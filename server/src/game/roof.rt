@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! One sunshade is shade for its owner, and for a friend who stands very close.

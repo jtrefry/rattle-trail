@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How Vesper looks: a huge red sun that never sets, black sails that face it,

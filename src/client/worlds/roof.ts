@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Four sunshades that touch are a roof. `server/src/game/roof.rt` has the rule,

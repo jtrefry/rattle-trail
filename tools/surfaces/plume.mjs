@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What Plume is covered in, as far as it is done: the great leaves that carry

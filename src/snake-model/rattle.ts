@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // The rattle: hollow rings of horn, each hooked loosely over the one before.

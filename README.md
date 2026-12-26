@@ -119,6 +119,6 @@ The music was written for this game, and is played on public domain recordings o
 
 ## License
 
-MIT License. See [LICENSE](LICENSE). Copyright 2026 James Trefry. An independent project, not affiliated with Anthropic.
+MIT License. See [LICENSE](LICENSE). An independent project, not affiliated with Anthropic.
 
 The snake at the top is Ridge King, one of eleven epic sets. At most 10 snakes get each.

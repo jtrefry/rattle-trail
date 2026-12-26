@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Nicer versions of what goes in a pack, in the journal. Each is drawn from the

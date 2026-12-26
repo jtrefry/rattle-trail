@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How somebody in the air is drawn, and how a player steers. The rules are in

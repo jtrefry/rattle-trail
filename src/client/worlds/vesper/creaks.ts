@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A hinge that nobody has oiled, and a latch. Both are worked out here.

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // One long face of rock or ice along the end of a world, too steep for anybody.

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How Yon looks: high, dry, and gold, and every tree in it leans one way.

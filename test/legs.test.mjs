@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Whoever walks under a Pacer looks at its legs from an arm's length away, from

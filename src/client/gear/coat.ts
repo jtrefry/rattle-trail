@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A coat that fits. It is the hiker's own shape, a little larger, cut off at the

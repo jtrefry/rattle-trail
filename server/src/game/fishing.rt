@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! Fish, rods, and what takes the hook. `src/fishing.ts` draws the same

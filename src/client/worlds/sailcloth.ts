@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A leaf from Sail Wood, for those who meet one far from it: a tree that was

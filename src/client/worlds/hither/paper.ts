@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Pictures drawn with a pen, by somebody without hands. The two halves of the
