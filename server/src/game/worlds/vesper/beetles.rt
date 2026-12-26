@@ -47,7 +47,11 @@ pub fn way(which: usize, now: f64) -> Pt {
 /// A place on a way, `share` of the way along it.
 fn along(way: &[Pt], share: f64) -> Pt {
     let legs = || way.iter().zip(way.iter().skip(1));
-    let mut left = share * legs().map(|(from, to)| dist(*from, *to)).sum::<f64>();
+    let mut whole = 0.0;
+    for (from, to) in legs() {
+        whole += dist(*from, *to);
+    }
+    let mut left = share * whole;
     for (from, to) in legs() {
         let long = dist(*from, *to).max(0.001);
         if left <= long {

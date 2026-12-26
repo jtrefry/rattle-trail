@@ -891,9 +891,12 @@ impl Game {
         self.release(Angler::Trainer(key));
         self.drop_out_of_scenes(key);
         self.drop_out_of_event(key);
-        let drill: Vec<Key> = self
-            .player(key)
-            .map_or(Vec::new(), |player| player.encounters.iter().map(|(_, actor)| *actor).collect());
+        let mut drill: Vec<Key> = Vec::new();
+        if let Some(player) = self.player(key) {
+            for (_, actor) in &player.encounters {
+                drill.push(*actor);
+            }
+        }
         self.players.retain(|player| player.key != key);
         self.actors.retain(|(actor, _)| !drill.contains(actor));
         self.mind_ropes();

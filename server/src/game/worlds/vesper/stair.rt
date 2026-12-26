@@ -88,7 +88,10 @@ fn climb(up: f64) -> (usize, f64) {
 
 /// Whether that is on the stair, between its walls.
 fn holds(up: f64, left: f64) -> bool {
-    let top: f64 = FOOT + 9.0 * TREAD * (SMALL - 1.0) + DEEP.iter().take(8).sum::<f64>();
+    let mut top = FOOT + 9.0 * TREAD * (SMALL - 1.0);
+    for deep in DEEP.iter().take(8) {
+        top += *deep;
+    }
     up >= FOOT && up < top + 7.5 && left.abs() <= if up < top { HALF } else { BROAD }
 }
 
