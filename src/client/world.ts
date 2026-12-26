@@ -75,7 +75,7 @@ import type { Cue, Painter } from "./worlds/painter.ts";
 import type { Hiker, Home, Look, NewbornSeen, SnakeSeen, View, You } from "./api.ts";
 import type { Traits } from "./snake-skin.ts";
 import { createTrailSnake, disposeTrailSnake, poseTrailSnake, snakeHeadFocus, snakeLookKey, snakeQuality, stageOf, TRAIL_GROWTH, TRAIL_SIZE } from "./snake.ts";
-import { CLAIM, dangerSign, floatHeart, friendSign, placeSign, removeSign, showWindup } from "./signs.ts";
+import { CLAIM, dangerSign, floatHeart, friendSign, overSigns, placeSign, removeSign, showWindup } from "./signs.ts";
 import type { Sign } from "./signs.ts";
 import { isGiant } from "./giant.ts";
 import { letShow, lieThrough, logOf } from "./hiding.ts";
@@ -1859,6 +1859,7 @@ function snakeMesh(color: number, scale: number, traits: SnakeLook) {
   placeSnakeParts(group, curve);
   addHomage(group, look);
   group.scale.setScalar(scale);
+  overSigns(group);
   return group;
 }
 

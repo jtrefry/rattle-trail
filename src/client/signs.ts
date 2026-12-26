@@ -14,6 +14,8 @@ export const CLAIM = { hiker: 3, snake: 3.25 };
 const WINDUP = 620;
 /** High enough to clear the sleepers of a mine railway. */
 const LIFT = .1;
+/** Whoever is drawn after this many layers of signs lies on top of them all. */
+const TOP = 6;
 
 type Mark = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 
@@ -28,8 +30,14 @@ export interface Sign {
   heart?: THREE.Sprite;
 }
 
+/** One can look through it, but three.js would draw it after everything solid if it knew, and so over the snakes. */
 function paint(color: number, opacity: number) {
-  return new THREE.MeshBasicMaterial({ color, transparent:true, opacity, depthWrite:false, side:THREE.DoubleSide, toneMapped:false });
+  return new THREE.MeshBasicMaterial({ color, transparent:false, blending:THREE.CustomBlending, blendSrcAlpha:THREE.OneFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor, opacity, depthWrite:false, side:THREE.DoubleSide, toneMapped:false });
+}
+
+/** Draw this after every sign on the ground. A ring lies higher than the lowest part of a coil, and would hide it. */
+export function overSigns(object: THREE.Object3D) {
+  object.traverse(one => { if ((one as THREE.Mesh).isMesh) one.renderOrder = TOP; });
 }
 
 function lay(group: THREE.Group, points: number[], material: THREE.MeshBasicMaterial, order: number): Laid {

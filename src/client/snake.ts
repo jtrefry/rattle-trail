@@ -24,6 +24,7 @@ import { raiseRattle } from "./tail.ts";
 import type { Tail } from "./tail.ts";
 import { trailTime } from "./clock.ts";
 import { animalWorker } from "./workers.ts";
+import { overSigns } from "./signs.ts";
 import { ringCount } from "../snake-model/rattle.ts";
 import { setShade } from "../snake-model/shade.ts";
 
@@ -110,6 +111,7 @@ export async function createTrailSnake(look: Traits & { stance?: string; size?: 
   drawByWidth(animal, made.versions, light);
   raiseTongue(animal);
   tails.set(animal,raiseRattle(animal,traits.finish));
+  if (options.onTrail) overSigns(animal.object);
   if ((traits.stance || "coil") === "coil") {
     animal.play("coil");
     const x = options.position?.x ?? 0, z = options.position?.z ?? 0;
