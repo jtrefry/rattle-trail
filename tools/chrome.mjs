@@ -7,7 +7,7 @@
 import {spawn,spawnSync} from "node:child_process";
 import {existsSync,mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {createServer} from "node:http";
-import {tmpdir} from "node:os";
+import {availableParallelism,loadavg,tmpdir} from "node:os";
 import {extname,join} from "node:path";
 
 const TYPES={".js":"text/javascript",".html":"text/html",".webp":"image/webp",".png":"image/png",".jpg":"image/jpeg",".json":"application/json",".bin":"application/octet-stream",".gltf":"model/gltf+json"};
@@ -36,8 +36,8 @@ export const card=existsSync("/proc/driver/nvidia/version") && !process.env.NO_C
 
 /** Why a test that draws the whole game for many minutes does not run here, or false. Without a card it would take hours. */
 export const slow=missing || !card && "there is no graphics card here to draw with";
-/** How long a test may take, in milliseconds. It takes a few times as long without a card. */
-export const patience=ms=>card ? ms : 4*ms;
+/** How long a test may take, in milliseconds. It takes a few times as long without a card, and longer again while other programs want the processors. */
+export const patience=ms=>Math.round(ms*(card ? 1 : 4)*Math.max(1,2*loadavg()[0]/availableParallelism()));
 
 /** Open a page. `run` works something out in it, `picture` takes one, and `errors` has what went wrong. A `phone` is touched, and has no mouse. Without `smooth` edges, no card loses anything while it is busy: see `stage/plain.mjs`. */
 export async function openPage(url,{width=1440,height=900,phone=false,smooth=true,args=[]}={}) {
