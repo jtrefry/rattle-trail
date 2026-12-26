@@ -112,6 +112,8 @@ A coat and a warm stone in winter. A canteen and more tanks in summer, when ther
 
 **Their footprints** lie behind them on snow, on ice, and in the grass, as deep as the ground gives way. A hind foot comes down in the print of the front foot, and the second Hauler walks in the prints of the first. Nothing grows on their line.
 
+**They walk through nobody.** A Hauler is 2.6 meters wide, and its way is fixed by the clock, so it cannot step round a hiker. It shoulders them aside instead, slowly, to 1.7 meters from its middle. Whoever joins it from in front walks round it to their place behind.
+
 **Its great event is A Lost Season.** A round of ground, 14 meters across, has the other season in it: spring in winter, and frost in summer. It runs in a circle at a fast walk. It is mild inside, whatever the year is doing. Its flowers close about five seconds after it has gone.
 
 ## The rattlesnakes

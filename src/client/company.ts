@@ -23,7 +23,14 @@ export interface Seat {
   pace: number;
   /** For whoever hangs in the air, how far they lean forward. */
   lean: number | null;
+  /** The body to walk round on the way there, if it is low over the ground: its middle, and which way it goes. */
+  round?: Round | null;
 }
+
+interface Round { x: number; z: number; heading: number }
+
+/** How far beside the middle of a Hauler somebody has to be, when they are this far ahead of it. `room_beside` in `server/src/game/rides.rt` is the same. */
+export const roomBeside=(fore: number)=>Math.min(1.7,4.8-fore,2*(fore+3.4));
 
 // ---- The creature's own way ----
 
@@ -82,7 +89,8 @@ export function makeCompany(rides: Realm["rides"],creatures: Creature[],group: T
     if (!creature) return null;
     if (!one.hangs) {
       spot(one,place,0,at);
-      return {at,heading:one.follows && treadOf(creature.object)?.walk ? Math.atan2(on.dx,on.dz) : creature.object.rotation.y,pace,lean:null};
+      const {position:{x,z},rotation}=creature.object;
+      return {at,heading:one.follows && treadOf(creature.object)?.walk ? Math.atan2(on.dx,on.dz) : rotation.y,pace,lean:null,round:one.follows ? {x,z,heading:rotation.y} : null};
     }
     const heading=creature.object.rotation.y;
     // The faster it goes, the more they lie in the air behind it.
@@ -204,6 +212,8 @@ export interface Going {
   rate: number;
   eases: boolean;
   with: boolean;
+  /** On which side they walk round it: 1 on its left, or -1. */
+  side: number;
   /** How far they hang from their hands, or sink through the air, from 0 to 1. */
   hang: number;
   sink: number;
@@ -218,6 +228,12 @@ export function stepOff(actor: Goer) {
   if (actor.going) actor.group.position.copy(actor.going.base);
 }
 
+/** How far ahead of a body somebody is, and how far to its left. */
+function beside(one: Spot,{x,z,heading}: Round) {
+  const dx=one.x-x, dz=one.z-z, sin=Math.sin(heading), cos=Math.cos(heading);
+  return {fore:dx*sin+dz*cos,left:dx*cos-dz*sin};
+}
+
 const goal=new THREE.Vector3();
 /**
  * Put somebody in their place, or let them go back to their own way. Either
@@ -230,7 +246,7 @@ export function stepIn(actor: Goer,seat: Seat | null,ground: (x: number,z: numbe
   if (actor.going && Math.hypot(position.x-actor.going.drawn.x,position.z-actor.going.drawn.z)>AWAY) actor.going=null;
   if (!seat && !actor.going) return null;
   const hangs=seat?.lean!=null, up=actor.up ?? 0;
-  const going=actor.going ??= {base:new THREE.Vector3(),drawn:new THREE.Vector3(position.x,up,position.z),from:new THREE.Vector3(),left:0,rate:1,eases:false,with:false,hang:0,sink:0,slung:0,lean:0};
+  const going=actor.going ??= {base:new THREE.Vector3(),drawn:new THREE.Vector3(position.x,up,position.z),from:new THREE.Vector3(),left:0,rate:1,eases:false,with:false,side:1,hang:0,sink:0,slung:0,lean:0};
   going.base.copy(position);
   if (seat) goal.set(seat.at.x,hangs ? seat.at.y-ground(seat.at.x,seat.at.z) : 0,seat.at.z);
   else goal.set(position.x,up,position.z);
@@ -241,10 +257,16 @@ export function stepIn(actor: Goer,seat: Seat | null,ground: (x: number,z: numbe
     going.eases=hangs || going.hang>.1;
     going.rate=hangs ? 1/LIFTED : going.eases ? 1/FREE : Math.max(1/LONGEST,STEP_IN/Math.max(.05,going.from.length()));
     going.with=Boolean(seat);
+    if (seat?.round) going.side=beside(going.drawn,seat.round).left<0 ? -1 : 1;
   }
   going.left=Math.max(0,going.left-going.rate*dt);
   const share=going.eases ? going.left*going.left*(3-2*going.left) : going.left;
   going.drawn.copy(goal).addScaledVector(going.from,share);
+  if (seat?.round && share>0) {
+    // Whoever comes from before it walks round it, and not through the wool.
+    const {round}=seat, {fore,left}=beside(going.drawn,round), room=going.side*roomBeside(fore)-left;
+    if (room*going.side>0) { going.drawn.x+=Math.cos(round.heading)*room; going.drawn.z-=Math.sin(round.heading)*room; }
+  }
   const {x,z}=going.drawn, high=actor.up=Math.max(0,going.drawn.y);
   position.set(x,ground(x,z)+high,z);
   // Nobody stands on the air: as soon as the feet are off the ground, they hang.

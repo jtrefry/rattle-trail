@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
-import { stepIn, stepOff } from "../src/client/company.ts";
+import { roomBeside, stepIn, stepOff } from "../src/client/company.ts";
 
 const flat=()=>0, DT=1/60;
 const hiker=(x,z)=>{ const group=new THREE.Group(); group.position.set(x,0,z); return {group}; };
@@ -46,5 +46,21 @@ test("a step in or out is a walk, never a jump, and never takes longer than two 
       }
       assert.ok(Math.abs(was-(to ? away : 0))<1e-6,`${was} after two seconds, from ${away} meters`);
     }
+  }
+});
+
+test("whoever joins a Hauler from before it walks round it, and not through it",()=>{
+  // It goes ahead along z, and its company comes after it, half a meter to its left. The server has kept them all out of its way so far.
+  for (const [x,z] of [[0,5],[.9,4],[-.4,4.5],[-2.5,1],[2.2,-1],[.5,-6]]) {
+    const actor=hiker(x,z), last=new THREE.Vector3(x,0,z), at=new THREE.Vector3(.5,0,-3.9), round={x:0,z:0,heading:0};
+    frame(actor,{x,z});
+    for (let t=0;t<3;t+=DT) {
+      frame(actor,{x,z},{at,heading:0,pace:1.1,lean:null,round});
+      const {position}=actor.group;
+      assert.ok(position.distanceTo(last)<.25,`${position.distanceTo(last)} m in one frame, from ${x}, ${z}`);
+      assert.ok(position.z<-2.4 || position.z>3.4 || Math.abs(position.x)>=Math.min(1.35,roomBeside(position.z))-1e-6,`in the wool at ${position.x.toFixed(2)}, ${position.z.toFixed(2)}, from ${x}, ${z}`);
+      last.copy(position);
+    }
+    assert.ok(last.distanceTo(at)<.01,"in their place");
   }
 });

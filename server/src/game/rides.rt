@@ -99,6 +99,14 @@ pub const DOWN: f64 = 0.4;
 /// A step that was already on its way when a ride began does not end it.
 const SETTLE_MS: f64 = 500.0;
 
+/// How far beside the middle of a creature that goes low over the ground
+/// somebody has to be, when they are this far ahead of it. It is `wide`, less
+/// before its nose, and less than nothing where nobody is in its way.
+/// `roomBeside` in `src/client/company.ts` is the same.
+fn room_beside(wide: f64, fore: f64) -> f64 {
+    wide.min(4.8 - fore).min(2.0 * (fore + 3.4))
+}
+
 /// The way a creature is going, one meter long. One that stands still faces
 /// the way it went last.
 pub fn heading(site: Site, which: usize, now: f64) -> Pt {
@@ -218,6 +226,37 @@ impl Player {
         self.trip.as_ref().map_or(false, |trip| trip.air < self.way_home(self.b.at))
     }
 
+    /// Nobody is walked through. A creature that goes low over the ground
+    /// shoulders aside whoever stands in its way, as a boat does with a duck.
+    fn make_way(&mut self, now: f64) {
+        let busy = self.airborne() || self.b.latched.is_some() || self.b.carried_by.is_some() || self.shelf().or(self.climbs()).is_some();
+        if busy || !self.hiker() || !self.about() {
+            return;
+        }
+        let world = of(self.b.at);
+        let (Some(far), Some(site)) = (world.far, world.site()) else { return };
+        for ride in far.rides.iter().filter(|ride| ride.follows.is_some()) {
+            let middle = site.creature(ride.which, now);
+            if dist(middle, self.b.at) > 6.0 {
+                continue;
+            }
+            let ahead = heading(site, ride.which, now);
+            let (x, z) = (self.b.at.x - middle.x, self.b.at.z - middle.z);
+            let (fore, left) = (x * ahead.x + z * ahead.z, x * ahead.z - z * ahead.x);
+            let room = room_beside(ride.wide, fore);
+            if left.abs() >= room {
+                continue;
+            }
+            let beside = |left: f64| pt(middle.x + ahead.x * fore + ahead.z * left, middle.z + ahead.z * fore - ahead.x * left);
+            let near = if left < 0.0 { -room } else { room };
+            let open = |at: &Pt| world.holds(*at) && !world.shut_now(*at, now) && !blocked(*at, Role::Hiker);
+            if let Some(at) = [beside(near), beside(-near)].into_iter().find(open) {
+                self.b.at = at;
+                self.b.moved_at = Some(now);
+            }
+        }
+    }
+
     /// Be where the creature has got to by now.
     fn keep_up(&mut self, now: f64) {
         let world = of(self.b.at);
@@ -248,11 +287,16 @@ impl Player {
 }
 
 impl Game {
-    /// Bring everybody who goes along with a creature to where it is now.
+    /// Bring everybody who goes along with a creature to where it is now, and
+    /// everybody else out of its way.
     pub fn go_along(&mut self) {
         let now = self.now;
-        for player in self.players.iter_mut().filter(|player| player.along.is_some()) {
-            player.keep_up(now);
+        for player in self.players.iter_mut() {
+            if player.along.is_some() {
+                player.keep_up(now);
+            } else {
+                player.make_way(now);
+            }
         }
     }
 
@@ -765,6 +809,49 @@ mod tests {
             say(&mut game, 2, ALONG);
             assert!(game.player(2).unwrap().along.is_some(), "{id}");
             assert_eq!(offered(&game), [true, true], "{id}");
+        }
+    }
+
+    /// How far ahead of a creature somebody is, and how far to its left.
+    fn seen_from(site: Site, which: usize, now: f64, at: Pt) -> (f64, f64) {
+        let (middle, ahead) = (site.creature(which, now), heading(site, which, now));
+        let (x, z) = (at.x - middle.x, at.z - middle.z);
+        (x * ahead.x + z * ahead.z, x * ahead.z - z * ahead.x)
+    }
+
+    #[test]
+    fn a_hauler_walks_through_nobody() {
+        // On the straight way over the lake, and where it turns.
+        for phase in [0.004, 0.018] {
+            let (mut game, ride) = beside("thaw", 0, phase);
+            let site = of(game.player(1).unwrap().b.at).site().unwrap();
+            // One stands in the middle of the way it will go, and one a little to the side.
+            let soon = game.now + 9000.0;
+            let (middle, ahead) = (site.creature(ride.which, soon), heading(site, ride.which, soon));
+            for (key, left) in [(1, 0.0), (2, -0.6)] {
+                let now = game.now;
+                game.player_mut(key).unwrap().arrive(pt(middle.x + left * ahead.z, middle.z - left * ahead.x), now);
+            }
+            let stood = [1, 2].map(|key| game.player(key).unwrap().b.at);
+            let mut last = stood;
+            // Long enough for the second one to come by as well.
+            for _ in 0..350u32 {
+                game.now += 100.0;
+                for (i, key) in [1, 2].into_iter().enumerate() {
+                    say(&mut game, key, "{\"type\":\"heartbeat\"}");
+                    let at = game.player(key).unwrap().b.at;
+                    assert!(dist(at, last[i]) < 0.35, "{} m in a tenth of a second", dist(at, last[i]));
+                    last[i] = at;
+                    for which in 0..2 {
+                        let (fore, left) = seen_from(site, which, game.now, at);
+                        assert!(fore < -2.4 || fore > 3.0 || left.abs() > 1.6, "{key} stands in the wool: {fore} ahead, {left} beside");
+                    }
+                }
+            }
+            for i in 0..2 {
+                let aside = dist(stood[i], last[i]);
+                assert!(aside > 1.0 && aside < 3.0, "moved {aside} m");
+            }
         }
     }
 
