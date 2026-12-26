@@ -1197,11 +1197,15 @@ struct Doable {
 }
 
 #[derive(Schema)]
-/// Something that somebody left on a ledge, and this player has not taken.
+/// Something that somebody left on a ledge.
 struct Cache {
     ledge: String,
     item: String,
     look: String,
+    /// It still lies there for this player.
+    lies: bool,
+    /// Somebody is taking theirs at this moment, and it is in their hand.
+    taken: bool,
 }
 
 #[derive(Schema)]

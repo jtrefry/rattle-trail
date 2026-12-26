@@ -35,7 +35,7 @@ use super::{near_line, Act, Air, Area, Creature, Den, Door, Far, Mark, Mulberry,
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::lasting::{sort, Sort, Spots};
-use crate::game::moments::{moment, step, takes, tells, Again, At, Gives, Kind, Moment, Step, When};
+use crate::game::moments::{moment, step, takes, tells, Again, At, Gives, Kind, Moment, Step, When, TAKING};
 use crate::game::outdoors::{Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::shadow::Sun;
@@ -289,6 +289,7 @@ static MOMENTS: [Moment; 40] = [
         hint: "South of the trail in the west there is a red rock with a flat top. Something black is folded on it.",
         range: 2.6,
         shown: "ledge",
+        scene: TAKING,
         ..moment("high-shelf", Kind::Trace, at(-255.0, 36.0))
     },
     // The Bet.

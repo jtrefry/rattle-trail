@@ -398,7 +398,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
         const free=one.kind==="gear";
         if (one.packed) buttons.push(button("Take out",()=>act("unpack",one.id)));
         // The case comes and goes with its medicines, so there is nothing to choose.
-        if (one.id==="case") return row(one.name,one.text+(one.packed ? "" : " It comes along with the first one."));
+        if (one.id==="case") return row(one.name,(one.packed ? "Packed. " : "")+one.text+(one.packed ? "" : " It comes along with the first one."));
         if (one.have>one.packed) buttons.push(button(one.fits ? "Pack" : "No room",()=>act("pack",one.id),!one.fits));
         else if (ware && !one.have) buttons.push(button(data.rank<ware.rank ? "Rank "+ware.rank : count(ware.price)+" amber",()=>act("buy",ware.id),data.rank<ware.rank || amber<ware.price));
         const kept=(one.packed ? "Packed"+(one.packed>1 ? " ×"+one.packed : "")+". " : "")+(one.have>one.packed && !free ? "At camp: "+(one.have-one.packed)+". " : "");

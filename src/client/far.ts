@@ -637,6 +637,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       ledges.draw(there,id=>[you,...view.hikers].some(one=>one.climb?.ledge===id && one.climb.throws),dt,now.time);
       cast.length=world.rolled=0;
       world.close=undefined;
+      ledges.take(now,stage);
       live?.(now);
       events(now);
     },

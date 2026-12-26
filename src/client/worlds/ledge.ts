@@ -8,14 +8,16 @@ import * as THREE from "three";
 import { lying } from "../gear/alone.ts";
 import type { Ledge, There } from "../api.ts";
 import { noise, speck, underfoot } from "./painter.ts";
-import type { Painter } from "./painter.ts";
+import type { Now, Painter, Stage } from "./painter.ts";
 import { apron, crevasse, reef } from "./ledge-holes.ts";
 import { makeMarks, TIED } from "./ledge-marks.ts";
 import { mesa } from "./ledge-rocks.ts";
 import { step } from "./ledge-step.ts";
 import { brackets, stump } from "./ledge-stump.ts";
 import { grained, matte, put, rock, weld } from "./props.ts";
+import { playing } from "./scene.ts";
 import { surface } from "./surfaces.ts";
+import { taking } from "./taking.ts";
 
 /** What each is covered in. The pictures are almost gray, and every world gives them its own colors. */
 const COVERED: Record<LedgeLook["shape"], string>={mesa:"kit-rock",stump:"kit-bark",columns:"kit-rock",step:"kit-rock",crack:"kit-ice",sink:"kit-rock"};
@@ -326,9 +328,12 @@ function hanging(ledge: Ledge) {
     }};
 }
 
+/** How far above the flat stone a thing lies on it. */
+const LIES=.13;
+
 /** Everything about the ledges of the world that is on the page. */
 export function buildLedges(ledges: readonly Ledge[],painter: Painter,stand: (object: THREE.Object3D,x: number,z: number) => THREE.Object3D) {
-  const solid=new THREE.Group(), marks=new Map<string, ReturnType<typeof makeMarks>>(), ropes=new Map<string, ReturnType<typeof hanging>>(), left=new Map<string, THREE.Object3D>();
+  const solid=new THREE.Group(), marks=new Map<string, ReturnType<typeof makeMarks>>(), ropes=new Map<string, ReturnType<typeof hanging>>(), left=new Map<string, THREE.Object3D>(), hands=new Map<string, { thing: THREE.Object3D; take: ReturnType<typeof taking> }>();
   for (const ledge of ledges) {
     const look=painter.ledges?.[ledge.id];
     if (!look) { console.warn("Nothing draws the ledge "+ledge.id); continue; }
@@ -359,18 +364,33 @@ export function buildLedges(ledges: readonly Ledge[],painter: Painter,stand: (ob
         one.lead(underfoot.hauled.get(id));
       }
       // What somebody left on the flat stone, until this player has it too.
-      for (const {ledge: id,item,look} of there.caches) {
+      for (const {ledge: id,item,look,lies} of there.caches) {
         const ledge=ledges.find(other=>other.id===id);
-        if (!ledge || left.has(id)) continue;
+        if (!ledge || !lies || left.has(id)) continue;
         const one=lying(item,look), box=new THREE.Box3().setFromObject(one);
-        one.position.y=ledge.high+.13-box.min.y;
+        one.position.y=ledge.high+LIES-box.min.y;
         one.rotation.y=2.2;
         const whole=new THREE.Group();
         whole.add(one);
         left.set(id,stand(whole,ledge.shelf.x,ledge.shelf.z));
       }
-      for (const [id,one] of left) one.visible=there.caches.some(cache=>cache.ledge===id);
+      for (const [id,one] of left) one.visible=there.caches.some(cache=>cache.ledge===id && cache.lies);
       for (const [id,{group}] of ropes) group.visible=there.ropes.some(one=>one.ledge===id);
+    },
+    /** Each frame, once a scene may ask things of people: whoever takes what lies on a ledge has it in their hand for a while. */
+    take(now: Now,stage: Stage) {
+      for (const {ledge: id,item,look,taken} of now.there.caches) {
+        const ledge=ledges.find(other=>other.id===id);
+        if (!ledge || !taken || hands.has(id)) continue;
+        // Its middle goes where the hand goes.
+        const one=lying(item,look), thing=new THREE.Group(), box=new THREE.Box3().setFromObject(one), {x,z}=ledge.shelf;
+        one.position.sub(box.getCenter(new THREE.Vector3()));
+        thing.add(one);
+        thing.rotation.y=2.2;
+        stage.group.add(thing);
+        hands.set(id,{thing,take:taking(stage,thing,new THREE.Vector3(x,stage.height(x,z)+ledge.high+LIES+(box.max.y-box.min.y)/2,z))});
+      }
+      for (const [id,{thing,take}] of hands) thing.visible=take(now,playing(now,id));
     },
   };
 }

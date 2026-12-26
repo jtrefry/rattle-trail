@@ -1677,11 +1677,15 @@ export interface Rope {
   look?: string | null;
 }
 
-/** Something that somebody left on a ledge, and this player has not taken. */
+/** Something that somebody left on a ledge. */
 export interface Cache {
   ledge: string;
   item: string;
   look: string;
+  /** It still lies there for this player. */
+  lies: boolean;
+  /** Somebody is taking theirs at this moment, and it is in their hand. */
+  taken: boolean;
 }
 
 /** All in seconds. */
@@ -2504,7 +2508,7 @@ const types: Record<string, Shape> = {
   Scene: {"type":"object","properties":{"id":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"age":{"type":"number"},"lasts":{"type":"number"},"mine":{"type":"boolean"},"by":{"type":"string"},"ending":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["id","x","z","age","lasts","mine","by"]},
   Mark: {"type":"object","properties":{"kind":{"type":"string"},"which":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"value":{"type":"number"}},"required":["kind","which","x","z","value"]},
   Rope: {"type":"object","properties":{"ledge":{"type":"string"},"look":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["ledge"]},
-  Cache: {"type":"object","properties":{"ledge":{"type":"string"},"item":{"type":"string"},"look":{"type":"string"}},"required":["ledge","item","look"]},
+  Cache: {"type":"object","properties":{"ledge":{"type":"string"},"item":{"type":"string"},"look":{"type":"string"},"lies":{"type":"boolean"},"taken":{"type":"boolean"}},"required":["ledge","item","look","lies","taken"]},
   Gauge: {"type":"object","properties":{"air":{"type":"number"},"most":{"type":"number"},"home":{"type":"number"},"to":{"anyOf":[{"type":"string"},{"type":"null"}]},"ice":{"anyOf":[{"type":"number"},{"type":"null"}]},"tank":{"type":"number"},"ails":{"type":"array","items":{"type":"string"}},"harsh":{"type":"string"},"out":{"anyOf":[{"type":"number"},{"type":"null"}]},"waits":{"anyOf":[{"type":"string"},{"type":"null"}]},"clear":{"type":"boolean"},"over":{"anyOf":[{"type":"number"},{"type":"null"}]},"relief":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["air","most","home","tank","ails","harsh","clear"]},
   HomeNow: {"type":"object","properties":{"scenes":{"type":"array","items":{"$ref":"Scene"}},"known":{"type":"array","items":{"type":"string"}}},"required":["scenes","known"]},
   Omen: {"type":"object","properties":{"kind":{"$ref":"OmenKind"},"name":{"type":"string"},"left":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"got":{"type":"number"},"need":{"type":"number"},"held":{"type":"number"},"quiet":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"motes":{"type":"array","items":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"},{"type":"number"},{"type":"number"}]}},"tells":{"type":"array","items":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"}]}}},"required":["kind","name","left","x","z","got","need","held","motes","tells"]},

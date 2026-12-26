@@ -130,6 +130,7 @@ Moment {
 - `when` can ask how high somebody is with `When::High(20.0)`. `When::Whistled` never comes true by itself: a world's own rule calls `game.befall(key, world, id, at)` when it has happened.
 - An ending begins with full tanks for everybody whose ending it is, so nobody faints in the middle of it. Whoever presses the button of a scene that is happening already joins it. It never begins twice.
 - A scene that begins by itself waits while the player is in another one that is still going on close by (`WATCHED` in `moments.rt`), so nobody has to look at two things at once.
+- **Nothing that somebody takes just vanishes.** They walk up to it, kneel, put a hand on it, have a look at it, and put it in their pack, and everybody near sees that. `taking` in `src/client/worlds/taking.ts` does it for a thing and its scene. What lies on a ledge has this already: its moment only needs `scene: TAKING`.
 - `shown` names the thing or creature that the player is looking at, if there is no scene. A test finds words that say something happens when nothing does.
 
 A moment that `gives` an ingredient needs no words for whoever is still looking. `seek.rt` says that it is close, and, once they stand there, what it waits for: it reads the `when` of the moment, and looks ahead on the world's own clock for how many minutes. So a new ingredient gets this for free.
