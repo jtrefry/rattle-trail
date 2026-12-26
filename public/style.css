@@ -515,7 +515,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 /* Far worlds: the air gauge, what a ring offers, and the pack. */
 /* How a hiker feels, what helps, and the hands that are busy with it. */
 #care { display:grid; justify-items:center; gap:8px; margin-bottom:8px } #ails,#care-acts { display:flex; flex-wrap:wrap; justify-content:center; gap:7px }
-.ail { position:relative; overflow:hidden; display:flex; align-items:center; gap:9px; max-width:min(400px,94vw); padding:7px 13px 9px 10px; border:1px solid #ffb09a88; border-radius:8px; background:#2b1512ee; text-align:left }
+.ail { position:relative; overflow:hidden; display:flex; align-items:center; gap:9px; max-width:min(400px,94vw); padding:7px 13px 9px 10px; border:1px solid #ffb09a88; border-radius:8px; background:#2b1512ee; text-align:left; pointer-events:auto; cursor:pointer }
 .ail svg { flex:none; width:25px; fill:none; stroke:#ffc9b4; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round } .ail b { display:block; font-size:.92rem; line-height:1.2 } .ail em { display:block; font:560 .82rem/1.3 system-ui; color:#ffd9cb }
 .ail i { position:absolute; left:0; bottom:0; width:calc(100%*var(--left,1)); height:3px; background:#ff9d7c; transition:width .3s linear }
 .ail.eased { border-color:#8fe0cf99; background:#12302cee } .ail.eased svg { stroke:#b4f0e2 } .ail.eased em { color:#c9f2e8 } .ail.eased i { background:#8fe0cf }

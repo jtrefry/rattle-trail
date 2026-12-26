@@ -30,7 +30,7 @@ export const TROUBLES: Record<Trouble, Words>={
 /** At home there is no camp with a kettle. There is a river, and there are cabins. */
 const BITTEN_AT_HOME="Antivenom takes one away. So does a cooked trout, and so does the cup by a cabin's stove";
 /** How near two hikers have to be to warm each other, in meters, and from how far one of them is told. The server has the first. */
-const HUDDLE=2, SEEN=14;
+const HUDDLE=2, SEEN=40;
 const byMedicine=(id: string)=>Object.values(TROUBLES).find(one=>one.medicine===id);
 
 type Ail=NonNullable<NonNullable<You["health"]>["ails"]>[number];
@@ -83,8 +83,10 @@ export function setupCare(send: (message: ToTrail) => void) {
         const words=make("span");
         words.append(make("b",name),make("em",helps(kind,eased)));
         row.append(sign(shape),words,make("i"));
-        // Once somebody has had time to read what helps, only the name stays.
-        setTimeout(()=>row.classList.add("brief"),9000);
+        // Once somebody has had time to read what helps, only the name stays. A click brings the words back.
+        const fold=()=>setTimeout(()=>row.classList.add("brief"),9000);
+        let folds=fold();
+        row.onclick=()=>{ clearTimeout(folds); row.classList.toggle("brief"); folds=fold(); };
         return row;
       });
       if (cold) {
