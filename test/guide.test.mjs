@@ -21,11 +21,11 @@ function open(storage={getItem:()=>null,removeItem() {}}) {
   globalThis.document={getElementById:node,querySelectorAll:()=>[]};
   globalThis.localStorage=storage;
   const sent=[], turns=createTurns(), guide=setupGuide(turns,message=>sent.push(message),()=>where.world);
-  let now=0;
+  let now=0, held=false;
   const where={world:"valley"};
   guide.begin();
-  return {guide,node,sent,where,title(later=100) {
-    turns.tick(now+=later,false);
+  return {guide,node,sent,where,hold(on) { held=on; },title(later=100) {
+    turns.tick(now+=later,held);
     return node("tip").hidden ? null : node("tip-title").textContent;
   }};
 }
@@ -42,6 +42,27 @@ test("tips take turns, and the server hears of each one that was read",()=>{
   for (let i=0;i<100;i++) title();
   assert.equal(title(),null);
   assert.deepEqual(sent[1],{type:"read",tips:["find-hiker"]});
+});
+
+test("whoever has done what a tip is about is not told a second time",()=>{
+  const {guide,sent,title,hold}=open();
+  guide.hear(tip("find-hiker","In your pack"));
+  // Something put it aside before it was read.
+  assert.equal(title(),"In your pack");
+  hold(true);
+  assert.equal(title(),null);
+  guide.hear({type:"bank",lost:1});
+  assert.deepEqual(sent,[]);
+  guide.hear({type:"bank",lost:0});
+  assert.deepEqual(sent,[{type:"read",tips:["find-hiker"]}]);
+  hold(false);
+  assert.equal(title(),null);
+  // What nobody has seen yet is still told, and what is up is read to its end.
+  guide.hear({type:"find"});
+  guide.hear(tip("hiker","Look for glints"));
+  assert.equal(title(),"Look for glints");
+  guide.hear({type:"find"});
+  assert.equal(title(),"Look for glints");
 });
 
 test("a tip about a world goes when somebody leaves it, unread",()=>{

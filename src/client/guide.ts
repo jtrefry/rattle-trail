@@ -24,10 +24,15 @@ const SOON=["warning","hiker"];
 /** A tip may be here before the view that it is about, but never by more than this. */
 const SOON_MS=2000;
 
+/** Whoever has done what a tip is about needs no more of it than they have seen. */
+const DID: {[type in ToPlayer["type"]]?: string[]}={find:["hiker"],bank:["find-hiker","find-snake","find-far"]};
+
 /** `place` is the world that the player is in, and `event` whether a great event is on there. */
 export function setupGuide(turns: Turns,send: (message: ToTrail) => void,place: () => string,event: () => boolean) {
   /** Read here long ago. The server may send one of them before it has heard so. */
   let old: string[]=[];
+  /** What was on the screen in this run, at least for a moment. */
+  const begun=new Set<string>();
   $("tip-done").onclick=()=>turns.next();
   for (const node of document.querySelectorAll<HTMLElement>(".how-open")) node.onclick=()=>{
     if ($("menu").open) $("menu").close();
@@ -51,6 +56,7 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,place: 
     /** A run begins. */
     begin() {
       turns.clear();
+      begun.clear();
       const tips=remembered();
       if (tips.length) send({type:"read",tips:old=tips});
       $("tips-again").textContent="Show the tips again";
@@ -58,9 +64,12 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,place: 
     },
     /** A tip waits for its turn, and for a calm moment. */
     hear(message: ToPlayer) {
+      const did=message.type==="bank" && message.lost ? undefined : DID[message.type], done=did?.filter(id=>begun.has(id) && !old.includes(id)) ?? [];
+      if (done.length) send({type:"read",tips:done});
+      old.push(...done);
       if (message.type!=="tip" || old.includes(message.id)) return;
       const {id,title,text,world}=message, heard=performance.now();
-      let there=false;
+      let there=false, up=false;
       turns.say({
         late:!SOON.includes(id),
         soon:SOON.includes(id),
@@ -69,12 +78,18 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,place: 
         draw() {
           [$("tip-title").textContent,$("tip-text").textContent]=[title,text];
           $("tip").hidden=false;
+          up=true;
+          begun.add(id);
         },
-        erase() { $("tip").hidden=true; },
+        erase() {
+          $("tip").hidden=true;
+          up=false;
+        },
         // Once they have left, or the event is over, it is not true any more.
         still() {
           const here=(!world || place()===world) && (id!=="omen" || event());
           there ||= here;
+          if (!up && old.includes(id)) return false;
           return here || !there && performance.now()-heard<SOON_MS;
         },
         read() { send({type:"read",tips:[id]}); },
