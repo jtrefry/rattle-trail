@@ -86,6 +86,27 @@ pub struct KeptWatch {
     watch: Watch,
 }
 
+/// What became of the finds of somebody who fell, as it is told to them, or
+/// nothing if they had none. `who` is "you", or "they" for the hiker of
+/// somebody who is a snake now.
+fn what_became(safe: usize, left: usize, who: &str) -> String {
+    let (whose, them) = if who == "you" { ("your", "you") } else { ("their", "them") };
+    let all = safe.saturating_add(left);
+    let kept = match (safe, left, all) {
+        (0, 0, _) => return String::new(),
+        (_, 0, _) => return format!(" What {who} found came home with {them}, and is safe."),
+        (0, _, _) => String::new(),
+        (1, _, 2) => format!(" The better of {whose} 2 finds is safe."),
+        (1, _, _) => format!(" The best of {whose} {all} finds is safe."),
+        _ => format!(" The best {safe} of {whose} {all} finds are safe."),
+    };
+    match (safe, left) {
+        (0, _) => format!(" What {who} found waits where {who} fell."),
+        (_, 1) => format!("{kept} The other waits where {who} fell."),
+        _ => format!("{kept} The other {left} wait where {who} fell."),
+    }
+}
+
 /// Finds left where a hiker fell. They can be fetched.
 #[derive(Clone, Debug, PartialEq, FromJson, ToJson, Schema)]
 pub struct Fallen {
@@ -546,16 +567,15 @@ impl Game {
         // What falls on a ledge ends up at its foot, where anybody can walk.
         let at = of(at).ledge_at(at).map_or(at, |ledge| ledge.foot);
         let account = player.account.clone();
-        let mut told = String::new();
-        if keep > 0 {
-            told.push_str(&format!(" The best of what {who} found is safe."));
-        }
+        let mut told = what_became(player.run.satchel.len(), left.len(), who);
         if !left.is_empty() {
             let mut profile = self.profile(&account);
             let mut finds: Vec<String> = left.iter().map(|find| find.id.to_owned()).collect();
             // What still lay where they fell before is with it from now on.
             let before = profile.fallen.take().map_or(Vec::new(), |fallen| fallen.finds);
-            told.push_str(&format!(" The rest is where {who} fell{}.", if before.is_empty() { "" } else { ", with what was left there before" }));
+            if !before.is_empty() {
+                told.push_str(" So does what was left there before.");
+            }
             finds.extend(before);
             profile.fallen = Some(Fallen { x: round(at.x), z: round(at.z), finds });
             self.keep_profile(&account, &profile);
@@ -1246,10 +1266,11 @@ mod tests {
         let jay = find_by("jay").unwrap();
         for (x, found, lies, says) in [
             (2900.0, 0, 0, "as much air as you like.\""),
-            (2900.0, 1, 0, "The best of what you found is safe.\""),
-            (2900.0, 4, 3, "The rest is where you fell.\""),
-            (2880.0, 0, 3, "as much air as you like.\""),
-            (2880.0, 4, 6, "The rest is where you fell, with what was left there before.\""),
+            (2900.0, 1, 0, "What you found came home with you, and is safe.\""),
+            (2900.0, 2, 1, "The better of your 2 finds is safe. The other waits where you fell.\""),
+            (2900.0, 4, 4, "The best of your 4 finds is safe. The other 3 wait where you fell. So does what was left there before.\""),
+            (2880.0, 0, 4, "as much air as you like.\""),
+            (2880.0, 5, 7, "The best 2 of your 5 finds are safe. The other 3 wait where you fell. So does what was left there before.\""),
         ] {
             game.player_mut(1).unwrap().b.at = RING;
             game.pass_ring(1, "gray");
