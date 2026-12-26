@@ -17,7 +17,7 @@ import { WIND } from "../wind.ts";
 import { beetle, polish } from "./beetles.ts";
 import { flyer, kiteSkin } from "./kites.ts";
 import { pacer } from "./pacer.ts";
-import { POOL } from "./river.ts";
+import { LINE, POOL } from "./river.ts";
 import { ink, shape } from "./shadelings.ts";
 import { side } from "./sounds.ts";
 
@@ -109,8 +109,6 @@ function tint(shape: THREE.BufferGeometry,color: number) {
 
 // ---- The queue ----
 
-/** As in `queue.rt`: where a hiker stands with this many ahead of them. */
-const LINE=[[2,-6.6],[3.4,-9.4],[4.4,-11.8],[5.6,-14],[7.2,-16.4],[13.2,-23.4],[15.4,-26.4]].map(([x,z])=>({x:POOL.x+x!,z:POOL.z+z!}));
 /** Where each animal waits, and how far it moves to let somebody by. */
 const BEETLE={x:POOL.x+3.3,z:POOL.z-5.05}, SNAKES=[{x:POOL.x+3,z:POOL.z-8},{x:POOL.x+4,z:POOL.z-10.6},{x:POOL.x+15.2,z:POOL.z-24.9}], SMALL={x:POOL.x+5,z:POOL.z-12.9}, KITE={x:POOL.x+6.6,z:POOL.z-15.1}, PACER={x:POOL.x+11,z:POOL.z-20.2};
 /** Which snake is the old one. It has been asleep for some time. */
@@ -143,6 +141,26 @@ export function queue(stage: Stage) {
   on(flier.object,KITE);
   on(tent.object,PACER).rotation.y=toward(PACER,LINE[3]!);
 
+  // Where the one who looks should stand: a ring in the dust, with room for two feet.
+  const ring=new THREE.Mesh(new THREE.PlaneGeometry(1.7,1.7,8,8).rotateX(-Math.PI/2),new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,uniforms:{time:{value:0},much:{value:0}},
+    vertexShader:"varying vec2 at;void main(){at=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:`uniform float time,much;varying vec2 at;
+      float foot(vec2 p){p.x=abs(p.x)-.17;return smoothstep(.03,-.03,min(length((p-vec2(.0,.09))/vec2(1.,1.5))-.10,length(p+vec2(0.,.17))-.075));}
+      void main(){
+        float out_=length(at),turn=atan(at.y,at.x),dash=smoothstep(.15,.3,abs(fract(turn/6.28319*12.+time*.05)-.5));
+        float line=smoothstep(.075,.045,abs(out_-.8))*dash,wave=fract(time*.4),goes=smoothstep(.06,.0,abs(out_-.8*wave))*(1.-wave)*.6;
+        // Pale on a dark edge, so that it can be seen on sand at noon, and at night.
+        float all=max(max(line,foot(at)),goes),edge=.62*max(smoothstep(.17,.06,abs(out_-.8)),foot(at*.88));
+        gl_FragColor=vec4(mix(vec3(.10,.03,.05),vec3(1.,.93,.72),all),max(all,edge)*much);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  ring.renderOrder=2;
+  ring.name="place";
+  whole.add(ring);
+  const flat=ring.geometry.attributes.position!;
+
   let crossSince=-1, was=0, sipped=0, nods=0;
   return (now: Now)=>{
     const {time,dt,focus,there,still}=now, away=Math.hypot(focus.x-POOL.x,focus.z-POOL.z);
@@ -157,6 +175,18 @@ export function queue(stage: Stage) {
     for (let i=0;i<lets.length;i++) {
       const asked=waits.some(mark=>mark.which===i+1 && Math.hypot(mark.x-LINE[i+1]!.x,mark.z-LINE[i+1]!.z)<2.2);
       lets[i]!+=((asked ? 1 : 0)-lets[i]!)*Math.min(1,2.2*dt);
+    }
+    const place=there.marks.find(mark=>mark.kind==="place"), seen=ring.material.uniforms;
+    seen.much!.value+=((place ? 1 : 0)-seen.much!.value)*Math.min(1,5*dt);
+    seen.time!.value=still ? 0 : time;
+    ring.visible=seen.much!.value>.02;
+    if (place && (ring.position.x!==place.x || ring.position.z!==place.z)) {
+      ring.position.set(place.x,0,place.z);
+      // Its feet point at the water.
+      ring.rotation.y=toward(place,LINE[Math.max(0,place.which-1)]!)+Math.PI;
+      ring.updateMatrixWorld();
+      for (let i=0;i<flat.count;i++) { eye.set(flat.getX(i),0,flat.getZ(i)).applyMatrix4(ring.matrixWorld); flat.setY(i,height(eye.x,eye.z)+.03); }
+      flat.needsUpdate=true;
     }
     const first=waits[0] ?? rude ?? focus;
 

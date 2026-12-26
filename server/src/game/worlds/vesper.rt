@@ -876,7 +876,7 @@ pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
     marks.extend(friends::marks(game, key));
     marks.extend(kites::marks(game));
     marks.extend(kettle::marks(game));
-    marks.extend(queue::marks(game));
+    marks.extend(queue::marks(game, key));
     marks.extend(ice::marks(game));
     marks.extend(round::marks(game, key));
     marks

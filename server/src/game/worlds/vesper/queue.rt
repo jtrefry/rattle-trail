@@ -33,9 +33,9 @@ const LINE: [(f64, f64); 7] = [(2.0, -6.6), (3.4, -9.4), (4.4, -11.8), (5.6, -14
 const WAIT: u8 = 6;
 /// How long the one ahead takes to look round and make room.
 const LETS_BY_MS: f64 = 3200.0;
-/// How far from their place somebody still waits in line, and how near they are to be let by.
+/// How far from the line somebody still waits in it, and how near they are to their place to be let by.
 const IN_LINE: f64 = 10.0;
-const NEAR: f64 = 1.9;
+const NEAR: f64 = 2.0;
 /// How near to the line somebody can join it, and how near to the water they can drink.
 const JOINS: f64 = 5.0;
 const DRINKS: f64 = 2.6;
@@ -109,7 +109,7 @@ fn lets_by(ahead: u8) -> Option<&'static str> {
 }
 
 fn waits(player: &Player) -> Option<Waits> {
-    player.cups.thirst.waits.filter(|waits| dist(player.b.at, place(waits.ahead)) < IN_LINE)
+    player.cups.thirst.waits.filter(|_| line(player.b.at) < IN_LINE)
 }
 
 pub fn acts(game: &Game, key: Key) -> Vec<Act> {
@@ -124,9 +124,8 @@ pub fn acts(game: &Game, key: Key) -> Vec<Act> {
     let water = dist(at, place(0)) < DRINKS;
     match waits(player) {
         Some(Waits { ahead: 0, .. }) if water => acts.push(act("pool", "Drink from the last pool")),
-        Some(_) => {}
-        None => {
-            if line(at) < JOINS {
+        waits => {
+            if waits.is_none() && line(at) < JOINS {
                 acts.push(act("queue", "Get in line"));
             }
             if water {
@@ -146,9 +145,9 @@ pub fn play(game: &mut Game, key: Key, what: &str) {
     let Some(player) = game.player_mut(key) else { return };
     if what == "queue" {
         player.cups.thirst.waits = Some(Waits { ahead: WAIT, since: now });
-        game.notice(key, "You are in line now, behind a very old snake. It has been asleep for some time");
+        game.notice(key, "You are in line now, behind a very old snake. Your place is where the ring is on the ground");
     } else {
-        let turn = player.cups.thirst.waits.is_some();
+        let turn = matches!(player.cups.thirst.waits, Some(Waits { ahead: 0, .. }));
         player.cups.thirst = Thirst { waits: None, drank: Some((now, turn)) };
         let says = if turn { "It tastes of iron and evening. Hot ground will leave you alone for five minutes" } else { "It is cold, and very good, and everybody saw. Hot ground will leave you alone for five minutes" };
         game.cup(key, From::Pool, place(0));
@@ -196,12 +195,16 @@ pub fn tend(game: &mut Game) -> bool {
     busy
 }
 
-/// Where everybody stands, for the page to make room, and who has just been rude.
-pub fn marks(game: &Game) -> Vec<Mark> {
+/// Where everybody stands, for the page to make room, where the one who looks
+/// should stand, and who has just been rude.
+pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
     let mut marks = Vec::new();
     for player in game.players.iter() {
         if let Some(one) = waits(player) {
             marks.push(Mark { kind: "queue", which: usize::from(one.ahead), at: player.b.at, value: 0.0 });
+            if player.key == key {
+                marks.push(Mark { kind: "place", which: usize::from(one.ahead), at: place(one.ahead), value: 0.0 });
+            }
         }
         if let Some((at, _)) = player.cups.thirst.drank.filter(|(at, turn)| !turn && game.now - at < CROSS_MS) {
             marks.push(Mark { kind: "rude", which: 0, at: player.b.at, value: (game.now - at) / 1000.0 });
@@ -256,7 +259,7 @@ mod tests {
         assert_eq!(words(&game), ["Drink from the last pool"]);
         press(&mut game, "pool");
         assert!(game.player(1).unwrap().cups.thirst.cool(game.now));
-        assert!(marks(&game).is_empty(), "nobody minds");
+        assert!(marks(&game, 1).is_empty(), "nobody minds");
         assert!(words(&game).is_empty());
     }
 
@@ -266,9 +269,25 @@ mod tests {
         assert_eq!(words(&game), ["Get in line", "Drink out of turn"]);
         press(&mut game, "pool");
         assert!(game.player(1).unwrap().cups.thirst.cool(game.now));
-        assert_eq!(marks(&game).first().unwrap().kind, "rude");
+        assert_eq!(marks(&game, 1).first().unwrap().kind, "rude");
         pass(&mut game, 7.0);
-        assert!(marks(&game).is_empty(), "nobody is cross for long");
+        assert!(marks(&game, 1).is_empty(), "nobody is cross for long");
+    }
+
+    /// They may ask at the wrong end. The ring shows them where the line begins,
+    /// and only whoever waits sees it.
+    #[test]
+    fn whoever_asks_at_the_water_is_shown_to_the_end_of_the_line() {
+        let mut game = game("hiker", place(0));
+        press(&mut game, "queue");
+        pass(&mut game, 1.0);
+        assert_eq!(ahead(&game), Some(WAIT));
+        assert_eq!(words(&game), ["Drink out of turn"]);
+        let ring = marks(&game, 1).into_iter().find(|mark| mark.kind == "place").unwrap();
+        assert!(dist(ring.at, place(WAIT)) < 0.01);
+        assert!(marks(&game, 2).iter().all(|mark| mark.kind != "place"));
+        press(&mut game, "pool");
+        assert_eq!(marks(&game, 1).first().unwrap().kind, "rude");
     }
 
     #[test]

@@ -35,6 +35,18 @@ export const level=(east: number)=>-.14-.4*rise(SPRING,END,Math.min(SPRING,east)
 
 /** The last pool, which the ground drinks from below, and the sun from above. */
 export const POOL={x:X+END,z:middle(END),wide:5.6,level:level(END)};
+/** As in `queue.rt`: where a hiker stands at the pool with this many ahead of them. */
+export const LINE=[[2,-6.6],[3.4,-9.4],[4.4,-11.8],[5.6,-14],[7.2,-16.4],[13.2,-23.4],[15.4,-26.4]].map(([x,z])=>({x:POOL.x+x!,z:POOL.z+z!}));
+/** From 0 to 1 where everybody has always waited, and nothing gets to grow. */
+export function waited(x: number,z: number) {
+  if (Math.hypot(x-LINE[4]!.x,z-LINE[4]!.z)>16) return 0;
+  let least=9;
+  for (let i=1;i<LINE.length;i++) {
+    const a=LINE[i-1]!, b=LINE[i]!, dx=b.x-a.x, dz=b.z-a.z, on=Math.min(1,Math.max(0,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)));
+    least=Math.min(least,Math.hypot(x-a.x-on*dx,z-a.z-on*dz));
+  }
+  return 1-rise(.7,1.7,least+.4*noise(x*.9,z*.9));
+}
 /** The tarn beside the camp, and half as long and as wide as it is. */
 export const TARN={x:X-42,z:-15,long:31,wide:11.5,level:-.22};
 

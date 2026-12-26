@@ -17,7 +17,7 @@ import { clad, surface } from "../surfaces.ts";
 import { letThrough, starlit } from "../thin.ts";
 import { gustAt } from "../wind.ts";
 import { onFloor } from "./hollow.ts";
-import { X } from "./river.ts";
+import { waited, X } from "./river.ts";
 import { seated } from "./seats.ts";
 import { side } from "./sounds.ts";
 import { theatre } from "./theatre.ts";
@@ -40,10 +40,10 @@ const flickers=(time: number)=>1+.05*Math.sin(time*11)*Math.sin(time*3.7)+.03*Ma
 /** The light that the fire and the large lantern throw together, from between them. */
 export const campLamp=(now: Now)=>({at:[X+3.5,2,-1.8] as const,strength:15*night(now)*flickers(now.time),color:0xffa656,share:night(now)*(1-rise(11,19,Math.hypot(now.focus.x-X,now.focus.z)))});
 
-/** From 0 out in the wild to 1 where everybody sits and walks: at the camp, in the rows, and in the middle of the Hollow. Little grows there. */
+/** From 0 out in the wild to 1 where everybody sits and walks: at the camp, in the rows, in the middle of the Hollow, and in line at the last pool. Little grows there. */
 export function trodden(x: number,z: number) {
   const east=x-X, rough=.9*noise(x*.4,z*.4)+.5*noise(x*1.3,z*1.3), tent=Math.hypot(east-TENT.x,z-TENT.z)-3.1, middle=Math.hypot((east-.9)*.86,z+1.4)-5;
-  return Math.max(seated(x,z),onFloor(x,z),1-rise(-.5,1.1,Math.min(tent,middle)+rough));
+  return Math.max(seated(x,z),onFloor(x,z),.8*waited(x,z),1-rise(-.5,1.1,Math.min(tent,middle)+rough));
 }
 
 /** How much light there is inside, from 0 to 1, and the shadow on the cloth. */
