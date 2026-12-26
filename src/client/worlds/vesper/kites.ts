@@ -27,6 +27,8 @@ const WING=0, THREAD=1, TAIL=2, STIFF=3;
 
 /** Seconds since the white, for every kite there is. */
 const sinceWhite={value:-999};
+/** The wind that they hang in. It stands still when they do. */
+const hangs={value:0};
 
 /** One kite, seen from its own middle: x is ahead, and z is to its side. `own` keeps that, and which part it is. */
 export function flyer(fine: boolean,thread: boolean) {
@@ -114,7 +116,7 @@ const flying=(free: boolean)=>`
     at=p;out_=n;own_=own;
   }`;
 const moves=(free: boolean,flap?: { value: number })=>(shader: Parameters<THREE.Material["onBeforeCompile"]>[0])=>{
-  Object.assign(shader.uniforms,WIND,{sinceWhite},flap && {flap});
+  Object.assign(shader.uniforms,WIND,{sinceWhite,breeze:hangs},flap && {flap});
   shader.vertexShader=flying(free)+"\n"+shader.vertexShader
     .replace("void main() {","void main() {\nvec3 flown,faced;fly(flown,faced);")
     .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nobjectNormal=faced;")
@@ -185,7 +187,8 @@ const LOW={x:-.5,y:1.38}, STANDS=LOW.x-.62;
 export function kites({realm,sound,cast,stroll}: Stage) {
   const all=realm.things.filter(one=>one.kind==="kite").flatMap(one=>one.at);
   let next=2, was=-999, went=false;
-  return ({focus,there,dt,you,view}: Now)=>{
+  return ({focus,there,dt,time,you,view}: Now)=>{
+    hangs.value=time;
     // Whoever feels a thread goes to where it comes down, and puts a hand on it.
     const feel=there.marks.filter(one=>one.kind==="feels");
     if (!feel.some(one=>one.which===1)) went=false;

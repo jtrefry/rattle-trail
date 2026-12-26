@@ -13,12 +13,13 @@ import { DIALS, openStage } from "../tools/stage/stage.mjs";
 import { lookAt } from "../src/client/worlds/painter.ts";
 import { TREES } from "../src/client/worlds/vesper/sails.ts";
 import { light, starry, sunHigh } from "../src/client/worlds/vesper/light.ts";
+import { weather } from "../src/client/worlds/vesper/sunrise.ts";
 
 const PUBLIC=fileURLToPath(new URL("../public",import.meta.url));
 const X=6000, HOURS=[0,.25,.75], FAR=600;
 /** The light for somebody this far east of the middle, with everything that shows its color as three numbers. */
-function seen(east,phase,scenes=[],marks=[],dt=0) {
-  const {sun,strength,from,sky,horizon,lee,glow,bounce,fill,fillFrom,fillColor,gloom}=light({there:{dials:DIALS.vesper(phase),scenes,marks},focus:{x:X+east},dt},X);
+function seen(east,phase,{there,realm}={there:{scenes:[]},realm:{scenes:[]}},marks=[],dt=0) {
+  const {sun,strength,from,sky,horizon,lee,glow,bounce,fill,fillFrom,fillColor,gloom}=light({there:{dials:DIALS.vesper(phase),scenes:there.scenes,marks},realm,focus:{x:X+east},dt},X);
   const colors=Object.fromEntries(Object.entries({sky,horizon,lee,glow,bounce,fillColor}).map(([name,color])=>[name,new THREE.Color(color).toArray()]));
   // What the sun gives to each way that something may face, so that a color or a way that jumps while it gives nothing is no step.
   const way=new THREE.Vector3(...from).normalize().toArray(), given=way.flatMap(much=>new THREE.Color(sun).multiplyScalar(strength*much).toArray());
@@ -75,26 +76,53 @@ test("the light of Vesper has no step, wherever somebody walks",()=>{
   }
 });
 
-// The edge of the day goes by fast there, and it is no wider than a road.
-test("the light of Vesper has no step while the sunrise plays",()=>{
-  let last=null;
-  for (let age=0;age<=60;age+=.05) {
-    const now=seen(200,0,[{id:"sunrise",age,lasts:60}]);
-    if (last) for (const [name,numbers] of Object.entries(now)) numbers.forEach((number,i)=>assert.ok(Math.abs(number-last[name][i])<.21,`${name} jumps after ${age} seconds`));
-    last=now;
+/** The steps of the sunrise, as the server has them. */
+const rules=readFileSync(new URL("../server/src/game/worlds/vesper/sunrise.rt",import.meta.url),"utf8");
+const steps=[...rules.slice(0,rules.indexOf("const SERIAL")).matchAll(/\b(?:step|says|tells)\("(\w+)", ([\d.]+)/g)].map(([,name,from])=>[name,Number(from)]);
+const at=name=>steps.find(([other])=>other===name)[1], LASTS=Number(/scene: ([\d.]+)/.exec(rules)[1]);
+/** The world while it plays, with the light as far east as it goes. */
+const rising=(age,phase=.25)=>({there:{dials:DIALS.vesper(phase),scenes:[{id:"sunrise",age,lasts:LASTS}]},realm:{scenes:[{id:"sunrise",steps}]}});
+
+test("the light of Vesper has no step while the sun rises and sets, anywhere",()=>{
+  // The edge of the light goes by like the edge of a cloud, in about half a second. Nothing is quicker than that.
+  for (const phase of [.18,.25,.32]) for (const east of [-540,-442,-200,0,200,540]) {
+    let last=null;
+    for (let age=0;age<=LASTS;age+=.05) {
+      const now=seen(east,phase,rising(age));
+      if (last) for (const [name,numbers] of Object.entries(now)) numbers.forEach((number,i)=>assert.ok(Math.abs(number-last[name][i])<.6,`${name} jumps from ${last[name][i]} to ${number} after ${age} seconds, ${east} meters east at ${phase}`));
+      last=now;
+    }
+    // It ends as it began.
+    const after=seen(east,phase);
+    for (const [name,numbers] of Object.entries(after)) numbers.forEach((number,i)=>assert.ok(Math.abs(number-last[name][i])<.02,`${name} jumps when all is over, ${east} meters east at ${phase}`));
+  }
+});
+
+test("the day comes to every place in Vesper, and so does the first night",()=>{
+  assert.deepEqual(steps.map(([name])=>name),["hush","light","ring","lines","whistle","noses","home","stars","draw","back"]);
+  for (let east=-600;east<=600;east+=50) {
+    // Nobody stands in the full dark before it comes.
+    for (let age=0;age<at("light");age+=.5) assert.ok(weather(rising(age),east).meters>-240-east-1 || weather(rising(age),east).meters>=-166,`too dark ${east} meters east after ${age} seconds`);
+    for (const age of [at("lines")+8,at("whistle"),at("home")]) {
+      const {meters,sun,day}=weather(rising(age),east);
+      assert.ok(meters>900 && day>.95,`no day ${east} meters east after ${age} seconds: ${meters}, ${day}`);
+      assert.ok(sun>(age<at("whistle") ? 50 : 900),`the sun is late ${east} meters east after ${age} seconds: ${sun}`);
+    }
+    const {meters,day}=weather(rising(at("stars")+4),east);
+    assert.ok(meters<-80 && day<.01,`no night ${east} meters east: ${meters}, ${day}`);
   }
 });
 
 test("the light has no step for whoever walks round the world, turns back, and goes round again",()=>{
   const open=[{kind:"over",which:1,value:100}];
   for (const hour of [0,.25,.75]) {
-    let east=560, last=seen(east,hour,[],open), risen=0;
+    let east=560, last=seen(east,hour,undefined,open), risen=0;
     // Four meters a second, twenty pictures of each. Over, back after a while, and over again before it is dark.
     for (const [way,seconds] of [[1,40],[-1,24],[1,4],[-1,12],[1,30]]) for (let i=0;i<seconds*20;i++) {
       east+=way*.2;
       if (east>624) east-=1248;
       if (east<-624) east+=1248;
-      const now=seen(east,hour,[],open,.05);
+      const now=seen(east,hour,undefined,open,.05);
       for (const [name,numbers] of Object.entries(now)) numbers.forEach((number,j)=>assert.ok(Math.abs(number-last[name][j])<.12,`${name} jumps ${east} meters east at ${hour}: ${last[name]} and ${now[name]}`));
       last=now;
       if (east<-590 && way>0) risen=Math.max(risen,now.glow[0]);

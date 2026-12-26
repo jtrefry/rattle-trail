@@ -100,7 +100,7 @@ function prints(height: Stage["height"]) {
     return inside>.02 ? inside*bars*(.55+.6*weight) : -.6*smoothstep(1.25,1.02,min(sole,heel));`));
 }
 
-/** From farther off than this the haze hides even the near end of them, or `outlook` draws them. */
+/** From farther off than this the haze hides even the near end of them, or `whole.ts` draws them. */
 const FAINT=230;
 export function imprints({group,height}: Stage) {
   const all=[ruts(height),prints(height)];

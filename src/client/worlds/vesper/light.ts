@@ -10,16 +10,12 @@ import { over } from "../../brink.ts";
 import { rise } from "../painter.ts";
 import type { Light, Now } from "../painter.ts";
 import { flared } from "./flash.ts";
-import { above } from "./outlook.ts";
+import { weather } from "./sunrise.ts";
+import type { Weather } from "./sunrise.ts";
 
 /** The sun stands a little north of west. */
 const WEST=new THREE.Vector3(-138,0,-14).normalize();
 
-/** While the end of the story plays, the sun comes all the way up. */
-function dawn({there}: Now) {
-  const scene=there.scenes.find(one=>one.id==="sunrise");
-  return scene ? rise(0,12,scene.age)*(1-rise(scene.lasts-10,scene.lasts,scene.age)) : 0;
-}
 /** How far it is from the middle to each end of the map, in meters. */
 export const HALF=624;
 /**
@@ -51,24 +47,25 @@ function follow(now: Now,east: number) {
 /**
  * How many meters somebody is on the sunny side of the line, as it looks, and
  * how high the sun stands, in degrees up from the west. `edge` is how much the
- * edge of the day on the ground counts: nothing, while the sun goes round.
+ * edge of the day on the ground counts: nothing, while the sun goes round, or
+ * on the one real day that there is. `day` is how much of that there is.
  */
 export function daylight(now: Now,middle: number) {
-  const east=now.focus.x-middle, plain=(now.there.dials[0] ?? 0)-east, meters=plain+Math.max(0,280-plain)*dawn(now), high=sunHigh(meters);
+  const east=now.focus.x-middle, {meters,sun,day: noon}=weather(now,east), high=sunHigh(sun);
   follow(now,east);
   if (goes>0 || goes<0 && day) {
     const all=meters+(east>0 ? 2*HALF : 0), at=ROSE*day, up=rise(0,7,at), rests=rise(5,12,at), climbs=rise(10,ROSE,at);
-    return {meters:-110+125*up+45*rests+(all-60)*climbs,high:188-11*up-4*rests+(sunHigh(all)-173)*climbs,edge:rise(.85,1,day)};
+    return {meters:-110+125*up+45*rests+(all-60)*climbs,high:188-11*up-4*rests+(sunHigh(all)-173)*climbs,edge:rise(.85,1,day),day:noon*day};
   }
   const near=Math.max(goes ? 1-rise(0,1,gone) : 0,east>0 && over(now.there.marks)?.open ? rise(HALF-30,HALF-1,east) : 0);
   // The sun is far below the ground there, so nobody sees it go round.
-  return {meters:meters+(-110-meters)*rise(.35,1,near),high:high+(-172-high)*rise(0,.35,near),edge:1-rise(0,.35,near)};
+  return {meters:meters+(-110-meters)*rise(.35,1,near),high:high+(-172-high)*rise(0,.35,near),edge:(1-rise(0,.35,near))*(1-noon),day:noon*(1-near)};
 }
 /** Only how many meters it is. */
 export const sunny=(now: Now,middle: number)=>daylight(now,middle).meters;
 
-/** How high the middle of the sun stands, in degrees. It touches the ground at the line, and climbs as somebody walks west. */
-export const sunHigh=(meters: number)=>THREE.MathUtils.clamp(2.5+.055*meters,-16,42);
+/** How high the middle of the sun stands, in degrees. It touches the ground at the line, and climbs as somebody walks west. Nobody can walk so far that it stands higher than 42 degrees, but on that one day it does. */
+export const sunHigh=(meters: number)=>THREE.MathUtils.clamp(2.5+.055*meters,-16,42)+9*rise(720,1000,meters);
 /** The way to it. */
 export const sunWay=(high: number,into=new THREE.Vector3())=>toward(THREE.MathUtils.degToRad(high),into);
 const toward=(high: number,into: THREE.Vector3)=>into.copy(WEST).multiplyScalar(Math.cos(high)).setY(Math.sin(high));
@@ -106,6 +103,12 @@ const LOOK={
   fill:dim([-300,1.15],[-190,.8],[-90,1.1],[0,2.6],[110,3.3],[300,3.3],[720,3.6]),
 };
 
+/** The morning that nobody has ever seen. The sky is blue, because it had been saving that. */
+const DAY={
+  sun:new THREE.Color(0xfff0d2),strength:4.3,sky:new THREE.Color(0x2f7fd0),horizon:new THREE.Color(0xcfe3ea),lee:new THREE.Color(0x9cc6e4),glow:new THREE.Color(0xffdf9e),
+  bounce:new THREE.Color(0x9c7a56),fillColor:new THREE.Color(0xd4e6ff),fill:3,face:new THREE.Color(0xfff3cf),
+};
+
 /** The same for the ground, from the dark to the light, so that whoever is on one side sees how it is on the other. */
 const SUNLIT=[-72,-28,10,60,260,720].map(meters=>[meters,LOOK.sun(meters).clone().multiplyScalar(LOOK.strength(meters))] as const), SKYLIT=[-190,-90,0,110,720].map(meters=>[meters,LOOK.fill(meters)] as const);
 /** As long as somebody can see lit ground from the dark, the sun gives at least this much. The ground takes away what it does not get. */
@@ -113,26 +116,36 @@ const LEAST=.3;
 
 const from=new THREE.Vector3(), at=new THREE.Vector3(), lit=new THREE.Color(), STARLIGHT=new THREE.Color(0x8fa6e0);
 export function light(now: Now,middle: number): Light {
-  const {meters,high,edge}=daylight(now,middle), strength=Math.max(LOOK.strength(meters),LEAST*edge*rise(-150,-118,meters)), way=toward(lightHigh(high),from);
+  const {meters,high,edge,day}=daylight(now,middle), mix=THREE.MathUtils.lerp, usual=Math.max(LOOK.strength(meters),LEAST*edge*rise(-150,-118,meters)), way=toward(lightHigh(high),from);
   // Long after the sun has gone, and when it gives no light at all, the stars take its place.
-  const stars=.16*(1-rise(-215,-150,meters));
-  lit.copy(LOOK.sun(meters)).multiplyScalar(strength);
+  const stars=starlight(meters);
+  lit.copy(LOOK.sun(meters)).multiplyScalar(usual);
   return flared({
-    sun:stars>0 ? STARLIGHT : LOOK.sun(meters),
-    strength:stars || strength,
+    sun:stars>0 ? STARLIGHT : LOOK.sun(meters).lerp(DAY.sun,day),
+    strength:stars || mix(usual,DAY.strength,day),
     // Between the two there is a stretch where neither gives any, so nobody sees the shadows go.
     shadows:stars>0 ? 0 : 1,
     from:stars>0 ? [-14,30,10] : [way.x,way.y,way.z],
-    sky:LOOK.sky(meters),horizon:LOOK.horizon(meters),lee:LOOK.lee(meters),glow:LOOK.glow(meters),bounce:LOOK.bounce(meters),
+    sky:LOOK.sky(meters).lerp(DAY.sky,day),horizon:LOOK.horizon(meters).lerp(DAY.horizon,day),lee:LOOK.lee(meters).lerp(DAY.lee,day),glow:LOOK.glow(meters).lerp(DAY.glow,day),bounce:LOOK.bounce(meters).lerp(DAY.bounce,day),
     disc:sunWay(high,at).toArray(),
-    fill:LOOK.fill(meters),fillColor:LOOK.west(meters),fillFrom:[-1.1*rise(-120,40,meters)*THREE.MathUtils.clamp(2*way.x/WEST.x,-1,1),1,0],
-    haze:[34+42*above(now.focus.y ?? 0),142+16*above(now.focus.y ?? 0)],mist:.6*(1-above(now.focus.y ?? 0)),
+    fill:mix(LOOK.fill(meters),DAY.fill,day),fillColor:LOOK.west(meters).lerp(DAY.fillColor,day),fillFrom:[-1.1*rise(-120,40,meters)*THREE.MathUtils.clamp(2*way.x/WEST.x,-1,1),1,0],
+    haze:[34,142],mist:.6,
     gloom:1-rise(-130,-15,meters),
     edge:{x:now.focus.x+meters,high:now.focus.y-1.6,share:edge*rise(-150,-125,meters),sun:SUNLIT,sky:SKYLIT,given:[lit.r,lit.g,lit.b],fills:LOOK.fill(meters)},
   },meters,now.still);
 }
 /** What the sun sends to whatever stands this far on its sunny side. */
-export const sunColor=(meters: number)=>LOOK.sun(meters);
+export const sunColor=(meters: number,day=0)=>LOOK.sun(meters).lerp(DAY.sun,day);
+const starlight=(meters: number)=>.16*(1-rise(-215,-150,meters));
+/** What falls on something far away, that is not lit like the rest: `sun` on whatever looks straight at it, and `shade` everywhere. Returns how high the light stands. */
+export function fallsOn({meters,sun: high,day}: Weather,still: boolean,sun: THREE.Color,shade: THREE.Color): number {
+  const stars=starlight(meters), mix=THREE.MathUtils.lerp;
+  const falls=flared({sun:sunColor(meters,day),strength:mix(LOOK.strength(meters),DAY.strength,day),fill:mix(LOOK.fill(meters),DAY.fill,day),fillColor:LOOK.west(meters).lerp(DAY.fillColor,day),from:[0,1,0],sky:0,horizon:0,bounce:0,haze:[0,1]},meters,still);
+  shade.set(falls.fillColor!).multiplyScalar(.8*falls.fill/Math.PI);
+  shade.r+=stars*.1; shade.g+=stars*.13; shade.b+=stars*.2;
+  sun.set(falls.sun).multiplyScalar(falls.strength/Math.PI);
+  return lightHigh(sunHigh(high));
+}
 /** The colors of the sun's own face, and how many stars can be seen. */
-export const faceOf=(meters: number)=>LOOK.face(meters);
+export const faceOf=(meters: number,day=0)=>LOOK.face(meters).lerp(DAY.face,day);
 export const starry=(meters: number)=>1-rise(-190,-10,meters);

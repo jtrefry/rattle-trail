@@ -143,10 +143,11 @@ export function referee(stage: Stage) {
   pipe.rotation.set(0,2.2,.0);
   under.add(book,pipe);
   put(under,cord([[.36,.05,.24],[.44,.036,.33],[.36,.034,.44],[.2,.034,.42],[.16,.036,.36],[.27,.042,.31],[.42,.036,.4],[.52,.034,.33],[.47,.036,.2]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),.006,{steps:phone ? 30 : 60,around:5}),matte(0xb5372c,{roughness:.9}));
-  const middle=new THREE.Vector3(CHAIR.x,floor+.5,CHAIR.z), looks=new THREE.Vector3(), goal=new THREE.Vector3(), page=new THREE.Vector3(CHAIR.x+.12,floor+.05,CHAIR.z+.18);
+  const middle=new THREE.Vector3(CHAIR.x,floor+.5,CHAIR.z), looks=new THREE.Vector3(), goal=new THREE.Vector3(), page=new THREE.Vector3(CHAIR.x+(phone ? .19 : .12),floor+.05,CHAIR.z+.18);
   // The page can be read from the south. These are from there, from between somebody's boots and the chair, and past them on either side.
   const around=(all: readonly (readonly [number, number, number])[])=>all.map(([x,y,z])=>new THREE.Vector3(CHAIR.x+x,floor+y,CHAIR.z+z));
-  const eyes=around([[.42,.62,1.12],[.2,.5,.76],[-.75,.5,.86]]);
+  // A phone is narrow, so there one looks from farther off, or the whistle would be out of the picture.
+  const eyes=around(([[.42,.62,1.12],[.2,.5,.76],[-.75,.5,.86]] as const).map(([x,y,z])=>phone ? [1.3*x,1.45*y,1.3*z] as const : [x,y,z] as const));
   // It turns to the sunset, which can be seen over its back, and then to you, which can be seen from in front.
   const front=around([[-1.15,1,1],[-1.15,1,-1]]), behind=around([[1.75,1.45,.16],[1.75,1.45,-.16]]), head=new THREE.Vector3(CHAIR.x,floor+.78,CHAIR.z), sunset=new THREE.Vector3(CHAIR.x-3,floor+.85,CHAIR.z), from=new THREE.Vector3(), at=new THREE.Vector3();
   const way: Way={...LIES,steps:LIES.steps.map(step=>[...step])}, cue=cues(), seen=new THREE.Frustum(), view=new THREE.Matrix4(), ball=new THREE.Sphere(middle,1.9);

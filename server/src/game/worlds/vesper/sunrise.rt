@@ -1,0 +1,465 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The Bet, and how it ends: for once, Vesper's sun comes all the way up.
+//!
+//! Whoever has read the score and looked under the deckchair can see to that,
+//! from the top of the Sunstair, when the light has gone as far east as it
+//! goes. The page draws it, in `src/client/worlds/vesper/sunrise.ts` and the
+//! files beside that. This file says who is part of it, and has a word for
+//! everybody who would otherwise stand there and wonder: at the top too early,
+//! or without half of the story, or far away, or new here.
+//!
+//! With somebody on every great step of the stair, all of them see one thing
+//! more.
+
+use super::{stair, turns, REACH, SWING, WORLD};
+use crate::game::moments::{moment, says, step, tells, Again, Gives, Kind, Moment, When};
+use crate::game::state::{Game, Key, Player};
+use crate::game::worlds::of;
+use std::f64::consts::TAU;
+
+/// The light has to be at least this far east of the middle, in meters. That
+/// is the last of its way out and the first of its way back.
+const FAR_EAST: f64 = 214.0;
+
+/// Seconds from the beginning to when the second ring stands in the light, and
+/// to when it is too late to go and look at it closely: the lines meet then.
+/// Whoever does is back before the sun is all the way up.
+const RING_LIT: f64 = 18.2;
+const LINES_MEET: f64 = 37.0;
+/// Seconds from the beginning to when it is over but for the stars.
+const OVER: f64 = 90.0;
+/// This long before the light is far enough east, whoever knows enough hears of it.
+const SOON_MS: f64 = 180_000.0;
+
+/// What the ending looks like is in the steps, and what it means in the words.
+/// They come when the sun is down again, so that nobody reads through it.
+pub const SUNRISE: Moment = Moment {
+    act: "Stay and watch",
+    range: 6.0,
+    hold: 2.0,
+    when: &[When::After("scoreboard"), When::After("deckchair"), When::Dial(0, FAR_EAST, 241.0)],
+    says: "For once, the sun came all the way up. They all came out to see it, and met each other in the middle. The Regular blew the whistle, and called it: SET, 1. NOT YET, 1. Both sides had bet that the light would stay as it was, and both sides lost. They went home by twos, still explaining.",
+    wobble: "it was a draw. i have it in writing",
+    hint: "Be at the top of the Sunstair when the light has gone as far east as it goes. The sun will do the rest.",
+    gives: Gives::Find("firststar"),
+    scene: 108.0,
+    steps: &[
+        says("hush", 0.0, "The light is doing something that it has never done before. Look west"),
+        step("light", 5.0),
+        step("ring", 17.0),
+        step("lines", 24.0),
+        step("whistle", 49.0),
+        step("noses", 57.0),
+        step("home", 64.0),
+        step("stars", 84.0),
+        tells("draw", 87.0),
+        step("back", 94.0),
+    ],
+    again: Some(Again {
+        act: "Watch it come up again",
+        says: "It came up again. Nobody had bet on that, either. The Regular has opened a new page.",
+    }),
+    ..moment("sunrise", Kind::Ending, stair::TOP)
+};
+
+pub const SERIAL: Moment = Moment {
+    when: &[When::Here("steps")],
+    says: "One of you on every step of the Sunstair, and the sun all the way up. For one minute you could see the whole of the second ring, the one that goes to Thaw. It is much larger than anybody had told you. And on the rim, very small, is a serial number.",
+    wobble: "number two. so who has number one",
+    scene: 8.6,
+    steps: &[step("goes", 0.0), tells("reads", 2.6), step("back", 6.4)],
+    ..moment("serial", Kind::Secret, stair::TOP)
+};
+
+/// What somebody at the top has been told, so that nobody hears it twice.
+#[derive(Clone, Copy, PartialEq)]
+enum Lacks {
+    Both,
+    Score,
+    Chair,
+    Light,
+}
+
+#[derive(Default)]
+pub struct Kept {
+    /// Whoever is at the top, and what they were told there.
+    told: Vec<(Key, Lacks)>,
+    /// When the light last was on its way, and somebody was told.
+    called: f64,
+    /// Which sunrise the others have had their word about: when it began.
+    after: f64,
+    /// And which one was seen from every step, and when that was so.
+    counted: f64,
+    whole: f64,
+}
+
+/// Whether just now somebody stands on every great step while the ring is lit.
+pub fn every_step(game: &Game) -> bool {
+    game.now - game.kept.vesper.sunrise.whole < 1000.0
+}
+
+#[cfg(test)]
+pub fn count(game: &mut Game) {
+    game.kept.vesper.sunrise.whole = game.now;
+}
+
+/// How long it is until the light is far enough east, in milliseconds. While
+/// it is, this is 0.
+fn wait(now: f64) -> f64 {
+    let from = (FAR_EAST / REACH).asin() / TAU;
+    let part = turns(now) - from;
+    let since = part - part.floor();
+    if since < 0.5 - 2.0 * from { 0.0 } else { (1.0 - since) * SWING }
+}
+
+fn knows(player: &Player, id: &str) -> bool {
+    player.knows(&format!("{}/{id}", WORLD.id))
+}
+
+fn knows_both(player: &Player) -> bool {
+    knows(player, "scoreboard") && knows(player, "deckchair")
+}
+
+/// Everybody who is in Vesper now, and may be told something.
+fn here(game: &Game) -> impl Iterator<Item = &Player> {
+    game.players.iter().filter(|player| player.about() && of(player.b.at).is(&WORLD))
+}
+
+/// How many of the nine great steps somebody stands on, and who that is.
+fn on_the_stair(game: &Game) -> (usize, Vec<Key>) {
+    let all: Vec<(usize, Key)> = here(game).filter_map(|player| Some((stair::step(player.b.at)?, player.key))).collect();
+    let taken = (1..=9).filter(|step| all.iter().any(|(other, _)| other == step)).count();
+    (taken, all.into_iter().map(|(_, key)| key).collect())
+}
+
+/// Returns whether something goes on that has to be looked at more often.
+pub fn tend(game: &mut Game) -> bool {
+    let now = game.now;
+    if let Some(start) = game.scenes.iter().find(|scene| scene.is(&WORLD, SUNRISE.id)).map(|scene| scene.start) {
+        go_on(game, start, (now - start) / 1000.0);
+        return true;
+    }
+    call(game);
+    help(game);
+    here(game).any(|player| stair::step(player.b.at).is_some())
+}
+
+/// The sun is coming up.
+fn go_on(game: &mut Game, start: f64, age: f64) {
+    // It is there for the whole world to see. So whoever knows what they are
+    // looking at has had the end of it, wherever they stand.
+    let knowing: Vec<Key> = here(game).filter(|player| knows_both(player) && !player.knows(&SUNRISE.name_in(&WORLD))).map(|player| player.key).collect();
+    if let Some(scene) = game.scenes.iter_mut().find(|scene| scene.is(&WORLD, SUNRISE.id)) {
+        let told = scene.moment.steps.iter().take(scene.begun).any(|step| step.does.tells());
+        if !told {
+            for key in knowing {
+                if !scene.whose.contains(&key) {
+                    scene.whose.push(key);
+                }
+            }
+        }
+    }
+    if (RING_LIT..LINES_MEET).contains(&age) && game.kept.vesper.sunrise.counted != start {
+        let (taken, all) = on_the_stair(game);
+        if taken == 9 {
+            game.kept.vesper.sunrise.counted = start;
+            game.kept.vesper.sunrise.whole = game.now;
+            for key in all {
+                game.befall(key, &WORLD, SERIAL.id, stair::TOP);
+            }
+        }
+    }
+    if age > OVER && game.kept.vesper.sunrise.after != start {
+        game.kept.vesper.sunrise.after = start;
+        let others: Vec<Key> = here(game).filter(|player| !knows_both(player)).map(|player| player.key).collect();
+        for key in others {
+            game.notice(key, "That was the first sunrise there has ever been, and you were there. What it was about is still yours to find: there is a deckchair at Base Camp, and it faces the wrong way");
+        }
+        let (taken, all) = on_the_stair(game);
+        if (2..9).contains(&taken) {
+            for key in all {
+                game.notice(key, &format!("The Sunstair has nine great steps. This time, there was somebody on {taken} of them"));
+            }
+        }
+    }
+}
+
+/// Whoever has both halves of the story hears when it is time to go up.
+fn call(game: &mut Game) {
+    let now = game.now;
+    let left = wait(now);
+    if left <= 0.0 || left > SOON_MS || now - game.kept.vesper.sunrise.called < SWING / 2.0 {
+        return;
+    }
+    game.kept.vesper.sunrise.called = now;
+    let ready = |player: &&Player| knows_both(player) && !player.knows(&SUNRISE.name_in(&WORLD));
+    let all: Vec<Key> = here(game).filter(ready).map(|player| player.key).collect();
+    for key in all {
+        game.notice(key, "The light is on its way east. In three minutes it is as far as it goes, and somebody should be at the top of the Sunstair");
+    }
+}
+
+/// Whoever is at the top, and cannot have it yet, hears why.
+fn help(game: &mut Game) {
+    let left = wait(game.now);
+    let lacks = |player: &Player| match (knows(player, "scoreboard"), knows(player, "deckchair")) {
+        (false, false) => Some(Lacks::Both),
+        (false, true) => Some(Lacks::Score),
+        (true, false) => Some(Lacks::Chair),
+        (true, true) if left > 0.0 => Some(Lacks::Light),
+        _ => None,
+    };
+    let top: Vec<(Key, Lacks)> =
+        here(game).filter(|player| stair::step(player.b.at) == Some(9)).filter_map(|player| Some((player.key, lacks(player)?))).collect();
+    let told = std::mem::take(&mut game.kept.vesper.sunrise.told);
+    for (key, lacks) in &top {
+        if told.contains(&(*key, *lacks)) {
+            continue;
+        }
+        let minutes = (left / 60_000.0).ceil();
+        let words = match lacks {
+            Lacks::Both => "The sun sits on the edge of the world, as if it were waiting for somebody. Two flights down, there are scratches in the wall. Read those first".to_owned(),
+            Lacks::Score => "Somebody has been keeping score, on the wall two flights down. Read that first".to_owned(),
+            Lacks::Chair => "Somebody keeps the score up here, and is not at their post. There is a deckchair at Base Camp that faces the wrong way. Look under it".to_owned(),
+            Lacks::Light if minutes < 1.5 => "The light is nearly as far east as it goes. Stay where you are".to_owned(),
+            Lacks::Light if minutes < 5.0 => format!("From here one would see the sun come up, if it ever did. The light is as far east as it goes in {minutes} minutes. That is worth the wait"),
+            Lacks::Light => format!("From here one would see the sun come up, if it ever did. The light is as far east as it goes in {minutes} minutes. There is time to go and fill your tank"),
+        };
+        game.notice(*key, &words);
+    }
+    game.kept.vesper.sunrise.told = top;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::trip::Trip;
+    use crate::game::util::{pt, Pt, Rng};
+
+    /// The light as far east as it goes.
+    const EAST: f64 = 0.25;
+
+    /// Some year in this century, this far into it.
+    fn hour(part: f64) -> f64 {
+        SWING * ((1.8e12 / SWING).floor() + part)
+    }
+
+    /// Time goes by, as the server lets it.
+    fn pass(game: &mut Game, seconds: f64) {
+        for _ in 0..(seconds * 10.0) as i32 {
+            game.now += 100.0;
+            game.tend_moments();
+            game.play_scenes();
+            tend(game);
+        }
+    }
+
+    fn heard(game: &mut Game, key: Key, words: &str) -> bool {
+        let said = game.outbox.iter().any(|effect| matches!(effect, Effect::Send(to, text) if *to == key && text.contains(words)));
+        game.outbox.clear();
+        said
+    }
+
+    /// Players 1 to `count`, all of them at the top, and all with both halves of the story.
+    fn up_there(count: Key, year: f64) -> Game {
+        let mut game = Game::new(true, hour(year), Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        for key in 1..=count {
+            let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+            game.join(key, &format!("a{key}"), &data, Known::default());
+            let now = game.now;
+            let player = game.player_mut(key).unwrap();
+            player.b.at = stair::TOP;
+            player.trip = Some(Trip::new(0.0, now));
+            player.run.first = Default::default();
+            let both = ["vesper/scoreboard".to_owned(), "vesper/deckchair".to_owned()];
+            player.run.known.extend(both.clone());
+            let account = player.account.clone();
+            let mut profile = game.profile(&account);
+            profile.known.extend(both);
+            game.keep_profile(&account, &profile);
+        }
+        game
+    }
+
+    fn forget(game: &mut Game, key: Key, ids: &[&str]) {
+        game.player_mut(key).unwrap().run.known.retain(|name| !ids.iter().any(|id| name.ends_with(id)));
+    }
+
+    fn has(game: &mut Game, key: Key, id: &str) -> bool {
+        let account = game.player(key).unwrap().account.clone();
+        game.profile(&account).known.contains(&format!("vesper/{id}"))
+    }
+
+    /// A place in the middle of each great step.
+    fn steps() -> Vec<Pt> {
+        let way = |i: u32| pt(
+            stair::BEFORE.x + (stair::TOP.x - stair::BEFORE.x) * f64::from(i) / 400.0,
+            stair::BEFORE.z + (stair::TOP.z - stair::BEFORE.z) * f64::from(i) / 400.0,
+        );
+        (1..=9)
+            .map(|step| {
+                let all: Vec<Pt> = (0..=400).map(way).filter(|at| stair::step(*at) == Some(step)).collect();
+                all[all.len() / 2]
+            })
+            .collect()
+    }
+
+    fn begin(game: &mut Game) {
+        game.act_on(1, "sunrise");
+        pass(game, 3.0);
+        assert!(game.scenes.iter().any(|scene| scene.is(&WORLD, "sunrise")));
+    }
+
+    #[test]
+    fn it_waits_for_as_long_as_the_light_needs() {
+        for second in 0..1500 {
+            let now = 1.8e12 + f64::from(second) * 1000.0;
+            let there = super::super::line(now) >= FAR_EAST;
+            assert_eq!(wait(now) == 0.0, there, "second {second}");
+            if !there {
+                assert!(super::super::line(now + wait(now) + 500.0) >= FAR_EAST);
+                assert!(super::super::line(now + wait(now) - 500.0) < FAR_EAST);
+            }
+        }
+    }
+
+    #[test]
+    fn whoever_is_at_the_top_and_cannot_have_it_hears_why_and_only_once() {
+        for (missing, year, words) in [
+            (&["scoreboard", "deckchair"][..], EAST, "Read those first"),
+            (&["scoreboard"][..], EAST, "keeping score"),
+            (&["deckchair"][..], EAST, "Look under it"),
+            (&[][..], 0.5, "17 minutes"),
+            (&[][..], 0.17, "Stay where you are"),
+        ] {
+            let mut game = up_there(1, year);
+            forget(&mut game, 1, missing);
+            game.outbox.clear();
+            tend(&mut game);
+            assert!(heard(&mut game, 1, words), "{missing:?} at {year}");
+            tend(&mut game);
+            assert!(!heard(&mut game, 1, words), "twice: {words}");
+        }
+        // With everything there, the button says enough.
+        let mut game = up_there(1, EAST);
+        game.outbox.clear();
+        tend(&mut game);
+        assert!(!heard(&mut game, 1, "notice") && game.waiting(1).is_some_and(|(_, moment, _)| moment.id == "sunrise"));
+    }
+
+    #[test]
+    fn one_player_can_have_it_and_once_more_for_others() {
+        let mut game = up_there(1, EAST);
+        begin(&mut game);
+        pass(&mut game, 80.0);
+        assert!(!has(&mut game, 1, "sunrise"), "told before the sun was down again");
+        pass(&mut game, 30.0);
+        assert!(has(&mut game, 1, "sunrise") && game.scenes.is_empty());
+        let finds = game.player(1).unwrap().run.satchel.len();
+        game.now = hour(EAST) + SWING;
+        game.outbox.clear();
+        begin(&mut game);
+        pass(&mut game, 110.0);
+        assert!(heard(&mut game, 1, "It came up again"));
+        assert_eq!(game.player(1).unwrap().run.satchel.len(), finds);
+    }
+
+    #[test]
+    fn whoever_sees_it_from_the_camp_has_it_and_whoever_is_new_is_told_where_to_begin() {
+        let mut game = up_there(3, EAST);
+        for key in 2..=3 {
+            game.player_mut(key).unwrap().b.at = super::super::CAMP;
+        }
+        forget(&mut game, 3, &["scoreboard", "deckchair"]);
+        begin(&mut game);
+        assert!(heard(&mut game, 3, "Look west"));
+        pass(&mut game, 92.0);
+        assert!(has(&mut game, 1, "sunrise") && has(&mut game, 2, "sunrise") && !has(&mut game, 3, "sunrise"));
+        assert!(heard(&mut game, 3, "still yours to find"));
+    }
+
+    /// Four of them at the camp lose the connection, each at another time.
+    #[test]
+    fn whoever_is_cut_off_in_the_middle_loses_nothing_and_gets_nothing_twice() {
+        let mut game = up_there(5, EAST);
+        for key in 2..=5 {
+            game.player_mut(key).unwrap().b.at = super::super::CAMP;
+        }
+        begin(&mut game);
+        let back = |game: &mut Game, key: Key| {
+            let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+            game.join(key + 100, &format!("a{key}"), &data, Known::default());
+        };
+        pass(&mut game, 27.0);
+        game.leave(2);
+        game.leave(3);
+        pass(&mut game, 20.0);
+        back(&mut game, 2);
+        pass(&mut game, 42.0);
+        // The words have come. One goes now, and one goes and is back at once.
+        game.leave(4);
+        game.leave(5);
+        pass(&mut game, 1.0);
+        back(&mut game, 5);
+        pass(&mut game, 20.0);
+        assert!(game.scenes.is_empty());
+        back(&mut game, 3);
+        back(&mut game, 4);
+        let whole = game.profile("a1");
+        for key in 2..=5 {
+            let profile = game.profile(&format!("a{key}"));
+            assert!(profile.known.iter().filter(|name| *name == "vesper/sunrise").count() == 1, "player {key} has lost it");
+            assert_eq!((profile.xp, profile.amber), (whole.xp, whole.amber), "player {key}");
+            let stars = game.player(key + 100).unwrap().run.satchel.iter().filter(|find| find.id == "firststar").count();
+            assert_eq!(stars, 1, "player {key} has {stars} of them");
+        }
+    }
+
+    #[test]
+    fn with_somebody_on_every_great_step_all_of_them_see_the_number() {
+        for (away, sees) in [(0, true), (1, false)] {
+            let mut game = up_there(9, EAST);
+            for (at, key) in steps().into_iter().rev().zip(1..=9 as Key) {
+                game.player_mut(key).unwrap().b.at = at;
+            }
+            if away > 0 {
+                game.player_mut(9).unwrap().b.at = super::super::CAMP;
+            }
+            begin(&mut game);
+            pass(&mut game, 30.0);
+            for key in 1..=9 {
+                assert_eq!(has(&mut game, key, "serial"), sees, "player {key} of {}", 9 - away);
+            }
+            game.outbox.clear();
+            pass(&mut game, 62.0);
+            assert_eq!(heard(&mut game, 1, "on 8 of them"), !sees);
+        }
+    }
+
+    #[test]
+    fn whoever_knows_enough_hears_that_the_light_is_on_its_way() {
+        let mut game = up_there(2, 0.10);
+        game.player_mut(1).unwrap().b.at = super::super::CAMP;
+        forget(&mut game, 2, &["deckchair"]);
+        game.outbox.clear();
+        for _ in 0..3 {
+            tend(&mut game);
+        }
+        let called = |game: &Game, key: Key| game.outbox.iter().filter(|effect| matches!(effect, Effect::Send(to, text) if *to == key && text.contains("on its way east"))).count();
+        assert_eq!((called(&game, 1), called(&game, 2)), (1, 0));
+    }
+
+    #[test]
+    fn no_great_event_begins_when_the_sun_is_about_to_rise() {
+        for (year, waits) in [(0.03, true), (0.17, true), (0.3, true), (0.4, false), (0.9, false)] {
+            assert_eq!(up_there(1, year).an_end_may_begin(stair::TOP, 240_000.0), waits, "at {year}");
+        }
+    }
+}

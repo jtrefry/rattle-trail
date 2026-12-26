@@ -55,6 +55,8 @@ export interface Painter {
   creatures?: Record<string, () => Creature>;
   /** A world with walls along it, and a ceiling: how far from its middle line, and how high, the view may go. */
   room?: { wide: number; high: number };
+  /** What the creatures think is going on, if that is not what is: some stop to look at something, and are late for a while. Asked once for each frame. */
+  beasts?(now: Now): Now;
   /** What the foot of a creature leaves in this place now. Without it, nothing. See `prints.ts`. */
   marks?(x: number, z: number, mark: Mark): void;
   /** Where a hiker finds air. Without one, a plain well. */
@@ -270,6 +272,8 @@ export interface Stage {
   name(what: string): void;
   /** Look at something small from close by, `from` here, and be this share of the way there. A world says so again for each frame. */
   close(at: THREE.Vector3, from: THREE.Vector3, share: number): void;
+  /** Where the player really looks from in this frame, which `close` may have moved. Whatever is drawn for one pair of eyes only needs to know. Ask after everybody who might call `close`. */
+  eyes(camera: THREE.Camera): THREE.Vector3;
   /** Turn the whole view over, by this much, in radians. A world says so again for each frame. */
   roll(turn: number): void;
   /** Rooms under the ground that are on no map. Whoever the server says is in one stands down there. */

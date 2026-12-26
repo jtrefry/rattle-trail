@@ -30,6 +30,7 @@ pub mod round;
 pub mod shade;
 pub mod shadow;
 pub mod stair;
+pub mod sunrise;
 
 use super::{near_line, Act, Air, Area, Creature, Den, Door, Far, Mark, Mulberry, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
@@ -279,7 +280,7 @@ static LEDGES: [Ledge; 1] = [Ledge {
     high: 7.0,
 }];
 
-static MOMENTS: [Moment; 40] = [
+static MOMENTS: [Moment; 41] = [
     // What somebody left on the ledge. Only a rope gets there.
     Moment {
         act: "Unfold it",
@@ -317,6 +318,7 @@ static MOMENTS: [Moment; 40] = [
         when: &[When::Hiker],
         says: "A scoreboard, scratched by something with no hands. SET: 0. NOT YET: 0. Below that are thousands of small marks, one for each evening. There has only been one evening.",
         hint: "High on the Sunstair, somebody has been keeping score.",
+        shown: "scoreboard",
         ..moment("scoreboard", Kind::Story, stair::SCORE)
     },
     Moment {
@@ -346,27 +348,17 @@ static MOMENTS: [Moment; 40] = [
         steps: &[step("bend", 0.0), tells("read", 2.0)],
         ..moment("deckchair", Kind::Story, CHAIR)
     },
-    Moment {
-        act: "Watch",
-        range: 6.0,
-        hold: 15.0,
-        when: &[When::After("scoreboard"), When::After("deckchair"), When::Dial(0, 214.0, 241.0)],
-        says: "The light goes as far east as it ever will, and from up here the sun comes all the way up. A whistle blows. On both sides, all at once, thousands of rattlesnakes start to argue about whether that counts. Then somebody laughs, and it is over. They both lost. They go home together, slowly, still explaining.",
-        wobble: "it was a draw. i have it in writing",
-        hint: "Be at the top of the Sunstair when the light has gone as far east as it goes. The sun will do the rest.",
-        gives: Gives::Find("firststar"),
-        scene: 75.0,
-        ..moment("sunrise", Kind::Ending, stair::TOP)
-    },
+    sunrise::SUNRISE,
     // Secrets.
+    sunrise::SERIAL,
     Moment {
         act: "Turn the deckchair round",
         hold: 4.0,
         when: &[When::After("deckchair")],
         // The chair goes back when nobody looks at it, and so does the second one.
         says: "You turn it to face the sunset. The Regular looks at the sunset. Then it looks at you. It says nothing, and takes its time about it.",
-        wobble: "look away for a moment. now look again",
-        scene: 150.0,
+        wobble: "now go for a little walk, and come back",
+        scene: 240.0,
         steps: &[step("turn", 0.0), step("sunset", 3.6), step("you", 8.0), tells("look", 10.5), step("back", 14.0)],
         ..moment("second-chair", Kind::Secret, CHAIR)
     },
@@ -554,6 +546,7 @@ static MOMENTS: [Moment; 40] = [
         at: At::With(0),
         range: 26.0,
         says: "It is as big as a barn, and it has six legs, and it walks as if it had never once been late.",
+        shown: "pacer",
         ..moment("pacer-1", Kind::Life("Pacers", 1), CAMP)
     },
     Moment {
@@ -563,6 +556,7 @@ static MOMENTS: [Moment; 40] = [
         when: &[When::After("pacer-1")],
         says: "Under a Pacer it is warm, and out of the wind. It has noticed you. It has decided that you are weather.",
         hint: "Walk underneath one for a while.",
+        shown: "pacer",
         ..moment("pacer-2", Kind::Life("Pacers", 2), CAMP)
     },
     Moment {
@@ -570,15 +564,17 @@ static MOMENTS: [Moment; 40] = [
         range: 9.0,
         hold: 20.0,
         when: &[When::After("pacer-2")],
-        says: "They walk where the light ends, always, and they turn before it turns. Follow one, and you will always be where the bells have just filled.",
+        says: "They walk where the light ends, always, and they know before it does when to go back. Follow one, and you will always be where the bells have just filled.",
         wobble: "we ride on them. they have not noticed",
         hint: "There are two. Walk with the other one, and watch where the light is.",
+        shown: "pacer",
         ..moment("pacer-3", Kind::Life("Pacers", 3), CAMP)
     },
     Moment {
         at: At::Any("embers"),
         range: 16.0,
         says: "A drift of orange sparks, going against the wind. So they are not sparks.",
+        shown: "embers",
         ..moment("ember-1", Kind::Life("Embers", 1), CAMP)
     },
     Moment {
@@ -588,6 +584,7 @@ static MOMENTS: [Moment; 40] = [
         when: &[When::After("ember-1"), When::Crouched],
         says: "Moths. Each keeps a little heat under its wings, and they land on whatever is warmest. That is you.",
         hint: "Get down low near the Embers, and let them look at you.",
+        shown: "embers",
         ..moment("ember-2", Kind::Life("Embers", 2), CAMP)
     },
     // For the pot.
@@ -721,6 +718,11 @@ pub fn things() -> Vec<Thing> {
         thing("tracks", TRACKS, 0.0),
         thing("cup", at(-240.0, -20.0), 0.0),
         thing("cup", at(252.0, 20.0), 0.0),
+        // Whoever stands on the Sunstair sees these fold, half a minute before the sun flashes.
+        thing("kite", at(-372.0, -83.0), 0.5),
+        thing("kite", at(-345.0, -59.0), 0.5),
+        thing("kite", at(-371.0, -38.0), 0.5),
+        thing("kite", at(-413.0, -26.0), 0.5),
         // As wide as three people with their arms out, so it takes three circles.
         thing("carvings", pacers::ROCK, 1.5),
         thing("carvings", at(17.7, 200.4), 1.4),
@@ -893,11 +895,12 @@ pub struct Kept {
     pub kites: kites::Dance,
     pub flare: flare::Told,
     pub gather: gather::Kept,
+    pub sunrise: sunrise::Kept,
 }
 
 pub fn tend(game: &mut Game) -> bool {
     // All of them, every time.
-    nine::tend(game) | flare::tend(game) | shadow::tend(game) | friends::tend(game) | kites::tend(game) | queue::tend(game) | ice::tend(game) | gather::tend(game)
+    nine::tend(game) | flare::tend(game) | shadow::tend(game) | friends::tend(game) | kites::tend(game) | queue::tend(game) | ice::tend(game) | sunrise::tend(game) | gather::tend(game)
 }
 
 pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
@@ -952,6 +955,7 @@ pub fn holds(game: &Game, player: &Player, what: &str) -> bool {
         "dust" => gather::in_the_dust(player, game.now),
         "kite" => gather::leads(game, player.key),
         "sap" => gather::has_sap(game, player.key),
+        "steps" => sunrise::every_step(game),
         _ => ice::holds(game, player, what),
     }
 }
@@ -972,6 +976,7 @@ pub fn lets(game: &mut Game, id: &str) {
         "cache-left" => caches::write(game, 1),
         "listener" => game.kept.vesper.ice.hear_all(1, ICE, now),
         "round-the-world" => game.kept.vesper.round.has_come(1, now),
+        "serial" => sunrise::count(game),
         _ => gather::lets(game, id),
     }
 }

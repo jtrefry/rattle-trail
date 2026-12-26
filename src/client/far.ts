@@ -166,7 +166,11 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
     /** A scene has something small to show, and how far the view has come to it. */
     get close() { return shown?.close?.share ?? 0; },
     comeClose(camera: THREE.Camera) {
-      if (shown?.close?.share) comeClose(camera,shown.close);
+      if (!shown?.close?.share) return;
+      const was=camera.position.clone();
+      comeClose(camera,shown.close);
+      // The sky comes along, or the sun would stand somewhere else from there.
+      shown.sky.position.add(camera.position).sub(was);
     },
     /** Where a scene has just sent the player, once. */
     strolled() { const to=shown?.stroll; if (shown) shown.stroll=undefined; return to; },
@@ -306,8 +310,10 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   const worn=wornBy(treads.map(one=>one.tread));
   const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) || worn(x,z) ? 0 : land.grows(x,z)*one.where(x,z,trail)})),height,onTrail,(x,z)=>past(x) && !lets || realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
   const cast: Cue[]=[], solid: THREE.Object3D[]=[things,ledges.solid], rooms: Room[]=[], dip=dipping(realm.ledges);
+  const eyes=new THREE.Vector3();
   const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,solid,rooms,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },stroll:(x,z,fast=false)=>{ world.stroll={x,z,fast}; },roll:turn=>{ world.rolled=turn; },
-    close(at,from,share) { world.close={at,from,share}; },name(what) { world.names=what; }};
+    close(at,from,share) { world.close={at,from,share}; },name(what) { world.names=what; },
+    eyes:camera=>world.close?.share ? eyes.copy(camera.position).lerp(world.close.from,world.close.share) : camera.position};
   const live=painter.build?.(stage), events=makeEvents(stage), roof=roofing(group,floor,sound);
 
   // ---- The ground, a square at a time ----
@@ -460,6 +466,9 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     return {...there,phase,dials:[...dials],scenes:scenes(there.scenes,dt)};
   }
 
+  /** Where the creatures are, if they are not where the server has them. */
+  let theirs: There["creatures"] | null=null;
+
   const fog=scene.fog as THREE.Fog, tint=new THREE.Color();
   /** Take the color out of the whole picture, and of nothing that is written over it. */
   function fade(drain: number) {
@@ -528,7 +537,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
 
   group.visible=false;
   const world={
-    realm, ground, cast, floor,
+    realm, ground, sky, cast, floor,
     dip:(x: number,z: number)=>rooms.reduce((low,{shelf,wide,high,open})=>open && Math.hypot(x-shelf.x,z-shelf.z)<wide+6 ? Math.min(low,high) : low,dip(x,z)),
     get ledges() { return rooms.length ? [...realm.ledges,...rooms] : realm.ledges; },
     glance:undefined as Painter["gaze"], stroll:undefined as { x: number; z: number; fast: boolean } | undefined, rolled:0, close:undefined as Close | undefined, names:null as string | null,
@@ -569,7 +578,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       });
     },
     move(you: You,there: There,dt: number,pace: number) {
-      there.creatures.forEach(([x,z,up],i)=>{
+      (theirs ?? there.creatures).forEach(([x,z,up],i)=>{
         const one=creatures[i];
         if (one) one.stroll.step(one.creature.object,{x:nearest(x,you.x),z,up},floor,dt,pace);
       });
@@ -622,11 +631,14 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
         glow.emissiveIntensity=glowing(Math.hypot(x-focus.x,z-focus.z),heard,now.time);
       });
       sources.forEach((source,i)=>source.show(there.full.includes(i),now));
-      creatures.forEach(({creature,stroll,tall,reaches,lamp})=>{
+      // Some have stopped to look at something. Then their clock is behind ours, but not that of one that carries somebody.
+      const own=painter.beasts?.(now) ?? now;
+      theirs=own===now ? null : own.there.creatures;
+      creatures.forEach(({creature,stroll,tall,reaches,lamp},i)=>{
         const {object,move}=creature;
         // Once the haze has taken all of it, it is not drawn. A lamp always counts: with one more or one less, every material would be made anew.
         object.visible=lamp || Math.hypot(object.position.x-focus.x,object.position.z-focus.z)<Math.min(reach+60,lostAt(light,object.position.y+tall+3)+reaches);
-        if (object.visible) move?.(now,stroll.pace);
+        if (object.visible) move?.(theirs?.[i]===there.creatures[i] ? now : own,stroll.pace);
       });
       prints?.follow();
       roof(now,[you,...view.hikers].filter(one=>!one.climb?.how && one.gear?.some(({id,on})=>id==="sunshade" && on)).map(({x,z})=>({x:nearest(x,focus.x),z})));

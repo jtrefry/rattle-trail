@@ -11,6 +11,7 @@ import type { Now, Painter, Stage, Stand } from "../painter.ts";
 import { grain, matte, put, venomCup } from "../props.ts";
 import { AIR, HEAVEN } from "../haze.ts";
 import { clouds, ranges, SHEER } from "../vista.ts";
+import { beasts } from "./awe.ts";
 import { beetles } from "./beetles.ts";
 import { breathBell, hour, wildBell } from "./bells.ts";
 import { cache, caches } from "./caches.ts";
@@ -22,6 +23,7 @@ import { dance } from "./dance.ts";
 import { lantern, longDark, sprouts, standing } from "./dark.ts";
 import { drift } from "./drift.ts";
 import { dusk } from "./dusk.ts";
+import { above, ending, fromAbove } from "./ending.ts";
 import { coats, embers } from "./embers.ts";
 import { finds } from "./finds.ts";
 import { temper, white } from "./flare.ts";
@@ -36,7 +38,7 @@ import { cover, ice, redRock, stone } from "./land.ts";
 import { flats, FLATS, fused, glassFin, glassKettle, glassWave } from "./flats.ts";
 import { furnaceGate } from "./gate.ts";
 import { heat } from "./heat.ts";
-import { daylight, faceOf, HALF, light, lightHigh, starry, sunHigh, sunWay } from "./light.ts";
+import { daylight, faceOf, HALF, light, lightHigh, starry, sunWay } from "./light.ts";
 import { shadeling } from "./life.ts";
 import { makeMeals } from "./meals.ts";
 import { lostMitten, mittenNest, mittens } from "./mittens.ts";
@@ -45,12 +47,12 @@ import { coatTree, iceTree, orchard } from "./orchard.ts";
 import { pacer } from "./pacer.ts";
 import { dipper, queue } from "./pool.ts";
 import { CHAIR, mat, referee } from "./referee.ts";
-import { bank, carries, carve, half, iceAt, inTarn, middle, onStone, POOL, SHORES, SPRING, TARN, X } from "./river.ts";
+import { bank, beside as river, carries, carve, half, iceAt, inTarn, level, middle, onStone, POOL, SHORES, SPRING, TARN, X } from "./river.ts";
+import { secondRing } from "./ring.ts";
 import { blankStone, shadowDoor } from "./shadow-door.ts";
 import { lamplight } from "./shadow-room.ts";
 import { beside, makeSpace, pose, sailTree } from "./sails.ts";
 import { scoreboard } from "./score.ts";
-import { outlook } from "./outlook.ts";
 import { refuge } from "./refuge.ts";
 import { shadelings } from "./shadelings.ts";
 import { sounds } from "./sounds.ts";
@@ -62,6 +64,7 @@ import { sunstair } from "./stair-rock.ts";
 import { makeNight } from "./stars.ts";
 import { under } from "./under.ts";
 import { waters } from "./water.ts";
+import { whole } from "./whole.ts";
 import { windblown } from "./windblown.ts";
 
 const ICE={x:X+420,z:60};
@@ -96,6 +99,12 @@ function plains(x: number,z: number) {
   const tarn=inTarn(x,z);
   const calm=rolls(x,z)*rise(5,16,Math.hypot(east,z))*rise(3,20,toRock(x,z))*(1-rise(30,40,46-Math.hypot(x-ICE.x,z-ICE.z)))*rise(1.1,2,Math.hypot((x-TARN.x)/TARN.long,(z-TARN.z)/TARN.wide))*rise(41,62,Math.hypot(x-FLATS.x,z-FLATS.z));
   return carve(x,z,(dunes+roll)*calm*(1-tarn)*(1-inBowl(x,z))+bowl(x,z)-1.05*tarn+1.2*onStone(x,z)+stairs(x,z)-.2*glassy(x,z)+dent(x,z)+dune(x,z));
+}
+
+/** What a snake goes over: the ground, or the top of the water, because all of them swim. */
+function swims(x: number,z: number) {
+  const run=river(x,z), top=inTarn(x,z)>.1 ? TARN.level : Math.hypot(x-POOL.x,z-POOL.z)<POOL.wide ? POOL.level : run && run.away<run.wide ? level(run.east) : -9;
+  return Math.max(height(x,z),top-.05);
 }
 
 /** The river, a stretch at a time, for whoever looks at it. */
@@ -144,7 +153,7 @@ export const vesper: Painter={
   trail:0xc9a987,
   // From the cold side to the hot one, always.
   wind:[-.9,-.1],
-  light:now=>lamplight(now) ?? {...light(now,X),lantern:campLamp(now)},
+  light:now=>lamplight(now) ?? {...fromAbove(light(now,X),above(now)),lantern:campLamp(now)},
   // A little past where the cold begins, and none of it beside a chimney.
   chill:(x,z,{dials},things)=>rise(-10,70,x-X-(dials[2] ?? 0))*besideOne(things,x,z),
   ledges:{"high-shelf":{shape:"mesa",layers:[0x80503f,0xa06a53,0x8a5644,0xb98a6c,0x6e463b],thick:.62,top:0xc79e80,rag:0x2e7186}},
@@ -220,6 +229,7 @@ export const vesper: Painter={
   gaze:phone ? [.68,.02] : [.12,.02],
   // Nobody has ever seen a singer. What there is of one is in `under.ts`.
   creatures:{pacer,embers,singer:()=>({object:new THREE.Group()})},
+  beasts,
   // Dust is as good as snow. It is frost in the east, and the lake and the glass keep nothing.
   // The Listening Ice never melts.
   over:(x,z)=>glassy(x,z)>.1 ? -.015 : iceAt(x,z,hour.value) ?? -Infinity,
@@ -277,37 +287,41 @@ function build(stage: Stage) {
   makeSpace(stage.realm.things.filter(one=>one.kind==="sail-tree").flatMap(one=>one.at),WOOD);
   const small=drift(stage,wood), drifting=clouds(sky,air,.34);
   // Everybody here who does something of their own.
-  const alive=[below,dark,cold,chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),shadelings(stage),coats(stage),beetles(stage),kites(stage),dance(stage),referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),gather(stage),savedPlace(stage)];
-  const tower=sunstair(stage), pressed=imprints(stage), flashes=flash(stage);
-  const shows=refuge(stage), swelters=heat(stage,X), glass=flats(stage), gate=furnaceGate(stage), view=outlook(stage,X,(x,z)=>Math.max(wet(x,z),glassy(x,z)),wood);
+  const alive=[below,dark,cold,chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),coats(stage),dance(stage),ending(stage,swims,referee(stage)),secondRing(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),gather(stage),savedPlace(stage)];
+  const animals=[shadelings(stage),beetles(stage),kites(stage)];
+  const tower=sunstair(stage), pressed=imprints(stage), flashes=flash(stage), far=whole(stage,{shares:vesper.ground!.shares,soil:vesper.soil!,wet:(x,z)=>Math.max(wet(x,z),glassy(x,z))});
+  const shows=refuge(stage), swelters=heat(stage,X), glass=flats(stage), gate=furnaceGate(stage);
   return (now: Now)=>{
+    // From high up, too, whatever is in the sky is as high above the horizon as it is from below.
+    sky.position.y=Math.max(0,now.camera.position.y-2);
     for (const one of alive) one(now);
+    for (const one of animals) one(beasts(now));
     pressed(now.camera.position);
     tower(now,X);
     hour.value=now.there.phase;
-    const {meters,high}=daylight(now,X);
+    const {meters,high,day}=daylight(now,X);
+    far(now,above(now));
     flashes(now,meters);
     shows(now);
     swelters(now,meters,high);
     glass(now);
     gate(now,X,meters);
-    view(now);
     // It is 12 meters from edge to middle and 140 away: about as wide as five of ours. It looks back at the middle, wherever the sky is.
     sunWay(high,disc.position).multiplyScalar(139);
     disc.lookAt(sky.position);
     const {tint,boils,time}=disc.material.uniforms, glare=white(now.still);
-    tint!.value.copy(faceOf(meters)).multiplyScalar(2.4*(1+6*glare));
+    tint!.value.copy(faceOf(meters,day)).multiplyScalar(2.4*(1+6*glare));
     boils!.value=temper()*(now.still ? .5 : 1);
     time!.value=now.time;
     disc.scale.setScalar(1+.35*glare);
     lakeLight.sunAt.value.copy(disc.position).normalize();
     lakeLight.strength.value=rise(-130,-20,meters);
-    pose.value.set(.9*lightHigh(sunHigh(meters)),1-rise(-120,-25,meters));
+    pose.value.set(.9*lightHigh(high),1-rise(-120,-25,meters));
     beside.value.set(now.focus.x,now.focus.z);
     water(now);
     hear(now);
     drifting(now.time);
-    small(now,faceOf(meters),rise(-70,30,meters));
+    small(now,faceOf(meters,day),rise(-70,30,meters));
     night.show(now.time,starry(meters));
     end(now,starry(meters),rise(-20,120,meters));
     land.scale.y=Math.max(.001,landLeft(now.focus.x));

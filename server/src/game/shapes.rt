@@ -1230,6 +1230,8 @@ struct Scene {
     by: String,
     /// The end of a story. Nothing on the screen may cover it.
     ending: Option<bool>,
+    /// Everybody in the world can see it, however far from it they are.
+    wide: Option<bool>,
 }
 
 #[derive(Schema)]

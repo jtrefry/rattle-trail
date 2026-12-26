@@ -47,11 +47,11 @@ export function flared(light: Light,meters: number,still: boolean): Light {
   // Beyond the line nobody sees the sun, only that the whole west goes off like a lamp.
   const day=much*(.16+.84*seen), glare=much*(.35+.65*rise(-260,-20,meters));
   // Eyes that have just been dazzled see everything else darker, so the colors show by day as well.
-  const dim=1-.8*color*rise(-140,40,meters), shift=.5+.5*Math.sin(since*.13), night=1-rise(-90,120,meters);
+  const dim=1-(.8+.12*rise(200,600,meters))*color*rise(-140,40,meters), shift=.5+.5*Math.sin(since*.13), night=1-rise(-90,120,meters);
   const glow=tone(tone(0x2fdc86,0x8a4cf0,.25+.5*shift),0xffffff,.12);
   return {
     ...light,
-    sun:tone(light.sun,0xf4f8ff,much),strength:light.strength*(1+7*day+.12*restless*Math.sin(since*11)*Number(!still))*(1-.35*color),
+    sun:tone(light.sun,0xf4f8ff,much),strength:light.strength*(1+7*day+.12*restless*Math.sin(since*11)*Number(!still))*(1-(.35+.42*rise(150,600,meters))*color),
     sky:tone(light.sky,0xdfe9ff,.9*day,1.5).multiplyScalar(dim),
     horizon:tone(light.horizon,0xffffff,.95*glare,2.2).multiplyScalar(dim),
     lee:tone(light.lee ?? light.horizon,0xe4ecff,.8*day,1.3).multiplyScalar(dim),
@@ -105,8 +105,8 @@ export function flash({sky,sound}: Stage) {
   return (now: Now,meters: number)=>{
     const since=flare(), much=colors(since), crossed=(when: number)=>was<when && since>=when && since<when+1.5;
     bloom.value=much;
-    // By day there is less of it to see, and what there is would only burn out.
-    strength.value=much*(now.still ? .8 : 1)*(1-.45*rise(-60,200,meters));
+    // By day there is less of it to see. A bright sky behind it adds to it, and nobody would see a color in white.
+    strength.value=much*(now.still ? .8 : 1)*(1-.45*rise(-60,200,meters)-.17*rise(200,600,meters));
     dome.visible=much>.004;
     time.value=now.still ? 400 : now.time;
     // The wind holds its breath. No words: whoever listens will know the next time.

@@ -16,6 +16,7 @@ import type { Now, Stage } from "../painter.ts";
 import { clad } from "../surfaces.ts";
 import { HALF } from "./light.ts";
 import { looming, truly } from "./looming.ts";
+import { asEver } from "./sunrise.ts";
 
 /** The middle between the two, as on the server, and how high they are. */
 const GATE={x:6000-590,z:0}, HIGH=26;
@@ -97,7 +98,7 @@ const glowing=<T extends THREE.Material>(look: T)=>rework(look,"furnace",shader=
     }`);
 });
 
-export function furnaceGate({group,realm,height,phone,solid,sound}: Stage) {
+export function furnaceGate({group,realm,height,phone,solid,sound,eyes}: Stage) {
   const near=new THREE.Group(), all=new THREE.Group(), spots=realm.things.find(one=>one.kind==="gate-rock")?.at ?? [];
   const both=(around: number,rows: number,slim=1)=>mergeGeometries(spots.map(([x,z],i)=>pillar(i+1,around,rows).scale(slim,1,slim).rotateY(i*2).translate(x-GATE.x,height(x,z)-.1,z-GATE.z)));
   if (!spots.length) return ()=>{};
@@ -117,17 +118,17 @@ export function furnaceGate({group,realm,height,phone,solid,sound}: Stage) {
   const loom=looming(all), color=new THREE.Color();
   let hums=0;
   return (now: Now,middle: number,meters: number)=>{
-    const {camera: {position},focus,dt}=now, out=focus.x-middle, opens=Boolean(over(now.there.marks)?.open), ahead=opens && out>HALF-44;
+    const {camera,focus,dt}=now, out=focus.x-middle, opens=Boolean(over(now.there.marks)?.open), ahead=opens && out>HALF-44;
     place.position.set(ahead ? 2*HALF : 0,ahead ? -28*rise(14,44,HALF-out) : 0,0);
-    beside.copy(position).sub(place.position);
+    beside.copy(eyes(camera)).sub(place.position);
     const east=beside.x-GATE.x, away=Math.hypot(east,beside.z-GATE.z);
     near.visible=away<80;
     far.visible=!near.visible;
     caster.visible=away<120;
     share.value=loom(beside);
     // The nearer somebody is, the more of the west is light. Past the gate there is nothing else,
-    // but whoever may walk on over the end sees where they go, and whoever comes from there has to wait for the sun.
-    const much=east<0 ? 1 : (1-rise(6,170,away))**1.5, burns=ahead ? 0 : rise(-20,120,meters)*(opens ? rise(6,34,HALF+out) : 1);
+    // but whoever may walk on over the end sees where they go, and whoever comes from there has to wait for the sun. When that sets, it is dark there too.
+    const much=east<0 ? 1 : (1-rise(6,170,away))**1.5, burns=ahead ? 0 : rise(-20,120,meters)*(opens ? rise(6,34,HALF+out) : 1)*asEver(now);
     blaze(color.setRGB(1.5,1.34,1.08),burns*(.94*much+rise(6,26,-east)));
     veil(GATE.x-7,.015*burns*(1-rise(150,230,away)));
     // It roars, very low, like a stove in the next room.

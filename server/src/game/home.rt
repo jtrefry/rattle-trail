@@ -8,7 +8,7 @@
 
 use super::book::{place_name, places_of};
 use super::land::Thing;
-use super::moments::{Kind, Moment, Scene};
+use super::moments::{Does, Kind, Moment, Scene};
 use super::out::{array, quoted, Out};
 use super::state::{Game, Key, Player};
 use super::util::round;
@@ -40,6 +40,8 @@ impl Game {
                 out.bool("mine", scene.whose.contains(&key));
                 out.str("by", &scene.by);
                 out.flag("ending", scene.moment.kind == Kind::Ending);
+                // Whoever is far away is told where to look.
+                out.flag("wide", scene.moment.steps.iter().any(|step| matches!(step.does, Does::Says(_))));
                 out.finish()
             })
             .collect();

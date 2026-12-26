@@ -21,6 +21,7 @@ import { starlit } from "../thin.ts";
 import { makeTread } from "../tread.ts";
 import type { Along, Gait, Walk } from "../tread.ts";
 import { WIND, WINDY } from "../wind.ts";
+import { awed, toSun } from "./awe.ts";
 import { BITES, CHEWS, eats, walkBy } from "./meals.ts";
 import type { Eater, Meal } from "./meals.ts";
 
@@ -483,11 +484,11 @@ export function pacer(): Creature {
     lies=bed ? rise(bed.from,bed.from+.004,there.phase)*(1-rise(bed.to-.003,bed.to,there.phase)) : 0;
     const feet=tread.step(there.phase,underfoot.height ?? (()=>0)), walked=2*Math.PI*tread.gone/tread.stride;
     if (tread.walk) walkBy(meals,tread.gone,tread.walk.long);
-    const soft=1-Math.exp(-dt*3.2), hard=1-Math.exp(-dt*9);
+    const awe=awed({there,realm}), soft=1-Math.exp(-Math.max(dt,awe ? .016 : 0)*3.2), hard=1-Math.exp(-dt*9);
 
     // ---- The body ----
     // Three feet are always on the ground, and the other three go ahead of them.
-    const meal=meals.find(one=>one.since>-REACHES && one.since<SWALLOWS), low=meal ? rise(-REACHES,-.6,meal.since)*(1-rise(.4,2.2,meal.since)) : 0;
+    const meal=meals.find(one=>one.since>-REACHES && one.since<SWALLOWS), low=meal ? rise(-REACHES,-.6,meal.since)*(1-rise(.4,2.2,meal.since))*(1-awe) : 0;
     body.position.y=.05*Math.sin(2*walked)+.03*Math.sin(time*.9)-1.45*lies-.16*low;
     body.rotation.z=.012*Math.sin(walked);
     body.rotation.x=.035*low;
@@ -514,6 +515,15 @@ export function pacer(): Creature {
       want.z+=looks*(4.3-want.z);
       want.yaw+=looks*(THREE.MathUtils.clamp(Math.atan2(aside-1.7*side,ahead-4.3),-2.5,2.5)-want.yaw);
       want.pitch+=looks*(-Math.atan2(4.4,Math.max(3,Math.hypot(aside-1.7*side,ahead-4.3)))-want.pitch);
+    }
+    // The sun stands where it never stood. It looks, with whatever it has in its mouth.
+    if (awe) {
+      const turn=toSun(object.rotation.y,1)-object.rotation.y, side=Math.sin(turn);
+      want.x+=awe*(1.9*side-want.x);
+      want.y+=awe*(6.9-want.y);
+      want.z+=awe*(4.2-want.z);
+      want.yaw+=awe*(THREE.MathUtils.clamp(turn,-2.6,2.6)-want.yaw);
+      want.pitch+=awe*(.42-want.pitch);
     }
     let quick=soft, chews=0;
     mood.gulp.value=0;

@@ -14,8 +14,9 @@ import type { Now, Stage } from "../painter.ts";
 import { limb } from "../props.ts";
 import { cues, playing } from "../scene.ts";
 import { starlit } from "../thin.ts";
+import { awed, toSun } from "./awe.ts";
 import { SIGNS, WHITE } from "./flare.ts";
-import { lightHigh, sunHigh, sunny, sunWay } from "./light.ts";
+import { daylight, lightHigh, sunWay } from "./light.ts";
 
 /** The places of the two troupes, and of the Pacers that they live under, in the world's list of creatures. */
 const TROUPES=[[3,0],[4,1]] as const;
@@ -173,6 +174,7 @@ export function shadelings(stage: Stage) {
     you.set(now.you.x,0,now.you.z);
     stood=moved>.35 ? 0 : stood+dt;
     const mine=there.marks.find(mark=>mark.kind==="shadeling" && mark.which===1), since=there.dials[3] ?? -999, hide=since>-SIGNS && since<WHITE;
+    const awe=awed(now);
     const near=all.some(one=>{ const [x,z]=there.creatures[TROUPES[one.troupe]![1]] ?? [0,1e5]; return Math.hypot(x-you.x,z-you.z)<75; });
     // The one that dares, if somebody keeps still for it: the nearest.
     const brave=!mine && !hide && stood>1.4 && now.you.role==="hiker" ? all.reduce((best,one)=>one.at.distanceTo(you)<best.at.distanceTo(you) ? one : best,all[0]!) : null;
@@ -184,7 +186,7 @@ export function shadelings(stage: Stage) {
       if (first) one.at.copy(to);
       // It has had enough of this one, or somebody comes too near, or somebody keeps so still that it comes to look.
       const flees=away<2.7 && moved>.9 && one.run<.2, dares=one===brave && away<14 && one.seat.on!=="you", back=one.seat.on==="you" && (one!==brave || Boolean(mine));
-      if (one.left<0 || flees || dares || back || hide && one.seat.on!=="pacer") {
+      if (dt>0 && (one.left<0 || flees || dares || back || hide && one.seat.on!=="pacer")) {
         const joins=mine && mine.value<3 && one.seat.on==="you";
         one.seat=dares ? {on:"you",x:AWAY.x*1.5+.5*AWAY.y,z:AWAY.y*1.5-.5*AWAY.x} : joins ? {on:"you",x:AWAY.x*.5,z:AWAY.y*.5} : next(one,now,hide);
         one.left=joins ? 1.2 : hide ? 4+3*speck(one.n,4) : 2.2+7*speck(one.n,6);
@@ -203,7 +205,7 @@ export function shadelings(stage: Stage) {
       const heads=one.run>.15 && gap>.05 ? Math.atan2(to.x-one.at.x,to.z-one.at.z) : one.seat.on==="you" || away<6 ? Math.atan2(you.x-one.at.x,you.z-one.at.z) : faces[i]!+.4*dt*Math.sin(time*.7+k*2);
       faces[i]!+=Math.atan2(Math.sin(heads-faces[i]!),Math.cos(heads-faces[i]!))*Math.min(1,dt*(one.run>.15 ? 16 : 5));
       const blink=1-rise(.96,1,Math.sin(time*(.8+.3*speck(k,4))+k*3));
-      crowd.setMatrixAt(i,matrix.compose(one.at,turn.setFromAxisAngle(up,faces[i]!),size.setScalar((1.05+.35*speck(k,troupe+2))*one.size)));
+      crowd.setMatrixAt(i,matrix.compose(one.at,turn.setFromAxisAngle(up,toSun(faces[i]!,awe)),size.setScalar((1.05+.35*speck(k,troupe+2))*one.size)));
       mood.setXYZ(i,one.run,one.beat,blink);
     });
     // Yours runs ahead for the last few steps, and sits down beside what it means.
@@ -249,7 +251,7 @@ export function shadelings(stage: Stage) {
     const cue=cues();
     return (now: Now,close: number)=>{
       const {there,time,dt}=now, all=there.marks.filter(mark=>mark.kind==="shadeling").sort((a,b)=>b.which-a.which);
-      const meters=sunny(now,realm.camp.x), high=lightHigh(sunHigh(meters)), lit=rise(-70,-25,meters), shows=there.marks.find(mark=>mark.kind==="points");
+      const {meters,high: sun}=daylight(now,realm.camp.x), high=lightHigh(sun), lit=rise(-70,-25,meters), shows=there.marks.find(mark=>mark.kind==="points");
       const scene=playing(now,"late-wave");
       bodies.forEach((one,i)=>{
         const mark=all[i], {head,ears,eyes,points,at,shade}=one;

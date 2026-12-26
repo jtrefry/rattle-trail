@@ -162,6 +162,7 @@ test("the end of a story is for whoever is part of it, and for whoever stands ne
   assert.equal(seesAnEnd(at({ending:true},{x:30,z:0})),true);
   assert.equal(seesAnEnd(at({ending:true},{x:90,z:0})),false);
   assert.equal(seesAnEnd(at({ending:true,mine:true},{x:90,z:0})),true);
+  assert.equal(seesAnEnd(at({ending:true,wide:true},{x:90,z:0})),true);
   assert.equal(seesAnEnd(at({mine:true})),false);
   assert.equal(seesAnEnd(you()),false);
 });

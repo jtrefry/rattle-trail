@@ -17,9 +17,10 @@ import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { clad } from "../surfaces.ts";
 import { over } from "../../brink.ts";
-import { HALF as END_OF_WORLD, lightHigh, sunColor, sunHigh, sunny } from "./light.ts";
+import { daylight, HALF as END_OF_WORLD, lightHigh, sunColor, sunHigh } from "./light.ts";
 import { looming, truly } from "./looming.ts";
 import { suns, tallies } from "./score.ts";
+import { weather } from "./sunrise.ts";
 import { BACK, BROAD, climb, DEEP, END, FOOT, HALF, hidden, MIDDLE, RISE, rock, SMALL, spot, STARTS, SUMMIT, toRock, TOP, TREAD, wallTop } from "./stair.ts";
 
 /** The way to the sun, as the stair counts: ahead, and to the left. It is the same as in `light.ts`. */
@@ -223,7 +224,7 @@ function fallen(count: number) {
 /** From here on, a simpler one does. */
 const PLAIN=240, PHONE=125;
 
-export function sunstair({group,phone,solid}: Stage) {
+export function sunstair({group,phone,solid,eyes}: Stage) {
   const near=new THREE.Group(), all=new THREE.Group(), look=skin();
   const [wild,cut]=tower(phone ? .75 : 1.25,phone ? 2 : 4), walls=new THREE.Mesh(mergeGeometries([wild,fallen(phone ? 40 : 90)]),look);
   const tread=new THREE.Mesh(mergeGeometries([cut,steps(phone ? 4 : 8)]),smooth());
@@ -245,13 +246,13 @@ export function sunstair({group,phone,solid}: Stage) {
     // It comes up behind the rise with every step, as anything does behind a horizon.
     const left=END_OF_WORLD-(now.focus.x-middle), ahead=left<44 && Boolean(over(now.there.marks)?.open);
     place.position.set(ahead ? 2*END_OF_WORLD : 0,ahead ? -34*rise(14,44,left) : 0,0);
-    beside.copy(now.camera.position).sub(place.position);
+    beside.copy(eyes(now.camera)).sub(place.position);
     // How far the rock is on the sunny side, for the sun that this hiker sees. For whoever comes over the end of the world it is not up yet.
-    const meters=sunny(now,middle), own=meters+beside.x-MIDDLE.x, away=toRock(beside.x,beside.z);
-    steep.value=Math.tan(lightHigh(sunHigh(meters)));
-    shaded.value=Math.tan(lightHigh(sunHigh(own)));
+    const {meters,high,day}=daylight(now,middle), there=weather(now,MIDDLE.x-middle), own=ahead ? meters+beside.x-MIDDLE.x : there.meters, away=toRock(beside.x,beside.z);
+    steep.value=Math.tan(lightHigh(high));
+    shaded.value=Math.tan(lightHigh(sunHigh(ahead ? own : there.sun)));
     // By day the sky behind it is brighter than any edge.
-    crown.value.copy(sunColor(own)).multiplyScalar((2.2-2.1*rise(-60,60,meters))*rise(60,140,away));
+    crown.value.copy(sunColor(own)).multiplyScalar((2.2-2.1*rise(-60,60,meters))*rise(60,140,away)*(1-day));
     near.visible=away<(phone ? PHONE : PLAIN);
     thin.value=1-.6*rise(40,100,away);
     far.visible=!near.visible;

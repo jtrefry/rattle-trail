@@ -857,13 +857,25 @@ impl Game {
     }
 
     /// Whether somebody could begin the end of the story here within the next
-    /// `ms`. An end that can begin at most times of the year does not count.
+    /// `ms`. An end that can begin at most times of the year does not count,
+    /// and neither does one that nobody there has read enough for.
     pub fn an_end_may_begin(&self, at: Pt, ms: f64) -> bool {
         let world = of(at);
-        let ends = world.moments.iter().filter(|moment| moment.kind == Kind::Ending);
+        let read = |player: &Player, when: &When| if let When::After(id) = when { player.knows(&format!("{}/{id}", world.id)) } else { true };
+        let could = |moment: &&Moment| {
+            self.players.iter().any(|player| player.about() && of(player.b.at).id == world.id && moment.when.iter().all(|when| read(player, when)))
+        };
+        let ends = world.moments.iter().filter(|moment| moment.kind == Kind::Ending).filter(could);
         ends.flat_map(|moment| moment.when.iter()).any(|when| {
-            let When::Phase(from, to) = *when else { return false };
-            (to - from).rem_euclid(1.0) < 0.1 && (0..=8).any(|part| between(world.phase(self.now + ms * f64::from(part) / 8.0), from, to))
+            let then = |time: f64| match *when {
+                When::Phase(from, to) => between(world.phase(time), from, to),
+                When::Dial(which, from, to) => {
+                    world.site().and_then(|site| site.dials(time).get(which).copied()).map_or(false, |value| between(value, from, to))
+                }
+                _ => false,
+            };
+            let often = (0..40).filter(|part| then(self.now + world.year * f64::from(*part) / 40.0)).count();
+            often <= 8 && (0..=8).any(|part| then(self.now + ms * f64::from(part) / 8.0))
         })
     }
 
@@ -1429,8 +1441,8 @@ mod tests {
         }
     }
 
-    /// Worlds whose words still say more than a player can see.
-    const TOLD: [&str; 1] = ["vesper"];
+    /// Moments whose words still say more than a player can see. Whoever shows one takes it off.
+    const TOLD: [&str; 1] = ["vesper/sleepers"];
     /// Words for something that happens, and not for something that is there.
     const HAPPENING: [&str; 39] = [
         "opens", "open,", "begins", "begin", "falls", "looks up", "rolls", "wakes", "blows", "stands up", "lets go", "comes up", "comes down",
@@ -1448,7 +1460,7 @@ mod tests {
                 }
                 let last = moment.steps.last().map_or(0.0, |step| step.from);
                 assert!(last < moment.scene || moment.steps.is_empty(), "{}/{} ends early", world.id, moment.id);
-                if TOLD.contains(&world.id) || !moment.steps.is_empty() {
+                if TOLD.contains(&format!("{}/{}", world.id, moment.id).as_str()) || !moment.steps.is_empty() {
                     continue;
                 }
                 let near = |kind: &str| {

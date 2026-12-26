@@ -17,6 +17,7 @@ import { cues, playing } from "../scene.ts";
 import { star } from "../star.ts";
 import type { Star } from "../star.ts";
 import { REGULAR } from "../thaw/shift.ts";
+import { awed, toSun } from "./awe.ts";
 import { sunHigh, sunny, sunWay } from "./light.ts";
 import { deckchair, LIES } from "./referee.ts";
 import { POOL, TARN } from "./river.ts";
@@ -157,6 +158,7 @@ export function beetles(stage: Stage) {
   return (now: Now)=>{
     const {there,dt,time}=now, meters=sunny(now,realm.camp.x);
     sunWay(sunHigh(Math.max(20,meters)),sun);
+    const awe=awed(now);
     let n=0, seen=false;
     which.forEach((creature,c)=>{
       const [x,z]=there.creatures[creature] ?? [0,1e5], column=columns[c]!, {spots:line}=column, first=line[0];
@@ -198,8 +200,9 @@ export function beetles(stage: Stage) {
         const flash=now.still ? .35 : Math.max(0,1-Math.abs(rests-.35-DOWN*i)/.15)*(1-long);
         // It turns its back to the sun for that, and lifts itself behind.
         const tips=rise(0,.3,rests)*(1-rise(2.6,3.2,rests))*(1-long);
-        at.set(px,height(px,pz)-.085*sleeps+.006,pz);
-        way.set(.32*tips+.16*drinks*(1+.3*Math.sin(time*2+i)),Math.atan2(dx,dz)+.12*Math.sin(i*3.3)*(1-march)+.2*Math.sin(i*9)*sleeps,.05*march*Math.sin(column.gone+i*2));
+        at.set(px,height(px,pz)-.085*sleeps*(1-awe)+.006+.02*awe,pz);
+        // For the sun, all of them turn round where they stand, and sit up.
+        way.set((.32*tips+.16*drinks*(1+.3*Math.sin(time*2+i)))*(1-awe)-.42*awe,toSun(Math.atan2(dx,dz)+.12*Math.sin(i*3.3)*(1-march)+.2*Math.sin(i*9)*sleeps,awe),.05*march*Math.sin(column.gone+i*2));
         crowd.setMatrixAt(n,matrix.compose(at,turn.setFromEuler(way),size.setScalar(near || away<150 ? .88+.24*speck(i,c+3) : 0)));
         mood.setXYZ(n,column.gone+i*2.1,march,0);
         // From far off the glare is larger than the beetle, and stands above the grass.

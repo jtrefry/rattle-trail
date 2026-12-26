@@ -11,6 +11,7 @@ import { rise } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { white } from "./flare.ts";
 import { faceOf, sunWay } from "./light.ts";
+import { asEver } from "./sunrise.ts";
 
 export function heat({group,solid}: Stage,middle: number) {
   const much={value:0}, tint={value:new THREE.Color()};
@@ -39,8 +40,8 @@ export function heat({group,solid}: Stage,middle: number) {
   let hidden=false;
   return (now: Now,meters: number,high: number)=>{
     const {there: {dials,gauge},focus,camera,dt}=now;
-    // The second dial is where the heat begins. Whoever comes over the end of the world feels it once the sun is up.
-    const hot=rise(-25,130,(dials[1] ?? -1e3)-(focus.x-middle))*rise(-20,120,meters);
+    // The second dial is where the heat begins. Whoever comes over the end of the world feels it once the sun is up. On the one real morning the air is cool and clear.
+    const hot=rise(-25,130,(dials[1] ?? -1e3)-(focus.x-middle))*rise(-20,120,meters)*asEver(now);
     bare+=((gauge?.harsh==="hot" ? 1 : 0)-bare)*Math.min(1,dt*1.2);
     open+=((gauge?.relief ? 0 : 1)-open)*Math.min(1,dt*2.5);
     swelter(hot*(.3+.7*bare)*(.55+.45*open)*(1-white(now.still)),now.time);

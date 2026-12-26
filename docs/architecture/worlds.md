@@ -505,7 +505,7 @@ A scene may ask something of a hiker, or bring somebody who is not a player. A w
 And it may ask something of the view. The player can always look away, and with their own eyes nothing moves it.
 
 - `stage.glance(turn,up)` turns the view toward something, once.
-- `stage.close(at,from,share)` brings it from where it is to something small. Say so for each frame, with a `share` that goes up from 0 and down again. Only do this in a scene that is `mine`.
+- `stage.close(at,from,share)` brings it from where it is to something small. Say so for each frame, with a `share` that goes up from 0 and down again. Only do this in a scene that is `mine`, or in one that the whole world sees. The sky comes along. Whatever is drawn for one pair of eyes, as `looming.ts` does, asks `stage.eyes(camera)` for them. `clearest(now,at,from)` in `inview.ts` picks the first of several places from which nobody stands in the way.
 - `stage.roll(turn)` turns it over.
 - `cues()` does something once as a step begins, such as a sound. Whoever comes later has missed it.
 
@@ -513,7 +513,11 @@ And it may ask something of the view. The player can always look away, and with 
 
 A scene can be seen from another world too: `overhead` in `worlds.rt` names the one that hangs over this one. Its scenes come as `hither/introduced`, with the same steps. In the rules, `takes("hands",1.5)` is the second when a scene takes the snake that a hiker holds. With `takes_anybody("hands",1.5,at)` that snake may be a player, who is set down at `at` to watch. `calls("lights",46.0,"Look up")` tells everybody on the world overhead. `shows("settle",84.0,"pair")` is something that all who are near have seen, whoever began it.
 
-A moment at `At::Any("looker")` happens beside whichever animal of that kind is nearest. A world can say what it wants of a snake that is held somewhere (`Site::wants`), so that somebody who tries too early is told what is missing. While they carry it there, it is calm. A snake that is let go of far from its den crawls home (`homing.rt`). No great event begins while the end of a story goes on, on that world or in its sky.
+A moment at `At::Any("looker")` happens beside whichever animal of that kind is nearest. A world can say what it wants of a snake that is held somewhere (`Site::wants`), so that somebody who tries too early is told what is missing. While they carry it there, it is calm. A snake that is let go of far from its den crawls home (`homing.rt`). No great event begins while the end of a story goes on, on that world or in its sky, or when somebody there could soon begin it.
+
+A step made with `says("hush",0.0,"Look west")` tells everybody in the world who is too far away to know what it is, and whoever comes later. Such a scene is `wide`: it is for all of them to see, so nothing on the screen covers it, wherever they are.
+
+`Painter.beasts(now)` is for animals that stop to look at something. It returns what they think is going on: a clock that is behind, and the places where they were by then. See `vesper/awe.ts`. The server goes on, and they catch up. Whoever carries somebody is never late.
 
 ## Any moment of any year
 
