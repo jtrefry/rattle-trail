@@ -13,7 +13,7 @@ import { story } from "./told.ts";
 import { longestBoards, longestRules } from "./longest.ts";
 import { versions } from "./gear/shelf.ts";
 import type { createAudio } from "./audio.ts";
-import { api } from "./api.ts";
+import { ApiError, api } from "./api.ts";
 import type { CampAct, Contract, Found, Legend, Packable, Renowned, Standing, ToPlayer, View, You } from "./api.ts";
 import { $, button, make, setText } from "./dom.ts";
 import type { Book, Leaf, SectionId } from "./book/leaf.ts";
@@ -38,9 +38,9 @@ interface Earned {
 
 const count=(value: number)=>Math.floor(value).toLocaleString("en-US");
 
-interface Tools { audio: Audio; book: Book; atlas: ReturnType<typeof setupAtlas>; turns: Turns; first: Pick<FirstWalk, "keeps" | "early">; playing: () => boolean }
+interface Tools { audio: Audio; book: Book; atlas: ReturnType<typeof setupAtlas>; turns: Turns; first: Pick<FirstWalk, "keeps" | "early">; playing: () => boolean; waits(runs: Legend["waits"]): void }
 
-export function setupLegend({audio,book,atlas,turns,first,playing}: Tools) {
+export function setupLegend({audio,book,atlas,turns,first,playing,waits}: Tools) {
   // Nothing here is drawn before the first answer.
   let data: Legend=null!, busy=false, tasks: Contract[]=[], here="valley";
   let earned: Earned={xp:0,amber:0,finds:0,best:null,ranks:0};
@@ -54,9 +54,10 @@ export function setupLegend({audio,book,atlas,turns,first,playing}: Tools) {
   const notes=(page: string)=>new Map(margins.filter(note=>note.page===page).map(({id,text})=>[id,text]));
 
   async function ask(body?: CampAct) {
-    data=body ? await api("POST /legend",body) : await api("GET /legend");
+    data=body ? await api("POST /legend",body) : await api("GET /legend",undefined,{signal:AbortSignal.timeout(15000)});
     if (opening || !book.isOpen) margins=data.margins;
     opening=false;
+    waits(data.waits);
     tasks=data.contracts.filter(task=>task.world===here);
     drawCamp();
     drawTasks();
@@ -65,8 +66,16 @@ export function setupLegend({audio,book,atlas,turns,first,playing}: Tools) {
 
   /** Something new is in the journal. */
   function learn() {
-    ask().catch(()=>{});
+    void again(++asks);
     atlas.ask();
+  }
+  let asks=0;
+  /** What is on the page is old until the server answers, and it can be away for a while. An answer that is a no stays one. */
+  async function again(mine: number) {
+    for (let wait=1500;mine===asks;wait=Math.min(wait*1.4,30000)) {
+      if (await ask().then(()=>true,error=>error instanceof ApiError && error.status>=400 && error.status<500)) return;
+      await new Promise(done=>setTimeout(done,wait));
+    }
   }
 
   // ---- News ----

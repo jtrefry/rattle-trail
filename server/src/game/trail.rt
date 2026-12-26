@@ -69,6 +69,8 @@ const IDLE_MS: f64 = 60_000.0;
 /// Unclaimed snakes waiting on the live trail. Births pause above this.
 const MAX_NEWBORNS: usize = 6;
 const MISS_COOLDOWN_MS: f64 = 10_000.0;
+/// After a strike at a hiker whose connection is gone.
+const QUIET_COOLDOWN_MS: f64 = 1000.0;
 /// After a bite, a snake has to wind up again. Its hiker gets their feet back
 /// first, and a second in which to use them.
 const BITE_COOLDOWN_MS: f64 = 2500.0;
@@ -287,6 +289,7 @@ impl Game {
             rings_open: false,
             scenes: Vec::new(),
             owed: Vec::new(),
+            scales_owed: Vec::new(),
             kept: Kept::default(),
             parcels: Vec::new(),
             adrift: Vec::new(),
@@ -595,7 +598,10 @@ impl Game {
             // A loaner belongs only to this run.
             snake = Some(snake.unwrap_or_else(SnakeInfo::local));
         }
-        self.take_over(account);
+        let contact = Contact::begin(now, data);
+        if !self.take_over(key, account, &contact) {
+            return;
+        }
         let quoted = match self.offers.iter().position(|o| o.account == account) {
             Some(at) if at < self.offers.len() => Some(self.offers.remove(at)),
             _ => None,
@@ -740,7 +746,7 @@ impl Game {
             },
             next_rattle_at,
             seen_at: now,
-            contact: Contact::begin(now),
+            contact,
             finished: false,
             at_finish: false,
             score_saved: None,
@@ -821,6 +827,7 @@ impl Game {
         out.bool("cabinDrill", cabin_drill);
         self.send(key, out.finish());
         self.enter_legend(key);
+        self.back_to_event(key);
         self.mend_rope(key);
         self.begin_story(key);
         self.tip(key, "arrive");
@@ -882,6 +889,7 @@ impl Game {
         self.release_latched(SnakeRef::Player(key));
         self.release(Angler::Trainer(key));
         self.drop_out_of_scenes(key);
+        self.drop_out_of_event(key);
         let drill: Vec<Key> = self
             .player(key)
             .map_or(Vec::new(), |player| player.encounters.iter().map(|(_, actor)| *actor).collect());
@@ -1662,6 +1670,10 @@ impl Game {
             }
             return;
         }
+        // Whoever's connection is gone cannot be bitten, and that is no miss.
+        let quiet = self.players.iter().any(|p| {
+            p.hiker() && p.silent(now) && !p.finished && player.b.level_with(&p.b, now) && Game::can_strike(player, face, coiled, p.b.at)
+        });
         let reach = player.stage().reach();
         let prey = self.food.iter().position(|item| {
             near(at, item.at, reach)
@@ -1686,6 +1698,12 @@ impl Game {
             out.str("type", "strike");
             out.str("outcome", "prey");
             return self.send(key, out.finish());
+        }
+        if quiet {
+            if let Some(player) = self.player_mut(key) {
+                player.b.cooldown_until = now + QUIET_COOLDOWN_MS;
+            }
+            return self.notice(key, "Nobody is behind those eyes just now: their connection is gone. It does not count as a miss");
         }
         self.miss(key);
     }

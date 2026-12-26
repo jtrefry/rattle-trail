@@ -47,6 +47,15 @@ pub fn jump_ms(gravity: f64) -> f64 {
 }
 
 impl Lift {
+    /// The same, for somebody who was not here for this long.
+    pub fn later(self, ms: f64) -> Lift {
+        match self {
+            Lift::Jump { since, gravity, from } => Lift::Jump { since: since + ms, gravity, from },
+            Lift::Carried { from, to, since, lasts } => Lift::Carried { from, to, since: since + ms, lasts },
+            Lift::Ground | Lift::Held(_) => self,
+        }
+    }
+
     /// Meters above the ground at `now`.
     pub fn up(self, now: f64) -> f64 {
         match self {

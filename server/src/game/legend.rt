@@ -734,9 +734,8 @@ impl Game {
             player.run.first = first;
         }
         // Whoever goes on has used up their charm already.
-        let stopped = self.take_paused(key);
-        let left = if stopped.is_none() { self.take_left(key) } else { None };
-        if !drill && stopped.is_none() && left.is_none() {
+        let left = self.take_left(key);
+        if !drill && left.is_none() {
             let mut pack = profile.pack.clone();
             // What only the far worlds need is no weight in the valley.
             let open = self.rings_open;
@@ -759,10 +758,10 @@ impl Game {
             self.send(key, out.finish());
         }
         self.mind_the_absent(key);
-        match (stopped, left) {
-            (Some(row), _) => self.unpause(key, row),
-            (None, Some(row)) => self.come_back(key, row),
-            (None, None) => self.resume_trip(key),
+        match left {
+            Some(row) if row.stopped() => self.unpause(key, row),
+            Some(row) => self.come_back(key, row),
+            None => self.resume_trip(key),
         }
         self.back_to_scenes(key);
         self.give_thanks(key);
@@ -1009,6 +1008,7 @@ impl Game {
         out.raw("mastery", &counts_json(&stars));
         out.raw("contracts", &profile.all_tasks_json(self.rings_open));
         out.raw("profile", &profile.to_json());
+        out.raw("waits", &self.waiting_json(account));
         out.raw("goods", &catalogue(
             |set| set_is_open(set, &profile, self.rings_open),
             |find| profile.finds.contains_key(find),

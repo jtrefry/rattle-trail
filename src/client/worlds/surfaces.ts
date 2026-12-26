@@ -113,9 +113,10 @@ export function clad<T extends THREE.Material>(name: string,key: string,make: (m
   return material;
 }
 
-/** Ask for a world's pictures, and wait until they are here. */
-export async function gather(names: readonly string[]): Promise<void> {
-  await Promise.all(names.map(name=>ask(name).loaded));
+/** Ask for a world's pictures, and wait until they are here, but no longer than this many milliseconds. */
+export async function gather(names: readonly string[],most=Infinity): Promise<void> {
+  const all=Promise.all(names.map(name=>ask(name).loaded));
+  await (most===Infinity ? all : Promise.race([all,new Promise(done=>setTimeout(done,most))]));
 }
 
 /** When all that anybody has asked for so far is here. */

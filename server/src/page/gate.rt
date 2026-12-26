@@ -11,6 +11,7 @@ pub fn gate(page: &mut Html, journal: bool) {
     page.element("section", &[("id", "gate")], |section| {
         section.element("div", &[("class", "panel")], |part| {
             sign_in(part, journal);
+            part.element_text("div", &[("id", "waits"), ("role", "status"), ("hidden", "")], "");
             camp(part);
             part.element_text("p", &[("id", "gate-error"), ("role", "alert"), ("hidden", "")], "");
         });

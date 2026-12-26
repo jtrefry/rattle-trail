@@ -654,6 +654,8 @@ pub struct Game {
     pub scenes: Vec<Scene>,
     /// Ends of stories that somebody had begun when their connection dropped.
     pub owed: Vec<Owed>,
+    /// Accounts that gathered scales of Old Thunder, and were gone when it settled.
+    pub scales_owed: Vec<String>,
     /// What players have changed in each far world.
     pub kept: Kept,
     pub parcels: Vec<Parcel>,

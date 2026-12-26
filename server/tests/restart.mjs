@@ -45,6 +45,8 @@ async function stop(signal) {
 
 /** Somebody with a browser, which has nothing but a cookie. */
 async function player(name) {
+  // Each `join` is another page, unless it says otherwise.
+  let page=0, turn=0;
   let cookie, socket, view, notes, closed;
   const ends=[];
   const say=message=>socket.send(JSON.stringify(message));
@@ -55,7 +57,9 @@ async function player(name) {
     /** How each of their connections ended, the first one first. */
     ends,
     say,
-    async join(role=view?.you.role ?? "hiker") {
+    /** `again` is for a page that lost its connection and opens another. Which one that is can be given too. */
+    async join(role=view?.you.role ?? "hiker",{again=false,turn: which=++turn,quiet=false}={}) {
+      if (!again) page++;
       cookie??=(await fetch(url+"/session",{method:"POST"})).headers.get("set-cookie").split(";")[0];
       [notes,view,closed]=[[],undefined,undefined];
       // The last one is not closed here. That is how it is for whoever walks out of reach of it.
@@ -63,17 +67,19 @@ async function player(name) {
       mine.onmessage=({data})=>{ if (socket!==mine) return; const message=JSON.parse(data); if (message.type==="view") view=message; else notes.push(message); };
       mine.onclose=({code})=>{ ends[number]=code; if (socket===mine) closed=code; };
       await until("a socket",()=>mine.readyState===1);
-      say({type:"join",role,name,start:1,snakeId:role==="snake" && one.owns ? SNAKE.id : "local"});
-      await until("a view",()=>view?.you);
+      say({type:"join",role,name,start:1,snakeId:role==="snake" && one.owns ? SNAKE.id : "local",page:name+page,turn:which});
+      if (!quiet) await until("a view",()=>view?.you);
     },
     drop() { socket.close(); },
+    /** What the camp page would hear of the runs that wait. */
+    async waits() { return (await (await fetch(url+"/legend",{headers:{Cookie:cookie}})).json()).waits; },
     async walk(x,z,near=.4) {
       await until(`${name} at ${x}, ${z}`,()=>{
         const {you}=view, away=Math.hypot(x-you.x,z-you.z);
         if (away<near) return true;
         const step=Math.min(1,.5/away);
         say({type:"move",x:you.x+(x-you.x)*step,z:you.z+(z-you.z)*step});
-      });
+      },300).catch(error=>{ throw new Error(`${error.message}, but at ${view.you.x}, ${view.you.z}`); });
     },
     async ring(to) {
       await until(to,()=>{ say({type:"ring",to}); return view.you.there?.id===to; });
@@ -135,7 +141,7 @@ try {
       assert.deepEqual(carried(one.you),kept);
       assert.ok(apart(one.you,{x,z})<=lost,`${apart(one.you,{x,z})} m away after ${signal}`);
       if (air) assert.ok(Math.abs(one.you.there.gauge.air-air)<15);
-      assert.ok(one.notes.some(note=>note.type==="notice" && note.message.includes("with everything you had")),JSON.stringify(one.notes));
+      assert.ok(one.notes.some(note=>note.type==="notice" && note.message.includes("You have everything you had")),JSON.stringify(one.notes));
     });
     console.log(signal+": everybody is where they were");
   }
@@ -181,14 +187,44 @@ try {
   assert.ok(used<8,`${used} s of air in 12 s of silence`);
   console.log("a page that has gone silent does not breathe");
 
-  // A form changes at a camp only, also by going and coming back.
-  assert.ok(apart(out.you,{x:3000,z:0})>30);
+  // A page that lost its connection is no second window, also if the older one is later than the newer.
+  const ended=out.ends.length;
+  await out.join("hiker",{again:true,turn:102});
+  await out.join("hiker",{again:true,turn:103});
+  await until("the end of the older one",()=>out.ends[ended]);
+  assert.equal(out.ends[ended],4002);
+  const stays=out.ends.length-1, late=out.you.id;
+  await out.join("hiker",{again:true,turn:101,quiet:true});
+  await until("the end of the late one",()=>out.closed);
+  assert.deepEqual([out.closed,out.ends[stays]],[4002,undefined],"the late one took over");
+  console.log("one page never takes itself for another window");
+
+  // Going and coming back as another form carries nobody anywhere.
+  await out.join("hiker");
+  assert.notEqual(out.you.id,late);
+  const was={...carried(out.you),x:out.you.x,z:out.you.z,air:out.you.there.gauge.air};
+  assert.ok(apart(was,{x:3000,z:0})>30);
   out.drop();
   await until("the end of the socket",()=>out.closed);
+  const [waits]=await out.waits();
+  assert.deepEqual([waits.role,waits.where],["hiker","in the gray world"]);
+  assert.ok(waits.left>590000 && waits.left<=600000,`${waits.left} ms left`);
   await out.join("snake");
-  assert.equal(out.you.role,"snake");
-  assert.ok(apart(out.you,{x:3000,z:0})<4,`a snake ${apart(out.you,{x:3000,z:0})} m from the camp`);
-  console.log("another form starts at the camp");
+  assert.deepEqual([out.you.role,out.you.there],["snake",null]);
+  assert.ok(out.notes.some(note=>note.type==="notice" && note.message.startsWith("Your hiker waits in the gray world, for 10 minutes")),JSON.stringify(out.notes));
+  const back=()=>{
+    const {x,z,air,...kept}=was;
+    assert.deepEqual(carried(out.you),kept);
+    assert.ok(apart(out.you,was)<1,`${apart(out.you,was)} m from there`);
+    assert.ok(out.you.there.gauge.air<=air,`${out.you.there.gauge.air} s of air after ${air}`);
+  };
+  // By the button, and by loading the page.
+  await until("the hiker",()=>{ out.say({type:"morph",role:"hiker",snakeId:""}); return out.you.role==="hiker"; });
+  back();
+  await out.join("snake");
+  await out.join("hiker");
+  back();
+  console.log("another form begins in the valley, and the hiker is where they were");
 } catch (error) {
   console.error(error,"\n"+log.split("\n").slice(-12).join("\n"));
   process.exitCode=1;

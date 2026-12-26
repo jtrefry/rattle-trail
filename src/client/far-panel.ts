@@ -12,7 +12,8 @@ const EACH=3;
 
 /** Where this is: the world, and the place in it. */
 export function placeName(you: You,world: Realm | null): string {
-  if (!world) return "Somewhere else";
+  // It is still on its way to this page.
+  if (!world) return "Almost there";
   const place=world.loops ? undefined : world.places.find(one=>Math.hypot(you.x-one.at.x,you.z-one.at.z)<one.range);
   return place ? world.name+" · "+place.name : world.name;
 }

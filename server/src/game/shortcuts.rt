@@ -1,0 +1,509 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Every way in which one player can change their place, form, air, bites, or
+//! finds without walking, and that nothing is won by any of them.
+//!
+//! Whoever adds another one adds it here.
+
+use super::absent::WAITS_MS;
+use super::goods::find_by;
+use super::ground::Role;
+use super::kit::testing::{ask, pack, told, wait};
+use super::state::{Effect, Game, Key};
+use super::store::Store;
+use super::trail::Known;
+use super::trip::Trip;
+use super::util::{dist, pt, Pt, Rng};
+use super::worlds::{named, of, World, WORLDS};
+
+/// What a player can do, or what can happen to them, without a step.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Way {
+    /// The connection drops for this many seconds: a reload, or a tunnel.
+    Reload(f64),
+    /// Another window takes over, and the older one says its last words.
+    Window,
+    /// They reload as the other form, and then as this one again.
+    AsAnother,
+    /// They reload as the other form, and press the button to be this one.
+    Become,
+    /// The connection hangs for this many seconds, and nobody knows.
+    Silence(f64),
+    /// Pages that join and never have a picture, one after another.
+    Blank,
+    /// They press the button to leave, and join again.
+    Goodbye,
+    /// The server stops, says so, and starts. Or it dies.
+    Stop,
+    Crash,
+    StopAsAnother,
+    /// They stay away for longer than a run waits.
+    Late,
+    /// Out there they ask for a ring, for another world from the Outfitter,
+    /// for a rope to a guide, for a change of form, or for the finish.
+    Ring,
+    SetOut,
+    Guide,
+    Morph,
+    Finish,
+    /// A drill, and back.
+    Drill,
+    /// They leave a tank of air, reload, and pick it up again.
+    Tank,
+    /// They put a bandage on, and reload while it is half on, or just after.
+    HalfBandaged,
+    Bandaged,
+    /// The air runs out.
+    Faint,
+}
+
+const ALL: [Way; 23] = [
+    Way::Reload(0.0),
+    Way::Reload(5.0),
+    Way::Reload(300.0),
+    Way::Window,
+    Way::AsAnother,
+    Way::Become,
+    Way::Silence(30.0),
+    Way::Blank,
+    Way::Goodbye,
+    Way::Stop,
+    Way::Crash,
+    Way::StopAsAnother,
+    Way::Late,
+    Way::Ring,
+    Way::SetOut,
+    Way::Guide,
+    Way::Morph,
+    Way::Finish,
+    Way::Drill,
+    Way::Tank,
+    Way::HalfBandaged,
+    Way::Bandaged,
+    Way::Faint,
+];
+
+impl Way {
+    /// It ends the trip, and costs most of the finds.
+    fn ends(self) -> bool {
+        matches!(self, Way::Late | Way::Faint)
+    }
+}
+
+/// What a player would like to have more of, or less.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Had {
+    at: Pt,
+    air: f64,
+    bites: u32,
+    nerve: f64,
+}
+
+/// Somebody else, who stands at the camp and could be a guide.
+const BEE: Key = 1_000_000;
+
+const HIKER: &str = "hiker";
+const SNAKE: &str = "snake";
+
+fn other(role: &str) -> &'static str {
+    if role == HIKER { SNAKE } else { HIKER }
+}
+
+fn join(game: &mut Game, key: Key, role: &str, start: u32) {
+    game.join(key, "Ann", &json::from_str(&format!("{{\"role\":\"{role}\",\"start\":{start}}}")).unwrap(), Known::default());
+}
+
+/// The key that Ann plays with now, and as what.
+fn ann(game: &Game) -> (Key, &'static str) {
+    let player = game.players.iter().find(|player| player.account == "Ann").unwrap();
+    (player.key, if player.hiker() { HIKER } else { SNAKE })
+}
+
+/// What Ann has as this form, wherever that is now.
+fn had(game: &mut Game, role: &str) -> Option<Had> {
+    let mut rows = game.runs_of("Ann");
+    game.store.put_list("left:Ann", &rows);
+    rows.retain(|row| row.snake == (role == SNAKE));
+    if let Some(player) = game.players.iter().find(|player| player.account == "Ann" && player.hiker() == (role == HIKER)) {
+        let nerve = player.run.nerve;
+        return Some(Had { at: player.b.at, air: player.trip.as_ref().map_or(0.0, Trip::left), bites: player.foot.bites, nerve });
+    }
+    let row = rows.first()?;
+    Some(Had { at: row.at(), air: row.trip.air, bites: row.bites, nerve: row.nerve_of(row.snake) })
+}
+
+/// Every find that Ann has anywhere: with either form, at home, or where they fell.
+fn finds(game: &mut Game) -> f64 {
+    let rows = game.runs_of("Ann");
+    game.store.put_list("left:Ann", &rows);
+    let mut many: usize = rows.iter().map(|row| row.hiker_finds().len() + row.crawler_finds().len()).sum();
+    for player in game.players.iter().filter(|player| player.account == "Ann") {
+        many += player.run.satchel.len() + player.away.satchel.len();
+    }
+    let profile = game.profile("Ann");
+    many += profile.fallen.map_or(0, |fallen| fallen.finds.len());
+    many as f64 + profile.finds.values().sum::<f64>()
+}
+
+/// Ann as this form, 300 meters out or as far as the world goes, in trouble.
+fn out(world: &World, role: &str) -> Game {
+    let mut game = Game::new(true, 1_800_000_000_000.0, Rng::replay(5), Store::memory());
+    (game.legends, game.rings_open, game.checks) = (true, true, true);
+    game.join(BEE, "Bee", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+    join(&mut game, 1, role, 1);
+    let (camp, breathes) = (world.far.unwrap().camp, world.far.unwrap().breathes);
+    let now = game.now;
+    let walks = if role == HIKER { Role::Hiker } else { Role::Snake };
+    let around = |away: f64| (0..16).map(move |turn| f64::from(turn) * std::f64::consts::TAU / 16.0).map(move |turn| pt(camp.x + away * turn.cos(), camp.z + away * turn.sin()));
+    let place = [300.0, 200.0, 100.0, 60.0, 30.0, 20.0, 12.0]
+        .into_iter()
+        .flat_map(around)
+        .map(|at| super::rides::footing(world, at, walks, now))
+        .find(|at| of(*at).id == world.id && !(breathes && world.haven(*at)) && dist(*at, camp) > 10.0 && world.ledge_at(*at).is_none())
+        .unwrap_or_else(|| panic!("no place on {}", world.id));
+    for (key, at) in [(1, place), (BEE, camp)] {
+        game.player_mut(key).unwrap().arrive(at, now);
+    }
+    for key in [1, BEE] {
+        game.player_mut(key).unwrap().trip = Some(Trip::new(0.0, now));
+    }
+    if role == HIKER {
+        pack(&mut game, 1, &["wrap"]);
+    }
+    let player = game.player_mut(1).unwrap();
+    (player.spawn_until, player.safe_until, player.first_active_at) = (0.0, 0.0, Some(now));
+    player.health = Default::default();
+    player.foot.bites = if role == HIKER { 2 } else { 0 };
+    player.run.nerve = 2.5;
+    player.run.satchel = ["jay", "jay", "jay", "sailseed", "jay", "jay", "jay", "jay", "jay"].iter().map(|id| find_by(id).unwrap()).collect();
+    if breathes {
+        breathe_in(&mut game, 1, 259.0);
+    }
+    game
+}
+
+fn breathe_in(game: &mut Game, key: Key, air: f64) {
+    game.player_mut(key).unwrap().trip.as_mut().unwrap().air = air;
+}
+
+/// The next server, with what the last one had on disk.
+fn next(old: Game, away: f64) -> Game {
+    let mut game = Game::new(true, old.now + away * 1000.0, Rng::replay(6), old.store);
+    (game.legends, game.rings_open, game.checks) = (true, true, true);
+    game.load_paused();
+    game
+}
+
+/// This many seconds, for a server that nobody talks to.
+fn pass(game: &mut Game, seconds: f64) {
+    for _ in 0..(seconds as u32) {
+        game.now += 1000.0;
+        game.breathe_all();
+    }
+}
+
+fn go(mut game: Game, way: Way) -> Game {
+    let (key, role) = ann(&game);
+    match way {
+        Way::Reload(seconds) => {
+            game.leave(key);
+            game.now += seconds * 1000.0;
+            join(&mut game, key + 1, role, 1);
+        }
+        Way::Window => {
+            join(&mut game, key + 1, role, 1);
+            game.leave(key);
+        }
+        Way::AsAnother => {
+            game.leave(key);
+            join(&mut game, key + 1, other(role), 1);
+            game.now += 2000.0;
+            game.leave(key + 1);
+            join(&mut game, key + 2, role, 1);
+        }
+        Way::Become => {
+            game.leave(key);
+            join(&mut game, key + 1, other(role), 1);
+            pass(&mut game, 2.0);
+            game.morph(key + 1, &json::from_str(&format!("{{\"role\":\"{role}\",\"snakeId\":\"\"}}")).unwrap(), None);
+            // The practice trail wants a snake of their own first.
+            if ann(&game).1 != role {
+                assert!(role == SNAKE && told(&game, key + 1, "Claim a newborn first"));
+                game.change_runs(key + 1, Role::Snake, Some(super::snake::SnakeInfo::local()));
+            }
+        }
+        Way::Silence(seconds) => {
+            ask(&mut game, key, "{\"type\":\"here\",\"drawn\":true}");
+            pass(&mut game, seconds);
+            ask(&mut game, key, "{\"type\":\"here\",\"drawn\":true}");
+        }
+        Way::Blank => {
+            for more in 0..6 {
+                game.leave(key + more);
+                join(&mut game, key + more + 1, role, 1);
+                ask(&mut game, key + more + 1, "{\"type\":\"here\",\"drawn\":false}");
+                pass(&mut game, 20.0);
+            }
+        }
+        Way::Goodbye => {
+            ask(&mut game, key, "{\"type\":\"depart\"}");
+            join(&mut game, key, role, 2);
+        }
+        Way::Stop | Way::Crash | Way::StopAsAnother => {
+            game.pause_everybody();
+            if way == Way::Crash {
+                // Nobody writes down what comes after the last save.
+                pass(&mut game, 4.0);
+            }
+            game = next(game, 20.0);
+            if way == Way::StopAsAnother {
+                join(&mut game, 1, other(role), 1);
+                game.leave(1);
+            }
+            join(&mut game, 1, role, 1);
+        }
+        Way::Late => {
+            game.leave(key);
+            game.now += WAITS_MS + 1000.0;
+            join(&mut game, key + 1, role, 1);
+        }
+        Way::Ring => {
+            for to in ["valley", "vesper", "gray"] {
+                ask(&mut game, key, &format!("{{\"type\":\"ring\",\"to\":\"{to}\"}}"));
+            }
+        }
+        Way::SetOut => {
+            for kind in ["outfit", "setOut"] {
+                ask(&mut game, key, &format!("{{\"type\":\"{kind}\",\"to\":\"vesper\",\"alone\":true,\"pack\":[\"tank\",\"tank\"]}}"));
+            }
+        }
+        Way::Finish => ask(&mut game, key, "{\"type\":\"finish\"}"),
+        Way::Guide => {
+            let guide = game.player(BEE).map(|bee| bee.id.clone()).unwrap_or_default();
+            game.tie_on(key, &guide);
+            pass(&mut game, 1.0);
+        }
+        Way::Morph => {
+            game.morph(key, &json::from_str(&format!("{{\"role\":\"{}\",\"snakeId\":\"\"}}", other(role))).unwrap(), None);
+        }
+        Way::Drill => {
+            game.leave(key);
+            join(&mut game, key + 1, HIKER, 3);
+            game.now += 2000.0;
+            game.leave(key + 1);
+            join(&mut game, key + 2, role, 1);
+        }
+        Way::Tank => {
+            game.leave_parcel(key, "tank");
+            game.leave(key);
+            join(&mut game, key + 1, role, 1);
+            let ids: Vec<f64> = game.parcels.iter().map(|parcel| parcel.id).collect();
+            for id in ids {
+                game.take_parcel(key + 1, id);
+            }
+        }
+        Way::HalfBandaged | Way::Bandaged => {
+            game.treat(key, "wrap", "");
+            wait(&mut game, if way == Way::Bandaged { 20.0 } else { 1.0 });
+            game.leave(key);
+            join(&mut game, key + 1, role, 1);
+            wait(&mut game, 20.0);
+        }
+        Way::Faint => {
+            if role == HIKER {
+                breathe_in(&mut game, key, 0.1);
+            }
+            pass(&mut game, 3.0);
+        }
+    }
+    // Safe seconds would hide what comes next.
+    let key = ann(&game).0;
+    if let Some(player) = game.player_mut(key) {
+        player.morph_until = 0.0;
+    }
+    game
+}
+
+/// One way after another: what `was` theirs is there, and no better.
+fn no_better(game: &mut Game, was: &Had, finds_before: f64, what: &str) {
+    let role = ann(game).1;
+    let now = had(game, role).unwrap();
+    assert!(dist(now.at, was.at) < 3.0, "{what}: {} m away", dist(now.at, was.at));
+    assert!(now.air <= was.air + 0.01, "{what}: air {} was {}", now.air, was.air);
+    assert!(now.bites >= was.bites, "{what}: {} bites were {}", now.bites, was.bites);
+    assert!(now.nerve <= was.nerve, "{what}: nerve {} was {}", now.nerve, was.nerve);
+    let many = finds(game);
+    assert!(many == finds_before, "{what}: {many} finds were {finds_before}");
+}
+
+#[test]
+fn nothing_is_won_and_nothing_is_lost_by_any_way() {
+    for world in WORLDS.iter().filter(|world| world.far.is_some()) {
+        for role in [HIKER, SNAKE] {
+            for way in ALL {
+                let what = format!("{way:?} as a {role} on {}", world.id);
+                let mut game = out(world, role);
+                let (was, many) = (had(&mut game, role).unwrap(), finds(&mut game));
+                let mut game = go(game, way);
+                if ann(&game).1 != role {
+                    // By a camp a form changes where it stands, with all there is.
+                    assert!(way == Way::Morph && world.haven(was.at), "{what}");
+                    let now = had(&mut game, other(role)).unwrap();
+                    assert!(now.at == was.at && finds(&mut game) == many, "{what}");
+                    continue;
+                }
+                let now = had(&mut game, role).unwrap_or_else(|| panic!("{what}: gone"));
+                if way.ends() && of(now.at).id != world.id {
+                    // Home, with what a faint leaves them, and the rest where they fell.
+                    let kept = game.players.iter().find(|player| player.account == "Ann").map_or(0, |player| player.run.satchel.len());
+                    assert!(kept == 0 && now.nerve <= 1.0 && finds(&mut game) <= many, "{what}");
+                    continue;
+                }
+                let treated = way == Way::Bandaged && role == HIKER && told(&game, 1, "bandage") || now.bites < was.bites;
+                if treated {
+                    // One wrap for one bite, and it is used up.
+                    assert!(matches!(way, Way::Bandaged | Way::HalfBandaged) && now.bites + 1 == was.bites, "{what}");
+                    assert!(game.profile("Ann").stores.get("wrap").copied().unwrap_or(0.0) == 0.0, "{what}");
+                    no_better(&mut game, &Had { bites: 1, ..was }, many, &what);
+                    continue;
+                }
+                no_better(&mut game, &was, many, &what);
+            }
+        }
+    }
+}
+
+/// The trick that carried a hiker home from 300 meters out.
+#[test]
+fn two_reloads_do_not_carry_a_hiker_home() {
+    let mut game = out(named("vesper").unwrap(), HIKER);
+    let was = had(&mut game, HIKER).unwrap();
+    game.leave(1);
+    join(&mut game, 2, SNAKE, 1);
+    assert!(of(had(&mut game, SNAKE).unwrap().at).far.is_none() && told(&game, 2, "Your hiker waits on Vesper"));
+    game.leave(2);
+    join(&mut game, 3, HIKER, 1);
+    let now = had(&mut game, HIKER).unwrap();
+    assert!(dist(now.at, was.at) < 1.0 && now.air <= was.air && now.bites == 2 && now.nerve == 2.5, "{now:?}");
+    assert_eq!(game.player(3).unwrap().run.satchel.len(), 9);
+}
+
+/// Any mixture of them, in any order, for both forms at once.
+#[test]
+fn nothing_is_won_by_many_ways_in_a_row() {
+    for (which, world) in WORLDS.iter().filter(|world| world.far.is_some()).enumerate() {
+        for seed in 0..8u32 {
+            let mut dice = Rng::replay(seed * 31 + which as u32);
+            let mut game = out(world, if seed % 2 == 0 { HIKER } else { SNAKE });
+            let (role, mut many) = (ann(&game).1, finds(&mut game));
+            let mut was = had(&mut game, role).unwrap();
+            let mut story = format!("{} {seed}", world.id);
+            for _ in 0..12 {
+                let ways: Vec<Way> = ALL.into_iter().filter(|way| !way.ends() && !matches!(way, Way::HalfBandaged | Way::Bandaged)).collect();
+                let way = ways[dice.draw(ways.len() as u32) as usize];
+                story.push_str(&format!(" {way:?}"));
+                game = go(game, way);
+                if ann(&game).1 != role {
+                    assert!(way == Way::Morph && world.haven(was.at), "{story}");
+                    break;
+                }
+                let now = had(&mut game, role).unwrap();
+                if of(now.at).id != world.id {
+                    // Whoever dawdles for long enough runs out of air.
+                    assert!(now.air == 0.0 && now.nerve <= 1.0 && finds(&mut game) <= many, "{story}");
+                    break;
+                }
+                no_better(&mut game, &was, many, &story);
+                was = now;
+                many = finds(&mut game);
+            }
+            assert!(game.outbox.iter().all(|effect| !matches!(effect, Effect::Send(_, text) if text.contains("\"full\""))));
+        }
+    }
+}
+
+/// Leave, stay away for a minute, and come back as another connection.
+fn minute_away(game: &mut Game, key: Key) -> Key {
+    game.leave(key);
+    game.now += 60_000.0;
+    game.outbox.clear();
+    join(game, key + 1, HIKER, 1);
+    key + 1
+}
+
+/// Air, meters off the ground, and where that is.
+fn hangs(game: &Game, key: Key) -> (f64, f64, Pt) {
+    let player = game.player(key).unwrap();
+    (player.trip.as_ref().unwrap().left(), player.b.up(game.now), player.b.at)
+}
+
+/// Nobody is put on the ground by a tunnel, and nobody gets anywhere by it.
+#[test]
+fn whoever_was_off_the_ground_is_there_again() {
+    // Under a leaf, high over Plume.
+    let mut game = out(named("plume").unwrap(), HIKER);
+    let now = game.now;
+    let player = game.player_mut(1).unwrap();
+    player.leaf = true;
+    let ground = of(player.b.at).site().unwrap().ground(player.b.at);
+    player.b.flight = Some(super::glide::Flight::new(super::glide::Wing::Leaf, ground + 40.0, 0.0, now));
+    wait(&mut game, 1.0);
+    let was = hangs(&game, 1);
+    let key = minute_away(&mut game, 1);
+    let now = hangs(&game, key);
+    assert!(was.1 > 30.0 && (now.1 - was.1).abs() < 1.0 && dist(now.2, was.2) < 1.0 && now.0 <= was.0, "{was:?} {now:?}");
+    assert!(told(&game, key, "You are where you were"));
+    wait(&mut game, 2.0);
+    let later = hangs(&game, key);
+    assert!(later.1 < now.1 && later.1 > now.1 - 10.0, "{later:?}");
+    wait(&mut game, 60.0);
+    assert!(game.player(key).unwrap().b.flight.is_none() && hangs(&game, key).1 == 0.0);
+
+    // On a rope, half way up, and then on the shelf.
+    let mut game = super::kit::testing::gray(&["Ann"]);
+    pack(&mut game, 1, &["rope"]);
+    super::kit::testing::put(&mut game, 1, 30.0, -24.0);
+    let act = game.ledge_acts(1).into_iter().find(|act| act.what == "ledge-rope").unwrap();
+    ask(&mut game, 1, &format!("{{\"type\":\"play\",\"what\":\"ledge-rope\",\"value\":{}}}", act.value));
+    let mut waited = 0;
+    while hangs(&game, 1).1 < 2.0 {
+        wait(&mut game, 0.1);
+        waited += 1;
+        assert!(waited < 200);
+    }
+    let was = hangs(&game, 1);
+    let key = minute_away(&mut game, 1);
+    let now = hangs(&game, key);
+    assert!(game.player(key).unwrap().climbs().is_some() && (now.1 - was.1).abs() < 0.5 && now.0 <= was.0, "{was:?} {now:?}");
+    wait(&mut game, 15.0);
+    let was = hangs(&game, key);
+    assert!(game.player(key).unwrap().shelf().is_some() && was.1 == 5.0, "{was:?}");
+    let key = minute_away(&mut game, key);
+    let now = hangs(&game, key);
+    assert!(game.player(key).unwrap().shelf().is_some() && now.1 == 5.0 && now.2 == was.2 && now.0 <= was.0, "{now:?}");
+    assert!(told(&game, key, "You are where you were"));
+    // And their own rope hangs there, so there is a way down.
+    assert_eq!(game.ledge_acts(key).iter().filter(|act| act.what == "ledge-rope").count(), 1);
+    // A stop of the server is no other matter for a shelf.
+    game.pause_everybody();
+    let mut game = next(game, 20.0);
+    join(&mut game, 1, HIKER, 1);
+    assert!(game.player(1).unwrap().shelf().is_some() && hangs(&game, 1).1 == 5.0 && told(&game, 1, "You are where you were"));
+}
+
+/// The words say what became of them, also if that is not what they hoped.
+#[test]
+fn nobody_hears_that_they_are_where_they_were_if_they_are_not() {
+    let mut game = out(named("plume").unwrap(), HIKER);
+    let now = game.now;
+    let player = game.player_mut(1).unwrap();
+    let ground = of(player.b.at).site().unwrap().ground(player.b.at);
+    player.b.flight = Some(super::glide::Flight::new(super::glide::Wing::Leaf, ground + 40.0, 0.0, now));
+    wait(&mut game, 1.0);
+    game.pause_everybody();
+    let mut game = next(game, 20.0);
+    join(&mut game, 1, HIKER, 1);
+    assert!(hangs(&game, 1).1 == 0.0);
+    assert!(!told(&game, 1, "You are where you were") && told(&game, 1, "You have everything you had"));
+}

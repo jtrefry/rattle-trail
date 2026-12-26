@@ -61,6 +61,7 @@ import { catchUp, setClock, trailTime } from "./clock.ts";
 import { leaving } from "./leaving.ts";
 import { hearLasting, justLeft } from "./lasting.ts";
 import { keepLine } from "./unheard.ts";
+import { setupWaiting } from "./waiting.ts";
 import { hearVoice, setupVoices } from "./voices.ts";
 import { localSnake, normalizeLook, LOOK_COLORS, LOOK_BODIES, LOOK_CLOTH, LOOK_HAIRS, LOOK_SKINS } from "../look.ts";
 
@@ -108,7 +109,7 @@ let rankings: Rankings | null | undefined;
 let leaders: Leaders | null = null;
 let board: keyof Rankings = "total";
 let role: Role = "hiker";
-/** Who somebody was last in this tab. A form changes at a camp only, so whoever reloads the page a long way out has to come back as the same one. */
+/** Who somebody was last in this tab. Each form has a run of its own, so whoever reloads the page has to come back as the same one to go on. */
 const FORM="trail-form";
 function rememberForm(snake?: string) {
   try { sessionStorage.setItem(FORM,JSON.stringify({role,snake:snake ?? ""})); } catch { /* They choose again. */ }
@@ -119,6 +120,8 @@ function lastForm(): {role: Role; snake: string} {
     return {role:role==="snake" ? "snake" : "hiker",snake:typeof snake==="string" ? snake : ""};
   } catch { return {role:"hiker",snake:""}; }
 }
+/** Whether somebody has played in this tab, so that a run of theirs may wait. */
+const played=()=>{ try { return sessionStorage.getItem(FORM)!==null; } catch { return false; } };
 let practice = false;
 let saved = false;
 let heartbeat: ReturnType<typeof setInterval> | undefined;
@@ -143,6 +146,8 @@ const failing = (message: string) => () => { throw new Error(message); };
 
 api("GET /config").then(async settings => {
   practice = settings.practice;
+  // Without an account there is nothing to ask for.
+  let known = played();
   openRings(rings = settings.worlds);
   $("how-practice").hidden = !practice;
   $("practice").hidden = !practice;
@@ -155,6 +160,7 @@ api("GET /config").then(async settings => {
     $("account-button").hidden = false;
     $("passkey-sign-in").hidden = !passkeysWork();
     const {signedIn} = await api("GET /session");
+    known = signedIn;
     if (signedIn) {
       const {username,passkeys} = await account.load();
       $("sign-label").textContent = "Play as "+username;
@@ -162,6 +168,8 @@ api("GET /config").then(async settings => {
     }
   }
   $("sign").disabled = false;
+  // Whoever reloads the page hears at once that their run is still there.
+  if (known) legend.refresh();
 }).catch(() => showGateError("Could not load the trail. Refresh to retry."));
 
 /** The ways to other worlds are open. */
@@ -179,7 +187,15 @@ const far = setupFar({
   done:tip=>lessons.done(tip),
 });
 const first = createFirstWalk({tell:(title,detail)=>legend.moment("rank","While you walked",title,detail),hint:()=>refreshHint()});
-const legend = setupLegend({audio,book,atlas,turns,first,playing:()=>!play.hidden});
+const waiting = setupWaiting({
+  chosen:()=>({role,snake:$("snake-choice").value}),
+  choose(to,snake) {
+    if (to==="snake") $("snake-choice").value=snake==="local" ? "" : snake;
+    $(to).click();
+  },
+  over:()=>legend.refresh(),
+});
+const legend = setupLegend({audio,book,atlas,turns,first,playing:()=>!play.hidden,waits(runs) { waiting.hear(runs); nameStart(); }});
 const lessons = setupGuide(turns,send,() => you && view ? {you,view} : null,() => legend.points());
 /** The names of what the player looks at. */
 const names = setupSights({canvas,send,sights:()=>world && you ? world.sights(you,view,legend.landmarks()) : [],at:(point,all,spread)=>world?.sightAt(point,all,spread) ?? null});
@@ -208,7 +224,12 @@ function showUnsaved() {
   $("unsaved").hidden = practice || saved;
   $("start").textContent = startLabel();
 }
-const startLabel = () => practice || saved ? "Enter the trail →" : "Create a passkey and enter →";
+const startLabel = () => !practice && !saved ? "Create a passkey and enter →" : waiting.goesOn() ? "Go on where you were →" : "Enter the trail →";
+/** Another form may have a run that waits. While the button says what it is doing, it keeps its words. */
+function nameStart() {
+  waiting.draw();
+  if (!$("start").disabled) $("start").textContent=startLabel();
+}
 $("have-passkey").onclick = () => $("back").click();
 for (const [id,anywhere] of [["passkey-sign-in",false],["passkey-elsewhere",true]] as const) $(id).onclick = async () => {
   const buttons = [$("passkey-sign-in"),$("passkey-elsewhere")];
@@ -281,7 +302,7 @@ function showSnake() {
   snakePreview ||= createSnakePreview($("diamondback"),$("snake-loading"));
   snakePreview.show(snake);
 }
-$("snake-choice").onchange = showSnake;
+$("snake-choice").onchange = () => { showSnake(); nameStart(); };
 /** One card for the standard snake and one for each the player has claimed. */
 function fillCharacters(preferred: string) {
   const kept = [preferred,$("snake-choice").value].find(id=>specimens.some(snake=>snake.id===id));
@@ -298,7 +319,7 @@ function fillCharacters(preferred: string) {
     title.textContent = name;
     note.textContent = detail;
     button.append(image,title,note);
-    button.onclick = () => { $("snake-choice").value = id; showSnake(); };
+    button.onclick = () => { $("snake-choice").value = id; showSnake(); nameStart(); };
     return button;
   };
   $("snake-choice").replaceChildren(new Option("Standard diamondback",""),...specimens.map(snake=>new Option(snakeName(snake),snake.id)));
@@ -324,6 +345,7 @@ for (const option of ["hiker", "snake"] as const) {
     $("snake-info").hidden = role !== "snake";
     if (role === "snake") showSnake();
     for (const name of ["hiker","snake"] as const) $(name).setAttribute("aria-pressed", String(name === role));
+    nameStart();
   };
 }
 $("start").onclick = start;
@@ -652,6 +674,8 @@ function returnToCamp(message?: string) {
   clearInterval(heartbeat);
   cancelAnimationFrame(frameId);
   running = false;
+  // Only then does the trail know that a run waits, and what was won in it.
+  trail?.socket.addEventListener("close",()=>legend.refresh());
   trail?.socket.close();
   trail = null;
   you = null;
@@ -795,12 +819,15 @@ async function start() {
 
 /** Whether whoever plays can see the trail yet. */
 let drawn = false;
+/** This page, and which of its connections is the latest. An older one can still reach the server after it, and must not take over. */
+const PAGE=Array.from({length:4},()=>Math.random().toString(36).slice(2)).join("");
+let turn = 0;
 /** Join the trail, as `snakeId` if this is a snake. */
 function joinAs(snakeId: string) {
-  let mine: NonNullable<typeof trail>;
+  let mine: NonNullable<typeof trail> & {turn: number};
   try {
     // One that has been given up may still have something to say.
-    trail = mine = connect("/ws", data => { if (trail === mine) hear(data); });
+    trail = mine = Object.assign(connect("/ws", data => { if (trail === mine) hear(data); }),{turn:++turn});
   } catch {
     showGateError("This network cannot play Rattle Trail.");
     return;
@@ -810,14 +837,16 @@ function joinAs(snakeId: string) {
     if (trail !== mine) return;
     const join: Join = {
       type: "join",
+      page: PAGE,
+      turn: mine.turn,
       name: $("name").value,
       role,
       start: Number($("start-point").value),
       snakeId,
     };
     mine.send(join);
-    // Building the world can take seconds, and nobody holds the controls yet.
-    if (play.hidden) drawn=false;
+    // Building the world can take seconds, and nobody holds the controls yet. It may be another one than before.
+    drawn=false;
     mine.send({type:"here",drawn});
     clearInterval(heartbeat);
     let ping=0;
@@ -853,7 +882,7 @@ function joinAs(snakeId: string) {
 
 /** What the server closes a socket with when it stops to start again. */
 const RESTART=1012;
-/** The same player has another connection, which has taken over. */
+/** The same player has gone on in another page. Whatever else closes a connection, this page looks for the trail again. */
 const ELSEWHERE=4001;
 /** The dialog that the words about a dead connection are over. */
 let under: Element | undefined;
@@ -1132,8 +1161,10 @@ function applyView(data: View) {
   if (!world) return;
   const oldMine = mineAt(you?.x!);
   const bitten = you?.bites! < data.you.bites;
-  const claimed = data.you.claimedId && you?.claimedId !== data.you.claimedId;
   const previous=you;
+  // The first view of a run that goes on is no news: what is in it happened before.
+  const before=previous?.x===undefined ? data.you : previous;
+  const claimed = data.you.claimedId && before.claimedId !== data.you.claimedId;
   const changed=data.you.role!==role;
   const lifted=(one: typeof you)=>[one?.flight?.wing,one?.climbed==null ? "" : one.climbed<1].join();
   if (role==="snake" && data.signal?.fresh && !view.signal?.fresh && world)
@@ -1167,9 +1198,9 @@ function applyView(data: View) {
     if (!you.cellar) notice("Safe arrival · "+cabinName(CABINS.indexOf(refuge(you)!)));
   }
   if ($("bag").open) fillBag();
-  if (you.kit?.fedUntil!>0 && you.kit!.fedUntil!==previous?.kit?.fedUntil) notice("Salmon · Double sprint time for 45 s");
-  if (you.kit?.meal==="raw" && !previous?.kit?.meal) notice(you.kit.species==="trout" ? "Trout landed · Cook for healing" : "Salmon landed · Cook for endurance");
-  if (you.healed!>(previous?.healed || 0)) notice("One bite healed · "+you.bites+"/3 bites");
+  if (you.kit?.fedUntil!>0 && you.kit!.fedUntil!==before.kit?.fedUntil) notice("Salmon · Double sprint time for 45 s");
+  if (you.kit?.meal==="raw" && !before.kit?.meal) notice(you.kit.species==="trout" ? "Trout landed · Cook for healing" : "Salmon landed · Cook for endurance");
+  if (you.healed!>(before.healed || 0)) notice("One bite healed · "+you.bites+"/3 bites");
   if (you.kit?.cooking && !previous?.kit?.cooking) audio.gear("cook");
   if (you.kit?.busy && you.kit.busy!==previous?.kit?.busy) audio.gear(you.kit.job!);
   if (you.line?.age!>=CAST_MS && previous?.line?.age!<CAST_MS) audio.gear("splash");
@@ -1778,7 +1809,7 @@ function covered(you: You) {
 
 /** The next picture comes only when the first one is on the screen. */
 function nowDrawn() {
-  if (drawn || !running) return;
+  if (drawn || !running || you?.x===undefined || !world?.seen(you)) return;
   drawn = true;
   send({type:"here",drawn});
 }
@@ -1857,5 +1888,10 @@ function frame() {
   if (you?.role) say(you);
   if (world && you?.role && !covered(you)) drawView(world,you);
   if (!drawn) requestAnimationFrame(nowDrawn);
+  // Another world, and it is not here yet.
+  else if (you?.there && world && !world.seen(you)) {
+    drawn=false;
+    send({type:"here",drawn});
+  }
   frameId = requestAnimationFrame(frame);
 }

@@ -217,6 +217,11 @@ impl Flight {
         Flight { wing, high, way, lean: 0.0, pull: 0.0, ahead, climb: 0.5, turning: 0.0, since: now, stepped_at: now }
     }
 
+    /// The same, for somebody who was not here for this long.
+    pub fn later(self, ms: f64) -> Flight {
+        Flight { since: self.since + ms, stepped_at: self.stepped_at + ms, ..self }
+    }
+
     /// One small step. Answers how fast it came down, once it has landed.
     fn advance(&mut self, at: &mut Pt, site: Site, now: f64, dt: f64) -> Option<f64> {
         let world = of(*at);
@@ -330,6 +335,13 @@ impl Launch {
     fn takes(&self, hiker: bool) -> f64 {
         let pace = if self.wind { CLIMB } else if hiker { HAND_OVER_HAND } else { COILS };
         1250.0 * self.up / pace
+    }
+}
+
+impl Perched {
+    /// The same, for somebody who was not here for this long.
+    pub fn later(self, ms: f64) -> Perched {
+        Perched { since: self.since + ms, jumps_at: self.jumps_at.map(|at| at + ms), ..self }
     }
 }
 
@@ -537,6 +549,10 @@ impl Game {
             }
             return;
         }
+        // Nobody holds the leaf now, or sees where it goes. It waits for them.
+        if player.silent(now) {
+            return;
+        }
         let bare = player.b.flight.map_or(false, |flight| flight.wing == Wing::Nothing);
         let Some(speed) = fly(&mut player.b, site, now) else {
             if !hiker {
@@ -574,11 +590,14 @@ impl Player {
 /// Everybody in this world who is off the ground goes on. True while there
 /// is anybody.
 pub fn tend(game: &mut Game, site: Site) -> bool {
+    let now = game.now;
     let here = |at: Pt| of(at).site() == Some(site);
     let up: Vec<Key> = game.players.iter().filter(|p| p.airborne() && here(p.b.at)).map(|p| p.key).collect();
     for key in &up {
         game.stay_up(*key);
-        game.breathe(*key);
+        if !game.player_mut(*key).map_or(false, |player| player.silent(now) && player.hold_breath(now)) {
+            game.breathe(*key);
+        }
     }
     let busy = game.settle_swoops(site) || !up.is_empty();
     if busy {

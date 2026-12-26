@@ -242,6 +242,11 @@ struct Join {
     /// Which trailhead to start from.
     start: f64,
     snakeId: String,
+    /// Any word that no other page has, so that a page which lost its
+    /// connection is not taken for a second window.
+    page: String,
+    /// Which of this page's connections it is. The highest one counts.
+    turn: f64,
 }
 
 #[derive(Schema)]
@@ -1559,6 +1564,8 @@ struct Hiker {
     miningUntil: f64,
     /// Holding a great leaf.
     leaf: Option<bool>,
+    /// Nobody is at the controls: their connection is gone, or their page has no picture yet.
+    gone: Option<bool>,
     /// How far up to a branch, from 0 to 1.
     climbed: Option<f64>,
     look: Look,
@@ -1857,9 +1864,25 @@ struct RankedSnake {
     life: Option<Life>,
 }
 
+/// It is just as it was, and goes on when this player is that form again.
+#[derive(Schema)]
+struct WaitingRun {
+    role: Role,
+    /// Which snake.
+    snake: Option<String>,
+    /// "on Vesper", or "in the valley".
+    r#where: String,
+    /// How many finds it carries.
+    finds: f64,
+    /// Milliseconds until it is over. It stays if the server broke it off.
+    left: Option<f64>,
+}
+
 #[derive(Schema)]
 /// The camp journal: what a player has built up, and all there is to find.
 pub struct Legend {
+    /// Runs that this player dropped out of, the latest first.
+    waits: Vec<WaitingRun>,
     rank: f64,
     title: String,
     /// Points into this rank, of `cost`.

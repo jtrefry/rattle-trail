@@ -47,6 +47,9 @@ details { margin-top:1em }
 @media(scripting:none) { #sign,.how-open,.music { display:none } }
 #no-passkey { margin-top:.6em; padding:.75em; background:var(--ink); border:1px solid #eeaa6555 }
 #no-passkey p { margin:0 }
+#waits { margin:1.2rem 0; padding:.75em; background:var(--ink); border:1px solid var(--gold) }
+#waits p { margin:0 }
+#waits p+p { margin-top:.6em }
 #gate-error { color:#ffca96; padding:.75em; background:var(--ink); border:1px solid #eeaa6555 }
 .plain,.close { background:none; color:#f8d6a4 }
 .plain { padding:.5em .85em }

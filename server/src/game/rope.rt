@@ -141,6 +141,11 @@ impl Player {
 }
 
 impl Way {
+    /// The same, for somebody who was not here for this long.
+    fn later(self, ms: f64) -> Way {
+        Way { since: self.since + ms, comes: self.comes + ms, starts: self.starts + ms, until: self.until + ms, ..self }
+    }
+
     /// Where they are now: walking up to it, on it, or coming over the edge.
     fn at(&self, up: f64, now: f64) -> Pt {
         let ledge = self.ledge;
@@ -401,6 +406,44 @@ impl Game {
         player.hold = Hold::Going(way);
         self.clock = true;
         self.mark_stale();
+    }
+
+    /// Somebody who dropped out for `gone` milliseconds is on this ledge
+    /// again, or on their way. False if there is no way off it any more, as
+    /// they had no rope of their own.
+    pub fn back_on_ledge(&mut self, key: Key, hold: Hold, at: Pt, lift: Lift, gone: f64) -> bool {
+        let now = self.now;
+        let hold = match hold {
+            Hold::Nothing => return false,
+            Hold::On(ledge) => Hold::On(ledge),
+            Hold::Going(way) => Hold::Going(way.later(gone)),
+        };
+        let (ledge, from) = match hold {
+            Hold::Going(way) => (way.ledge, if way.throws { way.comes } else { now }),
+            Hold::On(ledge) => (ledge, now),
+            Hold::Nothing => return false,
+        };
+        let hangs = self.hung.iter().any(|rope| rope.ledge == ledge.id);
+        let Some(player) = self.player(key).filter(|player| player.hiker()) else { return false };
+        let own = !hangs && player.run.packed("rope") && !self.rope_out(key);
+        // They slide off a rock, or float. Out of a hole there is only the rope.
+        let needs_it = match hold {
+            Hold::Going(way) => way.how == How::Rope,
+            _ => ledge.high < 0.0,
+        };
+        if needs_it && !hangs && !own {
+            return false;
+        }
+        if own {
+            let (name, look) = (player.name.clone(), player.run.worn_as("rope").to_owned());
+            self.hung.push(Hung { ledge: ledge.id, owner: key, name, look, since: from });
+        }
+        let Some(player) = self.player_mut(key) else { return false };
+        player.b.lift = if let Hold::On(_) = hold { Lift::Held(ledge.high) } else { lift };
+        player.b.at = if let Hold::On(_) = hold { ledge.keep_on(at) } else { at };
+        player.hold = hold;
+        self.clock = true;
+        true
     }
 
     /// Haul up whoever is on the rope.
@@ -837,14 +880,18 @@ mod tests {
     }
 
     #[test]
-    fn a_line_that_drops_on_a_shelf_comes_back_at_its_foot() {
-        for x in [30.0, 60.0] {
+    fn a_line_that_drops_on_a_shelf_comes_back_there_if_there_is_a_way_off() {
+        // Whoever has no rope can slide off a block, but not climb out of a hole.
+        for (x, rope, z) in [(30.0, false, -30.0), (30.0, true, -30.0), (60.0, false, -24.0), (60.0, true, -30.0)] {
             let mut game = gray(&["Ann"]);
+            if rope {
+                pack(&mut game, 1, &["rope"]);
+            }
             put(&mut game, 1, x, -30.0);
             game.leave(1);
             let known = crate::game::trail::Known::default();
             game.join(1, "Ann", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), known);
-            assert_eq!(game.player(1).unwrap().b.at, pt(X + x, -24.0));
+            assert_eq!(game.player(1).unwrap().b.at, pt(X + x, z), "{x} {rope}");
         }
     }
 

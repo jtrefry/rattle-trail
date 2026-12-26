@@ -62,6 +62,11 @@ interface Lights {
   renderer: THREE.WebGLRenderer;
 }
 
+/** After this many milliseconds nobody will answer, so ask again. */
+const LOST=8000;
+/** A world stands without a picture that takes longer than this. It is gray where that belongs, until it comes. */
+const LATE=20000;
+
 export type Far=ReturnType<typeof createFar>;
 
 export function createFar(lights: Lights,sound: Sound,still: boolean) {
@@ -77,7 +82,8 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
     keepOnly(pictures(painter));
     const coming: NonNullable<typeof next>={id,world:null};
     next=coming;
-    Promise.all([api("GET /worlds/{id}",undefined,{path:{id}}),gather(pictures(painter))]).then(([realm])=>{
+    // A question that got lost, as when the server stops, is never answered.
+    Promise.all([api("GET /worlds/{id}",undefined,{path:{id},signal:AbortSignal.timeout(LOST)}),gather(pictures(painter),LATE)]).then(([realm])=>{
       if (next===coming) coming.world=buildWorld(realm,painter,lights,sound,still);
     }).catch(error=>{
       // Ask again: without its world a player would walk in the dark.

@@ -51,7 +51,7 @@ impl Trouble {
     }
 
     fn by_id(id: &str) -> Option<Trouble> {
-        [Trouble::Burn, Trouble::Chill, Trouble::Cough].into_iter().find(|trouble| trouble.id() == id)
+        [Trouble::Bite, Trouble::Burn, Trouble::Chill, Trouble::Cough].into_iter().find(|trouble| trouble.id() == id)
     }
 
     fn for_medicine(id: &str) -> Option<Trouble> {

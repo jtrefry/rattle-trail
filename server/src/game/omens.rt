@@ -183,6 +183,9 @@ pub struct Omen {
     shy_until: f64,
     /// Who has been told of it.
     told: Vec<Key>,
+    /// Who took part and has gone, by account, and as which player. They may
+    /// be back, as either form.
+    gone: Vec<(String, Key)>,
 }
 
 impl Omen {
@@ -214,6 +217,39 @@ impl Omen {
 }
 
 impl Game {
+    /// Somebody leaves. What they have done in the event is theirs, and not
+    /// their connection's.
+    pub fn drop_out_of_event(&mut self, key: Key) {
+        let Some(account) = self.player(key).map(|player| player.account.clone()) else { return };
+        if let Some(omen) = self.omen.as_mut() {
+            omen.gone.retain(|(other, _)| *other != account);
+            omen.gone.push((account, key));
+        }
+    }
+
+    /// They are back, and go on with it.
+    pub fn back_to_event(&mut self, key: Key) {
+        let now = self.now;
+        let Some((account, at)) = self.player(key).map(|player| (player.account.clone(), player.b.at)) else { return };
+        if self.scales_owed.contains(&account) {
+            self.scales_owed.retain(|other| *other != account);
+            self.notice(key, "Old Thunder settled while you were gone. You had a hand in it, so this is yours");
+            self.thunder_pays(key, at);
+        }
+        let Some(omen) = self.omen.as_mut() else { return };
+        let Some((_, was)) = omen.gone.iter().find(|(other, _)| *other == account).cloned() else { return };
+        omen.gone.retain(|(other, _)| *other != account);
+        for share in omen.shares.iter_mut().filter(|share| share.key == was) {
+            share.key = key;
+            // They did not see the last of what they were in the middle of.
+            (share.on, share.step) = (None, 0);
+            share.since = if share.since > 0.0 { now } else { 0.0 };
+        }
+        for taken in omen.motes.iter_mut().flat_map(|mote| mote.taken.iter_mut()).filter(|taken| **taken == was) {
+            *taken = key;
+        }
+    }
+
     /// The great animal that is about now, and where, by its name in the
     /// journal.
     pub fn great_beast(&self) -> Option<(&'static str, Pt)> {
@@ -353,6 +389,7 @@ impl Game {
             ids: 0,
             shy_until: 0.0,
             told: Vec::new(),
+            gone: Vec::new(),
         };
         let (count, least, most) = match kind {
             Kind::Thunder => (SCALES, 3.4, 10.0),
@@ -482,7 +519,9 @@ impl Game {
             Kind::Thunder => won = self.thunder(&mut omen, &around),
             Kind::Far(wonder) => {
                 self.wonder_step(wonder, &mut omen, &around);
-                if around.is_empty() {
+                // Whoever is in the middle of it may be back in a moment.
+                let begun = omen.gone.iter().any(|(_, key)| omen.shares.iter().any(|share| share.key == *key && share.amount > 0.0));
+                if around.is_empty() && !begun {
                     omen.until = omen.until.min(now + ALONE_MS);
                 }
             }
@@ -674,12 +713,18 @@ impl Game {
         }
         let helpers: Vec<Key> = omen.shares.iter().map(|share| share.key).collect();
         for key in helpers {
-            let Some((_, at, _)) = around.iter().find(|(other, _, _)| *other == key) else { continue };
-            self.reward(key, *at, "thunderscale", "comet", 12.0, (220.0, 70.0));
+            match around.iter().find(|(other, _, _)| *other == key) {
+                Some((_, at, _)) => self.thunder_pays(key, *at),
+                None => self.scales_owed.extend(omen.gone.iter().filter(|(_, other)| *other == key).map(|(account, _)| account.clone())),
+            }
         }
         // It took the others with it when its time was up. Whoever got any is
         // paid all the same, but nobody has them all.
         now < omen.until
+    }
+
+    fn thunder_pays(&mut self, key: Key, at: Pt) {
+        self.reward(key, at, "thunderscale", "comet", 12.0, (220.0, 70.0));
     }
 
     /// What a view shows of the event.

@@ -841,6 +841,47 @@ mod tests {
         }
     }
 
+    /// The connection drops half way, and once more after they have won.
+    #[test]
+    fn what_somebody_did_in_an_event_is_theirs_on_the_next_connection() {
+        for wonder in Wonder::ALL {
+            let about = wonder.about();
+            let mut game = trail(4);
+            put(&mut game, 1, about.world, 14.0, 4.0);
+            let near = game.player(1).unwrap().b.at;
+            let now = game.now;
+            game.player_mut(1).unwrap().trip = Some(crate::game::trip::Trip::new(0.0, now));
+            game.begin_omen(Kind::Far(wonder), near);
+            let (mut key, mut keen, mut drops) = (1, Keen::default(), 0);
+            while game.omen.is_some() {
+                keen.play(&mut game, key, wonder);
+                game.now += 100.0;
+                game.omen_step();
+                let Some(share) = game.omen.as_ref().map(|omen| omen.share_of(key)) else { break };
+                if drops == 0 && share.amount >= 1.0 || drops < 4 && share.paid {
+                    drops += 1;
+                    game.leave(key);
+                    // A new page has not seen what the last one showed.
+                    keen = Keen::default();
+                    game.now += 2000.0;
+                    // As the other form in between, which is still the same player.
+                    for role in ["snake", "hiker"] {
+                        key += 10;
+                        let data = json::from_str(&format!("{{\"role\":\"{role}\",\"start\":1}}")).unwrap();
+                        game.join(key, "player-1", &data, crate::game::trail::Known::default());
+                        let now = game.omen.as_ref().unwrap().share_of(key);
+                        assert_eq!((now.amount, now.paid), (share.amount, share.paid), "{wonder:?}");
+                        if role == "snake" {
+                            game.leave(key);
+                        }
+                    }
+                }
+            }
+            assert!(drops == 4, "{wonder:?}: {drops}");
+            assert_eq!(game.profile("player-1").tally.get("omen"), Some(&1.0), "{wonder:?}");
+        }
+    }
+
     /// Nobody says that it was a good talk when nobody answered.
     #[test]
     fn the_end_is_true_for_an_event_that_nobody_joined() {

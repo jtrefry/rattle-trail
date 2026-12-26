@@ -676,7 +676,7 @@ mod tests {
     }
 
     #[test]
-    fn a_lost_connection_lets_go_and_comes_back_on_the_ground() {
+    fn a_lost_connection_lets_go_and_comes_down_softly() {
         let (mut game, _) = beside("plume", 0, 0.3);
         say(&mut game, 1, ALONG);
         wait(&mut game, 1, 20);
@@ -685,8 +685,10 @@ mod tests {
         let hiker = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
         game.join(3, "aa", &hiker, Known::default());
         let player = game.player(3).unwrap();
-        assert!(of(player.b.at).id == "plume" && player.along.is_none() && player.b.up(game.now) == 0.0);
-        assert!(!blocked(player.b.at, Role::Hiker));
+        assert!(of(player.b.at).id == "plume" && player.along.is_none() && player.b.up(game.now) > 0.0);
+        wait(&mut game, 3, 30);
+        let player = game.player(3).unwrap();
+        assert!(!blocked(player.b.at, Role::Hiker) && player.b.up(game.now) == 0.0);
     }
 
     #[test]

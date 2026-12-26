@@ -113,6 +113,7 @@ fn hiker_json(p: &Player, carrying: Option<&str>, load: Option<&str>, tied: Opti
     out.bool("pick", p.pick);
     out.num("miningUntil", p.mining_until);
     out.flag("leaf", p.leaf);
+    out.flag("gone", p.silent(now));
     out.opt_num("climbed", p.climbed(now));
     out.raw("look", &p.look.text());
     out.time("morphedAt", p.morphed_at);

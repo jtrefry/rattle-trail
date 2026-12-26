@@ -231,7 +231,7 @@ To see something old, stop the practice server, make its `since` smaller in `las
 
 Everybody who is playing is written down once a second, in `paused.rt`, and goes on from there after a stop or a crash. So whatever a rule puts on a player that they would miss belongs in `Paused`: a find, a thing from the pack, how much air is left, a bite. A new field has to be an `Option`, or the next deploy ends every trip: a test reads a row of the first release.
 
-- **Not where they were in the middle of something.** Whoever was on a creature, on a rope, in the air, or held up by a scene stands on the ground close by. `go_on` in `trip.rt` finds the spot, and a test tries it for every creature, ledge, and moment of every world. Whoever was carried there never chose to walk home from it, so they get the air to do it, or stand at the camp.
+- **Not where they were in the middle of something.** Whoever was on a creature, on a rope, in the air, or held up by a scene stands on the ground close by. Whoever stood on a ledge is there again, with their own rope, or beside it if there is no way off. `go_on` in `trip.rt` finds the spot, and a test tries it for every creature, ledge, and moment of every world. Whoever was carried there never chose to walk home from it, so they get the air to do it, or stand at the camp.
 - **Not what belongs to the hour.** Great events, scenes, glints, and wild snakes start again.
 
 ### Voices that carry
@@ -507,7 +507,7 @@ A practice server can start at any moment of any world's year, with `TRAIL_AT="v
 
 - **Out of air:** you wake in the valley, and the best of your finds is safe. The rest lies where you fell, and can be fetched. If something still lay where you fell before, it lies there too from then on. The words say how many finds are where, and nothing about finds to somebody who had none (`what_became` in `trip.rt`).
 - **Dropped connection:** the trip waits ten minutes, and nobody breathes meanwhile. The bites, the troubles, and what a medicine is doing wait with it, for a hiker and for a snake. The rules are below, under *Whoever drops out*.
-- **Coming back in another form:** forms change at a camp or a ring only, so it starts at the camp of that world, with what is theirs. If the hiker was the one who was out, they need the air for the way back. Without it they ran out, as anybody would, and the rest of their finds lies where they stood.
+- **Coming back in another form:** that one has a run of its own, and the first one waits where it was. The rules are below.
 - **Home through the ring:** everything carried is banked.
 
 `pack.rt` has what fits in a pack, medicines, tonics, and what players leave for each other.
@@ -524,13 +524,36 @@ So give a find with `pick_up`, and a thing for the pack with `give_item`. Both t
 
 A phone goes from one network to another, and the server hears nothing of it for a minute. `absent.rt` has the rules for that, in the valley as on a far world.
 
-- **One account plays in one place at a time.** The newest connection takes over the player who is out there, with everything they have, at once. The older one is closed with code 4001, and its page says that they went on in another window. So nothing can ever be in two hands: no find, no medicine, no tank.
-- **Every run waits ten minutes,** at the same spot, with the bites, the finds, the nerve, and what is in the hand. After that the best of the finds is kept, as at any other end. A run in which nobody has taken a step yet does not wait, so that they can choose another trailhead.
-- **In the valley each form has a run of its own.** Who drops out as a hiker and comes back as a snake begins a new run as a snake, and the hiker still waits. A snake is no way out of a hiker's trouble.
+- **One account plays in one place at a time.** The newest connection takes over the player who is out there, with everything they have, at once. So nothing can ever be in two hands: no find, no medicine, no tank. Each page has an id (`page` in `Join`), and counts its connections (`turn`). An older page is closed with code 4001, and says that they went on in another window. An older connection of the same page is closed with 4002, even if it arrives last, so a page never takes itself for another one.
+- **Every run waits ten minutes,** at the same spot, with the bites, the finds, the nerve, and what is in the hand. After that the best of the finds is kept, as at any other end. One that the server itself broke off waits for as long as a guest's cookie lasts. A run in which nobody has taken a step yet does not wait, so that they can choose another trailhead. The camp page says who waits, where, with how many finds, and for how long (`waits` in `Legend`, `src/client/waiting.ts`).
+- **Each form has a run of its own,** in the valley as on a far world. Whoever drops out as a hiker and comes back as a snake begins a new run in the valley as a snake, and the hiker still waits. Whoever is the hiker again, by joining or with the button, goes on where the hiker is, as they were (`change_runs`). A snake is no way out of a hiker's trouble, and no way home.
+- **Off the ground as well.** Whoever was on a ledge, on a rope, up a branch, or under a leaf is there again. Whoever was held up by something that is not there any more, such as a creature, comes down softly. They are told which of it happened, and "You are where you were" only if that is so.
+- **A great event** knows its players by account (`back_to_event` in `omens.rt`), so nobody wins it twice or begins it again.
 - **Leaving is not dropping out.** `Leave game` sends `depart`. It ends a run in the valley. A trip far away waits all the same.
 - **Coming back is no gift.** The seconds in which nothing bites are for somebody who has loaded a world, and they come once in five minutes at most. The breath to run with, and how soon a snake can bite again, wait too.
-- **Silence.** The page sends `here` every second, and the trail answers `heard`. When a page that did so has said nothing for three seconds, nobody holds the controls: its player does not breathe, and nothing bites them. It is the same from the moment they join until their page has drawn its first picture, and only then do the safe seconds begin.
+- **Silence.** The page sends `here` every second, and the trail answers `heard`. When a page that did so has said nothing for three seconds, nobody holds the controls: its player does not breathe, and nothing bites them. Others see that over their head (`gone` in `Hiker`), and a strike at them is no miss. It is the same from the moment they join until their page has drawn its first picture, and while another world is on its way to it. Only then do the safe seconds begin. All the pages of five minutes have one minute for that together.
 - **The page does the same.** After three seconds without a word it says that the trail cannot be heard, and what is safe. It opens a new connection, and goes on in place, without the gate (`src/client/unheard.ts`). After 20 seconds it waits at camp, looks again and again with longer waits, and goes on by itself. A plain request is no way to find out whether the server is there, as it can go down the same dead wire.
+
+### Nothing is won by going
+
+`shortcuts.rt` lists every way in which one player can change their place, form, air, bites, or finds without walking, and its tests try each of them on every far world, as a hiker and as a snake, and about a hundred mixtures. Whoever adds a way adds it there.
+
+| Way | What becomes of the run |
+| --- | --- |
+| Reload, lost connection, second window | The same place, air, bites, nerve, and finds |
+| Silent connection, or a page without a picture | The same, and the second one for a minute at most |
+| Reload as another form, then as the first one, or the button | The first one is where it was. The other one began in the valley |
+| `Leave game` | In the valley it ends the run, with the best of the finds. A far trip waits |
+| Server stop or crash | The same place, bites, nerve, and finds. Only whoever was being carried gets the air for the way home |
+| Away for more than ten minutes | Home, with the best of the finds. The others lie where they fell |
+| No air left | The same |
+| A ring, the Outfitter, a rope to a guide, the finish | Nothing, unless they stand there |
+| Another form by a camp | In place, and each form keeps what is its own |
+| A drill in between | The run waits, as for another form |
+| A tank left and taken back | No more air than there was |
+| A medicine and a reload | One is used up for one bite, or none for none |
+| A creature that carries them | They breathe on the way, and it goes on without whoever is silent |
+| A scene that carries them | It goes on once, and only while they are there |
 
 `server/tests/restart.mjs` tries it with real sockets. To see it, put a small proxy between the page and a practice server, and let it drop everything without closing anything.
 

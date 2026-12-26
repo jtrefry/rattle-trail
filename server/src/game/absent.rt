@@ -14,61 +14,95 @@
 //! plays on, and the older one is told. So no find, medicine, or tank can be
 //! in two hands.
 //!
-//! In a far world both forms are out there together, so either can go on: see
-//! `go_on_with`. In the valley the hiker and the snake each have a run, and one
-//! waits while the other plays. A snake is no way out for a hiker in trouble.
+//! Every form has a run of its own, and whoever is that form again goes on
+//! with it, where it waits. So nobody gets anywhere by coming back as another
+//! one: a hiker in trouble is still out there, and a snake is no way home.
 
+use super::ground::Role;
+use super::height::Lift;
+use super::glide::{Flight, Perched};
 use super::goods::Find;
 use super::legend::Run;
-use super::out::Out;
+use super::names::on;
+use super::out::{num_in, str_in, Out};
 use super::pack::{item_by, Use};
 use super::paused::Paused;
+use super::rope::Hold;
+use super::snake::SnakeInfo;
 use super::state::{Biter, Effect, Game, Key, Player};
+use super::trail::Known;
 use super::trip::{Kept, KeptWatch};
 use super::worlds::of;
+use json::Value;
 
 /// A run waits this long for somebody whose connection dropped.
 pub const WAITS_MS: f64 = 10.0 * 60_000.0;
+/// One that the server itself broke off waits as long as a guest's cookie
+/// does. After that nobody can come back for it.
+pub const STOPPED_MS: f64 = 400.0 * 24.0 * 60.0 * 60_000.0;
 /// A page that is there says so every second. After this long without it,
 /// nobody is holding the controls: they do not breathe, and nothing bites.
 const SILENT_MS: f64 = 3000.0;
-/// So it is while a page builds the world, up to this long.
+/// So it is while a page builds the world, up to this long. That is for all
+/// the pages of `AGAIN_MS` together, or a page that never has a picture could
+/// stand still for free.
 const BUILDS_MS: f64 = 60_000.0;
 /// Everybody gets some safe seconds, to load a world in. Whoever had them this
 /// lately has it loaded, or could rejoin instead of dodging a snake.
-const EASE_AGAIN_MS: f64 = 5.0 * 60_000.0;
-/// What the socket of an older window closes with.
+const AGAIN_MS: f64 = 5.0 * 60_000.0;
+/// What the socket of an older window closes with, and that of a page which
+/// has a newer connection itself.
 const ELSEWHERE: u16 = 4001;
+const REPLACED: u16 = 4002;
 
 /// What the trail knows of a player's connection.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 pub struct Contact {
+    /// Which page this is, and which of its connections. A page that lost one
+    /// opens another, and the older one can still arrive after it.
+    page: String,
+    turn: f64,
     /// When the page last spoke, if it is one that does so every second.
     heard_at: Option<f64>,
     /// Since when their page has been building the world, with no picture yet.
     builds_since: Option<f64>,
+    /// How long their pages have done that lately, and since when that counts.
+    pub built: (f64, f64),
     /// When they last got safe seconds.
     pub eased_at: f64,
     /// They went on with a run, so there is one to keep, whatever they do now.
     pub back: bool,
+    /// They were on a creature, and it went on without them.
+    pub let_down: bool,
     /// They said goodbye.
     over: bool,
 }
 
 impl Contact {
-    pub fn begin(now: f64) -> Contact {
-        Contact { eased_at: now, ..Contact::default() }
+    /// Whoever joins with `data`.
+    pub fn begin(now: f64, data: &Value) -> Contact {
+        Contact { page: str_in(data, "page").to_owned(), turn: num_in(data, "turn"), eased_at: now, ..Contact::default() }
+    }
+
+    fn same_page(&self, other: &Contact) -> bool {
+        !self.page.is_empty() && self.page == other.page
     }
 
     /// Whether nobody is holding the controls just now.
     fn silent(&self, now: f64) -> bool {
-        let long = |since: Option<f64>, ms: f64| since.map(|at| now - at > ms);
-        long(self.builds_since, BUILDS_MS) == Some(false) || long(self.heard_at, SILENT_MS) == Some(true)
+        self.builds_since.map_or(false, |at| now - at <= BUILDS_MS - self.built.1) || self.heard_at.map_or(false, |at| now - at > SILENT_MS)
+    }
+
+    /// How long pages have been building lately, with this one.
+    pub fn built_by(&self, now: f64) -> (f64, f64) {
+        let (since, ms) = self.built;
+        (since, ms + self.builds_since.map_or(0.0, |at| now - at))
     }
 }
 
-/// What a run remembers so that nothing is paid twice in it. It is only in
-/// memory: a stop of the server is nothing that a player can bring about.
+/// What a run remembers so that nothing is paid twice in it, and nobody is any
+/// better off. It is only in memory: a stop of the server is nothing that a
+/// player can bring about.
 pub struct Absent {
     account: String,
     since: f64,
@@ -76,6 +110,22 @@ pub struct Absent {
     claimed: (Option<String>, Option<String>, Option<f64>, Option<bool>),
     biters: Vec<Biter>,
     casts: u32,
+    bitten: Option<(String, f64)>,
+    /// When they can change form, and when a snake can sprint, again.
+    settles: f64,
+    recovers: f64,
+    cooking: f64,
+    aloft: Aloft,
+}
+
+/// What had somebody off the ground. Times are the trail's.
+#[derive(Clone, Copy)]
+pub struct Aloft {
+    pub hold: Hold,
+    pub perch: Option<Perched>,
+    pub flight: Option<Flight>,
+    pub lift: Lift,
+    pub leaf: bool,
 }
 
 impl Player {
@@ -87,10 +137,12 @@ impl Player {
     /// Somebody does something, so they are there, and have a picture. Any
     /// message will do, from a page that speaks every second.
     pub fn heard(&mut self, now: f64) {
+        self.contact.let_down = false;
         // Until now, no time has passed for them.
         if self.silent(now) {
             self.hold_breath(now);
         }
+        self.contact.built = self.contact.built_by(now);
         if let Some(since) = self.contact.builds_since.take() {
             // Safe seconds are for looking round, and there was nothing to see.
             for until in [&mut self.safe_until, &mut self.spawn_until] {
@@ -111,15 +163,19 @@ impl Player {
 
     /// Whether they are now what they were then: a hiker, or that same snake.
     pub fn is_form(&self, row: &Paused) -> bool {
-        let who = self.snake.as_ref().map(|snake| &snake.id);
-        row.snake != self.hiker() && (row.who.is_none() || row.who.as_ref() == who)
+        is_run_of(row, self.role, self.snake.as_ref().map_or("", |snake| &snake.id))
     }
 
     /// Whether this run through the valley is worth coming back to. Whoever
     /// has not taken a step may still choose another trailhead.
     fn has_begun(&self) -> bool {
-        self.contact.back || self.first_active_at.is_some() || self.foot.bites > 0 || !self.run.satchel.is_empty()
+        self.contact.back || self.first_active_at.is_some() || self.foot.bites > 0 || !self.run.satchel.is_empty() || !self.away.satchel.is_empty()
     }
+}
+
+/// Whether a run is that of a hiker, or of the snake with this id.
+fn is_run_of(row: &Paused, role: Role, snake: &str) -> bool {
+    row.snake != matches!(role, Role::Hiker) && (!row.snake || row.who.as_ref().map_or(true, |who| who == snake))
 }
 
 fn left_key(account: &str) -> String {
@@ -133,12 +189,27 @@ impl Game {
     /// One that has no picture yet says that as well.
     pub fn answer(&mut self, key: Key, drawn: bool) {
         let now = self.now;
+        if !drawn && self.player(key).map_or(false, |player| player.contact.builds_since.is_none() && !player.silent(now)) {
+            // Until now they breathed.
+            self.breathe(key);
+        }
         if let Some(player) = self.player_mut(key) {
             if drawn {
                 player.heard(now);
                 player.contact.heard_at = Some(now);
-            } else if player.contact.heard_at.is_none() && player.contact.builds_since.is_none() {
-                player.contact.builds_since = Some(now);
+            } else if player.contact.heard_at.is_none() || now < player.safe_until {
+                // Only for a new page, or on the way into another world, or it
+                // would be a way to dodge a snake.
+                if player.contact.builds_since.is_none() {
+                    player.contact.builds_since = Some(now);
+                    if now - player.contact.built.0 > AGAIN_MS {
+                        player.contact.built = (now, 0.0);
+                    }
+                }
+                // Once that has taken too long, they are there all the same.
+                if player.contact.heard_at.is_some() {
+                    player.contact.heard_at = Some(now);
+                }
             }
             let mut out = Out::new();
             out.str("type", "heard");
@@ -156,13 +227,25 @@ impl Game {
     }
 
     /// Make room for a new connection of this account. Whoever is still there
-    /// drops out now, and the new one goes on with that.
-    pub fn take_over(&mut self, account: &str) {
-        let before: Vec<Key> = self.players.iter().filter(|player| player.account == account).map(|player| player.key).collect();
-        for key in before {
-            self.leave(key);
-            self.outbox.push(Effect::Close(key, ELSEWHERE, "elsewhere"));
+    /// drops out now, and the new one goes on with that. False if this is the
+    /// one that came too late: its own page has opened another since.
+    pub fn take_over(&mut self, key: Key, account: &str, contact: &Contact) -> bool {
+        let before: Vec<(Key, bool, bool)> = self
+            .players
+            .iter()
+            .filter(|player| player.account == account)
+            .map(|player| (player.key, contact.same_page(&player.contact), player.contact.turn > contact.turn))
+            .collect();
+        if before.iter().any(|(_, same, newer)| *same && *newer) {
+            self.outbox.push(Effect::Close(key, REPLACED, "late"));
+            return false;
         }
+        for (key, same, _) in before {
+            self.leave(key);
+            let (code, why) = if same { (REPLACED, "replaced") } else { (ELSEWHERE, "elsewhere") };
+            self.outbox.push(Effect::Close(key, code, why));
+        }
+        true
     }
 
     // ---- A run that waits ----
@@ -188,6 +271,11 @@ impl Game {
             claimed: (player.claimed_id.clone(), player.claimed_form.clone(), player.claim_points, player.first_form),
             biters: player.biters.clone(),
             casts: player.casts,
+            bitten: player.bitten.clone(),
+            settles: player.morph_until,
+            recovers: player.recover_until,
+            cooking: player.kit.cooking,
+            aloft: Aloft { hold: player.hold, perch: player.perch, flight: player.b.flight, lift: player.b.lift, leaf: player.leaf },
         };
         if !player.hiker() {
             player.trade_places();
@@ -202,60 +290,119 @@ impl Game {
         true
     }
 
-    /// Write it down. The last release reads `trip` and `watch`, which are
-    /// less than all of it, and only for a far world.
+    /// Write it down, beside the runs of their other forms.
     fn keep_left(&mut self, key: Key, row: Paused) {
         let account = row.account.clone();
-        if row.far() {
-            self.store.put(&format!("trip:{account}"), &Some(row.trip.clone()));
-            self.store.put(&format!("watch:{account}"), &row.watch.clone());
-        }
         // One run for each form, so what was there before is over.
-        let replaced = |old: &Paused| (old.far() && row.far()) || (old.snake == row.snake && old.who == row.who);
-        let mut rows: Vec<Paused> = self.store.list(&left_key(&account));
+        let replaced = |old: &Paused| !old.stopped() && old.snake == row.snake && old.who == row.who;
+        let mut rows = self.runs_of(&account);
         let mut over = rows.clone();
         over.retain(|old| replaced(old));
         rows.retain(|old| !replaced(old));
+        if row.far() {
+            // The last release reads `trip` and `watch`, which are less than
+            // all of it. There is only one of these, for the latest.
+            for old in rows.iter_mut().filter(|old| old.far()) {
+                old.aside = Some(true);
+            }
+            self.store.put(&format!("trip:{account}"), &Some(row.trip.clone()));
+            self.store.put(&format!("watch:{account}"), &row.watch.clone());
+        }
         rows.push(row);
-        self.store.put_list(&left_key(&account), &rows);
+        self.keep_runs(&account, &rows);
         for old in &over {
             self.settle_run(key, old);
         }
     }
 
-    /// The run that this player dropped out of, if it is not too late to go
-    /// on with it.
+    /// Every run of this account that waits, also from before the last stop.
+    pub fn runs_of(&mut self, account: &str) -> Vec<Paused> {
+        let mut rows: Vec<Paused> = self.store.list(&left_key(account));
+        // An older server may have gone on with a trip since.
+        let kept = self.store.get::<Option<Kept>>(&format!("trip:{account}")).flatten().map(|kept| kept.since);
+        rows.retain(|row| !row.far() || row.aside.is_some() || kept == Some(row.trip.since));
+        rows.extend(self.paused.iter().filter(|row| row.account == account).map(Paused::broken_off));
+        self.paused.retain(|row| row.account != account);
+        rows
+    }
+
+    fn keep_runs(&mut self, account: &str, rows: &[Paused]) {
+        let key = left_key(account);
+        // No file for everybody who never dropped out.
+        if !rows.is_empty() || !self.store.list::<Paused>(&key).is_empty() {
+            self.store.put_list(&key, rows);
+        }
+    }
+
+    /// What waits for an account, for its page at camp: the latest first.
+    pub fn waiting_json(&mut self, account: &str) -> String {
+        let mut rows = self.runs_of(account);
+        self.keep_runs(account, &rows);
+        rows.retain(|row| !self.run_is_late(row));
+        rows.sort_by(|a, b| b.trip.since.partial_cmp(&a.trip.since).unwrap_or(std::cmp::Ordering::Equal));
+        let rows: Vec<String> = rows
+            .iter()
+            .map(|row| {
+                let mut out = Out::new();
+                out.str("role", if row.snake { "snake" } else { "hiker" });
+                if let Some(who) = &row.who {
+                    out.str("snake", who);
+                }
+                out.str("where", &on(of(row.at())));
+                out.num("finds", (row.hiker_finds().len() as f64) + (row.crawler_finds().len() as f64));
+                if !row.stopped() {
+                    out.num("left", self.time_left(row));
+                }
+                out.finish()
+            })
+            .collect();
+        super::out::array(&rows)
+    }
+
+    /// The run of the form that this player is now, if it is not too late to
+    /// go on with it.
     pub fn take_left(&mut self, key: Key) -> Option<Paused> {
         let account = self.player(key).filter(|player| !player.drill)?.account.clone();
-        let mut rows: Vec<Paused> = self.store.list(&left_key(&account));
-        // An older server may have gone on with it since.
-        let kept = self.store.get::<Option<Kept>>(&format!("trip:{account}")).flatten().map(|kept| kept.since);
+        let mut rows = self.runs_of(&account);
         let player = self.player(key)?;
         let mut best: Option<(usize, f64)> = None;
         for (at, row) in rows.iter().enumerate() {
-            let fits = if row.far() { kept == Some(row.trip.since) } else { player.is_form(row) };
-            if fits && !self.run_is_late(row) && best.map_or(true, |(_, since)| row.trip.since > since) {
+            if player.is_form(row) && !self.run_is_late(row) && best.map_or(true, |(_, since)| row.trip.since > since) {
                 best = Some((at, row.trip.since));
             }
         }
-        let (at, _) = best?;
-        if at >= rows.len() {
-            return None;
+        let at = best.map(|(at, _)| at);
+        let row = match at {
+            Some(at) if at < rows.len() => Some(rows.remove(at)),
+            _ => None,
+        };
+        self.keep_runs(&account, &rows);
+        if row.as_ref().map_or(false, |row| row.far() && row.aside.is_none()) {
+            self.forget_trip(&account);
         }
-        let row = rows.remove(at);
-        self.store.put_list(&left_key(&account), &rows);
-        if row.far() {
-            self.store.put(&format!("trip:{account}"), &None::<Kept>);
-            self.store.put(&format!("watch:{account}"), &None::<KeptWatch>);
-        }
-        Some(row)
+        row
+    }
+
+    fn forget_trip(&mut self, account: &str) {
+        self.store.put(&format!("trip:{account}"), &None::<Kept>);
+        self.store.put(&format!("watch:{account}"), &None::<KeptWatch>);
+    }
+
+    /// Whether this far trip is one of the runs that wait. If not, an older
+    /// server has kept it.
+    pub fn waits_since(&mut self, account: &str, since: f64) -> bool {
+        self.runs_of(account).iter().any(|row| row.trip.since == since)
     }
 
     fn run_is_late(&self, row: &Paused) -> bool {
-        self.waited_long(row.trip.since) || (row.far() && !self.rings_open)
+        if row.stopped() { self.now - row.trip.since > STOPPED_MS } else { self.time_left(row) <= 0.0 || (row.far() && !self.rings_open) }
     }
 
     /// Nobody could come back while the server was not there.
+    fn time_left(&self, row: &Paused) -> f64 {
+        WAITS_MS - (self.now - row.trip.since.max(self.opened_at))
+    }
+
     pub fn waited_long(&self, since: f64) -> bool {
         self.now - since.max(self.opened_at) > WAITS_MS
     }
@@ -264,16 +411,17 @@ impl Game {
     pub fn come_back(&mut self, key: Key, row: Paused) {
         let now = self.now;
         let (since, eased, safe) = (row.trip.since, row.eased, row.safe.unwrap_or(0.0));
-        let there = self.go_on_with(key, row, false);
-        let Some(player) = self.player(key) else { return };
+        let Some(player) = self.player_mut(key) else { return };
+        player.contact.built = row.built.unwrap_or((now, 0.0));
         let account = player.account.clone();
         let place = self.absent.iter().position(|one| one.account == account && one.since == since);
         let was = match place {
             Some(at) if at < self.absent.len() => Some(self.absent.remove(at)),
             _ => None,
         };
+        let words = self.go_on_with(key, row, was.as_ref().map(|was| (was.aloft, now - since)));
         let Some(player) = self.player_mut(key) else { return };
-        match eased.filter(|at| now - *at < EASE_AGAIN_MS) {
+        match eased.filter(|at| now - *at < AGAIN_MS) {
             Some(at) => {
                 player.contact.eased_at = at;
                 // What is left of the last ones.
@@ -283,71 +431,117 @@ impl Game {
             None => player.contact.eased_at = now,
         }
         if let Some(was) = was {
+            // This much time did not pass for them.
+            let later = |at: f64| if at > 0.0 { at + (now - since) } else { at };
             player.run.remember(was.run);
             (player.claimed_id, player.claimed_form, player.claim_points, player.first_form) = was.claimed;
             player.biters = was.biters;
             player.casts = was.casts;
+            player.bitten = was.bitten.map(|(who, at)| (who, later(at)));
+            player.morph_until = later(was.settles);
+            player.recover_until = later(was.recovers);
+            player.kit.cooking = later(was.cooking);
         }
-        if there {
-            self.notice(key, "You are where you were, with everything you had");
-        }
+        self.notice(key, &format!("{words}. You have everything you had"));
     }
 
     /// See to what else waits for this player: a run that waited too long, and
-    /// one of their other form.
+    /// those of their other forms.
     pub fn mind_the_absent(&mut self, key: Key) {
         let Some(account) = self.player(key).filter(|player| !player.drill).map(|player| player.account.clone()) else { return };
-        let mut rows: Vec<Paused> = self.store.list(&left_key(&account));
-        // A far trip is settled in `resume_trip`, by what the last release knows of it.
+        let mut rows = self.runs_of(&account);
         let mut late = rows.clone();
-        late.retain(|row| !row.far() && self.run_is_late(row));
-        rows.retain(|row| row.far() || !self.run_is_late(row));
-        self.store.put_list(&left_key(&account), &rows);
-        let mut kept = false;
+        late.retain(|row| self.run_is_late(row));
+        rows.retain(|row| !self.run_is_late(row));
+        self.keep_runs(&account, &rows);
         for row in &late {
-            kept |= self.settle_run(key, row);
+            if row.far() && row.aside.is_none() {
+                self.forget_trip(&account);
+            }
+            self.settle_run(key, row);
         }
-        if kept {
-            self.recount(key, "Your last run is over", "It waited ten minutes for you. The best of what you found is safe at home.", "");
-        }
-        if let Some(row) = rows.iter().find(|row| !row.far()) {
-            let left = ((WAITS_MS - (self.now - row.trip.since.max(self.opened_at))) / 60_000.0).ceil().max(1.0) as u32;
+        rows.sort_by(|a, b| b.trip.since.partial_cmp(&a.trip.since).unwrap_or(std::cmp::Ordering::Equal));
+        if let Some(row) = rows.first() {
             let who = if row.snake { "snake" } else { "hiker" };
-            let time = if left > 1 { format!("{left} minutes") } else { "a minute".to_owned() };
-            self.notice(key, &format!("Your {who} waits where you left them, for {time}. Come back as the {who} to go on"));
+            let left = (self.time_left(row) / 60_000.0).ceil().max(1.0) as u32;
+            let time = match left {
+                _ if row.stopped() => String::new(),
+                1 => ", for a minute".to_owned(),
+                _ => format!(", for {left} minutes"),
+            };
+            self.notice(key, &format!("Your {who} waits {}{time}, just as you left them. Be the {who} again to go on", on(of(row.at()))));
         }
     }
 
     /// A run that nobody goes on with ends like any other: the best of the
-    /// finds is kept. True if there were any.
-    fn settle_run(&mut self, key: Key, row: &Paused) -> bool {
-        let Some(player) = self.player_mut(key) else { return false };
-        let (satchel, bundle, nerve) = (std::mem::take(&mut player.run.satchel), player.run.bundle.clone(), player.run.nerve);
-        let mut any = false;
-        for found in [row.hiker_finds(), row.crawler_finds()] {
-            any |= !found.is_empty();
-            if let Some(player) = self.player_mut(key) {
-                player.run.satchel = found;
-            }
+    /// finds is safe, and on a far world the rest lies where they were.
+    fn settle_run(&mut self, key: Key, row: &Paused) {
+        let Some(player) = self.player_mut(key) else { return };
+        let mine = (std::mem::take(&mut player.run.satchel), std::mem::take(&mut player.run.bundle), player.run.nerve);
+        let hiker = player.hiker();
+        let any = !row.hiker_finds().is_empty() || !row.crawler_finds().is_empty();
+        player.run.satchel = row.hiker_finds();
+        player.run.nerve = row.nerve_of(false);
+        let mut left = String::new();
+        if row.far() {
+            left = self.fall(key, row.at(), if hiker && !row.snake { "you" } else { "they" });
+        } else {
             self.spill(key, "Left on the trail");
         }
         if let Some(player) = self.player_mut(key) {
-            (player.run.satchel, player.run.bundle, player.run.nerve) = (satchel, bundle, nerve);
+            player.run.satchel = row.crawler_finds();
         }
-        any
+        self.spill(key, "Left on the trail");
+        if let Some(player) = self.player_mut(key) {
+            (player.run.satchel, player.run.bundle, player.run.nerve) = mine;
+        }
+        match (row.far(), row.snake) {
+            (true, false) if hiker => {
+                self.recount(key, "You wake in the valley", &format!("You were away for a while, and the air out there did not wait.{left}"), "");
+            }
+            (true, false) => {
+                self.recount(key, "Your hiker is home", &format!("Your hiker was away for a while, and the air out there did not wait. They are back in the valley.{left}"), "");
+            }
+            (true, true) => {
+                self.recount(key, "Your snake is home", &format!("It waited ten minutes for you, and then it knew the way.{left}"), "");
+            }
+            (false, _) if any => {
+                self.recount(key, "Your last run is over", "It waited ten minutes for you. The best of what you found is safe at home.", "");
+            }
+            _ => {}
+        }
     }
 
-    /// Nobody goes on with this far trip any more. What they had found on it
-    /// as a snake, which `trip` does not say.
-    pub fn forget_left(&mut self, key: Key, since: f64) -> Vec<&'static Find> {
-        let Some(player) = self.player(key) else { return Vec::new() };
-        let left = left_key(&player.account);
-        let mut rows: Vec<Paused> = self.store.list(&left);
-        let mut gone = rows.clone();
-        gone.retain(Paused::far);
-        rows.retain(|row| !row.far());
-        self.store.put_list(&left, &rows);
-        gone.iter().find(|row| row.trip.since == since).map_or(Vec::new(), Paused::crawler_finds)
+    // ---- Another form ----
+
+    /// Whether a run of this form waits somewhere for this player.
+    pub fn waits_as(&mut self, key: Key, role: Role, snake: &str) -> bool {
+        let Some(account) = self.player(key).filter(|player| !player.drill && self.legends).map(|player| player.account.clone()) else { return false };
+        self.mind_the_absent(key);
+        self.runs_of(&account).iter().any(|row| is_run_of(row, role, snake) && !self.run_is_late(row))
+    }
+
+    /// They change into a form that is still out there. So they go on as that
+    /// one, where it waits, and the one they were waits here.
+    pub fn change_runs(&mut self, key: Key, role: Role, snake: Option<SnakeInfo>) {
+        let now = self.now;
+        let Some(player) = self.player(key) else { return };
+        let (account, name, look, contact) = (player.account.clone(), player.name.clone(), player.look.clone(), player.contact.clone());
+        let mut data = Out::new();
+        data.str("name", &name);
+        data.str("role", if matches!(role, Role::Hiker) { "hiker" } else { "snake" });
+        data.num("start", 1.0);
+        data.str("snakeId", snake.as_ref().map_or("local", |snake| &snake.id));
+        data.str("page", &contact.page);
+        data.num("turn", contact.turn);
+        let Ok(data) = json::from_str(&data.finish()) else { return };
+        self.leave(key);
+        self.join(key, &account, &data, Known { name: Some(name), look: Some(look), snake: snake.filter(SnakeInfo::individual).map(|snake| snake.record) });
+        if let Some(player) = self.player_mut(key) {
+            player.contact.heard_at = contact.heard_at;
+            player.settle_in(now);
+        }
+        self.mark_stale();
     }
 
     /// A run may have used up what another one packed. Nobody carries more
@@ -534,7 +728,7 @@ mod tests {
         let mut game = valley();
         game.leave(1);
         join(&mut game, 1, "snake");
-        assert!(told(&game, 1, "Your hiker waits where you left them, for 10 minutes"));
+        assert!(told(&game, 1, "Your hiker waits in the valley, for 10 minutes"));
         let player = game.player_mut(1).unwrap();
         assert!(player.run.satchel.is_empty() && player.away.satchel.is_empty() && player.foot.bites == 0);
         // The snake has a run of its own, and it waits as well.
@@ -543,7 +737,7 @@ mod tests {
         game.now += 2.0 * MINUTE;
         game.leave(1);
         join(&mut game, 1, "hiker");
-        assert!(told(&game, 1, "Your snake waits where you left them, for 10 minutes"));
+        assert!(told(&game, 1, "Your snake waits in the valley, for 10 minutes"));
         assert_eq!((at(&game, 1), game.player(1).unwrap().run.satchel.len()), (pt(-60.0, 40.0), 5));
         game.leave(1);
         join(&mut game, 1, "snake");
@@ -684,9 +878,15 @@ mod tests {
         assert!(air(&game) > full - 1.0, "{} of {full}", air(&game));
         let left = game.player(1).unwrap().safe_until.max(game.player(1).unwrap().spawn_until) - game.now;
         assert!((left - safe).abs() < 1.0, "{left} of {safe}");
-        // Once there is one, it can no longer say that there is none.
+        // Once there is one, there may be none again in another world, but
+        // that is no way to dodge a snake.
+        let soon = game.now + 8000.0;
+        let player = game.player_mut(1).unwrap();
+        (player.safe_until, player.spawn_until) = (soon, 0.0);
+        ask(&mut game, 1, NO_PICTURE);
+        assert!(game.player(1).unwrap().silent(game.now));
+        ask(&mut game, 1, HERE);
         game.player_mut(1).unwrap().safe_until = 0.0;
-        game.player_mut(1).unwrap().spawn_until = 0.0;
         ask(&mut game, 1, NO_PICTURE);
         assert!(!game.player(1).unwrap().sheltered(game.now));
 
@@ -704,6 +904,20 @@ mod tests {
         ask(&mut game, 1, NO_PICTURE);
         game.now += 61_000.0;
         assert!(!game.player(1).unwrap().silent(game.now));
+        // Nor by joining again and again: it is one minute for all the pages.
+        for _ in 0..3 {
+            game.leave(1);
+            join(&mut game, 1, "hiker");
+            ask(&mut game, 1, NO_PICTURE);
+            game.now += 1000.0;
+            assert!(!game.player(1).unwrap().silent(game.now));
+        }
+        // After a while they may have another slow one.
+        game.leave(1);
+        game.now += 6.0 * MINUTE;
+        join(&mut game, 1, "hiker");
+        ask(&mut game, 1, NO_PICTURE);
+        assert!(game.player(1).unwrap().silent(game.now));
     }
 
     #[test]
