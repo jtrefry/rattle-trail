@@ -74,8 +74,13 @@ const LOW=.1;
 /** The places beside every creature of a world, and what there is to hold on to. */
 export function makeCompany(rides: Realm["rides"],creatures: Creature[],group: THREE.Object3D) {
   const on={x:0,z:0,dx:0,dz:1}, at=new THREE.Vector3(), root=new THREE.Vector3(), end=new THREE.Vector3(), feet=new THREE.Vector3();
+  /** The way that this company follows. A creature has none before it is drawn, and whoever loads the page beside it is there sooner. */
+  const trodden=({follows,which}: Realm["rides"][number])=>{
+    const tread=follows ? treadOf(creatures[which]!.object) : null;
+    return tread && !Number.isNaN(tread.gone) ? tread : null;
+  };
   const spot=(ride: Realm["rides"][number],place: number,y: number,out: THREE.Vector3)=>{
-    const [left,ahead]=ride.places[place] ?? [0,0], {object}=creatures[ride.which]!, tread=ride.follows ? treadOf(object) : null;
+    const [left,ahead]=ride.places[place] ?? [0,0], {object}=creatures[ride.which]!, tread=trodden(ride);
     if (tread?.walk) {
       // They walk where it walked a moment ago, and turn where it turned.
       const {x,z,dx,dz}=tread.walk.at(tread.gone+ahead,on);
@@ -90,7 +95,7 @@ export function makeCompany(rides: Realm["rides"],creatures: Creature[],group: T
     if (!one.hangs) {
       spot(one,place,0,at);
       const {position:{x,z},rotation}=creature.object;
-      return {at,heading:one.follows && treadOf(creature.object)?.walk ? Math.atan2(on.dx,on.dz) : rotation.y,pace,lean:null,round:one.follows ? {x,z,heading:rotation.y} : null};
+      return {at,heading:trodden(one)?.walk ? Math.atan2(on.dx,on.dz) : rotation.y,pace,lean:null,round:one.follows ? {x,z,heading:rotation.y} : null};
     }
     const heading=creature.object.rotation.y;
     // The faster it goes, the more they lie in the air behind it.

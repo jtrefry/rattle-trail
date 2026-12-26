@@ -6,7 +6,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
-import { roomBeside, stepIn, stepOff } from "../src/client/company.ts";
+import { makeCompany, roomBeside, stepIn, stepOff } from "../src/client/company.ts";
+import { makeTread, makeWalk } from "../src/client/worlds/tread.ts";
 
 const flat=()=>0, DT=1/60;
 const hiker=(x,z)=>{ const group=new THREE.Group(); group.position.set(x,0,z); return {group}; };
@@ -47,6 +48,16 @@ test("a step in or out is a walk, never a jump, and never takes longer than two 
       assert.ok(Math.abs(was-(to ? away : 0))<1e-6,`${was} after two seconds, from ${away} meters`);
     }
   }
+});
+
+test("whoever loads the page behind a creature has a place there before it takes a step",()=>{
+  const object=new THREE.Group(), feet=[[.6,1,0],[-.6,1,.5],[.6,-1,.5],[-.6,-1,0]], way=[[-60,0],[60,0],[60,40],[-60,40],[-60,0]];
+  object.position.set(20,0,0);
+  object.rotation.y=Math.PI/2;
+  makeTread(object,{stride:2,stands:.6,lift:.3,feet}).follow(makeWalk(way,0),0);
+  const {seat}=makeCompany([{which:0,follows:3,hangs:null,places:[[.5,-3.9],[-.5,-5.1]]}],[{object}],new THREE.Group());
+  const {at,heading}=seat(0,0,1);
+  assert.ok(Math.hypot(at.x-16.1,at.z+.5)<.01 && Math.abs(heading-Math.PI/2)<1e-6,`at ${at.x}, ${at.z}, and looks to ${heading}`);
 });
 
 test("whoever joins a Hauler from before it walks round it, and not through it",()=>{
