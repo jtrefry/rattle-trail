@@ -60,23 +60,6 @@ export const stone=(seed: number): Model=>nearAndFar((one,fine)=>{
   put(one,rock(.17,seed+44,{color:0xb8aca8,top:0xffffff,detail:fine ? 1 : 0}),skin(),.72,.03,-.75);
 });
 
-/** Somebody cut it square, stood it on end, and then could not think of anything to write. */
-export const blankStone: Model=model(one=>{
-  const shape=new THREE.BoxGeometry(.55,2.9,1.5,6,24,13), at=shape.attributes.position!, shades=new Float32Array(3*at.count);
-  for (let i=0;i<at.count;i++) {
-    const x=at.getX(i), y=at.getY(i), z=at.getZ(i), worn=.05*noise(y*2.1+x*3,z*2.3)+.025*noise(y*6,z*6+x*9);
-    // The edges went first, as edges do, and the corners before them. Here and there a piece is gone.
-    const [a,b,c]=[Math.abs(x)/.275,Math.abs(y)/1.45,Math.abs(z)/.75], chip=.55+.45*noise(y*3.3+x*5,z*3.3-x*7)+.5*rise(.35,.6,noise(y*1.3+9,z*1.7+4*Math.sign(x)));
-    const edge=rise(.62,1,a)*rise(.8,1,Math.max(b,c))*chip, corner=rise(1.72,2,b+c)*chip;
-    at.setXYZ(i,(x+Math.sign(x)*worn)*(1-.3*edge),y*(1-.03*z*z)-Math.sign(y)*(.03*edge*rise(.9,1,b)+.13*corner),z*(1-.05*rise(.7,1.4,y))-Math.sign(z)*(.045*edge*rise(.9,1,c)+.13*corner));
-    shades.fill(.62+.55*rise(-1.4,-.3,y),3*i,3*i+3);
-  }
-  shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
-  shape.computeVertexNormals();
-  put(one,shape,stony("vesper-rock",{size:1.9,color:0xd8d0cc,deep:.8}),0,1.25,0);
-  for (let i=0;i<5;i++) put(one,rock(.16+.05*speck(i,2),i+70,{color:0xb8aca8,top:0xffffff,detail:2}),skin(),.55*(speck(i,3)-.5)+(i%2 ? .42 : -.42),.03,1.7*(speck(i,4)-.5));
-});
-
 const BEDS=[0xffb090,0xc88068,0xffd0a8,0xd89078,0xffe0c0];
 export const redRock=(seed: number): Model=>nearAndFar((one,fine)=>{
   // Fins, tables, and one that is nearly an arch.

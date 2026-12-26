@@ -1,0 +1,67 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Single mittens lie in the dark, each a few steps from the last. The
+//! fingers of each point to the next, so whoever stops to pick one up is
+//! already looking the right way. At the end is a nest, and it is polite to
+//! knock. The page draws the one that is still on its way there.
+
+use super::at;
+use crate::game::land::{thing, Thing};
+use crate::game::util::Pt;
+
+pub const NEST: Pt = at(366.0, -52.0);
+/// The first can be seen from the trail.
+pub static TRAIL: [Pt; 8] =
+    [at(306.0, 6.4), at(312.0, -1.5), at(321.0, -6.0), at(328.5, -13.0), at(328.0, -23.0), at(335.5, -30.0), at(345.0, -33.5), at(350.5, -41.0)];
+
+pub fn things() -> Vec<Thing> {
+    let next = TRAIL.iter().copied().skip(1).chain([NEST]);
+    TRAIL.iter().zip(next).map(|(at, next)| Thing { turn: (next.x - at.x).atan2(next.z - at.z), ..thing("lost-mitten", *at, 0.0) }).collect()
+}
+
+/// The way from the first to the nest, where nothing may grow or stand.
+pub fn way() -> Vec<Pt> {
+    let next = TRAIL.iter().skip(1).copied().chain([NEST]);
+    TRAIL.iter().zip(next).flat_map(|(from, to)| [0.0, 0.33, 0.67].map(|share| Pt { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share })).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::{pass, visitor};
+    use super::super::{things as all, WORLD};
+    use super::*;
+    use crate::game::util::dist;
+    use crate::game::worlds::near_line;
+
+    #[test]
+    fn whoever_stands_at_one_mitten_can_see_the_next() {
+        // The first lies beside the trail, and the others do not.
+        assert!(near_line(WORLD.trails, TRAIL[0].x, TRAIL[0].z, 6.0));
+        assert!(TRAIL.iter().skip(1).all(|at| !near_line(WORLD.trails, at.x, at.z, 6.0)));
+        let stops: Vec<Pt> = TRAIL.iter().copied().chain([NEST]).collect();
+        let rocks: Vec<Thing> = all().into_iter().filter(|thing| thing.wide > 0.0).collect();
+        for pair in stops.windows(2) {
+            let far = dist(pair[0], pair[1]);
+            assert!((6.0..=19.5).contains(&far), "{far}");
+            // Nothing stands on the way that a hiker would have to walk round.
+            for step in 0..=20 {
+                let share = f64::from(step) / 20.0;
+                let spot = Pt { x: pair[0].x + (pair[1].x - pair[0].x) * share, z: pair[0].z + (pair[1].z - pair[0].z) * share };
+                assert!(rocks.iter().all(|rock| dist(rock.at, spot) > rock.wide * rock.size), "{spot:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_nest_is_found_first_and_then_somebody_may_knock() {
+        let mut game = visitor(Pt { x: NEST.x - 3.0, z: NEST.z + 1.0 });
+        pass(&mut game, 12.0);
+        assert!(game.player(1).unwrap().knows("vesper/mittens"));
+        assert!(!game.player(1).unwrap().knows("vesper/knocked"));
+        pass(&mut game, 8.0);
+        game.message(1, &json::from_str("{\"type\":\"act\",\"id\":\"knocked\"}").unwrap());
+        pass(&mut game, 12.0);
+        assert!(game.player(1).unwrap().knows("vesper/knocked"));
+    }
+}

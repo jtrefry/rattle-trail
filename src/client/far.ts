@@ -13,7 +13,7 @@ import type { Seat } from "./company.ts";
 import { makeFlame } from "./flame.ts";
 import { PAINTERS } from "./worlds/index.ts";
 import { lookAt, noise, phone, speck, toLine, underfoot } from "./worlds/painter.ts";
-import type { Air, Creature, Cue, Light, Model, Now, Painter, Sound, Source, Stage } from "./worlds/painter.ts";
+import type { Air, Creature, Cue, Light, Model, Now, Painter, Room, Sound, Source, Stage } from "./worlds/painter.ts";
 import { makeSoil, TILE } from "./worlds/ground.ts";
 import { bothWays, drawPlainly, PLAINLY } from "./worlds/squares.ts";
 import { withEnds } from "./worlds/ends.ts";
@@ -99,7 +99,7 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
       const here=you.there && next?.id===you.there.id ? next.world : null;
       underfoot.height=you.there ? here?.floor ?? PAINTERS[you.there.id]?.height ?? (()=>0) : null;
       underfoot.dip=here?.dip ?? (()=>0);
-      underfoot.ledges=here?.realm.ledges ?? [];
+      underfoot.ledges=here?.ledges ?? [];
       underfoot.loops=here?.realm.loops ?? 0;
       underfoot.gravity=here?.realm.gravity ?? 1;
       underfoot.loft=here?.realm.loft ?? null;
@@ -254,8 +254,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   /** Nothing grows on a ledge, over a hole, or where a herd walks. */
   const worn=wornBy(treads.map(one=>one.tread));
   const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) || worn(x,z) ? 0 : land.grows(x,z)*one.where(x,z,trail)})),height,onTrail,(x,z)=>realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
-  const cast: Cue[]=[], solid: THREE.Object3D[]=[things,ledges.solid];
-  const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,solid,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },stroll:(x,z,fast=false)=>{ world.stroll={x,z,fast}; },roll:turn=>{ world.rolled=turn; },
+  const cast: Cue[]=[], solid: THREE.Object3D[]=[things,ledges.solid], rooms: Room[]=[], dip=dipping(realm.ledges);
+  const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,solid,rooms,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },stroll:(x,z,fast=false)=>{ world.stroll={x,z,fast}; },roll:turn=>{ world.rolled=turn; },
     close(at,from,share) { world.close={at,from,share}; }};
   const live=painter.build?.(stage), events=makeEvents(stage);
 
@@ -429,7 +429,9 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
 
   group.visible=false;
   const world={
-    realm, ground, cast, floor, dip:dipping(realm.ledges),
+    realm, ground, cast, floor,
+    dip:(x: number,z: number)=>rooms.reduce((low,{shelf,wide,high,open})=>open && Math.hypot(x-shelf.x,z-shelf.z)<wide+6 ? Math.min(low,high) : low,dip(x,z)),
+    get ledges() { return rooms.length ? [...realm.ledges,...rooms] : realm.ledges; },
     glance:undefined as Painter["gaze"], stroll:undefined as { x: number; z: number; fast: boolean } | undefined, rolled:0, close:undefined as { at: THREE.Vector3; from: THREE.Vector3; share: number } | undefined,
     /** What the camera must not go through. */
     solid,

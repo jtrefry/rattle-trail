@@ -116,6 +116,12 @@ function material(sheer: boolean,dots={value:0}) {
   return all;
 }
 
+/** Seconds, for whatever moves inside glass. Whoever draws a frame says how many. */
+export const STIRS={value:0};
+/** Give a glass ball this much shine, and wrap its picture round it once, and a line of light goes round it that never keeps still. */
+export const LINE=9;
+/** How high the line is, from 0 to 1, by how far round one is. */
+const WAVERS="float wavers(float round,float t){return .5+.055*sin(12.566*round+t*2.1)+.04*sin(18.85*round-t*3.3)+.03*sin(6.283*round+t*.9);}";
 let pane: THREE.MeshStandardMaterial | undefined;
 /** The glass of lamps and jars, tinted by its corners. */
 export function glass(): THREE.MeshStandardMaterial {
@@ -123,8 +129,15 @@ export function glass(): THREE.MeshStandardMaterial {
   pane=new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.34,roughness:.06,depthWrite:false});
   pane.customProgramCacheKey=()=>"gear-glass";
   pane.onBeforeCompile=shader=>{
-    shader.vertexShader="attribute vec2 stuff;varying float shines;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nshines=stuff.y;");
-    shader.fragmentShader="varying float shines;\n"+shader.fragmentShader.replace("#include <emissivemap_fragment>","totalEmissiveRadiance+=shines*diffuseColor.rgb;");
+    shader.uniforms.stirs=STIRS;
+    shader.vertexShader="attribute vec2 stuff;varying float shines;varying vec2 lies;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nshines=stuff.y;lies=uv;");
+    shader.fragmentShader="varying float shines;varying vec2 lies;uniform float stirs;\n"+WAVERS+"\n"+shader.fragmentShader.replace("#include <emissivemap_fragment>",`
+      if(shines<8.) totalEmissiveRadiance+=shines*diffuseColor.rgb;
+      else {
+        float off=abs(lies.y-wavers(lies.x,stirs)),line=smoothstep(.055,.02,off);
+        diffuseColor.a=max(diffuseColor.a,line);
+        totalEmissiveRadiance+=vec3(1.7,1.45,1.05)*line+vec3(.5,.4,.25)*smoothstep(.2,.0,off);
+      }`);
   };
   return pane;
 }

@@ -231,9 +231,14 @@ export interface Stage {
   close(at: THREE.Vector3, from: THREE.Vector3, share: number): void;
   /** Turn the whole view over, by this much, in radians. A world says so again for each frame. */
   roll(turn: number): void;
+  /** Rooms under the ground that are on no map. Whoever the server says is in one stands down there. */
+  rooms: Room[];
   /** Whatever the camera must not go through. Everything that the server stands there is in it already. */
   solid: THREE.Object3D[];
 }
+
+/** The same as a ledge that goes down, but the ground over it stays whole. While it is `open`, the camera goes down there too. */
+export interface Room extends Ledge { open: boolean }
 
 /** Small sounds. A frequency of 0 is a soft rush of air. */
 export interface Sound {

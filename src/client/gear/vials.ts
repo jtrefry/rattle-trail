@@ -4,7 +4,7 @@
 // The tonics on a belt: round, bright, and one for each world that is open to
 // whoever wears them. Their row says how far somebody has come.
 import * as THREE from "three";
-import { at, BRAID, LEATHER, METAL, PAINT } from "./stuff.ts";
+import { at, BRAID, LEATHER, LINE, METAL, PAINT } from "./stuff.ts";
 import type { Piece } from "./stuff.ts";
 import type { Body } from "./coat.ts";
 import { bent, few } from "./things.ts";
@@ -46,7 +46,7 @@ export function belted(ids: readonly string[],round: Waist,more: number): Thing 
     // One color lies on the other, and never quite level.
     const half=(from: number)=>at(new THREE.SphereGeometry(SIZE*.9,few(12,6),few(5,2),0,2*Math.PI,from,Math.PI/2),x,y,z,[.14*Math.sin(i*2),0,.16*Math.cos(i*3)]);
     pieces.push({shape:half(0),of:PAINT,color:tones[1],size:9,shine},{shape:half(Math.PI/2),of:PAINT,color:tones[0],size:9,shine});
-    glass.push({shape:at(new THREE.SphereGeometry(SIZE,few(14,7),few(10,5)),x,y,z),of:0,color:0xffffff,shine:.05});
+    glass.push({shape:at(new THREE.SphereGeometry(SIZE,few(14,7),few(10,5)),x,y,z),of:0,color:0xffffff,...VIALS[id] ? {shine:LINE,wrap:[1,1] as [number, number]} : {shine:.05}});
     pieces.push({shape:at(new THREE.CylinderGeometry(.0075,.009,.012,10),x,y+SIZE+.003,z),of:METAL,color:0xd0a660,size:.08});
     pieces.push({shape:bent([[x,y+SIZE+.007,z],on(a,.02,-.012),on(a,.011,.008),on(a,.001,.017),on(a,-.004,.008)],.0021,{steps:10,round:4}),of:BRAID,color:0xc9ae7c});
   });

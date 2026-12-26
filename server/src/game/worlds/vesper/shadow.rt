@@ -1,0 +1,325 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The one stone in Sail Wood that nobody has written on. It has a door on it,
+//! which can only be seen in a shadow, and only opens in somebody's own: they
+//! stand so that their shadow falls on the stone, as tall as the door is. Then
+//! the shadow opens, and not the stone, and there is a room below.
+//!
+//! The shadow stays to hold the door. Whoever is below can always go up again.
+
+use super::{line, SHADOW_STONE, WORLD, X};
+use crate::game::height::Lift;
+use crate::game::land::Thing;
+use crate::game::outdoors::Ledge;
+use crate::game::rope::Hold;
+use crate::game::state::{Game, Key, Player, Stance};
+use crate::game::util::{clamp, dist, pt, Pt};
+use crate::game::worlds::{Act, Mark};
+use std::f64::consts::PI;
+
+/// Where somebody stands who is about to go in, or has just come out.
+const DOORSTEP: Pt = Pt { x: SHADOW_STONE.x - 1.5, z: SHADOW_STONE.z };
+/// And below, far enough from the stair that nobody has their back to it.
+const BELOW: Pt = Pt { x: SHADOW_STONE.x - 3.8, z: SHADOW_STONE.z };
+/// The room, under the clearing in front of the stone. No rope goes there, so
+/// it is not on the list of ledges.
+pub static ROOM: Ledge = Ledge {
+    id: "shadow-room",
+    name: "The room in the shadow",
+    foot: DOORSTEP,
+    shelf: Pt { x: SHADOW_STONE.x - 4.3, z: SHADOW_STONE.z },
+    wide: 2.9,
+    high: -3.4,
+};
+
+/// From the middle of the stone to the side that the sun shines on.
+const FACE: f64 = 0.3;
+/// How high a hiker's head throws a shadow, and how much of the door it has to
+/// cover, in meters. Its keystone may stay in the light.
+const HEAD: f64 = 1.72;
+const DOOR: f64 = 1.14;
+/// How far to one side of the door the middle of a shadow may be.
+const ASIDE: f64 = 0.34;
+/// For how long it has to lie there, and for how long the door is open then.
+const HOLD_MS: f64 = 2600.0;
+const OPEN_MS: f64 = 58_000.0;
+/// How near to be to go in, and how near for the stone to feel a shadow come.
+const REACH: f64 = 3.2;
+const FEELS: f64 = 45.0;
+/// It gets dark first, and then they are carried down, or up.
+const DARK_MS: f64 = 450.0;
+const CARRIED_MS: f64 = 700.0;
+
+/// Whoever has this has taken two already.
+const TOOK: &str = "vesper/took-two";
+const TWO: [&str; 2] = ["salve", "wrap"];
+
+#[derive(Default)]
+pub struct Kept {
+    /// Whose shadow lies on the door, and since when.
+    shade: Option<(Key, f64)>,
+    opened: Option<f64>,
+}
+
+/// How high the light stands for somebody this many meters on the sunny side
+/// of the line, in radians. `lightHigh` in `light.ts` is the same.
+fn light_high(meters: f64) -> f64 {
+    let sun = clamp(2.5 + 0.055 * meters, -16.0, 42.0) * PI / 180.0;
+    0.17 + 0.11 * (1.0 + ((sun - 0.17) / 0.11).exp()).ln()
+}
+
+/// Whether the shadow of somebody who stands here covers all of the door.
+fn covers(at: Pt, now: f64) -> bool {
+    let meters = line(now) - (at.x - X);
+    let gap = SHADOW_STONE.x - FACE - at.x;
+    // The sun is a little north of west, so a shadow goes a little south.
+    let falls = at.z + gap * 0.101;
+    let top = HEAD - gap * light_high(meters).tan();
+    meters > -8.0 && gap > 0.5 && gap < 3.4 && (falls - SHADOW_STONE.z).abs() < ASIDE && top > DOOR
+}
+
+fn casts(player: &Player, now: f64) -> bool {
+    player.hiker() && player.about() && matches!(player.b.stance, Stance::Stand) && player.b.up(now).abs() < 0.2 && player.along.is_none() && covers(player.b.at, now)
+}
+
+fn is_open(kept: &Kept, now: f64) -> bool {
+    kept.opened.map_or(false, |when| now - when < OPEN_MS)
+}
+
+/// Whether this would stand in the light on its way to the stone. No tree grows
+/// there, or nobody would ever have a shadow at the door.
+pub fn in_the_light(thing: &Thing) -> bool {
+    let west = SHADOW_STONE.x - thing.at.x;
+    let aside = (thing.at.z - SHADOW_STONE.z + west * 0.101).abs();
+    let wide = if thing.kind == "sail-tree" { 1.3 + 2.4 * thing.size } else { 1.3 + thing.size };
+    west > -1.0 && west < 46.0 && aside < wide
+}
+
+/// Whether this player is in the room.
+pub fn below(player: &Player) -> bool {
+    player.shelf().map_or(false, |ledge| ledge.id == ROOM.id)
+}
+
+/// See whose shadow lies on the stone. True while somebody is near enough for
+/// it to be there before the next slow beat of the server.
+pub fn tend(game: &mut Game) -> bool {
+    let now = game.now;
+    let near = game.players.iter().any(|player| player.about() && dist(player.b.at, SHADOW_STONE) < FEELS);
+    if !near {
+        return false;
+    }
+    let kept = &game.kept.vesper.shadow;
+    let (was, open) = (kept.shade, is_open(kept, now));
+    // Whoever was there first keeps it, if two of them stand there.
+    let still = was.filter(|(key, _)| game.player(*key).map_or(false, |player| casts(player, now)));
+    let who = still.map(|(key, _)| key).or_else(|| game.players.iter().find(|player| casts(player, now)).map(|player| player.key));
+    let shade = match (who, still) {
+        _ if open => None,
+        (_, Some(still)) => Some(still),
+        (Some(key), None) => Some((key, now)),
+        (None, None) => None,
+    };
+    let done = shade.filter(|(_, since)| now - since >= HOLD_MS).map(|(key, _)| key);
+    let kept = &mut game.kept.vesper.shadow;
+    kept.shade = if done.is_some() { None } else { shade };
+    if done.is_some() {
+        kept.opened = Some(now);
+    }
+    if kept.shade.is_some() != was.is_some() || done.is_some() {
+        game.mark_stale();
+    }
+    if let Some(key) = done {
+        game.befall(key, &WORLD, "shadow-door", SHADOW_STONE);
+    }
+    true
+}
+
+/// The door has just opened.
+pub fn just_open(game: &Game) -> bool {
+    game.kept.vesper.shadow.opened.map_or(false, |when| game.now - when < 1000.0)
+}
+
+/// The shadow that lies on the door: for how many seconds so far.
+pub fn marks(game: &Game) -> Option<Mark> {
+    let (_, since) = game.kept.vesper.shadow.shade?;
+    Some(Mark { kind: "shade", which: 0, at: SHADOW_STONE, value: (game.now - since) / 1000.0 })
+}
+
+pub fn acts(game: &Game, key: Key) -> Vec<Act> {
+    let Some(player) = game.player(key).filter(|player| player.hiker() && player.about()) else { return Vec::new() };
+    let act = |what: &'static str, words: &str| Act { what, value: 0.0, words: words.to_owned() };
+    if below(player) {
+        let mut acts = Vec::new();
+        if player.knows("vesper/take-two") && !player.knows(TOOK) {
+            acts.push(act("shadow-take", "Take two"));
+        }
+        acts.push(act("shadow-up", "Go up"));
+        return acts;
+    }
+    let free = player.along.is_none() && player.b.up(game.now).abs() < 0.2 && player.climbs().is_none();
+    if free && is_open(&game.kept.vesper.shadow, game.now) && dist(player.b.at, DOORSTEP) < REACH {
+        // It would want to stay.
+        let words = if player.carry.is_some() { "Not with a snake" } else { "Go down" };
+        return vec![act("shadow-down", words)];
+    }
+    Vec::new()
+}
+
+pub fn play(game: &mut Game, key: Key, what: &str) {
+    if !acts(game, key).iter().any(|act| act.what == what) {
+        return;
+    }
+    let now = game.now;
+    match what {
+        "shadow-down" => {
+            let Some(player) = game.player_mut(key).filter(|player| player.carry.is_none()) else { return };
+            player.put_away();
+            player.b.stance = Stance::Stand;
+            player.b.face = pt(-1.0, 0.0);
+            stand(player, BELOW, now);
+            player.hold = Hold::On(&ROOM);
+            player.b.lift = Lift::Carried { from: 0.0, to: ROOM.high, since: now + DARK_MS, lasts: CARRIED_MS };
+        }
+        "shadow-up" => {
+            let Some(player) = game.player_mut(key) else { return };
+            player.b.stance = Stance::Stand;
+            player.b.face = pt(-1.0, 0.0);
+            stand(player, DOORSTEP, now);
+            player.hold = Hold::Nothing;
+            player.b.lift = Lift::Carried { from: ROOM.high, to: 0.0, since: now + DARK_MS, lasts: CARRIED_MS };
+        }
+        "shadow-take" => take_two(game, key),
+        _ => return,
+    }
+    game.clock = true;
+    game.mark_stale();
+}
+
+fn stand(player: &mut Player, at: Pt, now: f64) {
+    player.b.at = at;
+    player.b.moved_at = Some(now);
+    player.active = Some(at);
+}
+
+/// One against too much sun, and one against too little.
+fn take_two(game: &mut Game, key: Key) {
+    let Some(account) = game.player(key).map(|player| player.account.clone()) else { return };
+    let mut profile = game.profile(&account);
+    profile.known.push(TOOK.to_owned());
+    for item in TWO {
+        *profile.stores.or_insert(item.to_owned(), 0.0) += 1.0;
+    }
+    game.keep_profile(&account, &profile);
+    game.recount(key, "Two", "One for too much sun, and one for too little. The note was quite clear.", "take two, and call us in the morning. there is no morning");
+    for item in TWO {
+        game.give_item(key, item);
+    }
+}
+
+/// For the tests of other files: the door opens, now.
+#[cfg(test)]
+pub fn open(game: &mut Game) {
+    game.kept.vesper.shadow.opened = Some(game.now);
+}
+/// And this player is in the room.
+#[cfg(test)]
+pub fn put_below(game: &mut Game, key: Key) {
+    let player = game.player_mut(key).unwrap();
+    player.b.at = ROOM.shelf;
+    player.hold = Hold::On(&ROOM);
+    player.b.lift = Lift::Held(ROOM.high);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::worlds::vesper::tests::{pass, visitor};
+    use crate::game::worlds::vesper::SWING;
+
+    fn hour(game: &mut Game, share: f64) {
+        game.now = ((game.now / SWING).floor() + share) * SWING;
+        let now = game.now;
+        game.player_mut(1).unwrap().seen_at = now;
+    }
+    fn press(game: &mut Game, what: &str) {
+        game.message(1, &json::from_str(&format!("{{\"type\":\"play\",\"what\":\"{what}\",\"value\":0}}")).unwrap());
+    }
+    fn opened(game: &Game) -> bool {
+        game.scenes.iter().any(|scene| scene.moment.id == "shadow-door")
+    }
+
+    #[test]
+    fn a_shadow_that_is_as_tall_as_the_door_opens_it_whenever_the_sun_is_up_there() {
+        let spot = |gap: f64, aside: f64| pt(SHADOW_STONE.x - FACE - gap, SHADOW_STONE.z - gap * 0.101 + aside);
+        // The light at the stone, how far off somebody stands, and how far to one side.
+        for (share, gap, aside, opens) in [
+            (0.95, 1.6, 0.0, true),
+            (0.05, 1.6, 0.2, true),
+            // At its highest the shadow is short, so they have to come closer.
+            (0.25, 1.2, 0.0, true),
+            (0.25, 2.2, 0.0, false),
+            // Too far away: it only comes up to the latch.
+            (0.05, 3.0, 0.0, false),
+            (0.05, 1.6, 0.8, false),
+            // In the dark all of the stone is in shadow, and none of it is theirs.
+            (0.75, 1.6, 0.0, false),
+        ] {
+            let mut game = visitor(spot(6.0, 3.0));
+            hour(&mut game, share);
+            game.player_mut(1).unwrap().b.at = spot(gap, aside);
+            pass(&mut game, 1.0);
+            assert!(!opened(&game), "at once");
+            pass(&mut game, 3.0);
+            assert_eq!(opened(&game), opens, "{share} {gap} {aside}");
+        }
+    }
+
+    #[test]
+    fn whoever_goes_down_can_always_come_up_again() {
+        let mut game = visitor(DOORSTEP);
+        hour(&mut game, 0.02);
+        press(&mut game, "shadow-down");
+        assert!(!below(game.player(1).unwrap()), "it is shut");
+        pass(&mut game, 4.0);
+        press(&mut game, "shadow-down");
+        pass(&mut game, 2.0);
+        assert!(below(game.player(1).unwrap()));
+        assert!((game.player(1).unwrap().b.up(game.now) - ROOM.high).abs() < 0.01);
+        // The room has walls.
+        for _ in 0..60 {
+            game.message(1, &json::from_str(&format!("{{\"type\":\"move\",\"x\":{},\"z\":60}}", X - 95.0)).unwrap());
+            pass(&mut game, 0.2);
+        }
+        assert!(below(game.player(1).unwrap()));
+        // The door has shut long ago, and the light has gone.
+        hour(&mut game, 0.7);
+        pass(&mut game, 1.0);
+        press(&mut game, "shadow-up");
+        pass(&mut game, 2.0);
+        let player = game.player(1).unwrap();
+        assert!(!below(player) && player.b.up(game.now) == 0.0);
+        assert!(!crate::game::ground::blocked(player.b.at, player.role));
+    }
+
+    fn two(game: &mut Game) -> [f64; 2] {
+        let account = game.player(1).unwrap().account.clone();
+        let stores = game.profile(&account).stores;
+        [stores.get("salve").copied().unwrap_or(0.0), stores.get("wrap").copied().unwrap_or(0.0)]
+    }
+
+    #[test]
+    fn everybody_may_take_two_and_nobody_four() {
+        let mut game = visitor(DOORSTEP);
+        put_below(&mut game, 1);
+        press(&mut game, "shadow-take");
+        press(&mut game, "shadow-take");
+        assert_eq!(two(&mut game), [0.0, 0.0], "nobody has read the note");
+        game.message(1, &json::from_str("{\"type\":\"act\",\"id\":\"take-two\"}").unwrap());
+        assert!(game.player(1).unwrap().knows("vesper/take-two"));
+        press(&mut game, "shadow-take");
+        assert_eq!(two(&mut game), [1.0, 1.0]);
+        press(&mut game, "shadow-take");
+        assert_eq!(two(&mut game), [1.0, 1.0]);
+    }
+}

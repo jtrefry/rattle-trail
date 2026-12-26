@@ -8,13 +8,16 @@
 //! east, and `line` says where it is. The bells, the heat, the ice trees and
 //! the Pacers all follow from that, so start there.
 
+pub mod caches;
 pub mod flare;
 mod homeward;
+pub mod mittens;
 pub mod nine;
 pub mod pages;
 pub mod river;
+pub mod shadow;
 
-use super::{near_line, Air, Area, Creature, Den, Door, Far, Mark, Mulberry, Place, Ring, Site, Walls, World};
+use super::{near_line, Act, Air, Area, Creature, Den, Door, Far, Mark, Mulberry, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::lasting::{sort, Sort, Spots};
@@ -22,7 +25,7 @@ use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
 use crate::game::outdoors::{Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::shadow::Sun;
-use crate::game::state::{Game, Key};
+use crate::game::state::{Game, Key, Player};
 use crate::game::util::{dist, pt, Pt};
 use std::f64::consts::{PI, TAU};
 
@@ -232,7 +235,7 @@ static LEDGES: [Ledge; 1] = [Ledge {
     high: 7.0,
 }];
 
-static MOMENTS: [Moment; 25] = [
+static MOMENTS: [Moment; 33] = [
     // What somebody left on the ledge. Only a rope gets there.
     Moment {
         act: "Unfold it",
@@ -310,14 +313,95 @@ static MOMENTS: [Moment; 25] = [
         steps: &[step("turn", 0.0), step("sunset", 3.6), step("you", 8.0), tells("look", 10.5), step("back", 14.0)],
         ..moment("second-chair", Kind::Secret, CHAIR)
     },
-    // Far enough east of the sun that a hiker's shadow is as tall as a door.
+    // `shadow.rt` sees whose shadow lies on the door, and lets this happen.
     Moment {
-        range: 1.6,
-        hold: 5.0,
-        when: &[When::Hiker, When::Dial(0, -90.0, 40.0)],
-        says: "Your shadow falls on the one blank stone, just the size of a door. So it opens. Not the stone: the shadow. Inside, somebody has left a lamp lit, and a note that says only: TAKE TWO.",
-        scene: 20.0,
-        ..moment("shadow-door", Kind::Secret, at(-99.0, 52.0))
+        range: 7.0,
+        when: &[When::Here("shadow")],
+        says: "Your shadow falls on the blank stone, and it is just as tall as the door. So it opens. Not the stone: the shadow. Behind it a stair goes down, and somebody has left a lamp lit.",
+        wobble: "mind your head. we do not have to",
+        hint: "One stone in Sail Wood has nothing written on it. On its back, where the sun never comes, there is a little more to see.",
+        scene: 58.0,
+        steps: &[step("line", 0.0), step("opens", 1.3), tells("told", 4.6), step("shuts", 56.0)],
+        ..moment("shadow-door", Kind::Secret, SHADOW_STONE)
+    },
+    Moment {
+        act: "Read the note",
+        range: 8.0,
+        when: &[When::Hiker, When::Here("below")],
+        says: "TAKE TWO, says the note, and nothing else. There are two of everything down here: two cushions, two cups, two pictures. Each cushion has a dent in it the size of somebody asleep, and each picture is of what the other one sees from home.",
+        wobble: "nobody down here. please leave a message",
+        hint: "Somebody has left a lamp lit below the door in Sail Wood.",
+        shown: "blank-stone",
+        ..moment("take-two", Kind::Trace, shadow::ROOM.shelf)
+    },
+    // The caches. `caches.rt` says who is waited for, and where.
+    Moment {
+        act: "Take the tank",
+        range: 2.6,
+        when: &[When::Hiker],
+        says: "An old tank, with a tag on it: TAKE IT IF YOU NEED IT. LEAVE A BETTER ONE IF YOU CAN. There is not much in it, and it tastes of somebody else's evening.",
+        wobble: "it was full when we found it",
+        hint: "A small flag stands beside the trail, just east of the camp. Somebody has left something for whoever comes next.",
+        gives: Gives::Air(35.0),
+        scene: 6.0,
+        steps: &[step("lifts", 0.0), tells("told", 1.6)],
+        ..moment("cache-1", Kind::Trace, caches::CACHES[0])
+    },
+    Moment {
+        range: 3.4,
+        when: &[When::Hiker, When::After("cache-1"), When::Here("wrote")],
+        says: "You stand your own tank where the old one was, and tie your words to it. You are a little pleased with yourself. Nobody could have seen it. But one camp on, somebody has just lit a lamp.",
+        hint: "Whoever takes a tank from a cache could leave a better one.",
+        scene: 13.0,
+        steps: &[step("sets", 0.0), step("answers", 3.2), tells("told", 6.0)],
+        ..moment("cache-left", Kind::Trace, caches::CACHES[0])
+    },
+    Moment {
+        act: "Read the note",
+        range: 2.6,
+        when: &[When::Hiker, When::After("cache-left")],
+        says: "THANK YOU FOR THE TANK, says the note. IT WAS BETTER THAN MINE. They have left you some air, and the lamp beside it is still warm. Far ahead, somebody with another lamp lifts a hand, and waits for you to lift yours.",
+        wobble: "they walk just like you",
+        hint: "Somebody with a lamp is one camp ahead of you.",
+        gives: Gives::Air(30.0),
+        scene: 17.0,
+        steps: &[step("reads", 0.0), step("ahead", 5.0), tells("told", 8.4)],
+        ..moment("cache-2", Kind::Trace, caches::CACHES[1])
+    },
+    Moment {
+        act: "Read the note",
+        range: 2.6,
+        when: &[When::Hiker, When::After("cache-2")],
+        says: "YOU WALK FASTER THAN I DID, says this one. Below that somebody has drawn round their boots, to pass the time. You know those boots. You laced them up this morning.",
+        wobble: "evening. it was evening",
+        hint: "Whoever it is, they are still one camp on.",
+        gives: Gives::Air(30.0),
+        scene: 17.0,
+        steps: &[step("reads", 0.0), step("ahead", 5.0), tells("told", 8.4)],
+        ..moment("cache-3", Kind::Trace, caches::CACHES[2])
+    },
+    Moment {
+        act: "Read the note",
+        range: 2.6,
+        when: &[When::Hiker, When::After("cache-3")],
+        says: "ONE MORE CAMP. DO NOT RUN. I TRIED THAT. Beside the note is a cup, still steaming, with just as much sugar in it as you like.",
+        wobble: "we did not tell them. they knew",
+        hint: "They can not be far now. They never are.",
+        gives: Gives::Air(30.0),
+        scene: 17.0,
+        steps: &[step("reads", 0.0), step("ahead", 5.0), tells("told", 8.4)],
+        ..moment("cache-4", Kind::Trace, caches::CACHES[3])
+    },
+    Moment {
+        act: "Read the note",
+        range: 2.6,
+        when: &[When::Hiker, When::After("cache-4")],
+        says: "A tank that was a good one once, and a note gone yellow. You know what it says before you read it. They are your words, and it is your own handwriting. Somebody was always one camp on. They have been here for years, and they left the lamp lit for you.",
+        wobble: "you looked very young",
+        hint: "The last cache is where the dark trail ends, beside the second ring.",
+        scene: 24.0,
+        steps: &[step("reads", 0.0), step("own", 4.4), tells("told", 8.0)],
+        ..moment("cache-5", Kind::Secret, caches::CACHES[4])
     },
     Moment {
         act: "Put your ear to the ice, and tap",
@@ -338,11 +422,23 @@ static MOMENTS: [Moment; 25] = [
         ..moment("thaw-coat", Kind::Secret, at(176.0, -60.0))
     },
     Moment {
-        range: 3.0,
-        hold: 3.0,
-        says: "A nest, very cozy, made of forty-one mittens. One of them is yours. You do not remember losing it. Somebody hums at you, the way you would hum at a person who had not knocked.",
-        wobble: "we were going to give it back",
-        ..moment("mittens", Kind::Secret, at(366.0, -52.0))
+        range: 4.2,
+        says: "The humming stops, and everybody looks at you as if you should have knocked. It is a nest, very cozy, made of forty-one mittens. One of them has your name sewn into it. They show it to you. They do not give it back.",
+        wobble: "you had two",
+        scene: 17.0,
+        steps: &[step("hush", 0.0), step("yours", 2.2), tells("told", 5.6)],
+        ..moment("mittens", Kind::Secret, mittens::NEST)
+    },
+    Moment {
+        act: "Knock",
+        range: 4.6,
+        when: &[When::After("mittens")],
+        says: "You knock on the ice, twice, and wait. The humming begins again, which means come in. Then everybody moves over by exactly one person.",
+        wobble: "there. that was not hard",
+        hint: "There is a nest in the dark where they would like you to knock.",
+        scene: 13.0,
+        steps: &[step("knocks", 0.0), step("hums", 1.5), step("moves", 2.6), tells("told", 5.0)],
+        ..moment("knocked", Kind::Trace, mittens::NEST)
     },
     Moment {
         // `nine.rt` feels the steps, and lets this happen when all are full.
@@ -463,8 +559,8 @@ pub fn things() -> Vec<Thing> {
         thing("sleepers", at(8.0, 93.0), 0.0),
         thing("deckchair", CHAIR, 0.0),
         Thing { turn: 2.4, ..thing("board", BOARD, 0.5) },
-        thing("blank-stone", SHADOW_STONE, 0.9),
-        thing("mitten-nest", at(366.0, -52.0), 0.0),
+        thing("blank-stone", SHADOW_STONE, 0.7),
+        thing("mitten-nest", mittens::NEST, 0.0),
         thing("tracks", at(-258.0, 52.0), 0.0),
         thing("cup", at(-240.0, -20.0), 0.0),
         thing("cup", at(252.0, 20.0), 0.0),
@@ -476,6 +572,8 @@ pub fn things() -> Vec<Thing> {
         Thing { size: 3.0, ..thing("sail-tree", at(-79.0, -5.0), 1.3) },
     ];
     out.extend(nine::places().map(|at| thing("old-bell", at, 0.0)));
+    out.extend(caches::CACHES.iter().map(|at| Thing { turn: caches::faces(*at), ..thing("cache", *at, 0.5) }));
+    out.extend(mittens::things());
     let (keep, roads) = (keep(), roads(Site::Vesper, &WORLD));
     out.extend(wall(&keep).into_iter().filter(|thing| !in_the_way(&roads, thing)));
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
@@ -483,7 +581,7 @@ pub fn things() -> Vec<Thing> {
         for thing in grown {
             // Round the nine old bells the ground is bare, so that anybody can see the rows.
             let bare = dist(thing.at, HOLLOW) > 5.6 && !river::near(thing.at, thing.wide + river::BANK);
-            if bare && !in_the_way(&roads, &thing) && out.iter().all(|other| !same_light(other, &thing)) {
+            if bare && !shadow::in_the_light(&thing) && !in_the_way(&roads, &thing) && out.iter().all(|other| !same_light(other, &thing)) {
                 out.push(thing);
             }
         }
@@ -542,8 +640,9 @@ fn wall(keep: &[Pt]) -> Vec<Thing> {
 
 /// Where nothing may grow: every place somebody has to stand.
 fn keep() -> Vec<Pt> {
-    let mut out = vec![CAMP, at(0.0, -6.0), at(540.0, 60.0), at(-99.0, 52.0), at(-420.0, -50.0), at(-416.0, -47.0)];
+    let mut out = vec![CAMP, at(0.0, -6.0), at(540.0, 60.0), at(-95.5, 52.0), at(-420.0, -50.0), at(-416.0, -47.0)];
     out.extend(BELLS);
+    out.extend(mittens::way());
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
     if let Some(far) = WORLD.far {
         out.extend(far.dens.iter().map(|den| den.at));
@@ -557,19 +656,39 @@ fn keep() -> Vec<Pt> {
 #[derive(Default)]
 pub struct Kept {
     pub nine: nine::Kept,
+    pub shadow: shadow::Kept,
+    pub caches: caches::Kept,
 }
 
 pub fn tend(game: &mut Game) -> bool {
-    nine::tend(game)
+    let shadow = shadow::tend(game);
+    nine::tend(game) || shadow
 }
 
 pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
-    nine::marks(game, key)
+    let mut marks = nine::marks(game, key);
+    marks.extend(shadow::marks(game));
+    marks.extend(caches::marks(game, key));
+    marks
+}
+
+pub fn acts(game: &Game, key: Key) -> Vec<Act> {
+    let mut acts = shadow::acts(game, key);
+    acts.extend(caches::acts(game, key));
+    acts
+}
+
+pub fn play(game: &mut Game, key: Key, what: &str, value: f64) {
+    shadow::play(game, key, what);
+    caches::play(game, key, what, value);
 }
 
 /// What the moments of this world ask for that only its own files know.
-pub fn holds(game: &Game, what: &str) -> bool {
+pub fn holds(game: &Game, player: &Player, what: &str) -> bool {
     match what {
+        "shadow" => shadow::just_open(game),
+        "below" => shadow::below(player),
+        "wrote" => caches::just_wrote(game, player),
         "nine" => nine::just_full(game),
         _ => false,
     }
@@ -578,8 +697,12 @@ pub fn holds(game: &Game, what: &str) -> bool {
 /// For the tests of other files: do whatever a moment waits for, now.
 #[cfg(test)]
 pub fn lets(game: &mut Game, id: &str) {
-    if id == "nine-bells" {
-        nine::play(game);
+    match id {
+        "nine-bells" => nine::play(game),
+        "shadow-door" => shadow::open(game),
+        "take-two" => shadow::put_below(game, 1),
+        "cache-left" => caches::write(game, 1),
+        _ => {}
     }
 }
 

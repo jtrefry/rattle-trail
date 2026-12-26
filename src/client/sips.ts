@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import type { Actor } from "./actor.ts";
 import { trailTime } from "./clock.ts";
+import { STIRS } from "./gear/stuff.ts";
 import { VIALS } from "./gear/vials.ts";
 import { hang, lean, pinned, reach, whereIs } from "./limbs.ts";
 import type { Noise } from "./body-audio.ts";
@@ -113,9 +114,13 @@ function belled() {
 
 export function vial(tones: [number, number]) {
   const whole=new THREE.Group(), ball=new THREE.SphereGeometry(.032,20,14);
-  const liquid=new THREE.ShaderMaterial({uniforms:{a:{value:new THREE.Color(tones[0])},b:{value:new THREE.Color(tones[1])}},
+  const liquid=new THREE.ShaderMaterial({uniforms:{a:{value:new THREE.Color(tones[0])},b:{value:new THREE.Color(tones[1])},stirs:STIRS},
     vertexShader:"varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader:`uniform vec3 a,b;varying vec3 v;void main(){float s=v.y+.006*sin(v.x*160.);vec3 c=mix(b,a,smoothstep(-.004,.004,s));gl_FragColor=vec4(c*.9+.9*smoothstep(.005,.0,abs(s)),1.);
+    fragmentShader:`uniform vec3 a,b;uniform float stirs;varying vec3 v;void main(){
+      // One color lies on the other, and the light between them has never once been level.
+      float round=atan(v.x,v.z),s=v.y-.0042*sin(2.*round+stirs*2.1)-.0034*sin(3.*round-stirs*3.3)-.0026*sin(round+stirs*.9);
+      vec3 c=mix(b,a,smoothstep(-.004,.004,s))*(.82+.18*sin(v.y*190.+3.*sin(round*2.+stirs)));
+      gl_FragColor=vec4(c*.9+vec3(1.9,1.7,1.35)*smoothstep(.0042,.0006,abs(s))+vec3(.5,.42,.3)*smoothstep(.014,.0,abs(s)),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`});
@@ -277,6 +282,8 @@ export function createSips({scene,puffs,still,noise,ground}: {
      * always where it is. It would be a poor joke otherwise.
      */
     follow<P extends Patient & { role?: string }>(people: P[],me: Patient | null,dt: number): P[] {
+      // This is asked for once in each frame, so the light in the vials moves on here as well.
+      STIRS.value+=dt*(still ? .3 : 1);
       const age=me ? since(me) : null, slows=age!==null && me!.health!.sip!.id==="frost" && age<CATCH_UP;
       if (!slows && !paths.size) return people;
       clock+=dt;

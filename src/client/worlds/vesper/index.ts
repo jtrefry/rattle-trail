@@ -13,16 +13,20 @@ import { AIR, HEAVEN } from "../haze.ts";
 import { lookPast } from "../still.ts";
 import { clouds, pool, ranges, SHEER } from "../vista.ts";
 import { breathBell, hour, wildBell } from "./bells.ts";
+import { cache, caches } from "./caches.ts";
 import { rolls } from "./clearings.ts";
 import { drift } from "./drift.ts";
 import { finds } from "./finds.ts";
 import { knot, stake } from "./knot.ts";
-import { blankStone, cover, ice, iceTree, kite, redRock, stone } from "./land.ts";
+import { cover, ice, iceTree, kite, redRock, stone } from "./land.ts";
 import { faceOf, light, lightHigh, starry, sunny, sunWay } from "./light.ts";
 import { embers, pacer, shadeling } from "./life.ts";
+import { lostMitten, mittenNest, mittens } from "./mittens.ts";
 import { footStone, nine } from "./nine.ts";
 import { CHAIR, mat, referee } from "./referee.ts";
 import { bank, carries, carve, half, iceAt, inTarn, middle, onStone, POOL, SHORES, SPRING, TARN, X } from "./river.ts";
+import { blankStone, shadowDoor } from "./shadow-door.ts";
+import { lamplight } from "./shadow-room.ts";
 import { beside, makeSpace, pose, sailTree } from "./sails.ts";
 import { sounds } from "./sounds.ts";
 import { bleached, brinks, ends, landLeft, landLost } from "./ends.ts";
@@ -96,7 +100,7 @@ export const vesper: Painter={
   trail:0xc9a987,
   // From the cold side to the hot one, always.
   wind:[-.9,-.1],
-  light:now=>light(now,X),
+  light:now=>lamplight(now) ?? light(now,X),
   ledges:{"high-shelf":{shape:"mesa",layers:[0x80503f,0xa06a53,0x8a5644,0xb98a6c,0x6e463b],thick:.62,top:0xc79e80,rag:0x2e7186}},
   ends,
   models:{
@@ -136,16 +140,7 @@ export const vesper: Painter={
     deckchair:mat,
     board,
     "blank-stone":blankStone,
-    "mitten-nest"() {
-      const one=new THREE.Group();
-      for (let i=0;i<41;i++) {
-        const turn=i*2.4, out=.16*Math.sqrt(i), wool=matte([0xc23b2e,0x35608a,0x4f7a41,0xc99a35,0x7a4f8c][i%5]!,{roughness:1});
-        const palm=put(one,new THREE.SphereGeometry(.12,8,6),wool,out*Math.sin(turn),.07+.3*rise(.5,1,out),out*Math.cos(turn));
-        palm.scale.set(.8,.4,1.3);
-        palm.rotation.y=turn;
-      }
-      return one;
-    },
+    "mitten-nest":mittenNest,
     tracks() {
       const one=new THREE.Group(), dark=matte(0x6d3c28);
       for (const z of [-.35,.35]) for (let i=0;i<34;i++) {
@@ -157,6 +152,8 @@ export const vesper: Painter={
     },
     cup:venomCup,
     "old-bell":footStone,
+    cache,
+    "lost-mitten":lostMitten,
   },
   // Nothing grows through the mat under the chair.
   cover:cover(X,wet,glassy,wood).map(one=>({...one,where:(x,z,trail)=>Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)})),
@@ -245,7 +242,7 @@ function build(stage: Stage) {
   group.add(mirror.mesh);
   makeSpace(stage.realm.things.filter(one=>one.kind==="sail-tree").flatMap(one=>one.at),WOOD);
   const small=drift(stage,wood), drifting=clouds(sky,air,.34);
-  const bet=[referee(stage),knot(stage),lookPast(stage,{seats:"seats"})];
+  const bet=[referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),lookPast(stage,{seats:"seats"})];
   const marks=chalk(stage,"chalk"), bells=nine(stage);
   return (now: Now)=>{
     marks(now);

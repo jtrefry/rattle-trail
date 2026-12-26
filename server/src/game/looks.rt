@@ -122,7 +122,7 @@ static MINES: [Other; 33] = [
     ("star-grotto", "The star grotto", "The stars are crystals. There are more of them than you would think, and nobody has named one."),
 ];
 
-static VESPER: [Other; 30] = [
+static VESPER: [Other; 32] = [
     ("lake", "A lake, half frozen", "Half of it is always thawing, and the other half is always freezing. Neither has ever won."),
     ("lake-ice", "A lake, for walking on", "It was water a minute ago, and it will be again. In between, there is a bell out there."),
     ("river", "The river", "It leaves the ice in a hurry and runs straight at the sun. The sun has always been thirstier."),
@@ -135,7 +135,8 @@ static VESPER: [Other; 30] = [
     ("scoreboard", "Scratches on a rock", "A great many of them. Somebody has been counting."),
     ("sleepers", "Two snakes, asleep", "One pale and one dark. Walk softly."),
     ("board", "The board", "What the Outfitter needs today, in chalk. It is always today here."),
-    ("blank-stone", "A blank stone", "All the others have scratches on them. Nobody has written on this one."),
+    ("blank-stone", "A blank stone", "All the others have scratches on them. Nobody has written on this one. Not on the sunny side."),
+    ("lost-mitten", "One mitten", "Just the one, and nobody near it. The fingers are pointing at something."),
     ("mitten-nest", "A nest", "Round, warm, and made of something that you have at home."),
     ("tracks", "Tracks", "Two lines in the sand, side by side."),
     ("straw", "Evening straw", "It has grown sideways in the same wind for a million years. It calls this standing up."),
@@ -153,6 +154,7 @@ static VESPER: [Other; 30] = [
     ("giant", "A very large snake", "You will want to have seen it from here first."),
     ("shadeling", "A shadow", "It moved. You are nearly sure."),
     ("old-bell", "Nine old bells", "Three rows of three, each on a stone of its own with its number on it. When one breathes in, the ones beside it breathe out."),
+    ("cache", "A small camp", "A flag, a lamp, and a ring of stones with room for one tank. Whoever was here has only just gone."),
 ];
 
 static PLUME: [Other; 25] = [
