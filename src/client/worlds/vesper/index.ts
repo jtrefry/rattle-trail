@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { board, chalk } from "../board.ts";
 import { hills, noise, phone, rise } from "../painter.ts";
 import type { Now, Painter, Stage, Stand } from "../painter.ts";
-import { grain, matte, put, venomCup } from "../props.ts";
+import { grain, venomCup } from "../props.ts";
 import { AIR, HEAVEN } from "../haze.ts";
 import { clouds, ranges, SHEER } from "../vista.ts";
 import { beasts } from "./awe.ts";
@@ -35,6 +35,8 @@ import { kite, kites } from "./kites.ts";
 import { listeningIce } from "./ice.ts";
 import { knot, stake } from "./knot.ts";
 import { BOWL, bowl, hollow, inBowl, petal } from "./hollow.ts";
+import { humming } from "./hum.ts";
+import { lain, warmRock, worn } from "./lair.ts";
 import { cover, ice, redRock, stone } from "./land.ts";
 import { flats, FLATS, fused, glassFin, glassKettle, glassWave } from "./flats.ts";
 import { furnaceGate } from "./gate.ts";
@@ -49,6 +51,9 @@ import { coatTree, iceTree, orchard } from "./orchard.ts";
 import { pacer } from "./pacer.ts";
 import { dipper, queue } from "./pool.ts";
 import { CHAIR, mat, referee } from "./referee.ts";
+import { melting } from "./melt.ts";
+import { overtaking } from "./overtake.ts";
+import { pair } from "./pair.ts";
 import { bank, beside as river, carries, carve, half, iceAt, inTarn, level, middle, onStone, POOL, SHORES, SPRING, TARN, X } from "./river.ts";
 import { secondRing } from "./ring.ts";
 import { blankStone, shadowDoor } from "./shadow-door.ts";
@@ -69,6 +74,7 @@ import { under } from "./under.ts";
 import { waters } from "./water.ts";
 import { whole } from "./whole.ts";
 import { windblown } from "./windblown.ts";
+import { tracks as snakeTracks } from "./strokes.ts";
 
 const ICE={x:X+420,z:60};
 const WOOD={x:X-95,z:45};
@@ -140,7 +146,7 @@ export const vesper: Painter={
       const shore=bank(x,z,1.9+rough);
       if (shore) for (let i=1;i<4;i++) share[i]!*=1-.9*shore;
       // Bare and trampled, where so many have sat or waited.
-      const bare=.86*trodden(x,z);
+      const bare=.86*Math.max(trodden(x,z),lain(x,z));
       for (let i=0;i<4;i++) share[i]!*=1-bare;
       share[0]+=1.4*bare+3*onStone(x,z);
     },
@@ -157,6 +163,7 @@ export const vesper: Painter={
     // Where the light has been longest, there is no color left in it.
     color.lerp(BLEACHED,pale(x,z));
     polish(x,z,color);
+    worn(x,z,color);
   },
   trail:0xc9a987,
   // From the cold side to the hot one, always.
@@ -191,22 +198,8 @@ export const vesper: Painter={
     scoreboard,
     // `stair-rock.ts` draws it, all in one.
     "stair-rock":null,
-    sleepers() {
-      const one=new THREE.Group();
-      for (const [side,back,mark] of [[-1,0xe8cfa6,0xb98a5c],[1,0x3b4257,0x20263a]] as [number,number,number][]) {
-        const coil=new THREE.Group();
-        for (let i=0;i<4;i++) {
-          const ring=put(coil,new THREE.TorusGeometry(.42-.1*i,.085,8,26),matte(i%2 ? mark : back),0,.09+.085*i,0);
-          ring.rotation.x=Math.PI/2;
-        }
-        put(coil,new THREE.SphereGeometry(.11,10,8),matte(back),side*.1,.45,.02).scale.set(1.5,.6,1);
-        // Two rattles, touching in the middle.
-        for (let k=0;k<6;k++) put(coil,new THREE.SphereGeometry(.05-.004*k,8,6),matte(0xd8b988),side*(-.295-.045*k),.14+.03*k,.32).scale.x=.6;
-        coil.position.x=side*.5;
-        one.add(coil);
-      }
-      return one;
-    },
+    // `pair.ts` draws the two who lie there.
+    sleepers:null,
     // What stands on it goes round now and then: see `referee.ts`.
     deckchair:mat,
     board,
@@ -228,6 +221,9 @@ export const vesper: Painter={
     pebble,
     "holed-rock":holedRock,
     "dark-pot":darkPot,
+    // `strokes.ts` draws the tracks that lie there.
+    "snake-way":null,
+    "warm-rock":[warmRock(1),warmRock(2),warmRock(3)],
   },
   // Nothing has ever grown on the Sunstair or on glass, and nothing grows through the mat under the chair, nor where one end of the world comes to the other.
   cover:[...roomy([...cover(X,wet,glassy,wood),...blooms(dry)]),...covering(dry)].map(one=>({...one,where:(x,z,trail)=>toRock(x,z)<.3 || fused(x,z)>=.1 || Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)*rise(18,36,brink(x))*(1-trampled(x,z))})),
@@ -299,7 +295,10 @@ function build(stage: Stage) {
   makeSpace(stage.realm.things.filter(one=>one.kind==="sail-tree").flatMap(one=>one.at),WOOD);
   const small=drift(stage,wood), drifting=clouds(sky,air,.34);
   // Everybody here who does something of their own.
-  const alive=[below,dark,cold,chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),coats(stage),dance(stage),ending(stage,swims,referee(stage)),overlook(stage),secondRing(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),gather(stage),savedPlace(stage)];
+  const alive=[below,dark,cold,chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),coats(stage),dance(stage),ending(stage,swims,referee(stage)),overlook(stage),secondRing(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),gather(stage),savedPlace(stage),snakeTracks(stage),pair(stage,{x:X+8,z:93})];
+  const melts=melting(stage), hums=humming(stage.sound);
+  /** Seconds since the world was built, also for whoever asked for less motion. */
+  let clock=0;
   const animals=[shadelings(stage),beetles(stage),kites(stage)];
   const tower=sunstair(stage), pressed=imprints(stage), flashes=flash(stage), far=whole(stage,{shares:vesper.ground!.shares,soil:vesper.soil!,wet:(x,z)=>Math.max(wet(x,z),glassy(x,z))});
   const shows=refuge(stage), swelters=heat(stage,X), glass=flats(stage), gate=furnaceGate(stage), about=goingsOn(stage,X,dry);
@@ -313,6 +312,9 @@ function build(stage: Stage) {
     hour.value=now.there.phase;
     const {meters,high,day}=daylight(now,X);
     far(now,above(now));
+    hums(now,clock+=now.dt);
+    melts(now,rise(-120,60,meters));
+    overtaking.share=now.there.marks?.find(one=>one.kind==="overtakes")?.value ?? null;
     flashes(now,meters);
     shows(now);
     swelters(now,meters,high);

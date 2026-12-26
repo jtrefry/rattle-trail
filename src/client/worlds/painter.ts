@@ -243,6 +243,8 @@ export interface Finish {
   light: number;
   /** How much of the native look covers the snake's own, from 0 to 1. */
   share: number;
+  /** How stout it is, beside a rattlesnake of the valley. */
+  girth?: number;
   /** Anything more, once the snake is painted. */
   dress?(animal: TrailAnimal): void;
 }

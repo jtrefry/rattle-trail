@@ -48,7 +48,8 @@ type Rig=TrailAnimal["motion"] & {
   solveBody(): void;
 };
 
-export async function posed(look: Traits,middle: { x: number; z: number }): Promise<Posed> {
+/** `size` is how many times as long as a grown snake of the valley. */
+export async function posed(look: Traits & { size?: number },middle: { x: number; z: number }): Promise<Posed> {
   // Only when a scene asks for one, because it needs a whole browser, and the lines do not.
   const {createTrailSnake}=await import("../snake.ts");
   const animal=await createTrailSnake({...look,stance:"crawl"},{onTrail:true,ground:()=>-50,position:new THREE.Vector3(middle.x,-50,middle.z)});

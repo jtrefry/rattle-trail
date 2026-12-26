@@ -19,6 +19,7 @@ import type { TrailAnimal } from "./animal.ts";
 import type { SnakeSeen } from "./api.ts";
 import type { Crawler, Winding } from "./motion.ts";
 import type { Traits } from "./snake-skin.ts";
+import { FINISHES } from "./worlds/finishes.ts";
 import { raiseRattle } from "./tail.ts";
 import type { Tail } from "./tail.ts";
 import { trailTime } from "./clock.ts";
@@ -99,7 +100,7 @@ export async function createTrailSnake(look: Traits & { stance?: string; size?: 
       rattleSegs: ringCount({ ...traits, stage }),
       fangs: traits.fangs,
       rattleSplit: traits.rare === "splitRattle",
-      shape: { girth: (GIRTH[traits.build!] || 1) * (young?.girth ?? 1) * (options.onTrail ? TRAIL_GIRTH : 1), head: young?.head ?? 1 },
+      shape: { girth: (GIRTH[traits.build!] || 1) * (FINISHES[traits.finish!]?.girth ?? 1) * (young?.girth ?? 1) * (options.onTrail ? TRAIL_GIRTH : 1), head: young?.head ?? 1 },
       coat: {
         seed,
       },

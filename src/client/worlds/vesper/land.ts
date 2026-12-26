@@ -8,6 +8,7 @@ import { stony } from "../clad.ts";
 import { blades, cut, leaves } from "../cover.ts";
 import { noise, phone, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
+import { lain } from "./lair.ts";
 import { FADED, FAINT, fallen } from "./litter.ts";
 import { trodden } from "./camp.ts";
 import { bloom } from "./flare.ts";
@@ -86,7 +87,7 @@ const opens: NonNullable<Cover["also"]>=shader=>{
 type Share=(x: number,z: number)=>number;
 export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cover[] {
   /** Neither in the water, nor on the ice, nor where somebody sits. */
-  const dry=(x: number,z: number)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)))*(1-trodden(x,z));
+  const dry=(x: number,z: number)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)))*(1-trodden(x,z))*(1-lain(x,z));
   /** How much a point belongs to the line, to the heat in the west, and to the cold in the east. They add up to about 1. */
   const mild=(x: number,z: number)=>{ const east=x-middle+20*noise(x/30,z/30); return rise(-250,-150,east)*(1-rise(130,230,east)); };
   const hot=(x: number,z: number)=>1-rise(-230,-130,x-middle+20*noise(x/30,z/30));

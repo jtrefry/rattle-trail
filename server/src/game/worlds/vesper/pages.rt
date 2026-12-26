@@ -285,7 +285,7 @@ const LIVES: &[Life] = &[
         name: "The old one at the Glass",
         kind: Being::Snake,
         model: "giant",
-        needs: &[("lies on", "red-rock")],
+        needs: &[("lies on", "warm-rock")],
         steps: &[
             Moment { range: 26.0, ..seen("old-glass-1", "The old one at the Glass", "giant", "Fifteen meters of it, with a rattle as big as a barrel. It was here before the glass was.") },
             Moment {
@@ -299,7 +299,7 @@ const LIVES: &[Life] = &[
                 range: 26.0,
                 hold: 6.0,
                 when: &[When::Crouched],
-                says: "It hardly ever goes far from that rock. The rock keeps the sun's heat, and a body that size takes days to warm, and is not going to waste it on you. So go back a good deal farther than you think, and you are not worth the walk.",
+                says: "Those rocks keep the sun's heat, and it lies there until it is full of it. Creep off, and you are not worth spending that on. Run, and it comes after you until its front gets cold, and its back, which is fifteen meters away, finds out later.",
                 hint: "Get down low, a long way off, and work out why it lives just there.",
                 ..understood("old-glass-3", "The old one at the Glass", "giant")
             },

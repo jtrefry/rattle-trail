@@ -1,0 +1,903 @@
+// SPDX-License-Identifier: MIT
+
+//! What the snakes of Vesper do that no others do.
+//!
+//! On the sun side a snake lies in the shade of a rock and knows a second
+//! rock, across the trail. It hears a hiker coming, and crosses ahead of them,
+//! in plain sight, to lie in the shade that they are walking toward. On the
+//! dark side a hiker is the only warm thing for a long way, so a snake comes
+//! along behind, humming, and lies down whenever they turn round. The giant
+//! hunts for as long as it is warm, and the front of it gets cold first.
+//!
+//! All of that is in the open, and none of it bites: a snake on its way
+//! somewhere has other things on its mind. Only the giant is after somebody.
+
+use super::{at, WORLD, X};
+use crate::game::land::{thing, Thing};
+use crate::game::state::{Actor, Game, Key, Player, SnakeRef, Spot, Stance};
+use crate::game::tracking::clear_path;
+use crate::game::util::{dist, pt, Pt};
+use crate::game::wild::LUNGE;
+use crate::game::worlds::{of, Air, Mark, Site};
+
+/// A den of the sun side by its place in `WORLD`, and the other shade that its
+/// snake knows.
+const SHADES: [(usize, Pt); 7] = [
+    (0, at(-271.0, -15.0)),
+    (1, at(-326.0, 5.0)),
+    (2, at(-389.0, -40.0)),
+    (7, at(-213.0, 15.5)),
+    (8, at(-291.0, -13.5)),
+    (9, at(-361.0, -32.0)),
+    (10, at(-157.0, -3.0)),
+];
+/// How wide the rock is that gives the shade, and how far behind it a snake
+/// lies, in meters.
+const ROCK: f64 = 1.65;
+const BEHIND: f64 = 1.0;
+/// It crosses when somebody on their way there is no nearer than this and no
+/// farther: nobody should have to jump over it, or miss it. In between it goes
+/// by how fast they come. It is on the trail this many seconds, and this many
+/// meters, before they are.
+const HEARS: (f64, f64) = (12.0, 34.0);
+const AHEAD: (f64, f64) = (2.0, 7.0);
+/// It has a rest after each crossing.
+const RESTS_MS: f64 = 40_000.0;
+const SIDEWAYS: f64 = 2.8;
+
+/// On the dark side it leaves its den for somebody who has passed it within
+/// this many meters, and is this far east of the camp. It stays this far
+/// behind them, and goes no farther from home than this.
+const FEELS: f64 = 22.0;
+const DARK: f64 = 100.0;
+const BACK: f64 = 8.0;
+const STRAYS: f64 = 30.0;
+const FOLLOWS: f64 = 4.6;
+/// How fast it goes home again.
+const HOMEWARD: f64 = 2.6;
+
+/// A snake on its way somewhere shakes its rattle again this often.
+const SHAKES_MS: f64 = 1200.0;
+const THERE: f64 = 0.35;
+/// Something is in its way. After this long it lies down where it is.
+const STUCK_MS: f64 = 1500.0;
+
+/// The giant goes after somebody who came within the first of these, in
+/// meters, and then hurries away past the second. Whoever creeps off is not
+/// worth the trouble.
+const MINDS: f64 = 10.0;
+const GOING: f64 = 7.0;
+/// It paces itself: slower than somebody on the trail when it is near them, and
+/// as fast when it is far behind, so that they can always look back at it.
+const STALKS: (f64, f64) = (3.7, 5.6);
+const LOSES: f64 = 34.0;
+/// It rears up this near, aims, and strikes this much later.
+const REARS: f64 = 2.1;
+const AIMS_MS: f64 = 950.0;
+const GATHERS_MS: f64 = 2200.0;
+/// After a bite it is pleased with itself for this long, and somebody can get
+/// up and away.
+const PLEASED_MS: f64 = 8000.0;
+/// How long its front stays warm, in seconds, in the heat, in fair air, and in
+/// the cold. A body of fifteen meters takes twice as long to notice behind.
+const WARM: (f64, f64, f64) = (170.0, 70.0, 40.0);
+/// It slows down over the last of its warmth, and at the end of that it stops.
+const SLOWS: f64 = 0.3;
+const SLOWEST: f64 = 0.3;
+/// How long its tail takes to overtake its head, and how long it then lies
+/// there as if that had been the plan.
+pub const PASSES_MS: f64 = 9000.0;
+const MEANT_MS: f64 = 16_000.0;
+const AMBLES: f64 = 2.2;
+
+/// The warm rocks, in a ring round the giant. They have held the heat of the
+/// sun for as long as there has been one, and it has worn them smooth.
+const WARM_ROCKS: [(Pt, f64); 7] = [
+    (at(-341.8, 98.6), 1.5),
+    (at(-346.4, 104.0), 1.25),
+    (at(-353.2, 104.2), 1.6),
+    (at(-358.4, 99.4), 1.3),
+    (at(-358.0, 92.0), 1.55),
+    (at(-353.0, 87.4), 1.2),
+    (at(-342.6, 91.6), 1.35),
+];
+
+/// Where the two lie who are asleep back to back, and how near is loud: the
+/// step of somebody who walks upright, and of somebody who runs.
+pub const SLEEPERS: Pt = at(8.0, 93.0);
+const LOUD: (f64, f64) = (5.0, 13.0);
+/// They go on pretending for this long after it is quiet again.
+const PRETENDS_MS: f64 = 14_000.0;
+
+/// What the giant is doing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Doing {
+    Chases,
+    /// Its tail goes by its head, since then.
+    Passes(f64),
+    /// It lies in a coil, and meant to.
+    Means(f64),
+    Ambles,
+}
+
+struct Hunt {
+    id: String,
+    wild: Key,
+    hiker: Key,
+    doing: Doing,
+    /// How warm its front is, and its back, from 1 to 0.
+    front: f64,
+    back: f64,
+    /// Not before then does it go on after a strike.
+    gathers: f64,
+}
+
+#[derive(Default)]
+pub struct Kept {
+    /// When a snake of the sun side last crossed.
+    crossed: Vec<(String, f64)>,
+    /// Who came near the giant, and when it last had them near.
+    minded: Vec<(Key, f64)>,
+    hunt: Option<Hunt>,
+    /// Where each hiker was, when that was, and how fast they go, in meters a second.
+    paces: Vec<(Key, Pt, f64, f64)>,
+    /// When the two sleepers last heard somebody. Zero if they never have.
+    heard: f64,
+}
+
+/// The rocks that give the shade, each on the side of its snake where the sun
+/// is, and the ways from one shade to the other.
+pub fn rocks() -> Vec<Thing> {
+    let mut out = Vec::new();
+    for (i, (den, other)) in SHADES.iter().enumerate() {
+        let home = WORLD.far.and_then(|far| far.dens.get(*den)).map(|den| den.at);
+        if let Some(home) = home {
+            // The page draws old tracks there: from where to where, by the middle of it, which way, and how far.
+            let (way, turn) = (dist(home, *other), (other.x - home.x).atan2(other.z - home.z));
+            out.push(Thing { size: way, turn, ..thing("snake-way", pt((home.x + other.x) / 2.0, (home.z + other.z) / 2.0), 0.0) });
+        }
+        for (k, lies) in [home, Some(*other)].into_iter().flatten().enumerate() {
+            let turn = (i * 2 + k) as f64 * 1.7;
+            let rock = pt(lies.x - ROCK - BEHIND, lies.z - 0.1 * (ROCK + BEHIND));
+            out.push(Thing { size: ROCK / 1.1, turn, ..thing("red-rock", rock, ROCK) });
+        }
+    }
+    out.extend(WARM_ROCKS.iter().enumerate().map(|(i, (at, wide))| Thing { size: wide / 1.2, turn: i as f64 * 2.3, ..thing("warm-rock", *at, *wide) }));
+    out
+}
+
+/// Where nothing else may grow.
+pub fn keep() -> impl Iterator<Item = Pt> {
+    SHADES.iter().map(|(_, other)| *other).chain(WARM_ROCKS.iter().map(|(at, _)| *at))
+}
+
+/// Whether this hiker is out in the open, where a snake can take notice.
+fn out_here(player: &Player, now: f64) -> bool {
+    player.hiker() && player.about() && of(player.b.at).id == WORLD.id && !player.let_be(now)
+}
+
+/// Which way somebody goes, if they are on the move and not on tiptoe: one meter of it.
+fn going(player: &Player, now: f64) -> Option<Pt> {
+    let long = dist(player.b.face, pt(0.0, 0.0));
+    let moves = player.b.moved_at.map_or(false, |at| now - at < 700.0);
+    let walks = moves && long > 0.0 && !matches!(player.b.stance, Stance::Crouch);
+    walks.then(|| pt(player.b.face.x / long, player.b.face.z / long))
+}
+
+/// How straight `way` leads to `to`, from 1 to -1 for straight away from it.
+fn toward(from: Pt, way: Pt, to: Pt) -> f64 {
+    let gap = dist(from, to);
+    if gap > 0.0 { ((to.x - from.x) * way.x + (to.z - from.z) * way.z) / gap } else { 0.0 }
+}
+
+impl Actor {
+    /// Be on the way to `to`. It bites nobody until it is there.
+    fn set_out(&mut self, to: Pt, now: f64) {
+        if self.goes.is_none() {
+            self.stepped_at = now;
+            self.b.moved_at = Some(now);
+        }
+        self.goes = Some(to);
+        self.target = None;
+        self.aim = None;
+        self.returning = false;
+        self.hiding = false;
+        self.b.hidden = false;
+    }
+
+    /// One step of its way. True once it lies down again.
+    fn go_on(&mut self, speed: f64, now: f64) -> bool {
+        let Some(to) = self.goes else { return true };
+        let dt = self.tick(now);
+        self.b.stance = Stance::Crawl;
+        if self.b.rattled_at.map_or(true, |at| now - at >= SHAKES_MS) {
+            self.b.rattled_at = Some(now);
+        }
+        let before = self.b.at;
+        self.steer(to, speed, dt);
+        if dist(before, self.b.at) > 0.02 {
+            self.b.moved_at = Some(now);
+        }
+        let stuck = self.b.moved_at.map_or(false, |at| now - at > STUCK_MS);
+        if dist(self.b.at, to) > THERE && !stuck {
+            return false;
+        }
+        self.goes = None;
+        self.lie_low();
+        true
+    }
+}
+
+impl Game {
+    /// A den of this world, its snake if it is up, and where that lies.
+    fn vesper_den(&self, which: usize) -> Option<(Spot, Option<Key>, Pt)> {
+        let spot = Site::Vesper.land().dens.get(which)?;
+        if self.made_room(spot) {
+            return None;
+        }
+        let wild = self.wild.iter().find(|(id, _)| *id == spot.id).map(|(_, wild)| *wild);
+        let lies = wild.and_then(|wild| self.actor(wild)).map_or(spot.at, |actor| actor.b.at);
+        Some((spot.clone(), wild, lies))
+    }
+
+    /// Whether the snake of a den is free to go somewhere of its own.
+    fn idle(&self, wild: Option<Key>) -> bool {
+        let now = self.now;
+        wild.and_then(|wild| self.actor(wild)).map_or(true, |actor| {
+            actor.at_ease(now) && actor.b.jump_until == 0.0 && (actor.hiding || actor.target.is_none())
+        })
+    }
+
+    /// Hikers in the open on Vesper: who, where, and which way they walk.
+    fn walkers(&self) -> Vec<(Key, Pt, Option<Pt>)> {
+        let now = self.now;
+        self.players.iter().filter(|player| out_here(player, now)).map(|player| (player.key, player.b.at, going(player, now))).collect()
+    }
+
+    /// Remember how fast everybody walks.
+    fn time_them(&mut self, walkers: &[(Key, Pt, Option<Pt>)]) {
+        let now = self.now;
+        let paces = &mut self.kept.vesper.snakes.paces;
+        paces.retain(|(key, ..)| walkers.iter().any(|(other, ..)| other == key));
+        for (key, at, _) in walkers {
+            match paces.iter_mut().find(|(other, ..)| other == key) {
+                Some(pace) if now - pace.2 >= 400.0 => {
+                    let speed = (dist(pace.1, *at) * 1000.0 / (now - pace.2)).min(8.0);
+                    *pace = (*key, *at, now, 0.4 * pace.3 + 0.6 * speed);
+                }
+                Some(_) => {}
+                None => paces.push((*key, *at, now, 3.0)),
+            }
+        }
+    }
+
+    fn pace_of(&self, key: Key) -> f64 {
+        self.kept.vesper.snakes.paces.iter().find(|(other, ..)| *other == key).map_or(3.0, |pace| pace.3)
+    }
+
+    /// Send the snakes of the sun side across, ahead of whoever comes.
+    fn cross_over(&mut self) -> bool {
+        let (now, walkers) = (self.now, self.walkers());
+        self.time_them(&walkers);
+        let mut busy = false;
+        for (which, other) in SHADES {
+            let Some((spot, wild, lies)) = self.vesper_den(which) else { continue };
+            let to = if dist(lies, other) < dist(lies, spot.at) { spot.at } else { other };
+            let middle = pt((lies.x + to.x) / 2.0, (lies.z + to.z) / 2.0);
+            busy |= walkers.iter().any(|(_, at, _)| dist(*at, middle) < HEARS.1 + 25.0);
+            if !self.idle(wild) || self.kept.vesper.snakes.crossed.iter().any(|(id, at)| *id == spot.id && now - at < RESTS_MS) {
+                continue;
+            }
+            let near = walkers.iter().map(|(_, at, _)| dist(*at, middle)).fold(f64::INFINITY, f64::min);
+            let half = dist(lies, middle) / SIDEWAYS;
+            let comes = walkers.iter().find(|(key, at, way)| {
+                let gap = dist(*at, middle);
+                let hears = AHEAD.1 + self.pace_of(*key) * (half + AHEAD.0);
+                gap > HEARS.0 && gap < hears.min(HEARS.1) && way.map_or(false, |way| toward(*at, way, middle) > 0.8)
+            });
+            let Some((key, ..)) = comes.filter(|_| near > HEARS.0) else { continue };
+            let key = *key;
+            let wild = self.stir(key, &spot);
+            if let Some(actor) = self.actor_mut(wild) {
+                actor.set_out(to, now);
+            }
+            let kept = &mut self.kept.vesper.snakes.crossed;
+            kept.retain(|(id, _)| *id != spot.id);
+            kept.push((spot.id.clone(), now));
+            self.warn_near(key, wild);
+            busy = true;
+        }
+        busy
+    }
+
+    /// Let the snakes of the dark side come along behind whoever is warm.
+    fn come_along(&mut self) -> bool {
+        let (now, walkers) = (self.now, self.walkers());
+        let mut busy = false;
+        for which in 0..Site::Vesper.land().dens.len() {
+            let Some((spot, wild, lies)) = self.vesper_den(which) else { continue };
+            if spot.at.x < X || spot.giant() {
+                continue;
+            }
+            busy |= walkers.iter().any(|(_, at, _)| dist(*at, spot.at) < STRAYS + 30.0);
+            if !self.idle(wild) && wild.and_then(|wild| self.actor(wild)).map_or(true, |actor| actor.goes.is_none()) {
+                continue;
+            }
+            let passed = walkers.iter().filter_map(|(key, at, way)| {
+                let (gap, away) = (dist(*at, lies), way.map_or(false, |way| toward(*at, way, lies) < -0.2));
+                let dark = at.x > X + DARK && clear_path(*at, lies);
+                (away && dark && gap > BACK - 1.0 && gap < FEELS).then_some((*key, *at, gap))
+            });
+            let Some((key, at, gap)) = passed.min_by(|a, b| a.2.total_cmp(&b.2)) else {
+                // Nobody walks away from it now. It lies down where it is, and
+                // has never moved in its life.
+                let looked = walkers.iter().any(|(_, at, _)| dist(*at, lies) < FEELS + 8.0);
+                if let Some(actor) = wild.and_then(|wild| self.actor_mut(wild)).filter(|actor| actor.goes.is_some()) {
+                    if looked && actor.goes != Some(spot.at) {
+                        actor.goes = None;
+                        actor.lie_low();
+                    } else {
+                        actor.goes = Some(spot.at);
+                    }
+                } else if dist(lies, spot.at) > 1.0 && !looked {
+                    if let Some(actor) = wild.and_then(|wild| self.actor_mut(wild)) {
+                        actor.set_out(spot.at, now);
+                    }
+                }
+                continue;
+            };
+            let to = pt(at.x + (lies.x - at.x) * BACK / gap, at.z + (lies.z - at.z) * BACK / gap);
+            if dist(to, spot.at) > STRAYS {
+                continue;
+            }
+            let wild = self.stir(key, &spot);
+            if let Some(actor) = self.actor_mut(wild) {
+                actor.set_out(to, now);
+            }
+            busy = true;
+        }
+        busy
+    }
+
+    /// Take everybody who is on their way one step on, except the giant.
+    fn errands(&mut self) -> bool {
+        let now = self.now;
+        let hunts = self.kept.vesper.snakes.hunt.as_ref().map(|hunt| hunt.wild);
+        let mut busy = false;
+        for (key, actor) in self.actors.iter_mut() {
+            let Some(to) = actor.goes.filter(|_| hunts != Some(*key)) else { continue };
+            if actor.b.carried_by.is_some() || now < actor.b.stun_until {
+                actor.goes = None;
+                continue;
+            }
+            busy = true;
+            let speed = if actor.spot.at.x < X {
+                SIDEWAYS
+            } else if to == actor.spot.at {
+                HOMEWARD
+            } else {
+                FOLLOWS
+            };
+            actor.go_on(speed, now);
+        }
+        busy
+    }
+
+    /// The giant: whether it goes after somebody, and what comes of it.
+    fn giant_hunts(&mut self) -> bool {
+        let (now, walkers) = (self.now, self.walkers());
+        if self.kept.vesper.snakes.hunt.is_some() {
+            return self.hunt_on(&walkers);
+        }
+        let Some(which) = Site::Vesper.land().dens.iter().position(Spot::giant) else { return false };
+        let Some((spot, wild, lies)) = self.vesper_den(which) else { return false };
+        self.kept.vesper.snakes.minded.retain(|(_, at)| now - at < 9000.0);
+        let near: Vec<Key> = walkers.iter().filter(|(_, at, _)| dist(*at, lies) < MINDS).map(|(key, ..)| *key).collect();
+        for key in near {
+            let minded = &mut self.kept.vesper.snakes.minded;
+            minded.retain(|(other, _)| *other != key);
+            minded.push((key, now));
+        }
+        let goes = walkers.iter().find(|(key, at, way)| {
+            let gap = dist(*at, lies);
+            let known = self.kept.vesper.snakes.minded.iter().any(|(other, _)| other == key);
+            known && gap > GOING && gap < 2.0 * MINDS && way.map_or(false, |way| toward(*at, way, lies) < -0.4)
+        });
+        if let Some((key, ..)) = goes.filter(|_| self.idle(wild)) {
+            let key = *key;
+            let wild = self.stir(key, &spot);
+            if let Some(actor) = self.actor_mut(wild) {
+                actor.set_out(lies, now);
+                // The page counts down to its strike with this.
+                actor.spot.windup = AIMS_MS;
+            }
+            self.warn_near(key, wild);
+            self.notice(key, "The old one has unwound. All of it");
+            self.kept.vesper.snakes.minded.clear();
+            self.kept.vesper.snakes.hunt = Some(Hunt { id: spot.id, wild, hiker: key, doing: Doing::Chases, front: 1.0, back: 1.0, gathers: now + 900.0 });
+        }
+        walkers.iter().any(|(_, at, _)| dist(*at, lies) < 45.0)
+    }
+
+    fn hunt_on(&mut self, walkers: &[(Key, Pt, Option<Pt>)]) -> bool {
+        let now = self.now;
+        let Some(mut hunt) = self.kept.vesper.snakes.hunt.take() else { return false };
+        let Some(actor) = self.actor_mut(hunt.wild).filter(|actor| actor.spot.id == hunt.id && actor.goes.is_some()) else { return true };
+        let (dt, lies, home) = (((now - actor.stepped_at) / 1000.0).max(0.0).min(0.2), actor.b.at, actor.spot.at);
+        let air = Site::Vesper.air(lies, Some(now));
+        let prey = walkers.iter().find(|(key, ..)| *key == hunt.hiker).map(|(_, at, _)| *at);
+        match hunt.doing {
+            Doing::Chases => {
+                let lasts = match air {
+                    Air::Hot => WARM.0,
+                    Air::Cold => WARM.2,
+                    _ => WARM.1,
+                };
+                hunt.front = (hunt.front - dt / lasts).max(0.0);
+                hunt.back = (hunt.back - 0.5 * dt / lasts).max(0.0);
+                let gone = prey.map_or(true, |at| dist(at, lies) > LOSES);
+                let Some(at) = prey.filter(|_| !gone && hunt.front > SLOWEST) else {
+                    actor.aim = None;
+                    actor.b.stance = Stance::Crawl;
+                    actor.stepped_at = now;
+                    hunt.doing = Doing::Passes(now);
+                    self.kept.vesper.snakes.hunt = Some(hunt);
+                    self.watch_it(lies);
+                    return true;
+                };
+                self.strike_or_stalk(&mut hunt, at);
+            }
+            Doing::Passes(since) => {
+                actor.stepped_at = now;
+                if now - since > PASSES_MS {
+                    actor.b.stance = Stance::Coil;
+                    actor.b.hidden = true;
+                    actor.b.rattled_at = None;
+                    hunt.doing = Doing::Means(now);
+                }
+            }
+            Doing::Means(since) => {
+                actor.stepped_at = now;
+                if now - since > MEANT_MS {
+                    hunt.doing = Doing::Ambles;
+                    actor.set_out(home, now);
+                    actor.b.moved_at = Some(now);
+                }
+            }
+            Doing::Ambles => {
+                actor.goes = Some(home);
+                if actor.go_on(AMBLES, now) {
+                    return true;
+                }
+            }
+        }
+        if self.actor(hunt.wild).map_or(false, |actor| actor.goes.is_some()) {
+            self.kept.vesper.snakes.hunt = Some(hunt);
+        }
+        true
+    }
+
+    /// One step after a hiker, or, if they are near enough, the strike.
+    fn strike_or_stalk(&mut self, hunt: &mut Hunt, at: Pt) {
+        let now = self.now;
+        let Some(actor) = self.actor_mut(hunt.wild) else { return };
+        let lies = actor.b.at;
+        let gap = dist(at, lies);
+        if let Some((aim, since)) = actor.aim {
+            actor.stepped_at = now;
+            if now - since < AIMS_MS {
+                return;
+            }
+            actor.aim = None;
+            actor.b.jump_until = now + 500.0;
+            actor.b.face = pt(aim.x - lies.x, aim.z - lies.z);
+            hunt.gathers = now + GATHERS_MS;
+            let hit = dist(aim, at) <= 1.15 && gap <= LUNGE && clear_path(lies, at);
+            if hit && !self.glances(hunt.hiker) {
+                hunt.gathers = now + PLEASED_MS;
+                self.bite_player(hunt.hiker, 1500.0, Some(SnakeRef::Wild(hunt.wild)));
+                if self.player(hunt.hiker).map_or(false, |player| player.foot.bites >= 3) {
+                    self.fail_run(hunt.hiker, false);
+                }
+            } else if !hit {
+                self.close_call(hunt.hiker);
+            }
+            return;
+        }
+        if now < hunt.gathers {
+            actor.stepped_at = now;
+            return;
+        }
+        // It is spent for a moment after a strike, and no longer.
+        actor.b.jump_until = 0.0;
+        if gap < REARS && clear_path(lies, at) {
+            actor.aim = Some((at, now));
+            actor.b.face = pt(at.x - lies.x, at.z - lies.z);
+            actor.b.rattled_at = Some(now);
+            let wild = hunt.wild;
+            return self.warn_near(hunt.hiker, wild);
+        }
+        let hurry = ((gap - 9.0) / 11.0).max(0.0).min(1.0);
+        let pace = (STALKS.0 + (STALKS.1 - STALKS.0) * hurry) * (0.35 + 0.65 * ((hunt.front - SLOWEST) / SLOWS).max(0.0).min(1.0));
+        actor.goes = Some(at);
+        actor.go_on(pace, now);
+        if actor.goes.is_none() {
+            // Something stands in its way. It thinks, and tries again.
+            actor.set_out(at, now);
+            hunt.gathers = now + GATHERS_MS;
+        }
+    }
+
+    /// Whoever is near enough to see it should look now.
+    fn watch_it(&mut self, lies: Pt) {
+        for (key, at, _) in self.walkers() {
+            if dist(at, lies) < 45.0 {
+                self.notice(key, "The front of it has stopped. The back of it has not heard yet");
+            }
+        }
+    }
+
+    /// Whether somebody is loud beside the two who are asleep.
+    fn listen(&mut self) -> bool {
+        let now = self.now;
+        let mut near = false;
+        let mut loud = false;
+        for player in self.players.iter().filter(|player| player.about() && player.hiker()) {
+            let gap = dist(player.b.at, SLEEPERS);
+            let runs = player.trip.as_ref().map_or(false, |trip| trip.running);
+            near |= gap < LOUD.1 + 8.0;
+            loud |= gap < (if runs { LOUD.1 } else { LOUD.0 }) && going(player, now).is_some();
+        }
+        let kept = &mut self.kept.vesper.snakes;
+        let slept = !pretend(kept, now);
+        if loud {
+            kept.heard = now;
+        }
+        if loud && slept {
+            for (key, at, _) in self.walkers() {
+                if dist(at, SLEEPERS) < LOUD.1 + 8.0 {
+                    self.notice(key, "They have never met. They would like that to be clear");
+                }
+            }
+        }
+        near || pretend(&self.kept.vesper.snakes, now)
+    }
+}
+
+/// Whether the two are awake, and have never met.
+pub fn pretend(kept: &Kept, now: f64) -> bool {
+    kept.heard > 0.0 && now - kept.heard < PRETENDS_MS
+}
+
+pub fn tend(game: &mut Game) -> bool {
+    // Each of these has to have its turn.
+    let begun = game.cross_over() | game.come_along();
+    let gone = game.errands();
+    let hunts = game.giant_hunts();
+    let heard = game.listen();
+    begun | gone | hunts | heard
+}
+
+/// Whether the two of them are asleep, for all anybody can tell.
+pub fn asleep(game: &Game) -> bool {
+    !pretend(&game.kept.vesper.snakes, game.now)
+}
+
+/// The two sleepers: 1 while they pretend. And the giant while its tail goes by
+/// its head: how far along that is, from 0 to 1.
+pub fn marks(game: &Game) -> Vec<Mark> {
+    let (kept, now) = (&game.kept.vesper.snakes, game.now);
+    let mut out = vec![Mark { kind: "sleepers", which: 0, at: SLEEPERS, value: if asleep(game) { 0.0 } else { 1.0 } }];
+    if let Some(hunt) = &kept.hunt {
+        let lies = game.actor(hunt.wild).map(|actor| actor.b.at);
+        if let (Doing::Passes(since), Some(lies)) = (hunt.doing, lies) {
+            out.push(Mark { kind: "overtakes", which: 0, at: lies, value: ((now - since) / PASSES_MS).min(1.0) });
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::trip::Trip;
+    use crate::game::util::Rng;
+
+    /// A hiker on Vesper, `at` meters from its middle.
+    fn hiker(x: f64, z: f64) -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(9), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        game.join(1, "aa", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        stand(&mut game, at(x, z));
+        game
+    }
+
+    fn stand(game: &mut Game, to: Pt) {
+        let player = game.player_mut(1).unwrap();
+        (player.spawn_until, player.safe_until) = (0.0, 0.0);
+        player.kit.hand = "staff";
+        player.b.at = to;
+        player.b.stance = Stance::Stand;
+    }
+
+    /// Walk to `to` at this pace, on the beat of the server, and look at the
+    /// trail after each tenth of a second.
+    fn walk(game: &mut Game, to: Pt, pace: f64, mut look: impl FnMut(&mut Game)) {
+        walk_until(game, to, pace, |game| {
+            look(game);
+            false
+        });
+    }
+
+    /// The same, until there is what somebody looks for.
+    fn walk_until(game: &mut Game, to: Pt, pace: f64, mut found: impl FnMut(&mut Game) -> bool) {
+        while dist(game.player(1).unwrap().b.at, to) > pace * 0.1 {
+            let now = game.now + 100.0;
+            let player = game.player_mut(1).unwrap();
+            let (from, gap) = (player.b.at, dist(player.b.at, to));
+            player.b.face = pt((to.x - from.x) / gap, (to.z - from.z) / gap);
+            player.b.at = pt(from.x + player.b.face.x * pace * 0.1, from.z + player.b.face.z * pace * 0.1);
+            player.b.moved_at = Some(now);
+            player.seen_at = now;
+            // This is about snakes, and not about air.
+            if let Some(trip) = player.trip.as_mut() {
+                trip.air = trip.most;
+            }
+            beat(game);
+            if found(game) {
+                return;
+            }
+        }
+    }
+
+    fn beat(game: &mut Game) {
+        game.now += 100.0;
+        game.fast_tick();
+        if game.now % 5000.0 < 100.0 {
+            game.settle_dens();
+        }
+    }
+
+    fn rest(game: &mut Game, seconds: f64) {
+        for _ in 0..(seconds * 10.0) as usize {
+            beat(game);
+        }
+    }
+
+    fn snake<'a>(game: &'a Game, which: usize) -> Option<&'a Actor> {
+        let id = &Site::Vesper.land().dens[which].id;
+        game.actors.iter().map(|(_, actor)| actor).find(|actor| actor.spot.id == *id)
+    }
+
+    fn told(game: &Game, words: &str) -> usize {
+        game.outbox.iter().filter(|effect| matches!(effect, Effect::Send(_, text) if text.contains(words))).count()
+    }
+
+    #[test]
+    fn every_snake_lies_where_there_is_room_and_the_sun_side_has_shade() {
+        let land = Site::Vesper.land();
+        for (i, den) in land.dens.iter().enumerate() {
+            assert!(!land.blocked(den.at, 0.4), "den {i} at {:?}", den.at);
+        }
+        for (den, other) in SHADES {
+            let home = land.dens[den].at;
+            assert!(home.x < X && !land.blocked(other, 0.4), "{other:?}");
+            for lies in [home, other] {
+                let rock = land.things.iter().any(|thing| thing.kind == "red-rock" && thing.at.x < lies.x && dist(thing.at, lies) < thing.wide + BEHIND + 0.3);
+                assert!(rock, "no shade at {lies:?}");
+            }
+        }
+    }
+
+    /// Whoever walks for five minutes on either side hears one, and then sees
+    /// one, over and over.
+    #[test]
+    fn whoever_walks_the_trail_hears_one_and_then_sees_one() {
+        for (from, east) in [(at(-60.0, 4.0), false), (at(60.0, 2.0), true)] {
+            let mut game = hiker(from.x - X, from.z);
+            let way: Vec<Pt> = if east {
+                vec![at(180.0, -4.0), at(300.0, 10.0), at(420.0, 36.0), at(530.0, 54.0)]
+            } else {
+                vec![at(-180.0, 10.0), at(-300.0, -4.0), at(-415.0, -34.0)]
+            };
+            let (begun, mut met) = (game.now, Vec::<(String, f64)>::new());
+            for to in way {
+                walk(&mut game, to, 5.5, |game| {
+                    let you = game.player(1).unwrap().b.at;
+                    for (_, actor) in game.actors.iter() {
+                        if actor.b.rattled_at.is_some() && dist(actor.b.at, you) < 20.0 && !met.iter().any(|(id, _)| *id == actor.spot.id) {
+                            met.push((actor.spot.id.clone(), (game.now - begun) / 1000.0));
+                        }
+                    }
+                });
+            }
+            assert!(met.len() >= 4, "east {east}: {met:?}");
+            assert!(met[0].1 < 30.0, "east {east}: {met:?}");
+            assert_eq!(game.player(1).unwrap().foot.bites, 0, "nobody is bitten who keeps to the trail");
+        }
+    }
+
+    #[test]
+    fn a_snake_of_the_sun_side_crosses_ahead_and_waits_in_the_other_shade() {
+        let mut game = hiker(-160.0, 9.0);
+        let (den, other) = SHADES[3];
+        let mut nearest = f64::INFINITY;
+        let mut crossed = false;
+        walk(&mut game, at(-204.0, 7.0), 5.5, |game| {
+            let you = game.player(1).unwrap().b.at;
+            if let Some(actor) = snake(game, den).filter(|actor| actor.goes.is_some()) {
+                crossed = true;
+                nearest = nearest.min(dist(actor.b.at, you));
+                assert!(actor.threat(game.now).is_none() && actor.b.rattled_at.is_some());
+            }
+        });
+        rest(&mut game, 3.0);
+        assert!(crossed && nearest > 4.0, "{crossed} {nearest}");
+        let lies = snake(&game, den).unwrap();
+        assert!(dist(lies.b.at, other) < 0.5 && matches!(lies.b.stance, Stance::Coil), "{:?}", lies.b.at);
+        assert!(lies.threat(game.now).is_some());
+        // It stays there while somebody is near, and never jumps back.
+        walk(&mut game, at(-190.0, 9.0), 5.5, |_| {});
+        rest(&mut game, 20.0);
+        assert!(dist(snake(&game, den).unwrap().b.at, other) < 0.5);
+    }
+
+    #[test]
+    fn a_snake_of_the_dark_side_comes_along_behind_and_has_never_moved() {
+        // Its den lies north of the trail, and it is cold there at any time.
+        let mut game = hiker(380.0, 27.0);
+        let den = 15;
+        let home = Site::Vesper.land().dens[den].at;
+        let (mut moved, mut nearest) = (0.0_f64, f64::INFINITY);
+        walk(&mut game, at(408.0, 33.0), 3.4, |game| {
+            if let Some(actor) = snake(game, den).filter(|actor| actor.goes.is_some()) {
+                moved = moved.max(dist(actor.b.at, home));
+                nearest = nearest.min(dist(actor.b.at, game.player(1).unwrap().b.at));
+            }
+        });
+        assert!(moved > 6.0 && nearest > 6.0, "{moved} {nearest}");
+        // The hiker turns round, and it lies in a coil.
+        let lay = snake(&game, den).unwrap().b.at;
+        walk(&mut game, at(405.0, 32.4), 3.4, |_| {});
+        let lies = snake(&game, den).unwrap();
+        assert!(lies.goes.is_none() && matches!(lies.b.stance, Stance::Coil), "{:?}", lies.b.stance);
+        assert!(dist(lies.b.at, lay) < 1.0);
+        // Nobody is near, so it goes home, or is there already.
+        stand(&mut game, at(300.0, 10.0));
+        rest(&mut game, 25.0);
+        assert!(snake(&game, den).map_or(true, |actor| dist(actor.b.at, home) < 0.6));
+    }
+
+    fn giant() -> (Pt, usize) {
+        let which = Site::Vesper.land().dens.iter().position(Spot::giant).unwrap();
+        (Site::Vesper.land().dens[which].at, which)
+    }
+
+    #[test]
+    fn the_giant_goes_after_whoever_runs_and_its_front_gets_cold_first() {
+        let (den, which) = giant();
+        let mut game = hiker(-350.0, 86.5);
+        rest(&mut game, 3.0);
+        assert!(snake(&game, which).map_or(true, |actor| actor.goes.is_none()), "nobody has run");
+        let (mut gap, mut last, mut passes) = (f64::INFINITY, 0.0, None);
+        // Off the trail to it, and along it to the camp, and on.
+        for (to, pace) in [(at(-330.0, -10.0), 3.4), (at(-180.0, 10.0), 5.5), (at(-60.0, 4.0), 5.5)] {
+            walk_until(&mut game, to, pace, |game| {
+                let (now, you) = (game.now, game.player(1).unwrap().b.at);
+                if let Some(actor) = snake(game, which).filter(|actor| actor.goes.is_some()) {
+                    gap = gap.min(dist(actor.b.at, you));
+                    last = dist(actor.b.at, den);
+                }
+                let marks = marks(game);
+                if marks.iter().any(|mark| mark.kind == "overtakes") {
+                    passes = Some((now, dist(snake(game, which).unwrap().b.at, you)));
+                }
+                passes.is_some()
+            });
+            if passes.is_some() {
+                break;
+            }
+        }
+        assert!(gap < 7.0 && last > 60.0, "it came within {gap}, {last} from its rocks");
+        let (_, away) = passes.unwrap_or_else(|| panic!("gap {gap} last {last} hunt {:?} snake {:?}", game.kept.vesper.snakes.hunt.as_ref().map(|hunt| (hunt.doing, hunt.front)), snake(&game, which).map(|actor| (actor.b.at, actor.goes.is_some()))));
+        assert!(away < 45.0, "{away} from the hiker, who should see it");
+        assert_eq!(game.player(1).unwrap().foot.bites, 0, "whoever keeps going is not bitten");
+        // It lies there as if it had meant to, and then goes home.
+        let lies = snake(&game, which).unwrap().b.at;
+        rest(&mut game, PASSES_MS / 1000.0 + 4.0);
+        let means = snake(&game, which).unwrap_or_else(|| panic!("{away} {lies:?} you {:?}", game.player(1).map(|player| (player.b.at, player.finished))));
+        assert!(matches!(means.b.stance, Stance::Coil) && dist(means.b.at, lies) < 0.1);
+        // Whoever goes on watching sees it go home.
+        stand(&mut game, pt(lies.x + 14.0, lies.z));
+        rest(&mut game, 20.0);
+        let ambles = snake(&game, which).unwrap();
+        assert!(matches!(ambles.b.stance, Stance::Crawl) && dist(ambles.b.at, den) < dist(lies, den) - 2.0);
+        assert!(told(&game, "The front of it has stopped") == 1);
+    }
+
+    #[test]
+    fn whoever_stands_still_before_the_giant_as_it_hunts_is_bitten_and_whoever_steps_aside_is_not() {
+        for steps in [false, true] {
+            let (_, which) = giant();
+            let mut game = hiker(-350.0, 86.5);
+            rest(&mut game, 1.0);
+            walk(&mut game, at(-350.0, 76.0), 3.4, |_| {});
+            let mut dodged = false;
+            for _ in 0..200 {
+                beat(&mut game);
+                let aims = snake(&game, which).map_or(false, |actor| actor.aim.is_some());
+                if aims {
+                    let actor = snake(&game, which).unwrap();
+                    assert!(actor.threat(game.now).is_some() && actor.lunge_in(game.now).is_some(), "its red ring is drawn");
+                }
+                if aims && steps && !dodged {
+                    dodged = true;
+                    let you = game.player(1).unwrap().b.at;
+                    game.player_mut(1).unwrap().b.at = pt(you.x + 2.2, you.z - 1.0);
+                }
+                if (dodged && !aims) || game.player(1).unwrap().foot.bites > 0 {
+                    break;
+                }
+            }
+            assert_eq!(game.player(1).unwrap().foot.bites, u32::from(!steps), "steps aside: {steps}");
+            if !steps {
+                rest(&mut game, PLEASED_MS / 1000.0);
+                assert_eq!(game.player(1).unwrap().foot.bites, 1, "there is time to get away");
+            }
+        }
+    }
+
+    #[test]
+    fn whoever_creeps_away_from_the_giant_is_left_alone() {
+        let (_, which) = giant();
+        let mut game = hiker(-350.0, 86.5);
+        rest(&mut game, 1.0);
+        for _ in 0..80 {
+            let now = game.now + 100.0;
+            let player = game.player_mut(1).unwrap();
+            player.b.stance = Stance::Crouch;
+            player.b.face = pt(0.0, -1.0);
+            player.b.at.z -= 0.17;
+            player.b.moved_at = Some(now);
+            beat(&mut game);
+            assert!(snake(&game, which).map_or(true, |actor| actor.goes.is_none()));
+        }
+    }
+
+    #[test]
+    fn the_two_wake_and_pretend_when_somebody_is_loud() {
+        let mut game = hiker(8.0, 70.0);
+        let awake = |game: &Game| marks(game).iter().any(|mark| mark.kind == "sleepers" && mark.value > 0.0);
+        rest(&mut game, 1.0);
+        assert!(!awake(&game));
+        // Whoever walks up to them sees them asleep first.
+        walk(&mut game, at(8.0, 86.0), 3.4, |_| {});
+        assert!(!awake(&game));
+        walk(&mut game, at(8.0, 88.6), 3.4, |_| {});
+        assert!(awake(&game) && !asleep(&game));
+        assert_eq!(told(&game, "They have never met"), 1);
+        rest(&mut game, PRETENDS_MS / 1000.0 + 1.0);
+        assert!(!awake(&game), "it is quiet again");
+        // On tiptoe nobody hears a thing.
+        for _ in 0..25 {
+            let now = game.now + 100.0;
+            let player = game.player_mut(1).unwrap();
+            player.b.stance = Stance::Crouch;
+            player.b.at.z += 0.1;
+            player.b.moved_at = Some(now);
+            beat(&mut game);
+        }
+        assert!(!awake(&game));
+        // Somebody who runs is heard from farther away.
+        stand(&mut game, at(8.0, 79.0));
+        let mut trip = Trip::new(0.0, game.now);
+        trip.running = true;
+        game.player_mut(1).unwrap().trip = Some(trip);
+        walk(&mut game, at(8.0, 81.5), 5.5, |_| {});
+        assert!(awake(&game));
+    }
+}

@@ -159,6 +159,7 @@ impl Game {
             angler: None,
             rest_until: 0.0,
             homing: false,
+            goes: None,
             warned_at: self.now,
             roused: false,
         };
@@ -325,8 +326,16 @@ impl Game {
                 false
             }
             Step::Gone => {
-                if !self.go_home(wild) {
-                    self.remove_actor(wild);
+                if self.go_home(wild) {
+                    return false;
+                }
+                // One that lies somewhere else than in its den stays there: nobody may see it vanish.
+                match self.actor_mut(wild).filter(|actor| of(actor.b.at).far.is_some() && dist(actor.b.at, actor.spot.at) > 1.0) {
+                    Some(actor) => {
+                        actor.returning = false;
+                        actor.lie_low();
+                    }
+                    None => self.remove_actor(wild),
                 }
                 false
             }
@@ -337,7 +346,8 @@ impl Game {
 impl Actor {
     /// How close a hiker can be bitten now, if at all.
     pub fn threat(&self, now: f64) -> Option<f64> {
-        let spent = self.b.jump_until > 0.0 || self.returning || now < self.b.stun_until;
+        let away = self.goes.is_some() && self.aim.is_none();
+        let spent = self.b.jump_until > 0.0 || self.returning || away || now < self.b.stun_until;
         if spent || self.b.latched.is_some() || self.b.carried_by.is_some() || self.spot.porch.is_some() {
             return None;
         }
@@ -711,6 +721,7 @@ mod tests {
             angler: None,
             rest_until: 0.0,
             homing: false,
+            goes: None,
             warned_at: 0.0,
             roused: false,
         };

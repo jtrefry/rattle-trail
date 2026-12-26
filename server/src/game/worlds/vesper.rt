@@ -31,6 +31,7 @@ pub mod shade;
 pub mod shadow;
 pub mod stair;
 pub mod sunrise;
+pub mod snakes;
 
 use super::{near_line, Act, Air, Area, Creature, Den, Door, Far, Mark, Mulberry, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
@@ -155,6 +156,20 @@ pub static WORLD: World = World {
             Den { at: at(476.0, 74.0), hunts: true, size: 1.0 },
             // A very old one, by the warm rocks: 15 meters, as snakes are drawn.
             Den { at: at(-350.0, 96.0), hunts: true, size: 4.6 },
+            // Along the trail, so that whoever walks it for five minutes hears
+            // one, and then sees one. A new den goes last: the place in this
+            // list is what its snake looks like.
+            Den { at: at(-206.0, -2.0), hunts: false, size: 1.0 },
+            Den { at: at(-282.0, 8.0), hunts: false, size: 1.0 },
+            Den { at: at(-352.0, -6.0), hunts: false, size: 1.0 },
+            Den { at: at(-150.0, 18.0), hunts: false, size: 1.0 },
+            Den { at: at(152.0, -12.0), hunts: true, size: 1.0 },
+            Den { at: at(204.0, 9.0), hunts: true, size: 1.0 },
+            Den { at: at(272.0, -6.0), hunts: true, size: 1.0 },
+            Den { at: at(306.0, 22.0), hunts: true, size: 1.0 },
+            Den { at: at(388.0, 16.0), hunts: true, size: 1.0 },
+            Den { at: at(452.0, 24.0), hunts: true, size: 1.0 },
+            Den { at: at(508.0, 38.0), hunts: true, size: 1.0 },
         ],
         finishes: &[
             (Area { west: X - HALF, east: X, north: -220.0, south: 220.0 }, "vesper-sun"),
@@ -323,7 +338,7 @@ static MOMENTS: [Moment; 41] = [
     },
     Moment {
         act: "Keep quiet, and look",
-        when: &[When::Crouched],
+        when: &[When::Crouched, When::Here("asleep")],
         says: "Two rattlesnakes, one pale and one dark, fast asleep back to back. Each is facing its own side, for appearances. Their rattles are touching.",
         hint: "Halfway between the light and the dark, somebody has stopped arguing. Go quietly, south of the camp.",
         shown: "sleepers",
@@ -756,6 +771,7 @@ pub fn things() -> Vec<Thing> {
         let i = i as f64;
         Thing { size: 0.95 + 0.3 * (i * 1.9).sin().abs(), turn: i * 2.3, ..thing("chimney", *spot, 0.8) }
     }));
+    out.extend(snakes::rocks());
     let (keep, roads) = (keep(), roads(Site::Vesper, &WORLD));
     out.extend(wall(&keep).into_iter().filter(|thing| !in_the_way(&roads, thing)));
     out.extend(queue::dippers());
@@ -876,6 +892,7 @@ fn keep() -> Vec<Pt> {
     out.extend(beetles::roads());
     out.extend(kites::floor());
     out.extend(CHIMNEYS);
+    out.extend(snakes::keep());
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
     if let Some(far) = WORLD.far {
         out.extend(far.dens.iter().map(|den| den.at));
@@ -898,11 +915,12 @@ pub struct Kept {
     pub flare: flare::Told,
     pub gather: gather::Kept,
     pub sunrise: sunrise::Kept,
+    pub snakes: snakes::Kept,
 }
 
 pub fn tend(game: &mut Game) -> bool {
     // All of them, every time.
-    nine::tend(game) | flare::tend(game) | shadow::tend(game) | friends::tend(game) | kites::tend(game) | queue::tend(game) | ice::tend(game) | sunrise::tend(game) | gather::tend(game)
+    nine::tend(game) | flare::tend(game) | shadow::tend(game) | friends::tend(game) | kites::tend(game) | queue::tend(game) | ice::tend(game) | sunrise::tend(game) | gather::tend(game) | snakes::tend(game)
 }
 
 pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
@@ -917,6 +935,7 @@ pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
     marks.extend(ice::marks(game));
     marks.extend(round::marks(game, key));
     marks.extend(gather::marks(game));
+    marks.extend(snakes::marks(game));
     marks
 }
 
@@ -953,6 +972,7 @@ pub fn holds(game: &Game, player: &Player, what: &str) -> bool {
         "below" => shadow::below(player),
         "wrote" => caches::just_wrote(game, player),
         "nine" => nine::just_full(game),
+        "asleep" => snakes::asleep(game),
         "over" => round::holds(game, player),
         "dust" => gather::in_the_dust(player, game.now),
         "kite" => gather::leads(game, player.key),

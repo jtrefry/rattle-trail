@@ -55,6 +55,7 @@ impl Actor {
             && self.b.latched.is_none()
             && self.angler.is_none()
             && !self.homing
+            && self.goes.is_none()
             && now >= self.b.stun_until
     }
 }

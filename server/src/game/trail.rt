@@ -1887,6 +1887,7 @@ impl Game {
                 let b = &a.b;
                 if b.carried_by.is_some()
                     || a.homing
+                    || a.goes.is_some()
                     || b.latched.is_some()
                     || a.angler.is_some()
                     || b.jump_until > 0.0

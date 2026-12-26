@@ -23,6 +23,7 @@ import { directionArrow } from "./navigation.ts";
 import { nameHand } from "./press.ts";
 import { toLine } from "./worlds/painter.ts";
 import { drawOn } from "./draw-on.ts";
+import { humWords } from "./worlds/vesper/hum.ts";
 
 interface Tools {
   send(message: ToTrail): void;
@@ -250,12 +251,12 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
       if (!ring || Math.abs(dx)>30) return "Nothing bites here · Free air";
       return "The ring home is "+(dx*Math.sin(yaw)+(you.z-ring[1])*Math.cos(yaw)>0 ? "ahead of you" : "behind you");
     },
-    /** What a hiker should know about a rattle. */
-    rattles(you: You,view: View) {
+    /** What a hiker should know about a rattle, or about a hum. */
+    rattles(you: You,view: View,yaw: number) {
       if (you.role!=="hiker") return "";
       const glider=overhead(you,view);
       if (glider) return glider.flight ? "A rattle overhead · Move, or get higher" : "A rattle in the trees · Look up";
-      return view.snakes.some(one=>one.rattled) ? "A rattle nearby" : "";
+      return view.snakes.some(one=>one.rattled) ? "A rattle nearby" : humWords(you,view,yaw);
     },
     /** The way to camp, or the place this is. */
     meters(you: You,yaw: number) {

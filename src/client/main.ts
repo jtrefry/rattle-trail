@@ -1101,7 +1101,7 @@ function hear(data: ToPlayer) {
   }
   if (data.type === "warning" && world) {
     if (audio.rattle(data.sector ?? null,world.yaw(),data.distant ?? false) && role==="hiker") {
-      notice(data.distant ? "Amethyst · A distant rattle" : you && far.rattles(you,view) || "A rattle nearby");
+      notice(data.distant ? "Amethyst · A distant rattle" : you && far.rattles(you,view,world.yaw()) || "A rattle nearby");
       if (!data.distant) audio.hunted();
     }
   }
@@ -1663,7 +1663,7 @@ function guide(you: You, world: World) {
   $("protection").textContent=safe;
   const contextual=fieldAction(you,world,now);
   if (you.there && now>=messageUntil) {
-    const text=far.company(you) || (you.there.haven ? far.haven(you,world.yaw()) : far.rattles(you,view) || (you.hidden ? HIDES : ""));
+    const text=far.company(you) || (you.there.haven ? far.haven(you,world.yaw()) : far.rattles(you,view,world.yaw()) || (you.hidden ? HIDES : ""));
     if (statusEl.textContent!==text) statusEl.textContent=text;
     return;
   }

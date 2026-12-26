@@ -125,6 +125,27 @@ function seated(into: Way,x: number,y: number,z: number,turn: number) {
   return into;
 }
 
+/** How near somebody comes before it looks at them, and before it minds that they run, in meters. */
+const LOOKS=5.5, MINDS=7;
+/** So many seconds it looks, before the stars have it again, and so long until it does either once more. */
+const GLANCE=3.4, AGAIN=9, FORGIVES=12;
+
+/** Whom it looks at instead of the stars, and how much it rattles at them. It does not hold with running. */
+function manners(sound: Stage["sound"]) {
+  let clock=0, since=-99, shook=-99, stayed=false;
+  return ({you,view,dt}: Now)=>{
+    clock+=dt;
+    const people=[...(you.role==="hiker" ? [{x:you.x,z:you.z,runs:Boolean(you.stamina?.running)}] : []),...view.hikers.map(one=>({x:one.x,z:one.z,runs:Boolean(one.sprinting)}))];
+    const gap=(one: { x: number; z: number })=>Math.hypot(one.x-CHAIR.x,one.z-CHAIR.z), runner=people.find(one=>one.runs && gap(one)<MINDS);
+    const near=runner ?? people.filter(one=>gap(one)<LOOKS).sort((a,b)=>gap(a)-gap(b))[0];
+    if (runner && clock-shook>FORGIVES) { shook=since=clock; sound.shake(.09,0,.5); }
+    else if (near && !stayed && clock-since>AGAIN) since=clock;
+    stayed=Boolean(near);
+    const shakes=clock-shook;
+    return {at:near && clock-since<GLANCE ? near : null,rattles:shakes<1.1 ? 1-rise(.7,1.1,shakes) : 0};
+  };
+}
+
 export function referee(stage: Stage) {
   const {group,height,close,sound}=stage, floor=height(CHAIR.x,CHAIR.z), all=new THREE.Group(), chair=deckchair(), second=deckchair([0xe9dfc4,0x2f5f8c]), under=new THREE.Group();
   all.position.set(CHAIR.x,floor,CHAIR.z);
@@ -150,6 +171,7 @@ export function referee(stage: Stage) {
   // It turns to the sunset, which can be seen over its back, and then to you, which can be seen from in front.
   const front=around([[-1.15,1,1],[-1.15,1,-1]]), behind=around([[1.75,1.45,.16],[1.75,1.45,-.16]]), head=new THREE.Vector3(CHAIR.x,floor+.78,CHAIR.z), sunset=new THREE.Vector3(CHAIR.x-3,floor+.85,CHAIR.z), from=new THREE.Vector3(), at=new THREE.Vector3();
   const way: Way={...LIES,steps:LIES.steps.map(step=>[...step])}, cue=cues(), seen=new THREE.Frustum(), view=new THREE.Matrix4(), ball=new THREE.Sphere(middle,1.9);
+  const minds=manners(sound);
   let who: Star | null=null, eye: THREE.Vector3 | null=null, aside: THREE.Vector3 | null=null, turn=0, back=true, extra=false;
   /** Nobody ever sees a chair move by itself. Farther away than this, nobody can be sure. */
   const watched=({camera,focus}: Now)=>Math.hypot(focus.x-CHAIR.x,focus.z-CHAIR.z)<24 && seen.setFromProjectionMatrix(view.multiplyMatrices((camera as THREE.PerspectiveCamera).projectionMatrix,camera.matrixWorldInverse)).intersectsSphere(ball);
@@ -171,6 +193,7 @@ export function referee(stage: Stage) {
     // The stars, a little north of east, where most of them are. Now and then another one.
     const other=now.still ? 0 : .22*Math.sin(time*.11)+.1*Math.sin(time*.29);
     goal.set(CHAIR.x+20,floor+8+3*other,CHAIR.z-4+16*other);
+    const {at: guest,rattles}=minds(now);
     if (turned && !back) {
       const sunset=turned.since("sunset");
       goal.set(CHAIR.x+20*Math.cos(turn),floor+4,CHAIR.z-20*Math.sin(turn));
@@ -179,10 +202,11 @@ export function referee(stage: Stage) {
     } else if (reading && reading.since("read")>2.4) goal.set(you.x,floor+1.4,you.z);
     // It has nothing on its nose, and does not know what anybody means.
     else if (peeking && peeking.since("turns")>.2) goal.set(peeking.x,floor+1,peeking.z);
+    else if (guest) goal.set(guest.x,floor+1.4,guest.z);
     // None of them farther away than this, or it would turn from them much more slowly.
     goal.sub(head).clampLength(0,4).add(head);
     if (looks.lengthSq()) looks.lerp(goal,1-Math.exp(-now.dt*3.2)); else looks.copy(goal);
-    who.play({way:seated(way,CHAIR.x,floor+.03,CHAIR.z,turn),at:way.rests[0]!,neck:.36,tail:.2,looks,winds:.6,rattles:now.still ? 0 : .5*rise(.985,1,Math.sin(time*.37))},now);
+    who.play({way:seated(way,CHAIR.x,floor+.03,CHAIR.z,turn),at:way.rests[0]!,neck:.36,tail:.2,looks,winds:.6,rattles:Math.max(rattles,now.still ? 0 : .5*rise(.985,1,Math.sin(time*.37)))},now);
     if (turned) {
       cue(turned,"turn",()=>{ sound.rustle(1.6,.06,420); sound.tone(92,.7,.05,"triangle",70); });
       cue(turned,"turn",()=>sound.rustle(1.1,.05,360),1.6);

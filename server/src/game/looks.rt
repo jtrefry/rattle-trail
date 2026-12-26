@@ -127,7 +127,7 @@ static MINES: [Other; 35] = [
     ("star-grotto", "The star grotto", "The stars are crystals. There are more of them than you would think, and nobody has named one."),
 ];
 
-static VESPER: [Other; 61] = [
+static VESPER: [Other; 63] = [
     ("empty-source", "A slack bell", "It has breathed out, and hangs in folds. Give it time. The light is on its way round."),
     ("carvings", "A flat rock", "There is frost all over it, and something under the frost. It is not in the mood to be read."),
     ("lake", "A lake, half frozen", "Half of it is always thawing, and the other half is always freezing. Neither has ever won."),
@@ -145,7 +145,7 @@ static VESPER: [Other; 61] = [
     ("tied", "Something in a knot", "Two things that do not belong together, tied very carefully."),
     ("stair-rock", "The rock of the Sunstair", "It was all one piece. It still is, with a stair in it, and nobody has owned up to that."),
     ("scoreboard", "Scratches on a rock", "A great many of them. Somebody has been counting."),
-    ("sleepers", "Two snakes, asleep", "One pale and one dark. Walk softly."),
+    ("sleepers", "Two snakes, back to back", "One pale and one dark. If anybody asks, they were asleep."),
     ("board", "The board", "What the Outfitter needs today, in chalk. It is always today here."),
     ("blank-stone", "A blank stone", "All the others have scratches on them. Nobody has written on this one. Not on the sunny side."),
     ("pebble", "A very small stone", "A kite is tied to it. The kite is the larger one, and it is not going well."),
@@ -161,6 +161,8 @@ static VESPER: [Other; 61] = [
     ("gate-rock", "A red pillar", "One of two. They have been letting the sun go first for a very long time."),
     ("gate-prints", "Footprints", "They all go the same way: out."),
     ("flare-flower", "Flare flowers", "They are not waiting for the sun. They have that. They are waiting for what comes after it."),
+    ("snake-way", "Slanted marks", "The same letter, over and over. Whoever wrote it was going sideways."),
+    ("warm-rock", "A warm rock", "It has never been cold. Something heavy has worn it smooth, by leaving and coming back."),
     ("straw", "Evening straw", "It has grown sideways in the same wind for a million years. It calls this standing up."),
     ("fern", "Red ferns", "In a red light a green leaf is a black one. So these did not bother."),
     ("hood", "Hoodleaf", "Broad, dark leaves, held out to the sun like hands to a stove."),
