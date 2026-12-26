@@ -141,6 +141,10 @@ export function refuge(p: Point) {
 
 /** The ring of flat stones by the Cedar Run trailhead. `worlds/valley.rt` has the same. */
 export const RING: Point = { x: -114, z: 47 };
+/** Where somebody wakes who ran out of air on another world. */
+export const WAKES: Point = { x: -113.4, z: 53.2 };
+/** The glade round the ring. Whoever set up the stones felled what stood here. */
+export const inGlade = (x: number, z: number) => Math.hypot((x + 112.5) / 9, (z - 49) / 9.5) < 1;
 
 /** The Outfitter's stall beside it, which looks at the ring. `ahead` is the way it looks. */
 export const STALL = { x: -117.91, z: 45.95, turn: 1.309, ahead: [.966, .259] as const };
@@ -238,7 +242,8 @@ export function forestLayout(): Forest {
     if (Math.hypot(x - MINE.x, z - MINE.z) < 6.2) continue;
     if (Math.abs(x - MINE.x) < 4.2 && z > MINE.z && z < MINE.z + 8) continue;
     const spot = { x, z, kind: rand(), scale: 0.85 + rand() * 0.7 };
-    if (!clumps.plant(x, z, stoutness(spot)) || inCave(x, z)) continue;
+    // Nothing grows in a cave. The rest of the forest grows as if nobody had felled anything.
+    if (!clumps.plant(x, z, stoutness(spot)) || inGlade(x, z) || inCave(x, z)) continue;
     if (spot.kind > 0.9) rocks.push(spot);
     else if (spot.kind > 0.72) oaks.push(spot);
     else pines.push(spot);
@@ -249,7 +254,8 @@ export function forestLayout(): Forest {
     if (inForestRiver(x, z) || onTrail(x, z) || MINES.some(m => Math.hypot(x-m.x,z-m.z)<5)) continue;
     if (Math.hypot(x - MINE.x, z - MINE.z) < 5.4) continue;
     if (Math.abs(x - MINE.x) < 3.6 && z > MINE.z && z < MINE.z + 7.2) continue;
-    brush.push({ x, z, kind: rand(), scale: 0.7 + rand() * 0.8 });
+    const plant = { x, z, kind: rand(), scale: 0.7 + rand() * 0.8 };
+    if (!inGlade(x, z) || Math.hypot(x - RING.x, z - RING.z) > 9.5) brush.push(plant);
   }
   for (let n = 0; n < 5300; n += 1) {
     const x = MIN_X + 1 + rand() * (MAX_X - MIN_X - 2);

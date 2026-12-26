@@ -30,6 +30,7 @@ use super::rope::Hold;
 use super::state::{Game, Key, Player, Stance};
 use super::util::{dist, pt, round, Pt};
 use super::worlds::hall::{PICKED_UP, PUT_DOWN};
+use super::worlds::valley::WAKES;
 use super::worlds::{named, of, Act, Air, Door, Ring, Site, World, WORLDS};
 
 /// Seconds of air in one tank. Everybody sets out with two.
@@ -619,10 +620,10 @@ impl Game {
         self.part_ways(key, friends, "ran out of air, and somebody carried them home");
         self.trip_ends(key, "air");
         let left = self.fall(key, at, "you");
-        let home = named("valley").and_then(|valley| arrival(valley, of(at).id)).map(|at| self.room_for(key, at));
+        let home = self.room_for(key, WAKES);
         if let Some(player) = self.player_mut(key) {
             player.trip = None;
-            player.arrive(home.unwrap_or(at), now);
+            player.arrive(home, now);
         }
         self.recount(key, "You wake in the valley", &format!("Your air ran out. The next thing you know is grass under your boots, and as much air as you like.{left}"), "");
     }
@@ -1322,7 +1323,17 @@ mod tests {
         walk(&mut game, 2900.0, 0.0, 1);
         game.player_mut(1).unwrap().trip.as_mut().unwrap().air = 0.5;
         walk(&mut game, 2900.0, 0.0, 1);
-        assert_eq!(of(game.player(1).unwrap().b.at).id, "valley");
+        // In the open, with the ring before them, and with room to walk away
+        // from it on every side.
+        let wakes = game.player(1).unwrap().b.at;
+        assert_eq!((of(wakes).id, wakes), ("valley", WAKES));
+        for step in 0..24u32 {
+            let (east, south) = (f64::from(step) / 24.0 * std::f64::consts::TAU).sin_cos();
+            for far in [1.0, 2.0, 3.0, 4.0] {
+                assert!(!blocked(pt(wakes.x + far * east, wakes.z + far * south), Role::Hiker), "{far} m away, {east} {south}");
+            }
+        }
+        assert!(game.waiting(1).is_some_and(|(_, moment, _)| moment.id == "waking"));
         assert_eq!(game.profile("aa").finds.get("eagle"), Some(&1.0));
         assert_eq!(game.profile("aa").fallen.unwrap().finds.len(), 3);
         game.player_mut(1).unwrap().b.at = RING;

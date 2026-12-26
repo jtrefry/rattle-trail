@@ -44,7 +44,7 @@ static ANYWHERE: [Other; 12] = [
     ("diamondback", "A rattlesnake", "It would sooner not bite you. Listen for the part where it says so."),
 ];
 
-static VALLEY: [Other; 36] = [
+static VALLEY: [Other; 38] = [
     ("gate", "The way in, or out", "Two posts, a board, and a name. The valley would be just as open without it."),
     ("pine", "A tall pine", "Orange all the way up. People who go close enough to smell one come back looking pleased."),
     ("trout", "A fish", "It is in the river, and you are not. One of you is comfortable."),
@@ -66,6 +66,8 @@ static VALLEY: [Other; 36] = [
     ("river", "The river", "Deep in the middle, and shallow at the fords. The fords know that you know."),
     ("mine", "The mine", "Dark, with something shining in the walls. The bats did the reviews."),
     ("stall", "The Outfitter", "If it is not on the shelf, you do not need it. If you need it, it is not cheap."),
+    ("raven", "What a raven has", "It is all in a neat row, from the largest to the smallest. Somebody has thought about this for a long time."),
+    ("waking", "A blanket, and tea", "For whoever was carried home. The tea is always hot. Nobody has ever seen who makes it."),
     ("mailbox", "A mailbox", "There is no house. There is no road, either."),
     ("deer", "A mule deer", "It has decided that you are fine, as long as you go on being over there."),
     ("sign", "A signpost", "It has pointed the right way all its life, and hardly anybody has thanked it."),

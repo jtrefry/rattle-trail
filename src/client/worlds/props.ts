@@ -284,13 +284,26 @@ export function faceted(spots: number[],shades: number[],faces: number[]): THREE
 }
 
 export const RING_STONES=11;
+/** Somebody set this stone up, so it is broad where it goes into the ground. */
+function standing(stone: THREE.BufferGeometry) {
+  const spots=stone.attributes.position!;
+  for (let i=0;i<spots.count;i++) {
+    const x=spots.getX(i), y=spots.getY(i), z=spots.getZ(i), low=Math.min(1,Math.max(0,-y)/.42), out=Math.hypot(x,z) || 1;
+    // From its middle down it does not get narrower again.
+    const wide=THREE.MathUtils.lerp(out,Math.max(out,.4+.05*Math.sin(5*Math.atan2(z,x)+y*4)),Math.min(1,low*3)*Math.min(1,out/.1));
+    spots.setX(i,x/out*wide); spots.setZ(i,z/out*wide);
+  }
+  stone.computeVertexNormals();
+  return stone;
+}
+
 /** A ring of standing stones, the same on every world. `glow` is what lights up when it hears a rattle. */
 export function stoneRing() {
   const parts=new THREE.Group(), glow=new THREE.MeshStandardMaterial({color:0x2b2620,emissive:0xffb656,emissiveIntensity:0,roughness:.6});
   const stone=painted(), flat=matte(0x5c564a);
   for (let i=0;i<RING_STONES;i++) {
     const turn=2*Math.PI*i/RING_STONES, tall=1.3+.5*speck(i,3);
-    const slab=put(parts,rock(.52,i+1,{color:0x655f54,top:0x8f8a76,cut:.42,detail:3}),stone,3*Math.sin(turn),tall*.42,3*Math.cos(turn));
+    const slab=put(parts,standing(rock(.52,i+1,{color:0x655f54,top:0x8f8a76,cut:.42,detail:3})),stone,3*Math.sin(turn),tall*.42,3*Math.cos(turn));
     slab.scale.set(.75,tall,.5);
     slab.rotation.y=turn;
     // A line carved in each, like a row of scales.

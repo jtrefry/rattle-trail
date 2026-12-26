@@ -53,6 +53,8 @@ export interface Painter {
   ends?: Ends;
   /** A model for each creature, facing +z. */
   creatures?: Record<string, () => Creature>;
+  /** A world with walls along it, and a ceiling: how far from its middle line, and how high, the view may go. */
+  room?: { wide: number; high: number };
   /** What the foot of a creature leaves in this place now. Without it, nothing. See `prints.ts`. */
   marks?(x: number, z: number, mark: Mark): void;
   /** Where a hiker finds air. Without one, a plain well. */

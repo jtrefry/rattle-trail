@@ -8,6 +8,8 @@ import { waterSurface } from "../layout.ts";
 import type { Point } from "../layout.ts";
 import type { Actor, Ground, Tool } from "./actor.ts";
 import { carve } from "./worlds/valley/staff.ts";
+import { choppingBlock, axe as makeAxe, knife as makeKnife } from "./worlds/valley/block.ts";
+import type { WorldMaps } from "./maps.ts";
 import { trailTime } from "./clock.ts";
 import { pulling } from "./gear/wear.ts";
 import type { Hiker, Kit, You } from "./api.ts";
@@ -48,35 +50,8 @@ function model(build: (add: Add, stick: Stick) => void) {
   return mesh;
 }
 
-function blade(axe: boolean) {
-  return model((add,stick)=>{
-    const h=axe ? .61 : .14;
-    stick([0,-.14,0],[0,h,0],.027,.021,0xa96634);
-    for(let i=0;i<7;i++) stick([0,-.12+i*.027,0],[0,-.096+i*.027,0],.03,.03,0x462820);
-    if (!axe) {
-      add(new THREE.ConeGeometry(.044,.29,4).scale(.22,1,1),0xbfc9c9,0,h+.13,0);
-      return;
-    }
-    const steel=new THREE.BoxGeometry(.072,.108,.27);
-    const pos=steel.attributes.position!;
-    for (let i=0;i<pos.count;i++) if (pos.getZ(i)>0) pos.setXYZ(i,pos.getX(i)*.16,pos.getY(i)*1.85,pos.getZ(i));
-    steel.computeVertexNormals();
-    add(steel,0x526068,0,h-.04,.055);
-    add(new THREE.BoxGeometry(.013,.198,.023),0xd3d0bc,0,h-.04,.19);
-  });
-}
-
-export function riverGear(scene: THREE.Object3D,ground: Ground) {
-  const axe=blade(true),knife=blade(false);
-  const stump=model((add,stick)=>{
-    stick([0,-.06,0],[0,.6,0],.39,.31,0x503221);
-    stick([0,.6,0],[0,.613,0],.3,.299,0xc89150);
-    for(let i=0;i<18;i++){
-      const a=i*2.4;
-      stick([.36*Math.cos(a),0,.36*Math.sin(a)],[.3*Math.cos(a),.59,.3*Math.sin(a)],.035,.023,i%2 ? 0x734835:0x362a22);
-    }
-    for(let i=1;i<6;i++) add(new THREE.TorusGeometry(.045*i,.004,4,24).rotateX(Math.PI/2),0x85532c,0,.615,0);
-  });
+export function riverGear(scene: THREE.Object3D,ground: Ground,maps: WorldMaps) {
+  const axe=makeAxe(maps), knife=makeKnife(maps), stump=choppingBlock(maps);
   const willow=model((add,stick)=>{
     stick([0,0,0],[.09,2.4,.04],.062,.019,0x887046);
     for (let i=0;i<13;i++) {

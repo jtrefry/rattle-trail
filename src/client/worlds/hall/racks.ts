@@ -5,10 +5,13 @@
 // others. Everything on a wall is drawn from the front only, so a camera that
 // ends up behind it looks straight through.
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { speck } from "../painter.ts";
 import type { Now } from "../painter.ts";
 import { matte, put, weld } from "../props.ts";
 import { PAGES } from "./pages.ts";
+import { face } from "./server.ts";
 import { sleeper } from "./sleeper.ts";
 import { SWEEP, swept, WAVE, WIDE } from "./wave.ts";
 import { picture, write } from "../ink.ts";
@@ -269,18 +272,33 @@ export const oddRacks={
     return weld(rack);
   },
   "snake-rack"() {
-    const rack=plain(1), metal=matte(0x8b959b,SMOOTH), lamp=new THREE.MeshBasicMaterial({color:0xffa04a});
-    put(rack,new THREE.BoxGeometry(.7,.1,OUT+DEEP),metal,0,SHELF-.05,(OUT-DEEP)/2);
-    for (const x of [-.36,.36]) put(rack,new THREE.BoxGeometry(.015,.03,OUT+DEEP),matte(0xc9d0d3,SMOOTH),x,SHELF-.05,(OUT-DEEP)/2);
-    for (let i=0;i<3;i++) put(rack,new THREE.BoxGeometry(.014,.014,.004),lamp,-.3+.035*i,SHELF-.05,OUT+.002).castShadow=false;
-    return weld(rack);
+    const built=plain(1), steel=matte(0x9aa4a9,{roughness:.42,metalness:.22}), dark=matte(0x23292d,SMOOTH), rail=matte(0xcbd2d5,SMOOTH), mid=(OUT-DEEP)/2;
+    // One server, pulled out as far as it goes. It works hard, so it is warm.
+    put(built,new RoundedBoxGeometry(.68,.092,OUT+DEEP-.02,2,.007),steel,0,SHELF-.046,mid-.008);
+    put(built,new RoundedBoxGeometry(.7,.1,.022,2,.006),dark,0,SHELF-.05,OUT-.01);
+    for (const s of [-1,1]) {
+      put(built,new THREE.BoxGeometry(.014,.026,OUT+DEEP),rail,s*.35,SHELF-.05,mid-.012);
+      const grip=new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0,-.032,0],[0,-.03,.026],[0,0,.034],[0,.03,.026],[0,.032,0]].map(p=>new THREE.Vector3(...p as [number, number, number]))),14,.0052,8);
+      put(built,grip,rail,s*.332,SHELF-.05,OUT);
+    }
+    const rack=weld(built);
+    // Whoever wrote the label had met the snake.
+    const front=put(rack,new THREE.PlaneGeometry(.62,.088),new THREE.MeshStandardMaterial({map:face("no snakes"),roughness:.5}),0,SHELF-.05,OUT+.002);
+    front.castShadow=false;
+    lamps(rack,[[.29,SHELF-.036,0x59f08f],[.29,SHELF-.064,0xffb04a]],OUT+.004);
+    shade(rack,.72,.62,0,SHELF-.1);
+    return rack;
   },
   /** Three racks wide, with a name, a screen, and a note. */
   "trail-rack"() {
     const rack=new THREE.Group(), wide=3*WIDE;
     put(rack,new THREE.PlaneGeometry(wide,HIGH),matte(0x2a3136),0,HIGH/2,0).castShadow=false;
-    for (const x of [-1.17,-.47,.77,1.17]) put(rack,new THREE.PlaneGeometry(.03,HIGH),matte(0x4c565c),x,HIGH/2,.004).castShadow=false;
-    for (let i=0;i<14;i++) put(rack,new THREE.PlaneGeometry(.6,.09),matte(i%4===1 ? 0x59636a : 0x171c1f),-.82,.3+.155*i,.004).castShadow=false;
+    for (const x of [-1.17,-.47,.77,1.17]) put(rack,new THREE.PlaneGeometry(.03,HIGH),matte(0x4c565c),x,HIGH/2,.006).castShadow=false;
+    // What does the work. It is the same as everywhere else in the hall.
+    const works=new THREE.PlaneGeometry(.68,HIGH-.1), marks=works.attributes.uv!;
+    for (let i=0;i<marks.count;i++) marks.setXY(i,(WORKS+.04+.92*marks.getX(i))/KINDS,.045+.945*marks.getY(i));
+    put(rack,works,rackLook(),-.82,HIGH/2,.004).castShadow=false;
+    lamps(rack,Array.from({length:18},(_,i)=>[-1.09+.028*(i%3)+(i%2 ? .47 : 0),.42+.118*i,i%5===2 ? 0xffb04a : 0x59f08f] as const),.007);
     panel(rack,picture(1024,128,pen=>{
       pen.fillStyle="#f3efe4"; pen.fillRect(0,0,1024,128);
       pen.fillStyle="#26221c"; pen.textAlign="center"; pen.textBaseline="middle";
@@ -322,6 +340,32 @@ export const oddRacks={
     return rack;
   },
 };
+
+/** The kind of rack that runs the trail. */
+const WORKS=4;
+
+/** Small lights that stay on: where, and in which color. */
+function lamps(parent: THREE.Object3D,all: readonly (readonly [x: number, y: number, color: number])[],z: number) {
+  const dot=new THREE.PlaneGeometry(.013,.009);
+  for (const color of new Set(all.map(one=>one[2]))) {
+    const spots=all.filter(one=>one[2]===color).map(([x,y])=>dot.clone().translate(x,y,0));
+    put(parent,mergeGeometries(spots),new THREE.MeshBasicMaterial({color,toneMapped:false}),0,0,z).castShadow=false;
+  }
+}
+
+/** The shadow that something throws on the rack below it, as the lamps here are all overhead. */
+function shade(parent: THREE.Object3D,wide: number,high: number,x: number,top: number) {
+  const map=picture(128,128,pen=>{
+    const down=pen.createLinearGradient(0,0,0,128);
+    down.addColorStop(0,"#000000d8"); down.addColorStop(.45,"#00000070"); down.addColorStop(1,"#00000000");
+    pen.fillStyle=down; pen.fillRect(0,0,128,128);
+    const across=pen.createLinearGradient(0,0,128,0);
+    for (const [at,much] of [[0,0],[.12,1],[.88,1],[1,0]] as const) across.addColorStop(at,`rgba(0,0,0,${much})`);
+    pen.globalCompositeOperation="destination-in"; pen.fillStyle=across; pen.fillRect(0,0,128,128);
+  });
+  const dark=put(parent,new THREE.PlaneGeometry(wide,high),new THREE.MeshBasicMaterial({map,color:0,transparent:true,depthWrite:false}),x,top-high/2,.003);
+  dark.castShadow=false;
+}
 
 /** How many plain racks each of them stands in for. */
 export const takes=(kind: string)=>kind==="trail-rack" ? 3 : 1;

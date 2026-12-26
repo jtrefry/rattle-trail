@@ -25,7 +25,7 @@ const MAX_X: f64 = 200.0;
 
 /// The Mitten Problem, some secrets, and what a tonic can use. The browser
 /// draws what stands there, and each step, in `src/client/worlds/valley/`.
-static MOMENTS: [Moment; 21] = [
+static MOMENTS: [Moment; 23] = [
     Moment {
         act: "Read the notice",
         when: &[When::Hiker],
@@ -108,7 +108,7 @@ static MOMENTS: [Moment; 21] = [
         says: "A leaflet from the Outfitter: every tank half price, one day only. It is dated next Tuesday. It has your name on it.",
         scene: 12.0,
         steps: &[step("open", 0.0), step("out", 0.7), tells("read", 2.6)],
-        ..moment("mailbox", Kind::Secret, Pt { x: 54.8, z: 48.4 })
+        ..moment("mailbox", Kind::Secret, Pt { x: 54.2, z: 57.4 })
     },
     Moment {
         at: At::One(&BESIDE_LOGS),
@@ -226,6 +226,29 @@ static MOMENTS: [Moment; 21] = [
         ..moment("ring-hum", Kind::Secret, RING)
     },
     Moment {
+        act: "Drink the tea",
+        range: 2.0,
+        when: &[When::Hiker],
+        says: "It is hot, and it is sweet. The mug wears a red mitten. There is a card: \"Everybody runs out of air once. You were no trouble.\" Nobody is here.",
+        hint: "Whoever runs out of air out there wakes in the glade at Cedar Run. Somebody has been there before them, and put something down.",
+        scene: 9.0,
+        steps: &[step("up", 1.2), tells("drink", 2.4), step("down", 5.0)],
+        ..moment("waking", Kind::Trace, Pt { x: -112.1, z: 52.2 })
+    },
+    Moment {
+        at: At::One(&HOARDS),
+        range: 2.4,
+        act: "Look at what it has",
+        when: &[When::Hiker],
+        gives: Gives::Find("button"),
+        says: "A spoon, a lens, a compass, and a brass button, in a neat row. The raven looks at you, then at the row, and pushes the button over. It would like something back, one day.",
+        hint: "In the east half a raven sits on a post, and flies ahead from one to the next. It looks back. It has something to show.",
+        shown: "raven",
+        scene: 6.5,
+        steps: &[step("looks", 0.0), tells("pushes", 1.5)],
+        ..moment("raven", Kind::Trace, Pt { x: 153.6, z: 37.9 })
+    },
+    Moment {
         act: "Read the back of the sign",
         when: &[When::Hiker],
         says: "On the front: FINISH. On the back, in the same paint: FINISHED? ARE YOU SURE?",
@@ -235,13 +258,16 @@ static MOMENTS: [Moment; 21] = [
     stump::TIPS_BACK,
 ];
 
+/// Where one stands to see what the raven has, beside each trail of the east.
+static HOARDS: [Pt; 3] = [Pt { x: 154.8, z: 9.0 }, Pt { x: 153.6, z: 37.9 }, Pt { x: 154.1, z: 67.8 }];
+
 /// Where somebody would sit down beside a hollow log, on the side that the
 /// small ones pass.
 static BESIDE_LOGS: [Pt; 5] =
     [Pt { x: 48.0, z: 37.6 }, Pt { x: 30.0, z: 67.6 }, Pt { x: 12.0, z: 12.4 }, Pt { x: 17.0, z: 31.4 }, Pt { x: 29.3, z: 40.67 }];
 
 /// What stands there for all of that. Nothing here is in anybody's way.
-pub static THINGS: [Thing; 24] = [
+pub static THINGS: [Thing; 28] = [
     thing("notice", Pt { x: -76.0, z: 37.6 }, 0.0),
     // The top of a stump, for when it is needed.
     thing("stump-top", stump::AT, 0.0),
@@ -250,7 +276,7 @@ pub static THINGS: [Thing; 24] = [
     thing("thread", Pt { x: 14.6, z: 33.9 }, 0.0),
     thing("nest", Pt { x: 70.05, z: 55.3 }, 0.0),
     thing("bush", Pt { x: -61.0, z: 17.3 }, 0.0),
-    Thing { turn: 0.5, ..thing("mailbox", Pt { x: 54.8, z: 47.4 }, 0.0) },
+    Thing { turn: 1.4, ..thing("mailbox", Pt { x: 53.2, z: 57.4 }, 0.0) },
     thing("numbered-stone", Pt { x: 40.9, z: 18.9 }, 0.0),
     thing("numbered-stone", Pt { x: 40.9, z: 40.9 }, 0.0),
     thing("numbered-stone", Pt { x: 40.9, z: 62.9 }, 0.0),
@@ -269,6 +295,12 @@ pub static THINGS: [Thing; 24] = [
     thing("finish-sign", Pt { x: 167.0, z: 38.0 }, 0.0),
     // What the stones do when nobody is talking.
     thing("ring", RING, 0.0),
+    // For whoever was carried home.
+    Thing { turn: -0.7, ..thing("waking", Pt { x: -111.4, z: 51.2 }, 0.0) },
+    // Beside each trail of the east, what a raven has collected. It meets people on the posts before.
+    Thing { turn: 0.4, ..thing("raven", Pt { x: 154.4, z: 7.9 }, 0.0) },
+    Thing { turn: 3.1, ..thing("raven", Pt { x: 153.5, z: 39.2 }, 0.0) },
+    Thing { turn: 3.1, ..thing("raven", Pt { x: 154.0, z: 69.1 }, 0.0) },
     // It walks up and down here, and always the same way.
     thing("deer", Pt { x: 95.4, z: 37.0 }, 0.0),
     // What grows here for the pot.
@@ -342,6 +374,14 @@ static LASTING: [Sort; 1] = [Sort {
 /// A ring of old stones by the middle trailhead. Nothing in it is taller than
 /// a boot, so it stops nobody. It has never done anything, except hum.
 pub const RING: Pt = Pt { x: -114.0, z: 47.0 };
+/// Where somebody wakes who ran out of air. The ring is before them, and behind
+/// it the trail that leads home.
+pub const WAKES: Pt = Pt { x: -113.4, z: 53.2 };
+
+/// The glade round the ring. Whoever set up the stones felled what stood here.
+fn in_glade(at: Pt) -> bool {
+    ((at.x + 112.5) / 9.0).hypot((at.z - 49.0) / 9.5) < 1.0
+}
 /// The Outfitter's stall beside it, and which way it looks: at the ring.
 const STALL: Pt = Pt { x: -117.91, z: 45.95 };
 const AHEAD: Pt = Pt { x: 0.966, z: 0.259 };
@@ -582,8 +622,8 @@ fn forest() -> &'static Forest {
             } else {
                 (if kind > 0.72 { 0.32 } else { 0.28 }) * scale
             };
-            // Nothing grows in a cave.
-            if !clumps.plant(at, size) || CAVES.iter().any(|cave| within(cave.x, cave.z, 2.0)) {
+            // Nothing grows in a cave. The rest of the forest grows as if nobody had felled anything.
+            if !clumps.plant(at, size) || in_glade(at) || CAVES.iter().any(|cave| within(cave.x, cave.z, 2.0)) {
                 continue;
             }
             let (column, row) = square(x, z);

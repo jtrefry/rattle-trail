@@ -259,7 +259,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
 
   const ready = (object: THREE.Object3D) => programs.ready(object), forest = createForest(scene, renderer, ready);
   mendWhenBack(canvas,scene,forest.shine);
-  const gear=riverGear(forest.surface,groundHeight) as RiverGear;
+  const gear=riverGear(forest.surface,groundHeight,forest.maps) as RiverGear;
   const prey=preyIn(scene,groundHeight,ready);
   gear.floor=floorHeight;
   addWaymarks(scene, groundHeight);

@@ -637,10 +637,13 @@ impl Game {
         let watches = !button && self.scenes.iter().any(|scene| own(&scene));
         // The end of a story has them all to itself.
         let ends = !button && self.scenes.iter().any(|scene| own(&scene) && scene.moment.kind == Kind::Ending);
+        // While a piece of a story goes on, no small thing beside it speaks.
+        let told = !button && self.scenes.iter().any(|scene| own(&scene) && scene.moment.kind == Kind::Story);
         // What is on the ground waits for whoever is high above it.
         let within = |moment: &Moment| {
             let reached = !high || moment.when.iter().any(|when| matches!(when, When::High(_)));
-            moment.act.is_empty() != button && reached && !ends && !(watches && moment.scene > 0.0)
+            let waits = ends || (watches && moment.scene > 0.0) || (told && !matches!(moment.kind, Kind::Story | Kind::Ending));
+            moment.act.is_empty() != button && reached && !waits
         };
         let mut own = world.moments.iter().filter(|moment| within(moment)).map(|moment| (moment, self.spot_for(player, world, moment)));
         let ready = own.find(|(moment, spot)| self.ready(player, world, moment, *spot));
