@@ -84,7 +84,7 @@ function metLeaf(tools: Shown,at: Planet,full: PlanetPage,being: Being): Leaf {
 function unmetLeaf(at: Planet,{lives,look}: PlanetPage,first: boolean): Leaf[] {
   const left=lives.filter(being=>!being.step);
   if (!left.length) return [];
-  const said=lives.flatMap(({name,needs})=>(needs ?? []).filter(need=>!need.id).map(({how})=>make("li","",`${name} ${how} one of them.`)));
+  const said=lives.flatMap(({name,needs})=>(needs ?? []).filter(need=>!need.id).map(({how})=>make("li","",`${name} ${how.replace(/^(They|It) /,"")} one of them.`)));
   return [{id:at.id+"-unmet",title:"Not met yet",about:`${left.length} more ${inOrOn(at.name)}`,group:at.name,blank:true,
     plate:()=>[make("ul","outlines","",...left.map((being,i)=>make("li","","",outline(being.kind,i),make("span","",KIND[being.kind]))))],
     words:()=>[make("p","lead",`${plural(left.length,"page")} of this book ${left.length===1 ? "is" : "are"} for them, once you have met.`),

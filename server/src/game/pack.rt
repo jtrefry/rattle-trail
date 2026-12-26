@@ -8,9 +8,10 @@
 
 use json::{FromJson, ToJson};
 
-use super::names::called;
+use super::goods::Find;
 use super::legend::{pay, Profile};
 use super::moments::Gives;
+use super::names::called;
 use super::out::{array, Out};
 use super::setdown::days_left;
 use super::state::{Game, Key, Player};
@@ -545,6 +546,31 @@ pub fn pack_json(profile: &Profile, far: bool) -> String {
     out.finish()
 }
 
+/// The finds that somebody carries, one line for each kind, the rarest first.
+/// Every list of them comes from here.
+pub fn carried_json(finds: &[&'static Find]) -> String {
+    let mut kinds: Vec<(&'static Find, f64)> = Vec::new();
+    for find in finds.iter().copied() {
+        match kinds.iter_mut().find(|(one, _)| one.id == find.id) {
+            Some((_, many)) => *many += 1.0,
+            None => kinds.push((find, 1.0)),
+        }
+    }
+    kinds.sort_by(|(a, _), (b, _)| b.rarity.cmp(&a.rarity));
+    let rows: Vec<String> = kinds
+        .iter()
+        .map(|(find, many)| {
+            let mut out = Out::new();
+            out.str("id", find.id);
+            out.str("name", find.name);
+            out.num("rarity", find.rarity as f64);
+            out.num("many", *many);
+            out.finish()
+        })
+        .collect();
+    array(&rows)
+}
+
 /// The world that an ingredient has to be fetched from. What a find of the
 /// valley can stand for, and a bargain at its stove, have none.
 pub fn grows(thing: &Ingredient) -> Option<&'static World> {
@@ -606,6 +632,16 @@ mod tests {
 
     fn pack(ids: &[&str]) -> Vec<String> {
         ids.iter().map(|id| id.to_string()).collect()
+    }
+
+    #[test]
+    fn a_list_of_finds_names_each_kind_once_and_the_rarest_first() {
+        let carried: Vec<&'static Find> = ["jay", "sailscrap", "jay"].iter().filter_map(|id| find_by(id)).collect();
+        let list = carried_json(&carried);
+        assert_eq!(list.matches("\"id\":\"jay\"").count(), 1);
+        assert!(list.contains("\"many\":2"), "{list}");
+        assert!(list.find("sailscrap") < list.find("jay"), "{list}");
+        assert_eq!(carried_json(&[]), "[]");
     }
 
     #[test]

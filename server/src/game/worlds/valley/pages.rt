@@ -29,7 +29,7 @@ pub static PAGES: Pages = Pages {
     sky: "The one you know.",
     air: "Free, and all round you. You will miss it.",
     danger: "Rattlesnakes, who would like you to go round.",
-    look: "Some are up only after dark, and some lie on the rocks that the sun has warmed. Two of them hardly ever leave the water. All of them heard you first.",
+    look: "Some are up only after dark, and some lie on the rocks that the sun has warmed. Some hardly ever leave the water. All of them heard you first.",
     hours: &[
         (0.0, "It is early. The good rocks are still cold, and nobody is on them yet."),
         (0.25, "It is the middle of the day."),

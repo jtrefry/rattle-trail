@@ -24,16 +24,19 @@ export async function snake(own: Traits): Promise<Sitter> {
   return {...posed(animal,LOOK),done:()=>animal.dispose()};
 }
 
+/** How the air holds one up: more in the middle than at its ends. */
+const AIR=(z: number)=>.16*(z-1.1)**2;
+
 /** In the air, from above: long, wide, and flat, with its rattle out behind. */
 export async function glider(finish: string): Promise<Sitter> {
-  const animal=await createTrailSnake({...LOOK,finish,stance:"stand"},{quality:made,onTrail:true,ground:()=>0,water:()=>null,position:new THREE.Vector3(),heading:0});
+  const animal=await createTrailSnake({...LOOK,finish,stance:"stand"},{quality:made,onTrail:true,ground:(_,z)=>AIR(z),water:()=>null,position:new THREE.Vector3(),heading:0});
   const actor={animal,targetX:0,targetZ:0} as unknown as SnakeActor;
   for (let i=0;i<160;i++) {
-    const way=1.35*Math.sin(i*.075);
+    const way=1.9*Math.sin(i*.1);
     actor.targetX!+=Math.sin(way)*.06; actor.targetZ!+=Math.cos(way)*.06;
     poseTrailSnake(actor,{facingX:Math.sin(way),facingZ:Math.cos(way),jumping:false,jumpUntil:0,stance:"crawl"} as SnakePose,.05);
   }
-  return {...posed(animal,LOOK),done:()=>animal.dispose(),eye:new THREE.Vector3(1,1.1,-.25).normalize()};
+  return {...posed(animal,LOOK,2.7),done:()=>animal.dispose(),eye:new THREE.Vector3(-1,.4,.15).normalize()};
 }
 
 /** Somebody of an ordinary height, to stand beside whoever is not. */

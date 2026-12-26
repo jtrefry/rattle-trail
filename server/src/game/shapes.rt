@@ -1807,6 +1807,8 @@ pub struct Legend {
     week: Vec<Renowned>,
     omen: Forecast,
     pack: Pack,
+    /// The finds that this player carries, the rarest first, if they are on the trail.
+    carried: Option<Vec<Held>>,
     versions: Option<Vec<Version>>,
     vials: Option<Vec<Tonic>>,
     /// A board for each far world that this player has seen.
@@ -1926,6 +1928,15 @@ struct Pack {
     slots: f64,
     used: f64,
     items: Vec<Packable>,
+}
+
+#[derive(Schema)]
+/// Finds of one kind, on their way home.
+struct Held {
+    id: String,
+    name: String,
+    rarity: f64,
+    many: f64,
 }
 
 #[derive(Schema)]

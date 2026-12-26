@@ -21,10 +21,29 @@ THREE.DefaultLoadingManager.onStart=()=>{ coming=1; };
 THREE.DefaultLoadingManager.onLoad=()=>{ coming=0; };
 const dressed=async()=>{ do await new Promise(done=>setTimeout(done,60)); while (coming); };
 
-/** Leaves are cut out of pictures, and let what is behind them say how solid they are. Paper needs a plain answer. */
+/** Nothing on it shines, whatever it says itself. */
+function dull(material: THREE.MeshStandardMaterial) {
+  if (material.userData.dull) return;
+  const {onBeforeCompile}=material, key=material.customProgramCacheKey();
+  material.userData.dull=true;
+  material.onBeforeCompile=(shader,room)=>{
+    onBeforeCompile.call(material,shader,room);
+    shader.fragmentShader=shader.fragmentShader.replace("#include <lights_physical_fragment>","roughnessFactor=max(roughnessFactor,.8);\n#include <lights_physical_fragment>");
+  };
+  material.customProgramCacheKey=()=>key+"dull";
+  material.needsUpdate=true;
+}
+
+/**
+ * Leaves are cut out of pictures, and let what is behind them say how solid
+ * they are. Paper needs a plain answer. Paper does not shine either: a glint
+ * would be drawn as a mark on somebody's nose.
+ */
 function solid(object: THREE.Object3D) {
   object.traverse(part=>{
-    if (part instanceof THREE.Mesh) for (const material of [part.material].flat() as THREE.Material[]) if (material.alphaToCoverage) {
+    if (part instanceof THREE.Mesh) for (const material of [part.material].flat() as THREE.Material[]) {
+      if (material instanceof THREE.MeshStandardMaterial) dull(material);
+      if (!material.alphaToCoverage) continue;
       material.alphaToCoverage=false;
       material.blending=THREE.NormalBlending;
       material.needsUpdate=true;

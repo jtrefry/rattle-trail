@@ -250,7 +250,7 @@ impl Next {
                 format!("What you find is yours for good once it is safe. {}.{cabins}", how_to_bank(!snake, here))
             }
             Next::Cross => "Cross the valley. Keep going east, over the river, until you come to a gold gate.".to_owned(),
-            Next::Craft => "You have learned something, and may choose what. It is in this book, under Camp, on the page called Crafts.".to_owned(),
+            Next::Craft => "You have learned something, and may choose what. It is in the journal, under Camp, on the page called Crafts.".to_owned(),
             Next::Look(to, from) => format!("You have not been to {} yet. It is {}.", place_called(to.name), lies(&to, &from)),
             Next::Go(from, ring, to) => {
                 let sees = if to.id == "hall" { "Nobody will say where it goes.".to_owned() } else { format!("It opens on {}.", within(to.name)) };

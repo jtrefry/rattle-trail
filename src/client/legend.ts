@@ -342,7 +342,13 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       };
       const spare=data.goods.sets.flatMap(set=>set.finds).find(({id,rarity})=>id && rarity<=1 && (data.profile.finds[id] ?? 0)>=4);
       const trails=data.goods.wares.filter(ware=>ware.kind!=="charm");
+      const held=data.carried ?? [], bank=run?.legend?.bank;
       return [make("p","",used+" of "+slots+" slots packed. What is left holds what you find: three finds to a slot."),
+        ...(data.carried ? [make("h4","","Finds on you now")] : []),
+        ...(held.length ? [make("ul","carried","",...held.map(({id,name,rarity,many})=>make("li","","",drawing("find-"+id,108,108),
+          make("strong","",name),make("span","",RARITY[rarity]+(many>1 ? " · ×"+count(many) : ""))))),make("p","",`None of it is yours for good yet. ${bank ?? "Bank it"}.`)]
+          : data.carried ? [make("p","missing","None yet. Look for glints.")] : []),
+        ...(data.carried ? [make("h4","","What is packed")] : []),
         ...items.map(packable),
         row("Antivenom from the Outfitter",spare ? "Three spares of one common find: "+spare.name!.toLowerCase()+". You keep the best one." : "Bring three spares of one common find. You always keep the best one.",
           button("Trade",()=>act("trade",spare?.id ?? ""),!spare)),

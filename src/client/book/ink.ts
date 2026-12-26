@@ -75,6 +75,8 @@ const fragmentShader=`
       float shade=hatch(at,normalize(vec2(1.,1.25)),9.,1.15)*smoothstep(.46,.24,tone);
       shade=max(shade,hatch(at,normalize(vec2(1.,-.8)),9.,1.05)*smoothstep(.2,.07,tone));
       line=max(line,solid*shade*(hand>2.5 ? .36 : .85));
+      // Black is ink, all of it: the dark in an eye, and the mouth of a cave.
+      line=max(line,solid*smoothstep(.055,.025,tone));
       line*=.86+.14*grain;
     }
     vec4 wash=vec4(0.);
@@ -189,6 +191,9 @@ export function draw(room: THREE.WebGLRenderer,who: Pose,hand: Hand,into: HTMLCa
   room.setRenderTarget(null);
   room.clear();
   room.render(page,camera);
+  // Looking at one dot waits until the ink is on the sheet. Without that, a sheet of a new size sometimes comes back empty.
+  const card=room.getContext();
+  card.readPixels(0,0,1,1,card.RGBA,card.UNSIGNED_BYTE,glanced);
   drawOn(into).drawImage(room.domElement,0,0,into.width,into.height);
   target.depthTexture?.dispose();
   target.dispose();

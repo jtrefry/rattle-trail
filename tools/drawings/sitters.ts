@@ -91,7 +91,7 @@ async function alive(coming: Promise<Animal>,grow: number,iris: number): Promise
 }
 const PLACE={ground:()=>0,position:new THREE.Vector3(),heading:0} as const;
 const ALIVE: Record<string, () => Promise<Sitter>>={
-  mouse:()=>alive(deerMouse({...PLACE,whisker:.01}),1.35,0x2a1a12),
+  mouse:()=>alive(deerMouse({...PLACE,whisker:.01}),1.5,0x0b0806),
   // The same one that sits in the river.
   frog:()=>alive(createAnimal("frog",{...PLACE,variant:"bullfrog",seed:804,quality:made}),0,0),
   trout:()=>alive(createAnimal("fish",{...PLACE,variant:"trout",seed:12,quality:made}),1.1,0xd8b050),
@@ -100,7 +100,7 @@ const ALIVE: Record<string, () => Promise<Sitter>>={
 /** Those who are best seen from the side. */
 const ASIDE: Record<string, THREE.Vector3>={
   trout:new THREE.Vector3(1,.22,.12).normalize(),mouse:new THREE.Vector3(1,.45,1.15).normalize(),frog:new THREE.Vector3(.75,.35,1).normalize(),drifter:new THREE.Vector3(1,.02,.95).normalize(),
-  comb:new THREE.Vector3(.25,.2,1).normalize(),"sail-tree":new THREE.Vector3(-1,.12,-.5).normalize(),
+  comb:new THREE.Vector3(.25,.2,1).normalize(),snowherd:new THREE.Vector3(1,.5,.7).normalize(),"sail-tree":new THREE.Vector3(-1,.12,-.5).normalize(),
 };
 
 /** Those who are so finely made that all their lines would be one blot. */
@@ -144,10 +144,10 @@ const POSED: Record<string, (painter: Painter) => Sitter | Promise<Sitter>>={
     return {object,eye:new THREE.Vector3(1,.22,.07).normalize()};
   },
   "umbra/regular":painter=>({object:model(painter,"regular"),eye:new THREE.Vector3(-.3,.5,-1).normalize()}),
-  /** Closer together than they sit, or there would be more snow than frogs. */
+  /** Closer together than they sit, or there would be more snow than frogs. Here they look up, for once. */
   "thaw/clink"(painter) {
     const object=busy(painter,"clink");
-    for (const one of object.children) one.position.multiplyScalar(.52);
+    object.children.forEach((one,i)=>{ one.position.multiplyScalar(.52); one.rotation.y=.75+.5*Math.sin(i*2.1); });
     return {object};
   },
   /** Sixty moths are sixty dots. These are seven, near enough to count their wings. */
@@ -165,6 +165,14 @@ const POSED: Record<string, (painter: Painter) => Sitter | Promise<Sitter>>={
       moth.scale.setScalar(1.7-.1*i);
       object.add(moth);
     }
+    return {object};
+  },
+  /** In the dark one sees two eyes and nothing else. On paper it is the other way round, unless somebody helps. */
+  "umbra/hush"(painter) {
+    const object=busy(painter,"hush"), both: THREE.Mesh[]=[];
+    object.traverse(part=>{ if (part instanceof THREE.Mesh && part.material.color.getHex()===0xe8d6a0) both.push(part); });
+    for (const eye of both) eye.updateMatrix();
+    eyes(both[0]!.parent!,both,{grow:2.4,irises:[0xe8d6a0],slit:false});
     return {object};
   },
   /** Only its shelf. The rest of the picture would be rack. Its rattle hangs over the edge. */

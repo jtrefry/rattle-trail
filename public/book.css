@@ -79,9 +79,11 @@
 .set header,.set footer { display:flex; justify-content:space-between; align-items:center; gap:.6rem } #journal-page .set header span,#journal-page .set footer { font-size:.95rem; color:var(--soft) }
 .finds { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:.55rem 0 }
 #journal-page .find { padding:.5rem; border:1.4px solid #2b231755; border-radius:14px 6px 12px 7px; background:#fffaeb88; font-size:.88rem; line-height:1.3; color:var(--soft) }
-.find .drawing { width:72px; height:72px } #journal-page .find strong { display:block; font-size:.98rem; color:var(--pen) }
+.find .drawing,.find>.strokes { display:block; width:min(100%,108px); height:auto; aspect-ratio:1; margin:0 auto .35rem }
+#journal-page .find strong { display:block; font-size:.98rem; color:var(--pen) }
 #journal-page .find.unknown { border-style:dashed; background:none }
 #journal-page .find.unknown strong { color:var(--soft) }
+.carried { display:grid; grid-template-columns:repeat(auto-fill,minmax(112px,1fr)); gap:.7rem .5rem } #journal-page .carried li { display:grid; justify-items:center; align-content:start; text-align:center; line-height:1.25 } .carried .drawing { width:84px; height:84px } #journal-page .carried span { font-size:.88rem; color:var(--soft) }
 .versions { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px; align-items:stretch }
 #journal-page .version { display:flex; flex-direction:column; align-items:center; gap:.3rem; padding:.7rem .6rem .8rem; border:1.4px solid #2b231755; border-radius:14px 6px 12px 7px; background:#fffaeb88; text-align:center; font-size:.92rem; line-height:1.3; color:var(--soft) }
 #journal-page .version.worn { border:2px solid var(--green); background:#fffaebcc } #journal-page .version strong { font-size:1.02rem; color:var(--pen) }
@@ -90,7 +92,7 @@
 .board ol { counter-reset:place } #journal-page .board li { display:grid; grid-template-columns:2em 1fr auto auto; gap:.6rem; padding:.45rem .3rem; border-top:1px solid #2b231733; font-size:.98rem }
 .board li::before { counter-increment:place; content:counter(place); color:var(--soft) } .board li span:nth-child(2) { color:var(--soft) } .board .self { font-weight:800; background:#fff8 }
 .longest header { display:flex; justify-content:space-between; align-items:baseline; gap:.6rem } #journal-page .longest header span { font-size:.95rem; color:var(--soft) } #journal-page .longest li { grid-template-columns:2em 1fr auto }
-.outlines { display:grid; grid-template-columns:repeat(auto-fill,minmax(116px,1fr)); gap:1rem .6rem; align-content:center; flex:1 0 auto!important } #journal-page .outlines li { display:grid; justify-items:center; gap:.2rem; text-align:center; font-size:.95rem; line-height:1.25; color:var(--soft); font-style:italic } .outlines .unknown { width:104px; height:104px; stroke-width:1 }
+.outlines { display:grid; grid-template-columns:repeat(auto-fit,minmax(116px,9.2rem)); justify-content:center; gap:1rem .6rem; align-content:center; flex:1 0 auto!important } #journal-page .outlines li { display:grid; justify-items:center; gap:.2rem; text-align:center; font-size:.95rem; line-height:1.25; color:var(--soft); font-style:italic } .outlines .unknown { width:104px; height:104px; stroke-width:1 }
 .shelf { display:grid; grid-template-columns:1fr 1fr; gap:.8rem; align-content:center; flex:1 0 auto!important } #journal-page .shelf li { display:grid; justify-items:center; align-content:end; gap:.1rem; text-align:center } .shelf .drawing { width:min(170px,100%); height:auto } #journal-page .shelf span { color:var(--soft); font-size:.92rem; font-style:italic }
 .outlines.six { grid-template-columns:repeat(3,1fr) } #journal-page .six .owned { color:var(--pen); font-style:normal; font-weight:700 }
 .patterns { display:grid; gap:0 } #journal-page .patterns li { padding:.6rem 0; background:var(--rule) 0 100% repeat-x } .patterns strong { display:block } .patterns .inspect { float:right }

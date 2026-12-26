@@ -30,7 +30,7 @@ use super::next::{also, next, Reader};
 use super::omens::stage;
 use super::out::{array, as_num, num_in, quoted, str_in, text_of, Out};
 use super::outfitter::{kits_in, kits_json};
-use super::pack::{ingredient_by, item_by, pack_json, put_in_cases, stow, unstow, vials_json, Use, TONICS};
+use super::pack::{carried_json, ingredient_by, item_by, pack_json, put_in_cases, stow, unstow, vials_json, Use, TONICS};
 use super::requests::{asked_by, is_weekly, Errands};
 use super::wear::{version_by, versions_json, Got};
 use super::shapes::Legend;
@@ -986,6 +986,9 @@ impl Game {
             out.raw("longest", &self.longest_json(account, &profile));
         }
         let player = self.players.iter().find(|player| player.account == account);
+        if let Some(player) = player {
+            out.raw("carried", &carried_json(&player.run.satchel));
+        }
         let reader = Reader {
             profile: &profile,
             far: self.rings_open,

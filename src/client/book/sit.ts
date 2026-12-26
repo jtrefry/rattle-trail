@@ -54,10 +54,10 @@ export function seenFrom(spine: THREE.Vector3[],{turn,rise}: typeof FRONT): THRE
 }
 
 /** Its spine, since its bones are moved on the graphics card, and its box does not know. */
-export function posed(animal: TrailAnimal,look: Traits): Pose & { spine: THREE.Vector3[] } {
+export function posed(animal: TrailAnimal,look: Traits,grow=2): Pose & { spine: THREE.Vector3[] } {
   // The game draws both of its eyes in one piece.
   animal.object.getObjectByName("eyes")?.removeFromParent();
-  eyes(animal.object,animal.render.eyes,{grow:2,irises:irisesOf(look),slit:!["round","star","galaxy"].includes(look.pupil ?? "")});
+  eyes(animal.object,animal.render.eyes,{grow,irises:irisesOf(look),slit:!["round","star","galaxy"].includes(look.pupil ?? "")});
   const {px,py,pz}=animal.motion, spine=Array.from(px,(x,i)=>new THREE.Vector3(x,py[i],pz[i]));
   return {object:animal.object,spine,eye:seenFrom(spine,FRONT)};
 }
