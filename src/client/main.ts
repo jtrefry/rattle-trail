@@ -1717,8 +1717,9 @@ function say(you: You) {
   play.classList.toggle("finale",end);
   play.classList.toggle("aside",aside);
   // Somebody new hears one thing at a time, and then has a while to look about.
-  const rest=first.rest(), quiet=rest ? Math.max(turns.free(now),legend.free(now))+rest : undefined;
-  turns.tick(now,aside || watches(you),quiet);
+  const rest=first.rest(), said=legend.free(now), quiet=rest ? Math.max(turns.free(now),said)+rest : undefined;
+  // A card that is up is read to the end.
+  turns.tick(now,aside || watches(you) || (rest>0 && said===now),quiet);
   // There a message has the room of the cards as well, so they wait for it, and a name waits for them all.
   // What a story says is at the side while the rest waits, and that is where the cards are on a wide screen.
   const told=!$("moment").hidden, message=told || !$("tip").hidden || !$("biter").hidden;

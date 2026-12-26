@@ -73,7 +73,7 @@ Whoever has never found anything, nor been to another world, is new: the server 
 `PARTS` in `first-walk.ts` is that table. A new line or button that a stranger cannot use yet gets a row there, with its id and when it is due. Until then it has the attribute `data-later`, and `calm.css` hides it. The same goes for the rest:
 
 - **Nothing is lost, only its moment changes.** A key works before its button is there. "Show every button", in the menu, brings all of it at once. Ranks, requests, and feats from before the first bank are counted as always, and told in one message after it. Whoever walks for seven minutes without bringing anything home gets everything all the same. What has come stays, also when the page is opened again.
-- **One thing, and then nine quiet seconds.** `turns.tick` and `drawCards` take `quiet`, the time before which nothing new begins. Only what cannot wait does not ask: a story that somebody walked up to, a find, a close call, and a tip about what to do now (`soon`).
+- **One thing, and then nine quiet seconds.** `turns.tick` and `drawCards` take `quiet`, the time before which nothing new begins. Only what cannot wait does not ask: a story that somebody walked up to, a find, a close call, and a tip about what to do now (`soon`). Such a tip waits only until the card that is up has been read.
 - **The first great event comes after the first bank,** and then after a few minutes more. Somebody beside them may have theirs: a newcomer sees it, and hears of it when they walk up to it.
 - **The journal's pages wait** through the first forty seconds, and after a bite, a bank, and each page.
 

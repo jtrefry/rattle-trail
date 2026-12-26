@@ -165,8 +165,9 @@ impl Game {
     }
 
     /// Nerve that somebody can see, on the panel and in what a find is worth.
+    /// It means nothing to whoever has none with them.
     pub fn tip_nerve(&mut self, key: Key) {
-        if self.player(key).map_or(false, |player| player.run.nerve >= 1.25) {
+        if self.player(key).map_or(false, |player| player.run.nerve >= 1.25 && !player.run.satchel.is_empty()) {
             self.tip(key, "nerve");
         }
     }
