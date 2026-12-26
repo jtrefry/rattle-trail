@@ -133,6 +133,17 @@ const nightlit=(shader: THREE.WebGLProgramParametersWithUniforms)=>{
     totalEmissiveRadiance+=open_*(vec3(1.3,.62,.16)*(1.-smoothstep(.02,.13,along))*step(.001,along)+vec3(.34,.11,.62)*smoothstep(.05,.22,along));`);
 };
 
+/** For the small caps that grow on both sides: they fold up and go out when the light comes, and one after the other they wake when it has gone. */
+export const wakes=(shader: THREE.WebGLProgramParametersWithUniforms)=>{
+  shader.uniforms.hour=hour;
+  shader.vertexShader="varying float breath_;"+OPENS.replace("OPEN;","1.-lit;")+shader.vertexShader.replace("vec3 root=",`
+      open_=opens((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz);
+      transformed.y*=.5+.5*open_;
+      vec3 root=`).replace("transformed*=grown","breath_=.82+.18*sin(breeze*.7+root.x*.8+root.z*.6);transformed*=grown");
+  shader.fragmentShader="varying float open_,breath_;\n"+shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+    totalEmissiveRadiance+=diffuseColor.rgb*(open_*breath_*vec3(.75,1.5,1.35)-.4);`);
+};
+
 type Share=(x: number,z: number)=>number;
 /** Both of them, for `cover`. `dry` is where something can grow at all, and they come in patches, as if somebody had planted them and left. */
 export function blooms(dry: Share): Cover[] {

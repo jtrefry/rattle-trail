@@ -17,7 +17,7 @@ use crate::game::worlds::{of, Act, Mark};
 
 /// Where the fire burns, as in `camps.rt`, and how near to it somebody has to be.
 const FIRE: Pt = at(1.7, -1.05);
-const REACH: f64 = 2.7;
+const REACH: f64 = 3.4;
 /// How long it takes to boil, and until when there is tea. `camp.ts` has the same numbers.
 const BOILS_MS: f64 = 40_000.0;
 const HOT_MS: f64 = 150_000.0;
@@ -62,7 +62,7 @@ pub fn play(game: &mut Game, key: Key) {
         return;
     }
     let company = game.players.iter().any(|other| {
-        other.key != key && of(other.b.at).is(&WORLD) && dist(other.b.at, FIRE) < 2.0 * REACH && other.cups.tea.map_or(false, |tea| now - tea < TOGETHER_MS)
+        other.key != key && of(other.b.at).is(&WORLD) && dist(other.b.at, FIRE) < 6.0 && other.cups.tea.map_or(false, |tea| now - tea < TOGETHER_MS)
     });
     if let Some(player) = game.player_mut(key) {
         player.cups.tea = Some(now);

@@ -13,6 +13,7 @@ import { FADED, FAINT, fallen } from "./litter.ts";
 import { trodden } from "./camp.ts";
 import { bloom } from "./flare.ts";
 import { glass } from "./orchard.ts";
+import { wakes } from "./flowers.ts";
 import { crystal, foliage, limb, matte, painted, put, rock } from "../props.ts";
 import { tidy } from "./seats.ts";
 import type { Cut, Through } from "../thin.ts";
@@ -142,7 +143,7 @@ export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cove
     {is:"bush",picture:PICTURE,through:{color:0xd06a40,much:.3},black:.25,models:[plant("bush",.95,{sheets:3})],apart:2.2,reach:52,sway:.05,shade:.75,sizes:[.6,1.6],where:(x,z,trail)=>.6*mild(x,z)*dry(x,z)*rise(1.6,3.4,trail)*patch(x,z,12,4)},
     {is:"flower",picture:PICTURE,through:{color:0xffd8b0,much:.3},models:[plant("flower",.42),plant("button",.34)],apart:1.05,reach:26,sway:.25,sizes:[.6,1.4],where:(x,z,trail)=>.6*mild(x,z)*dry(x,z)*walked(trail)*Math.max(.12,patch(x,z,6,5,.05,.5))},
     {is:"fallen",picture:"vesper-sail-cut",tint:FADED,through:FAINT,black:.75,models:[leaf(1,.42),leaf(5,.3),leaf(9,.6)],apart:.62,reach:26,shade:.3,sizes:[.5,1.5],where:(x,z,trail)=>.55*wood(x,z)*rise(.5,1.6,trail)*dry(x,z)**4},
-    {is:"lamp",models:[lamp(1),lamp(5)],apart:1.5,reach:36,glow:.55,sizes:[.7,1.7],where:(x,z,trail)=>.45*mild(x,z)*dry(x,z)*rise(1,2,trail)*rise(.2,.55,noise(x/8-30,z/8)+.5*noise(x/2.2,z/2.2))},
+    {is:"lamp",models:[lamp(1),lamp(5)],apart:1.5,reach:36,glow:.55,also:wakes,sizes:[.7,1.7],where:(x,z,trail)=>.7*mild(x,z)*dry(x,z)*rise(1,2,trail)*rise(-.02,.5,noise(x/8-30,z/8)+.5*noise(x/2.2,z/2.2))},
     {is:"succulent",models:[succulent(1,false),succulent(3,true),succulent(6,false)],apart:1.2,reach:28,sizes:[.6,1.7],where:(x,z,trail)=>.7*hot(x,z)*walked(trail)*rise(-.1,.45,noise(x/9,z/9))},
     {is:"flare-flower",models:[bud(3),bud(8)],apart:1.15,reach:34,sway:.12,sizes:[.8,2.1],also:opens,where:(x,z,trail)=>.75*Math.max(hot(x,z),.3*mild(x,z))*dry(x,z)*walked(trail)*patch(x,z,10,8,-.25,.35)},
     {is:"straw",picture:PICTURE,tint:0xffe0b0,through:{color:0xffd090,much:.8},models:[plant("straw",.5),plant("bush",.5)],apart:.8,reach:28,sway:.3,sizes:[.6,1.4],where:(x,z,trail)=>.9*hot(x,z)*walked(trail)*patch(x,z,8,6)},

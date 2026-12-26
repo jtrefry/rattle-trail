@@ -11,7 +11,7 @@ use super::util::Pt;
 use super::worlds::vesper::queue::Thirst;
 
 /// For how long it is told to the pages.
-const SEEN_MS: f64 = 8000.0;
+const SEEN_MS: f64 = 9000.0;
 
 #[derive(Clone, Copy)]
 pub struct Cupped {

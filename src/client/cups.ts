@@ -14,9 +14,9 @@ import { dots } from "./worlds/dots.ts";
 
 const V=THREE.Vector3, {smoothstep: rise,clamp}=THREE.MathUtils;
 /** How long each takes, in seconds. */
-const LASTS={bell:3.4,pool:4.4,mug:7.4};
-/** So many sparks go from a bell to whoever breathes in. */
-const SPARKS=26;
+const LASTS={bell:3.4,pool:4.4,mug:8.4};
+/** So many sparks go from a bell to whoever breathes in, and so many puffs come from a mug. */
+const SPARKS=26, PUFFS=12;
 
 interface Drinker { id: string; cupped?: Cupped | null }
 
@@ -45,6 +45,8 @@ export function createCups(scene: THREE.Scene) {
   sparks.frustumCulled=false;
   sparks.visible=false;
   scene.add(sparks);
+  const puffs=new THREE.BufferAttribute(new Float32Array(3*PUFFS),3), steam=new THREE.Points(new THREE.BufferGeometry().setAttribute("position",puffs),dots({size:.15,color:0xe8dcd4,opacity:.22}));
+  steam.frustumCulled=false;
   const mug=makeMug(), from=new V(), to=new V(), left=new V(), right=new V(), toward=new V();
   let busy="";
   return {
@@ -54,7 +56,7 @@ export function createCups(scene: THREE.Scene) {
       if (age===null || !cup) {
         drinking.delete(person.id);
         if (busy===person.id) { busy=""; sparks.visible=false; }
-        if (mug.userData.whose===person.id) { mug.userData.whose=""; mug.removeFromParent(); }
+        if (mug.userData.whose===person.id) { mug.userData.whose=""; mug.removeFromParent(); steam.removeFromParent(); }
         return;
       }
       const {group}=actor;
@@ -75,14 +77,16 @@ export function createCups(scene: THREE.Scene) {
         return;
       }
       if (cup.from==="mug") {
-        // Hold it, blow on it, drink, and look at the sky for a while.
-        const share=rise(age,.1,.7)*(1-rise(age,6.7,7.3)), blows=rise(age,1,1.4)*(1-rise(age,2,2.5)), drinks=rise(age,2.8,3.5)*(1-rise(age,5,5.7)), face=whereIs(actor,"Head") ?? new V(0,1.5,.05);
+        // Lift it to whoever is there, so that they see it from behind too. Then blow on it, drink, and look at the sky for a while.
+        const share=rise(age,.1,.7)*(1-rise(age,7.7,8.3)), lifts=rise(age,.3,.9)*(1-rise(age,1.6,2.2)), blows=rise(age,2,2.4)*(1-rise(age,3,3.5)), drinks=rise(age,3.8,4.5)*(1-rise(age,6,6.7)), face=whereIs(actor,"Head") ?? new V(0,1.5,.05);
         lean(actor,"Neck",.16*blows-.2*drinks);
-        from.set(-.02,1.12,.33).lerp(to.set(-.02,face.y-.02,face.z+.2),Math.max(.75*blows,drinks));
+        from.set(-.02,1.12,.33).lerp(to.set(-.02,face.y-.02,face.z+.2),Math.max(.75*blows,drinks)).lerp(to.set(.4,face.y+.12,face.z+.16),lifts);
         left.copy(from).add(right.set(.075,-.04,0));
         reach(actor,"L",left,{along:[-.55,.2,.8],palm:[-1,.1,-.2],curl:.55},share);
-        if (mug.userData.whose!==person.id) { group.add(mug); mug.userData.whose=person.id; }
-        mug.visible=share>.3;
+        if (mug.userData.whose!==person.id) { group.add(mug,steam); mug.userData.whose=person.id; }
+        mug.visible=steam.visible=share>.3;
+        for (let i=0;i<PUFFS;i++) { const own=(i/PUFFS+age*.45)%1; puffs.setXYZ(i,from.x+.05*own*Math.sin(i*2.4+age*2),from.y+.05+(mug.visible ? .55*own : -9),from.z+.05*own*Math.cos(i*1.7+age*2)); }
+        puffs.needsUpdate=true;
         mug.position.copy(from);
         mug.rotation.x=-.75*drinks;
         actor.late=true;

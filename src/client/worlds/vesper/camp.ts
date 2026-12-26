@@ -56,6 +56,8 @@ function cloth(shadows: boolean) {
     look.side=THREE.DoubleSide;
     letThrough(look,{color:0xff5a22,much:.9,both:.05,round:.4,share:"vesper-sail-share"});
     starlit(look,.3,"vesper-sail-share");
+    // It hangs by an attribute of its own, so nobody may sew it to anything else.
+    look.userData.alone=true;
     return rework(look,"lit"+(shadows ? "-play" : ""),shader=>{
       Object.assign(shader.uniforms,{inner:lit.inner,play:lit.play,share:{value:surface("vesper-sail-share")}});
       shader.vertexShader="attribute vec2 hangs;varying vec2 onCloth;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nonCloth=hangs;");
@@ -125,7 +127,7 @@ function tent() {
   put(one,new THREE.CapsuleGeometry(.3,1.35,5,12).scale(1,.42,1),matte(0x35606a),-.72,.16,-.7).rotation.x=Math.PI/2;
   put(one,new THREE.CapsuleGeometry(.14,.4,5,10),matte(0xe4dcc8),-.72,.2,-1.75).rotation.z=Math.PI/2;
   for (let k=0;k<5;k++) put(one,new THREE.TorusGeometry(.42+.03*k,.045,6,22),matte(k%2 ? 0xa97c4c : 0xc29a62),.72,.06+.07*k,-1.1).rotation.x=Math.PI/2;
-  put(one,new THREE.SphereGeometry(.42,14,8,0,7,0,1.4).scale(1,.3,1),matte(0xc23b2e,{roughness:1}),.72,.24,-1.1);
+  put(one,new THREE.SphereGeometry(.42,14,8,0,7,0,1.4).scale(1,.3,1),matte(0xc23b2e),.72,.24,-1.1);
   // The lamp that throws the shadows.
   put(one,new THREE.SphereGeometry(.07,10,8),new THREE.MeshBasicMaterial({color:0xffd9a0}),0,1.2,-.2).castShadow=false;
   put(one,new THREE.CylinderGeometry(.004,.004,1,3),rope,0,1.75,-.2).castShadow=false;
@@ -196,16 +198,16 @@ function kettle() {
   const lid=new THREE.Group();
   put(lid,new THREE.LatheGeometry([[0,.045],[.06,.035],[.098,.004],[.1,-.006]].map(([r,y])=>new THREE.Vector2(r!,y!)),phone ? 12 : 22),blue);
   put(lid,new THREE.SphereGeometry(.018,8,6),iron,0,.058,0);
-  lid.position.y=.215;
-  lid.name="lid";
-  one.add(lid);
   put(one,limb([[-.14,.17,0],[-.15,.3,0],[0,.41,0],[.15,.3,0],[.14,.17,0]],.011,.011,6,16),iron);
-  return one;
+  const whole=weld(one), top=weld(lid);
+  top.position.y=.215;
+  top.name="lid";
+  return whole.add(top);
 }
 
 /** Three sticks over the fire, and a chain with the kettle on it. */
 function hearth() {
-  const one=new THREE.Group(), wood=matte(0x4c372e), iron=matte(0x2a2624,{metalness:.4,roughness:.5}), stone=matte(0x5d4b4a);
+  const one=new THREE.Group(), wood=matte(0x4c372e), iron=matte(0x2a2624,{roughness:.5,metalness:.4}), stone=matte(0x5d4b4a);
   for (let k=0;k<3;k++) { const a=2.2+k*2.094; put(one,limb([[.92*Math.sin(a),-.1,.92*Math.cos(a)],[.4*Math.sin(a)+.03,.95,.4*Math.cos(a)],[-.1*Math.sin(a),1.86,-.1*Math.cos(a)]],.03,.02,6,7),wood); }
   put(one,new THREE.TorusGeometry(.06,.016,5,14),matte(0xc9b688),0,1.7,0).rotation.x=1.3;
   for (let k=0;k<7;k++) put(one,new THREE.TorusGeometry(.021,.005,4,8),iron,0,1.62-.062*k,0).rotation.y=k%2*Math.PI/2;
@@ -223,21 +225,25 @@ function pole() {
   for (const [up,turn] of [[1.1,.6],[1.75,3.4],[2.4,1.9]] as const) put(one,limb([[0,up,0],[.11*Math.sin(turn),up+.05,.11*Math.cos(turn)],[.16*Math.sin(turn),up+.12,.16*Math.cos(turn)]],.022,.012,5,4),wood);
   // Which way it is to everywhere, by somebody who had been.
   const signs: [string, number, number][]=[["SUN",2.05,-1.62],["STARS",1.76,1.5],["TEA",1.48,-1.9]];
-  for (const [word,up,turn] of signs) {
-    const board=put(one,new THREE.BoxGeometry(.62,.17,.025),new THREE.MeshStandardMaterial({roughness:.9,map:picture(256,72,pen=>{
-      pen.fillStyle="#7a5a44"; pen.fillRect(0,0,256,72);
-      for (let k=0;k<26;k++) { pen.strokeStyle=k%3 ? "#3a271c40" : "#c8a07a30"; pen.beginPath(); pen.moveTo(0,72*speck(k,1)); pen.lineTo(256,72*speck(k,1)+6*(speck(k,2)-.5)); pen.stroke(); }
-      pen.fillStyle="#f1e2c4"; pen.font="bold 44px serif"; pen.textAlign="center"; pen.textBaseline="middle"; pen.fillText(word,128,39);
-    })}),.3*Math.sin(turn),up,.3*Math.cos(turn));
+  const words=new THREE.MeshStandardMaterial({roughness:.9,map:picture(256,216,pen=>signs.forEach(([word],n)=>{
+    pen.save(); pen.beginPath(); pen.rect(0,72*n,256,72); pen.clip(); pen.translate(0,72*n);
+    pen.fillStyle="#7a5a44"; pen.fillRect(0,0,256,72);
+    for (let k=0;k<26;k++) { pen.strokeStyle=k%3 ? "#3a271c40" : "#c8a07a30"; pen.beginPath(); pen.moveTo(0,72*speck(k,1+n)); pen.lineTo(256,72*speck(k,1+n)+6*(speck(k,2)-.5)); pen.stroke(); }
+    pen.fillStyle="#f1e2c4"; pen.font="bold 44px serif"; pen.textAlign="center"; pen.textBaseline="middle"; pen.fillText(word,128,39); pen.restore();
+  }))});
+  signs.forEach(([word,up,turn],n)=>{
+    const plank=new THREE.BoxGeometry(.62,.17,.025), uv=plank.attributes.uv!;
+    for (let i=0;i<uv.count;i++) uv.setY(i,1-(n+1-uv.getY(i))/signs.length);
+    const board=put(one,plank,words,.3*Math.sin(turn),up,.3*Math.cos(turn));
     board.rotation.y=turn-Math.PI/2;
     board.rotation.z=.05*(speck(word.length,3)-.5);
-  }
+  });
   one.position.set(POLE.x,0,POLE.z);
   return one;
 }
 
 export function campOf(): THREE.Object3D {
-  const all=new THREE.Group(), still=new THREE.Group(), box=crate();
+  const still=new THREE.Group(), box=crate();
   box.position.set(4.2,0,-2.3);
   box.rotation.y=-.6;
   still.add(hearth(),pole(),box);
@@ -245,7 +251,7 @@ export function campOf(): THREE.Object3D {
     const shape=new THREE.SphereGeometry(.36,phone ? 12 : 18,8), at=shape.attributes.position!;
     for (let i=0;i<at.count;i++) { const y=at.getY(i), out=Math.hypot(at.getX(i),at.getZ(i)); at.setY(i,.075+.2*y-.05*Math.exp(-((out/.14)**2))*Number(y>0)); }
     shape.computeVertexNormals();
-    put(still,shape,matte([0x7a3440,0x3d5560,0x8a6a3a][Math.round(x)%3]!,{roughness:1}),x,0,z).rotation.y=turn;
+    put(still,shape,matte([0x7a3440,0x3d5560,0x8a6a3a][Math.round(x)%3]!),x,0,z).rotation.y=turn;
   }
   const mat=rug(RUG,[0x5a2a34,0xd0a870,0x274049]);
   mat.position.set(FIRE.x,.012,FIRE.z);
@@ -255,18 +261,18 @@ export function campOf(): THREE.Object3D {
   put(still,limb([0,.25,.5,.75,1].map(t=>hang(t).toArray() as [number, number, number]),.009,.009,3,12),rope).castShadow=false;
   put(still,limb([[to.x,-.2,to.z],[to.x-.04,1,to.z+.03],[to.x,2.02,to.z]],.045,.034,6,7),matte(0x5b4238));
   [0xc23b2e,0x35608a,0x4f7a41,0xc99a35].forEach((color,i)=>{
-    const {x,y,z}=hang(.12+.13*i), wool=matte(color,{roughness:1});
+    const {x,y,z}=hang(.12+.13*i), wool=matte(color);
     put(still,new THREE.SphereGeometry(.1,10,8).scale(.8,1.25,.45),wool,x,y-.15,z).rotation.y=.8;
     put(still,new THREE.SphereGeometry(.045,8,6).scale(1.2,.8,.7),wool,x+.06,y-.13,z-.06);
-    put(still,new THREE.CylinderGeometry(.075,.07,.07,10),matte(0xe8dcc8,{roughness:1}),x,y-.02,z).scale.z=.55;
+    put(still,new THREE.CylinderGeometry(.075,.07,.07,10),matte(0xe8dcc8),x,y-.02,z).scale.z=.55;
   });
   const long=[.66,.74,.84,.93].map(t=>hang(t)), sweater=new THREE.CatmullRomCurve3([long[0]!.clone().setY(.72),long[0]!.clone().setY(1.3),long[0]!,long[1]!.clone().add(new THREE.Vector3(0,.03,0)),long[2]!,long[2]!.clone().setY(1.2),long[2]!.clone().setY(.5)]);
   const knit=new THREE.TubeGeometry(sweater,phone ? 24 : 50,.085,phone ? 7 : 11,false), k=knit.attributes.position!, shades=new Float32Array(3*k.count), stripes=[0xc23b2e,0xe9dfc4,0x35606a].map(one=>new THREE.Color(one));
   for (let i=0;i<k.count;i++) { const one=stripes[Math.floor(i/(phone ? 8 : 12)/(phone ? 2 : 3))%3]!; shades.set([one.r,one.g,one.b],3*i); }
   knit.setAttribute("color",new THREE.BufferAttribute(shades,3));
-  put(still,knit,painted({roughness:1,side:THREE.DoubleSide}));
-  all.add(tent(),weld(still));
-  return all;
+  put(still,knit,painted({side:THREE.DoubleSide}));
+  still.add(tent());
+  return weld(still);
 }
 
 // ---- What moves ----
@@ -317,7 +323,7 @@ export function campLife({group,height,sound}: Stage) {
   const pot=kettle(), lid=pot.getObjectByName("lid")!, HANGS=new THREE.Vector3(FIRE.x,.8,FIRE.z);
   pot.position.copy(HANGS);
   whole.add(pot);
-  const PUFFS=phone ? 14 : 26, puffs=new THREE.BufferAttribute(new Float32Array(3*PUFFS),3), steam=new THREE.Points(new THREE.BufferGeometry().setAttribute("position",puffs),dots({size:.34,color:0xe8dcd4,opacity:.2}));
+  const PUFFS=phone ? 22 : 44, puffs=new THREE.BufferAttribute(new Float32Array(3*PUFFS),3), steam=new THREE.Points(new THREE.BufferGeometry().setAttribute("position",puffs),dots({size:.5,color:0xe8dcd4,opacity:.13}));
   steam.frustumCulled=false;
   whole.add(steam);
 
