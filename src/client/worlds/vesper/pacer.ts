@@ -22,7 +22,7 @@ import { makeTread } from "../tread.ts";
 import type { Along, Gait, Walk } from "../tread.ts";
 import { WIND, WINDY } from "../wind.ts";
 import { BITES, CHEWS, eats, walkBy } from "./meals.ts";
-import type { Meal } from "./meals.ts";
+import type { Eater, Meal } from "./meals.ts";
 
 /** Three feet are always on the ground, and the other three go ahead of them. */
 const PACES: Gait={stride:2,stands:.62,lift:.42,feet:Array.from({length:6},(_,i)=>[i%2 ? 1.85 : -1.85,-1.9+1.9*Math.floor(i/2),(i+Math.floor(i/2))%2/2] as const),print:{wide:.36,toes:3}};
@@ -418,6 +418,9 @@ const EASY: Held={x:0,y:7.25,z:4.6,pitch:-.16,yaw:0};
 /** So many meters before a bell it begins to reach for it, and so many after it that bell is in its belly. */
 const REACHES=4.4, SWALLOWS=8;
 
+/** The sleepy one yawns on its way to bed and back, between these shares of the year, as on the server. Each yawn takes so many seconds, and one comes every so many. */
+const YAWNS=[.8192,.135] as const, GAPES=3.4, EVERY=11;
+
 /** Where one of them sleeps, as shares of the year: it comes to the rock with the carvings, and stands still there. */
 interface Bed { from: number; to: number }
 function bedOn(walk: Walk,realm: Now["realm"]): Bed | null {
@@ -473,9 +476,9 @@ export function pacer(): Creature {
   };
   hold(EASY);
   const now_: Held={...EASY}, want: Held={...EASY}, muzzle=new THREE.Vector3();
-  let meals: Meal[]=[], bed: Bed | null=null, lies=0, known=false;
-  return {object,move({time,dt,there,realm,focus}: Now) {
-    if (tread.walk && !known) { known=true; meals=eats(tread,tread.walk,realm); bed=bedOn(tread.walk,realm); }
+  let eater: Eater | null=null, meals: Meal[]=[], bed: Bed | null=null, lies=0, known=false;
+  return {object,move({time,dt,there,realm,focus,still}: Now) {
+    if (tread.walk && !known) { known=true; eater=eats(tread,tread.walk,realm); meals=eater.meals; bed=bedOn(tread.walk,realm); }
     // It lies down where it sleeps, and gets up in time.
     lies=bed ? rise(bed.from,bed.from+.004,there.phase)*(1-rise(bed.to-.003,bed.to,there.phase)) : 0;
     const feet=tread.step(there.phase,underfoot.height ?? (()=>0)), walked=2*Math.PI*tread.gone/tread.stride;
@@ -532,9 +535,21 @@ export function pacer(): Creature {
       // Its head lies on the ground, to the side of the rock, and it does not mind who sits against it.
       want.x+=lies*(1.5-want.x); want.y+=lies*(2.25-want.y); want.z+=lies*(4.15-want.z); want.yaw+=lies*(.75-want.yaw); want.pitch+=lies*(-.5-want.pitch);
     }
+    // A yawn begins at the bottom of the neck, goes all the way up, and is over when the head has come down again.
+    const sleepy=bed && !meal && !still && (there.phase>=YAWNS[0] || there.phase<YAWNS[1]), part=sleepy ? time%EVERY/GAPES : 1, yawn=rise(0,.3,part)*(1-rise(.62,1,part));
+    if (yawn) { want.y+=yawn*(.55-.35*lies); want.z-=.35*yawn; want.pitch+=yawn*(.42-want.pitch*.5); want.yaw*=1-.6*yawn; }
     for (const key of ["x","y","z","pitch","yaw"] as const) now_[key]+=(want[key]-now_[key])*(dt>.5 ? 1 : quick);
     hold(now_);
-    bones[JAW]!.rotation.x=.09*Math.max(0,1+chews)*(chews ? 1 : 0);
+    bones[JAW]!.rotation.x=.09*Math.max(0,1+chews)*(chews ? 1 : 0)+.62*yawn;
+    if (eater) {
+      eater.yawn=yawn;
+      if (yawn) {
+        body.updateMatrixWorld(true);
+        eater.mouth.copy(muzzle.set(0,-.2,1.05*HEAD)).applyMatrix4(skull.matrixWorld);
+        // To the front and a little down, whichever way it holds its head.
+        eater.ahead.set(Math.sin(object.rotation.y+now_.yaw),-.35,Math.cos(object.rotation.y+now_.yaw));
+      }
+    }
     if (meal && meal.since>-.3 && meal.since<CHEWS) {
       body.updateMatrixWorld(true);
       // The bell hangs from the lips by its stalk.
@@ -548,7 +563,7 @@ export function pacer(): Creature {
     // ---- The rest of it ----
     for (let n=0;n<TAILS;n++) bones[TAIL+n]!.rotation.set(-.12*lies,(1-lies)*(.16*Math.sin(time*.8-n*.7)+.05*Math.sin(walked-n))+.35*lies,0);
     const blink=rise(.985,1,Math.sin(time*.7+object.id))+rise(.997,1,Math.sin(time*1.9+object.id*2));
-    bones[LIDS]!.rotation.x=-.1+1.75*Math.min(1,blink+lies);
+    bones[LIDS]!.rotation.x=-.1+1.75*Math.min(1,blink+lies+yawn);
     for (const [k,ear] of [bones[EARS]!,bones[EARS+1]!].entries()) ear.rotation.set(0,(k ? -1 : 1)*((1-lies)*.5*rise(.93,1,Math.sin(time*1.3+k*2)))*Math.sin(time*14),(k ? -1 : 1)*(.28+.05*Math.sin(walked)+.3*lies-.35*looks));
   }};
 }

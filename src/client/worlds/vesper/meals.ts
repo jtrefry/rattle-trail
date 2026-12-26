@@ -34,12 +34,12 @@ export interface Meal {
   /** Where the mouth is that holds it. */
   mouth: THREE.Vector3;
 }
-/** A Pacer, and what it eats on its way. */
-export interface Eater { tread: Tread; meals: Meal[] }
+/** A Pacer, what it eats on its way, and how far it is through a yawn, from 0 to 1, with what comes out of its mouth. */
+export interface Eater { tread: Tread; meals: Meal[]; yawn: number; mouth: THREE.Vector3; ahead: THREE.Vector3 }
 const eaters: Eater[]=[];
 
 /** A Pacer that knows its way now also knows its meals. */
-export function eats(tread: Tread,walk: Walk,realm: Now["realm"]): Meal[] {
+export function eats(tread: Tread,walk: Walk,realm: Now["realm"]): Eater {
   const on: Along={x:0,z:0,dx:0,dz:1}, places=realm.things.find(one=>one.kind==="supper")?.at ?? [], mine: Meal[]=[];
   for (const [x,z] of places) {
     let best: Meal | null=null, off=.7;
@@ -52,8 +52,9 @@ export function eats(tread: Tread,walk: Walk,realm: Now["realm"]): Meal[] {
     }
     if (best) mine.push(best);
   }
-  eaters.push({tread,meals:mine});
-  return mine;
+  const eater={tread,meals:mine,yawn:0,mouth:new THREE.Vector3(),ahead:new THREE.Vector3()};
+  eaters.push(eater);
+  return eater;
 }
 /** Say how far a Pacer has come, for each of its meals. */
 export function walkBy(meals: Meal[],gone: number,long: number) {
@@ -68,6 +69,8 @@ function size({since}: Meal,long: number) {
 }
 
 const SEEDS=70, PUFF=16;
+/** How long the breath of a yawn hangs there, in seconds. */
+const HANGS=8;
 
 export function makeMeals(stage: Stage) {
   const {realm,group,phone,height,sound}=stage;
@@ -105,6 +108,8 @@ export function makeMeals(stage: Stage) {
   const shown=new Float32Array(many).fill(-1), was=[NaN,NaN];
   /** How often each foot has come down. */
   const fell: number[]=[];
+  /** When each of them began its last yawn, and where that went. */
+  const sighs=[0,1].map(()=>({at:-1e9,from:new THREE.Vector3(),way:new THREE.Vector3()}));
   let steps: number[]=[];
   return (now: Now)=>{
     const own=new Map(eaters.flatMap(({tread,meals})=>meals.map(meal=>[meal.x+","+meal.z,{meal,long:tread.walk?.long ?? 1}])));
@@ -127,12 +132,29 @@ export function makeMeals(stage: Stage) {
     if (changed) for (const mesh of meshes) mesh.instanceMatrix.needsUpdate=true;
 
     // ---- What comes out of one ----
-    eaters.forEach(({meals},which)=>{
+    eaters.forEach(({meals,yawn,mouth,ahead},which)=>{
       const last=meals.find(one=>one.since>=0 && one.since<PUFF);
-      const floor=last ? height(last.x,last.z) : 0;
+      const floor=last ? height(last.x,last.z) : 0, sigh=sighs[which]!;
+      if (yawn>0 && now.time-sigh.at>4.5) {
+        sigh.at=now.time;
+        sigh.from.copy(mouth);
+        sigh.way.copy(ahead);
+        const loud=.1*(1-Math.hypot(now.focus.x-mouth.x,now.focus.z-mouth.z)/34);
+        if (loud>0) { sound.tone(118,1,loud,"triangle",176,.1); sound.tone(176,1.7,loud,"triangle",62,1.05); sound.rustle(2.4,.7*loud,300,.3); }
+      } else if (yawn>0) sigh.from.copy(mouth);
       for (let i=0;i<SEEDS;i++) {
         const n=3*(which*SEEDS+i);
-        if (!last) { shades.fill(0,n,n+3); continue; }
+        if (!last) {
+          // It breathes out what it has eaten, and that comes down on whoever is beside it.
+          const age=now.time-sigh.at-.5-1.7*speck(i,1), far=2.6*(1-Math.exp(-.8*Math.max(0,age)))*(.5+speck(i,2)), glow=age>0 ? .9*rise(0,.35,age)*(1-rise(HANGS-4,HANGS-1.7,age+speck(i,3))) : 0;
+          if (glow<=0) { shades.fill(0,n,n+3); continue; }
+          const wide=.45*far, own=6.283*speck(i,4);
+          spots[n]=sigh.from.x+far*sigh.way.x+wide*Math.sin(own)-realm.camp.x;
+          spots[n+1]=Math.max(height(sigh.from.x,sigh.from.z)+.5,sigh.from.y+far*sigh.way.y+.6*wide*Math.cos(1.7*own)-.42*age);
+          spots[n+2]=sigh.from.z+far*sigh.way.z+wide*Math.cos(own);
+          shades[n]=green.r*glow; shades[n+1]=green.g*glow; shades[n+2]=green.b*glow;
+          continue;
+        }
         // The Pacer walks on, and they stay about where they were: that is just over the heads of whoever is under it.
         const age=Math.max(0,last.since-.35-1.4*speck(i,1)), out=1-Math.exp(-age*.55), own=6.283*speck(i,2), far=2.6*Math.sqrt(speck(i,3))*out;
         spots[n]=last.x-realm.camp.x+far*Math.sin(own)-.12*age+.12*Math.sin(now.time*1.3+i);

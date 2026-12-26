@@ -60,7 +60,7 @@ const TO_BED: [(f64, Pt); 18] = [
 /// Where in that list the Pacer leaves its usual way, and comes back to it.
 const LEAVES: f64 = 0.772;
 const RETURNS: f64 = 1.135;
-/// From here on it breathes out what it has eaten, until it wakes up.
+/// From here on it breathes out what it has eaten.
 const YAWNS: f64 = 0.8192;
 const SLEEPS: f64 = 0.958;
 const WAKES: f64 = 0.985;
@@ -162,10 +162,11 @@ pub fn asleep(now: f64) -> bool {
     evening >= SLEEPS && evening < WAKES
 }
 
-/// Whether it has turned toward its bed, or is in it.
+/// Whether it has turned toward its bed, or is in it, or has only just got up:
+/// there are no bells for it until it is back on its usual way.
 pub fn yawns(which: usize, now: f64) -> bool {
     let evening = evening(now);
-    which == SLEEPY && evening >= YAWNS && evening < WAKES
+    which == SLEEPY && evening >= YAWNS && evening < RETURNS
 }
 
 /// Where the bells grow that they eat.

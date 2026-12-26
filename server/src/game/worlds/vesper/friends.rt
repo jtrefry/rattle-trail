@@ -379,6 +379,30 @@ mod tests {
         }
     }
 
+    /// Somebody gets on beside the camp, with what is left after the walk to
+    /// it, and does nothing but go along until it sleeps.
+    #[test]
+    fn a_whole_crossing_can_be_ridden() {
+        for (from, tank) in [(0.07, 160.0), (0.04, 200.0), (0.2, 260.0), (0.0, 300.0)] {
+            let start = pacers::way(pacers::SLEEPY, hour(from));
+            let mut game = game("hiker", start);
+            game.now = hour(from);
+            let now = game.now;
+            me(&mut game).trip = Some(Trip::new(0.0, now));
+            me(&mut game).trip.as_mut().unwrap().air = tank;
+            game.join_creature(1);
+            assert!(me(&mut game).along.is_some(), "from {from}: {}", heard(&mut game));
+            while !pacers::asleep(game.now) || game.now < hour(0.5) {
+                game.now += 1000.0;
+                game.go_along();
+                game.breathe(1);
+                tend(&mut game);
+                assert!(me(&mut game).along.is_some(), "whoever got on at {from} was put down at {}", pacers::share(game.now));
+            }
+            assert!(me(&mut game).friends.crossed());
+        }
+    }
+
     #[test]
     fn whoever_walks_off_is_on_their_own() {
         let mut friends = Friends::default();
