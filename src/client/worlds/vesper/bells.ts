@@ -145,7 +145,6 @@ export function wildBell() {
 /** The parts of a large one, as one shape for each thing it is made of, for whoever draws many of them in a way of their own. `radius` is in meters. */
 export const bellParts=(radius: number,fine: boolean)=>bell(radius,3,glassy(),fine ? 2 : 1);
 
-// No picture on the website yet: vesper-bell. See NOT_YET in tools/pictures/shots.mjs.
 /** One that somebody can breathe from. It fills when the light passes, and sinks once it is empty. */
 export function breathBell(): Source {
   const own={value:.08}, seed=Math.floor(60*speck(count++,3)), object=bell(.42,seed,glassy(own),2);

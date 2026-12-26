@@ -118,6 +118,8 @@ async function take(shot,first) {
   await nap(shot.wait ?? 3500);
   // On a busy computer that is not many frames, and a snake is still getting comfortable.
   for (let i=0;i<600 && await run("studio.at() && studio.frames<250");i++) await nap(100);
+  // The light has gone on in the meantime, and some things only show for a minute.
+  if (shot.phase!=null) { await run(`studio.say({type:"clock",world:"${shot.world}",phase:${shot.phase}})`); await nap(2500); }
   if (page.errors.length) throw new Error(`${shot.name}: ${page.errors.join("\n")}`);
   // Creatures walk, so there may be something else behind this one by now.
   if (!await clear(shot)) return;

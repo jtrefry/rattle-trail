@@ -62,7 +62,7 @@ const LIVES=[
   life("vesper-beetle","mirror-beetle",{away:2,up:.6,aim:.1,from:60,lens:30}),
   life("vesper-singer","singer",{away:5.4,up:1.9,aim:.1,from:75,lens:46,hikers:[[-2.1,-1.5,115]]}),
   life("vesper-sail-tree","sail-tree",{which:3,away:15,up:1.6,aim:4,from:80,lens:48}),
-  life("vesper-bell","source",{which:7,phase:.062,away:3.4,up:1.3,aim:.6,from:205,lens:38}),
+  life("vesper-bell","source",{which:7,phase:.062,away:3.4,up:1.3,aim:.6,from:184,lens:38}),
   life("vesper-ice-tree","ice-tree",{phase:.26,away:8,up:1.4,aim:2,from:90,lens:44}),
   snake("vesper-sun-side",at("vesper",-262,-34,.3),{finish:"vesper-sun"},{from:80}),
   // With its back to the dark, where the sun has never been.
@@ -137,7 +137,6 @@ export const NOT_YET={
   "valley-trout":["src/client/scenery.ts","smooth shapes with a paper tail"],
   "valley-thunder":["src/client/marvels.ts","a smooth dome with a pattern on it, and a ball for a head"],
   "valley-stag":["src/client/marvels.ts","rings and tubes of light, and no stag yet"],
-  "vesper-bell":["src/client/worlds/vesper/bells.ts","a glass bulb on red straw"],
   "vesper-dark-side":["src/client/worlds/finishes.ts","it sat in warm red light, and its colors are for the cold and the dark"],
   "plume-snowherd":["src/client/worlds/plume/life.ts","a loaf on bent sticks"],
   "plume-comb":["src/client/worlds/plume/flora.ts","a flat fan of orange plastic"],
