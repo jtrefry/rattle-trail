@@ -10,6 +10,7 @@ import { lump, matte, put } from "../props.ts";
 import { clouds, pool, ranges } from "../vista.ts";
 import { ceiling } from "./ceiling.ts";
 import { BED, crop } from "./crop.ts";
+import { endModels, ends } from "./ends.ts";
 import { finds } from "./finds.ts";
 import { cover, CURTAIN, LAGOON, lagoonward, lilies, NEST, plants, STOOD, stands } from "./land.ts";
 import { curtain, familyStone, lateShift } from "./family.ts";
@@ -59,8 +60,10 @@ export const hither: Painter={
   light,
   ledges:{bottles:{shape:"sink",layers:[0xefe6cc,0xdccfb0,0xc6c2a8,0xe4dbbc],thick:.5,top:0xf4eed8,deep:0x3f8fb0}},
   lasting:keepersOf("hither"),
+  ends,
   models:{
     ...plants,
+    ...endModels,
     ...bedsOf("hither"),
     notes:noticeStone(true),
     curtain,

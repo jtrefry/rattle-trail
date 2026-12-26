@@ -6,7 +6,8 @@
 //   node tools/stage/stage.mjs SERVER WORLD FOLDER NAME:X,Z,YAW[,PITCH[,PHASE[,UP[,BACK]]]]...
 // SERVER is a practice server that runs, such as http://localhost:8787, and is
 // asked only what stands where. `--phone` draws what a phone does, and `--costs`
-// says which things have the most triangles.
+// says which things have the most triangles. `--dials=1,.4,1` sets the numbers of
+// the server's clock by hand: the first of Umbra's is how dark an eclipse is.
 import {mkdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -17,8 +18,17 @@ import {from,openPage,serve} from "../chrome.mjs";
 
 const root=fileURLToPath(new URL("../..",import.meta.url));
 
-/** Numbers that the server works out from its clock. A picture needs them too. */
-export const DIALS={vesper(phase) { const line=240*Math.sin(2*Math.PI*phase); return [line,.4*line-220,.4*line+220,flare(phase*25*60_000)]; }};
+const ramp=(from,to,at)=>Math.min(1,Math.max(0,(at-from)/(to-from)));
+/** How far apart the two suns of the twins are, in degrees. */
+const apart=phase=>{ const swing=Math.cos(6*Math.PI*phase); return 15*Math.sign(swing)*Math.max(0,Math.abs(swing)-0.25)/0.75; };
+/** Numbers that the server works out from its clock. A picture needs them too, or it shows a light that nobody ever sees. */
+export const DIALS={
+  vesper(phase) { const line=240*Math.sin(2*Math.PI*phase); return [line,.4*line-220,.4*line+220,flare(phase*25*60_000)]; },
+  hither:phase=>[Math.sin(2*Math.PI*phase),apart(phase)],
+  yon:phase=>[-Math.sin(2*Math.PI*phase),apart(phase)],
+  thaw(phase) { const minute=47*phase; return [1-ramp(23,27,minute)+ramp(42,45,minute),ramp(24,29,minute)-ramp(41,45,minute),1]; },
+  umbra:()=>[0,.4,1],
+};
 
 /** Ask a practice server what stands in a world. It only tells somebody who has signed in. */
 export async function asking(server) {
@@ -51,12 +61,13 @@ export async function openStage({realm,phone=false,width=phone ? 390 : 1440,heig
 
 if (process.argv[1]===fileURLToPath(import.meta.url)) {
   const has=word=>process.argv.includes(word), [server,world,folder,...spots]=process.argv.slice(2).filter(word=>!word.startsWith("--"));
+  const dials=process.argv.find(word=>word.startsWith("--dials="))?.slice(8).split(",").map(Number);
   const stage=await openStage({phone:has("--phone"),realm:await asking(server)});
   mkdirSync(folder,{recursive:true});
   await stage.enter(world);
   for (const spot of spots) {
     const [name,rest]=spot.split(":"), [x,z,yaw=0,pitch=0,phase=0,up=1.62,back=0]=rest.split(",").map(Number);
-    await stage.draw(world,{x,z,yaw,pitch,phase,up,back});
+    await stage.draw(world,{x,z,yaw,pitch,phase,up,back,...dials && {dials}});
     writeFileSync(join(folder,name+".png"),await stage.picture());
     const {calls,triangles,pictures}=await stage.run("stage.cost()");
     console.log(`${name}: ${calls} calls, ${triangles} triangles, ${pictures} pictures`);

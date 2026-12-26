@@ -135,6 +135,13 @@ Pale green, and the bubbles in it go down. **Side effect:** for ten seconds, you
 - *The fog hides the ground, and never the hiker,* nor what stands there to be read. It is thinner along those lines of sight, as it always was for a snake.
 - *The pebble:* the race begins on the long branch at Topmost, and you win it if you are on the ground when the pebble arrives. It takes 6.5 seconds, and you take about 3, and then 3 more to get up. Whoever is late may try again.
 
+## The ends: what was decided
+
+- **On the floor** the roots of the next trees grow into each other, higher than anybody climbs, with the fog between them.
+- **On the roof** the leaves come to an end. The last boughs hang out over nothing, and eight meters below lies a sea of fog, with the round tops of other trees in it. Those tops used to stand as high as the meadow, so it looked as if one could walk on.
+- **In the deep fog** nobody sees further than 24 meters, so there the roots come out of it one after the other, about 13 meters away. The fog is the first half of that end.
+- **Nobody falls off.** In the air the wind turns people round before the edge, and on foot the steps lead along it.
+
 ## What it sends home
 
 A seed on a long thread, which drifts over the valley and never quite lands. And on still mornings, for anyone who has been there, dust in a sunbeam looks different.

@@ -223,6 +223,8 @@ These were settled while Sail Wood was built:
 - **Shadows of the leaves open slowly.** The sun is so low that a leaf thirty meters off darkens the ground at your feet. Trees throw a shadow from there on, whichever way they are drawn, and that shadow grows from nothing between 32 and 22 meters. Before, it fell on everything at once.
 - **Bells show what they hold.** A full one is round, with a light in it. An empty one is slack, hangs over, and is almost dark. The wild ones, which nobody can drink from, swell as the line comes near and go slack behind it.
 - **How high the sun is.** It touches the ground at the line, and climbs a degree for each 18 meters that somebody walks west, up to 42. That is steeper than it would be on so large a planet, and it is why one walk goes from midnight to noon. The light, the sky, the haze and the leaves all follow that one number, so there is no step anywhere.
+- **How Vesper ends.** In the west there is only more light, until nobody can see what stands in it. The ground is bleached, and the far hills are lost in the glare. In the east the ground bends away, the far land sinks, and there are stars below it. In the north and the south stands one scarp: red where the sun is on it, gray at the line, and the front of a glacier where it is always night.
+- **The Long Dark has a black sky, and a ground that one can see.** It is the darkest place of all worlds, so its sky alone may be darker than [the rule](../architecture/worlds.md). The plants, the stones and the ice there come up as they do in Sail Wood. The Listening Ice holds the stars.
 
 These were settled while the river was built:
 

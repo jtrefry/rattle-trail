@@ -12,6 +12,7 @@ import { createTrailSnake, shadeSnake } from "../../src/client/snake.ts";
 import { makeUnder } from "../../src/client/shadow.ts";
 import type { Traits } from "../../src/client/snake-skin.ts";
 import type { There, View, You } from "../../src/client/api.ts";
+import { settle } from "../../src/client/thrift.ts";
 import { underfoot } from "../../src/client/worlds/painter.ts";
 import { holding } from "../../src/client/worlds/surfaces.ts";
 
@@ -41,6 +42,8 @@ let alone=false;
 function take() {
   const rest=alone ? scene.children.filter(one=>one.visible && !(one instanceof THREE.Light) && one!==sun.target && !lying.some(({animal})=>animal.object===one)) : [];
   for (const one of rest) one.visible=false;
+  // A card that is short of room gives less than it was asked for, now or later.
+  settle(renderer);
   renderer.render(scene,camera);
   for (const one of rest) one.visible=true;
 }

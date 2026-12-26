@@ -16,6 +16,8 @@ import { lookAt, noise, phone, speck, toLine, underfoot } from "./worlds/painter
 import type { Air, Creature, Cue, Light, Model, Now, Painter, Sound, Source, Stage } from "./worlds/painter.ts";
 import { makeSoil, TILE } from "./worlds/ground.ts";
 import { bothWays, drawPlainly, PLAINLY } from "./worlds/squares.ts";
+import { withEnds } from "./worlds/ends.ts";
+import { front } from "./worlds/front.ts";
 import type { Shade } from "./worlds/ground.ts";
 import { breathe, breatheHome, lostAt, AIR, HEAVEN } from "./worlds/haze.ts";
 import { evenly } from "./worlds/scene.ts";
@@ -192,7 +194,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   const group=new THREE.Group(), sky=new THREE.Group(), ground=new THREE.Group(), things=new THREE.Group();
   group.add(sky,ground,things);
   scene.add(group);
-  const height=levelled(painter.height,realm.ledges), [west,east,north,south]=realm.ground as [number, number, number, number];
+  const land=withEnds(painter,realm), height=levelled(land.height,realm.ledges), [west,east,north,south]=realm.ground as [number, number, number, number];
   /** What everybody walks on: the ground, or the ice over it. */
   const floor=(x: number,z: number)=>Math.max(height(x,z),painter.over?.(x,z) ?? -Infinity);
   const length=realm.loops ?? 0;
@@ -225,7 +227,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     group.add(creature.object);
     partCreature(creature.object);
     const box=new THREE.Box3().setFromObject(creature.object);
-    return {is:id,creature,stroll:makeStroll(),...room(box),reaches:reaching(creature.object,box)};
+    return {is:id,creature,stroll:makeStroll(),...room(box),reaches:reaching(creature.object,box),lamp:hasLamp(creature.object)};
   });
   const company=makeCompany(realm.rides,creatures.map(one=>one.creature),group);
   const treads=realm.rides.flatMap(ride=>{ const tread=treadOf(creatures[ride.which]!.creature.object); return tread ? [{tread,walk:makeWalk(ride.way,length)}] : []; });
@@ -235,18 +237,23 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     {tread,lasts:followed(walk,treads.filter(one=>one.walk!==walk).map(one=>one.walk),phone ? 60 : 130)})),floor,painter.marks) : null;
   const bag=fallenPack();
   group.add(bag);
-  const crowds=realm.things.flatMap(({kind,at})=>{
+  // What stands where the world ends is like what stands in it, so it is drawn together with that.
+  const stands=new Map(realm.things.map(({kind,at})=>[kind,at]));
+  for (const {kind,at} of land.things) stands.set(kind,[...stands.get(kind) ?? [],...at]);
+  const crowds=[...stands].flatMap(([kind,at])=>{
     const models=painter.models[kind];
     if (!models) { console.warn("Nothing draws "+kind); return []; }
     const all=Array.isArray(models) ? models : [models];
     return all.map((model,which)=>crowd(kind,at.filter(([x,z])=>lookAt(all.length,x,z)===which),model,things));
   });
+  const fronts=(realm.loops ? [] : painter.ends?.faces ?? []).flatMap(face=>front(realm.ground,land.height,face));
+  if (fronts.length) things.add(...fronts);
   const ledges=buildLedges(realm.ledges,painter,(object,x,z)=>stand(object,x,z));
   group.add(ledges.solid);
   const onTrail=(x: number,z: number)=>realm.trails.reduce((least,[a,b,c,d])=>{ const by=nearest((a+c)/2,x)-(a+c)/2; return Math.min(least,toLine(x,z,[a+by,b,c+by,d])); },Infinity);
   /** Nothing grows on a ledge, over a hole, or where a herd walks. */
   const worn=wornBy(treads.map(one=>one.tread));
-  const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) || worn(x,z) ? 0 : one.where(x,z,trail)})),height,onTrail,(x,z)=>realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
+  const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) || worn(x,z) ? 0 : land.grows(x,z)*one.where(x,z,trail)})),height,onTrail,(x,z)=>realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
   const cast: Cue[]=[], solid: THREE.Object3D[]=[things,ledges.solid];
   const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,solid,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },stroll:(x,z,fast=false)=>{ world.stroll={x,z,fast}; },roll:turn=>{ world.rolled=turn; },
     close(at,from,share) { world.close={at,from,share}; }};
@@ -316,6 +323,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   function place(at: Spot,reach: number) {
     if (placedAt && placedFor===reach && Math.hypot(at.x-placedAt.x,at.z-placedAt.z)<STEP) return;
     placedAt={x:at.x,z:at.z}; placedFor=reach;
+    for (const piece of fronts) piece.visible=Math.hypot(piece.userData.middle.x-at.x,piece.userData.middle.z-at.z)<reach+30;
     for (const one of crowds) {
       const {at: spots,plain,plainFrom,faint,faintFrom,shadeTo,reach: own,small,facing}=one, spread: Bands=[[],[],[],[]], casting: Placed[]=[];
       for (const spot of spots) {
@@ -503,10 +511,10 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
         glow.emissiveIntensity=glowing(Math.hypot(x-focus.x,z-focus.z),heard,now.time);
       });
       sources.forEach((source,i)=>source.show(there.full.includes(i),now));
-      creatures.forEach(({creature,stroll,tall,reaches})=>{
+      creatures.forEach(({creature,stroll,tall,reaches,lamp})=>{
         const {object,move}=creature;
-        // Once the haze has taken all of it, it is not drawn. Whoever looks may be a little lower than the player.
-        object.visible=Math.hypot(object.position.x-focus.x,object.position.z-focus.z)<Math.min(reach+60,lostAt(light,object.position.y+tall-focus.y+3)+reaches);
+        // Once the haze has taken all of it, it is not drawn. A lamp always counts: with one more or one less, every material would be made anew.
+        object.visible=lamp || Math.hypot(object.position.x-focus.x,object.position.z-focus.z)<Math.min(reach+60,lostAt(light,object.position.y+tall+3)+reaches);
         if (object.visible) move?.(now,stroll.pace);
       });
       prints?.follow();
@@ -538,6 +546,7 @@ function reaching(creature: THREE.Object3D,{min,max}: THREE.Box3) {
   creature.traverse(one=>{ if (one instanceof THREE.Mesh) for (const look of [one.material].flat() as THREE.Material[]) clear||=!one.frustumCulled || !("fog" in look) || !look.fog; });
   return clear ? Infinity : 4+1.2*Math.hypot(Math.max(-min.x,max.x),Math.max(-min.z,max.z));
 }
+function hasLamp(creature: THREE.Object3D) { let lamp=false; creature.traverse(one=>{ lamp||=one instanceof THREE.Light; }); return lamp; }
 /** How much room a model takes, for whoever looks at it. What is drawn elsewhere has none of its own, and is as large as a person. */
 const room=(box: THREE.Box3)=>box.isEmpty() ? {tall:1.7,wide:1} : {tall:Math.max(.25,box.max.y),wide:Math.max(.25,(box.max.x-box.min.x+box.max.z-box.min.z)/2)};
 

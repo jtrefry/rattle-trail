@@ -67,7 +67,7 @@ export function breathe({sky,horizon,lee=horizon,glow=0,from,disc=from,mist=0,ha
   Object.assign(shared.airMist.value,{x:1,y:mist});
   air.haze.value.set(...haze);
 }
-/** This many meters away the haze has taken everything that is no more than `high` meters above the eyes. It is the same sum as in the shader. */
+/** This many meters away the haze has taken everything that is no higher than `high`, counted as `position.y` is. It is the same sum as in the shader. */
 export const lostAt=({haze: [,far],mist=0}: Light,high: number)=>far/(1+mist*(.45-.75*rise(-1,13,high)));
 /** Home again, where the haze is the valley's own. */
 export const breatheHome=()=>{ shared.airMist.value.x=0; };

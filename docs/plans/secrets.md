@@ -190,6 +190,13 @@ Questions are in [stories](stories.md).
 | E13 | L | Keep one Pacer company for a whole crossing, from the ice edge to the sand and back, with no hiker leaving it | It takes you where they go to sleep. Old carvings on the rock show Pacers, bells, and very many rattlesnakes, walking through a ring in a line | None |
 | E14 | S | Look at the Regular through a mirror beetle's back | It is wearing sunglasses. It is not wearing sunglasses | None |
 
+**For whoever builds E7.** Every end of a world turns people round, and two places do it. Both must let this one walker go on, or they will walk along the edge forever:
+
+- `bend` in `server/src/game/brink.rt` leads each step along the edge. Leave out the end in the east for them. The last line of `bend` also holds everybody on the ground of the world with `keep_in`, so it must not run for them either.
+- `turnAtEnd` in `src/client/brink.ts` turns their view the same way. It has to answer 0 for them, so the page must be told in `you`.
+
+`player.pressed` says at which side somebody walks against an end, and since when. So "straight on" is `Side::East` for a few seconds without a pause. The ground bends down there from 64 meters before the edge, and there are stars below it (`worlds/vesper/ends.ts`). They come up again at the Furnace Gate, inside the light. Show the way home first: say what lies ahead and how much air it takes before the edge lets them go.
+
 **The giant's silly weakness:** it is so long that its tail has not heard the news. Cool the front half in the dark, and the back half is still warm and chasing. For a moment it overtakes itself, stops, and pretends it meant to.
 
 ## Plume

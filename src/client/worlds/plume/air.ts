@@ -10,10 +10,12 @@ import { leaves, plain } from "../cover.ts";
 import { dots } from "../dots.ts";
 import { leafy, smallLeaf } from "../leaf.ts";
 import { foliage, lump, matte, painted, put, rock, swarm, weld } from "../props.ts";
+import { AIR, HEAVEN } from "../haze.ts";
 import { playing } from "../scene.ts";
 import { ranges } from "../vista.ts";
 import { FALL, ROOF, UPDRAFT, VINES, X, floor, height, ridge } from "./ground.ts";
 import { drifterBody } from "./life.ts";
+import { SUNK, seaOfFog } from "./ends.ts";
 import { daylight, outside, sunHigh } from "./light.ts";
 import { moments } from "./moments.ts";
 import { onPurpose } from "./purpose.ts";
@@ -25,7 +27,7 @@ type Part=(now: Now) => void;
 
 /** Everything in the air. Each part moves itself. */
 export function air(stage: Stage): Part {
-  const parts=[fog,motes,slowFall,updraft,risingDrifters,treetops,well,heavens,song,roads,onPurpose,moments].map(part=>part(stage));
+  const parts=[fog,motes,slowFall,updraft,risingDrifters,treetops,seaOfFog,well,heavens,song,roads,onPurpose,moments].map(part=>part(stage));
   return now=>{ for (const part of parts) part(now); };
 }
 
@@ -42,12 +44,12 @@ const READ=new Set(["landings","tally","scores","queue","deckchair","halfway","d
 const wrap=(x: number,size: number)=>((x%size)+size)%size;
 
 /** Thin sheets, one over the other, so that the edge is soft. */
-function fog({group,phone,height}: Stage): Part {
+function fog({group,phone,height,air}: Stage): Part {
   const side=168, cells=42, shape=new THREE.PlaneGeometry(side,side,cells,cells), sheets=new THREE.Group();
   shape.rotateX(-Math.PI/2);
   const land=new THREE.BufferAttribute(new Float32Array(shape.attributes.position!.count),1);
   shape.setAttribute("land",land);
-  const uniforms={tint:{value:new THREE.Color()},drift:{value:0},plain,near:{value:[new THREE.Vector4(),new THREE.Vector4()]}};
+  const uniforms={...AIR,haze:air.haze,tint:{value:new THREE.Color()},drift:{value:0},plain,near:{value:[new THREE.Vector4(),new THREE.Vector4()]}};
   const material=new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms,
     vertexShader:`attribute float land;uniform float drift;varying vec3 at;varying float swell,deep;
@@ -60,7 +62,7 @@ function fog({group,phone,height}: Stage): Part {
         deep=w.y-land;
         gl_Position=projectionMatrix*viewMatrix*w;
       }`,
-    fragmentShader:`uniform vec3 tint;uniform float drift;uniform vec4 plain[8],near[2];varying vec3 at;varying float swell,deep;
+    fragmentShader:`${HEAVEN}uniform vec2 haze;uniform vec3 tint;uniform float drift;uniform vec4 plain[8],near[2];varying vec3 at;varying float swell,deep;
       float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5);}
       float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
       void main(){
@@ -81,7 +83,8 @@ function fog({group,phone,height}: Stage): Part {
           float ahead=dot(to,way);
           if (ahead>away-.5) thick*=mix(i<8 ? .1 : .3,1.,smoothstep(.3,.85+.25*float(i/8),length(to-way*ahead)/one.w));
         }
-        gl_FragColor=vec4(tint*(.5+.6*curl+1.1*lit+.12*swell),thick);
+        // Far off it is lost in the haze like everything else, or whatever stands behind it would cut its shape out of it.
+        gl_FragColor=vec4(mix(tint*(.5+.6*curl+1.1*lit+.12*swell),heaven(way),smoothstep(haze.x,haze.y,away)),thick);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -231,7 +234,7 @@ function treetops({group,sky,air}: Stage): Part {
   // Round for whoever walks along the edge, and plainer behind that.
   const edge=([x,z]: [number, number])=>Math.abs(z)<245 && x<X+650, leaf=matte(0x4f8a3a), rows=[places.filter(edge),places.filter(one=>!edge(one))].map((all,which)=>{
     const tops=swarm(group,lump(8.1,140,.2,1-which),leaf,all.length);
-    all.forEach(([x,z],i)=>tops.place(i,x,floor(Math.min(x,X+600),z)-4+1.6*speck(i,1),z,.86+.3*speck(i,2)));
+    all.forEach(([x,z],i)=>tops.place(i,x,floor(Math.min(x,X+600),z)-SUNK-3.6+2.4*speck(i,1),z,.86+.3*speck(i,2)));
     return tops.mesh;
   });
   const beyond=new THREE.Group();

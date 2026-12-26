@@ -148,6 +148,10 @@ Then the entire lake goes at once, with a noise like the end of the world, and b
 
 White, and it snows inside the vial. In the hand, very slowly, it turns to flowers. **Side effect:** for ten seconds, everybody else seems to move in slow motion. To them, you look extremely busy.
 
+## The ends: what was decided
+
+The ice came this far, and then it stopped. On all four sides lies the bank of stones that it pushed along, with snow in it that no summer has reached, and behind that stands the front of the glacier, cracked and blue, twelve meters high.
+
 ## What it sends home
 
 A patch in the valley that keeps Thaw's year, and not ours. A clink on a cabin shelf, that wakes at odd times and is always surprised.

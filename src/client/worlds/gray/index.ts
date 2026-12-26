@@ -4,7 +4,8 @@
 // The empty world, for tests and for copying: about the least that a world
 // can draw. `server/src/game/worlds/gray.rt` says what is in it.
 import * as THREE from "three";
-import { hills } from "../painter.ts";
+import { SIDES, stepped } from "../ends.ts";
+import { hills, rise } from "../painter.ts";
 import type { Painter } from "../painter.ts";
 import { lump, matte, put } from "../props.ts";
 
@@ -30,6 +31,11 @@ export const gray: Painter={
       put(tree,lump(1.5,9,.5),matte(0x8d9193),0,4.7,0);
       return tree;
     },
+  },
+  // It goes up in three steps, and then nobody chose anything more.
+  ends:{
+    rise:(_side,out)=>6*stepped(rise(0,20,out),3),
+    rows:[{kind:"stone",sides:SIDES,out:5,wander:1.5,apart:5.5,sizes:[1.2,2.8]},{kind:"tree",sides:SIDES,out:14,wander:5,apart:13,sizes:[.9,1.6]}],
   },
   creatures:{
     walker() {

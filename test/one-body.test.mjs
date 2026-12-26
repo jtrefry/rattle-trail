@@ -45,3 +45,13 @@ test("what is tall is lost in the haze later than what lies on the ground",()=>{
   assert.ok(lostAt(light,0)<lostAt(light,8) && lostAt(light,8)<lostAt(light,20));
   assert.equal(lostAt({haze:[34,142]},3),142);
 });
+
+test("whatever the haze has taken, up to the height that was asked for, is all gone",()=>{
+  // The sum that the shader does for each dot. See `fog_fragment` in haze.ts.
+  const soft=x=>{ const t=Math.max(0,Math.min(1,(x+1)/14)); return t*t*(3-2*t); }, hazy=(away,y,mist)=>away*(1+mist*(.45-.75*soft(y)));
+  assert.match(THREE.ShaderChunk.fog_fragment,/away\*mix\(1\.,1\.45-\.75\*smoothstep\(-1\.,13\.,high\),airMist\.y\)/);
+  for (const mist of [0,.3,.6,1]) for (const high of [-2,1,6,18,40]) for (let y=-6;y<=high;y+=.5) {
+    const light={haze:[34,142],mist};
+    assert.ok(hazy(lostAt(light,high),y,mist)>=141.999,`something ${y} meters up shows, with mist ${mist}`);
+  }
+});

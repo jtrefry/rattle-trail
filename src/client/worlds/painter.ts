@@ -5,6 +5,7 @@
 // ground, its light, and a model for each thing that stands in it. The server
 // says where everything is. `docs/architecture/worlds.md` says how to add one.
 import * as THREE from "three";
+import type { Ends } from "./ends.ts";
 import type { Ledge, Look, Realm, Spot, There, View, You } from "../api.ts";
 import type { TrailAnimal } from "../animal.ts";
 import type { Keeper } from "../lasting.ts";
@@ -46,6 +47,8 @@ export interface Painter {
   ledges?: Record<string, LedgeLook>;
   /** What grows on the ground between them. */
   cover?: Cover[];
+  /** What lies beyond its four sides, where nobody can go. See `ends.ts`. */
+  ends?: Ends;
   /** A model for each creature, facing +z. */
   creatures?: Record<string, () => Creature>;
   /** What the foot of a creature leaves in this place now. Without it, nothing. See `prints.ts`. */

@@ -36,8 +36,8 @@ export interface Range {
 export interface Outline { line: THREE.DataTexture; shades: THREE.Vector4 }
 const TURNS=1024;
 
-/** Several ranges, one behind the other, the farthest first. They belong in the sky. */
-export function ranges(sky: THREE.Object3D,air: Air,all: Range[]): Outline {
+/** Several ranges, one behind the other, the farthest first. They belong in the sky. `lost` is how much of them the air hides, from 0 to 1. */
+export function ranges(sky: THREE.Object3D,air: Air,all: Range[],lost={value:0}): Outline {
   const slopes=new Float32Array(4*TURNS), shades=new THREE.Vector4();
   all.forEach(({seed,high,kind,shade,snow={value:0},gap},order)=>{
     shades.setComponent(order,shade);
@@ -67,15 +67,15 @@ export function ranges(sky: THREE.Object3D,air: Air,all: Range[]): Outline {
     shape.setAttribute("tall",new THREE.Float32BufferAttribute(tops,1));
     shape.setIndex(faces);
     const mesh=new THREE.Mesh(shape,new THREE.ShaderMaterial({
-      side:THREE.DoubleSide,depthWrite:false,depthTest:false,uniforms:{...AIR,top:air.top,shade:{value:shade},snow,high:{value:high},rugged:{value:kind==="peaks" ? 1 : 0}},
+      side:THREE.DoubleSide,depthWrite:false,depthTest:false,uniforms:{...AIR,top:air.top,shade:{value:shade},lost,snow,high:{value:high},rugged:{value:kind==="peaks" ? 1 : 0}},
       vertexShader:"attribute float tall;varying float up,crest;varying vec3 at;void main(){up=position.y;crest=tall;at=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader:`${HEAVEN}uniform vec3 top;uniform float shade,snow,high,rugged;varying float up,crest;varying vec3 at;
+      fragmentShader:`${HEAVEN}uniform vec3 top;uniform float shade,lost,snow,high,rugged;varying float up,crest;varying vec3 at;
         float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5);}
         float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
         void main(){
           vec3 low=heaven(normalize(vec3(at.x,0.,at.z)));
           // Haze gathers at its foot. Gullies run down its face.
-          float gully=soft(vec2(atan(at.x,at.z)*90.,up*.35)), foot=1.-smoothstep(-2.,high*.55,up);
+          float gully=soft(vec2(atan(at.x,at.z)*90.,up*.35)), foot=1.-smoothstep(-1.,high*.7,up);
           vec3 color=mix(low*shade,top*.8,.22)*(.86+.28*gully);
           // Snow comes down the gullies first. One side of each ridge has the sun.
           float line=1.02-1.1*snow,cap=smoothstep(line,line+.1,up/high+.3*(gully-.5))*step(.001,snow);
@@ -83,7 +83,7 @@ export function ranges(sky: THREE.Object3D,air: Air,all: Range[]): Outline {
           float lit=smoothstep(-.12,.16,soft(face)-soft(face+vec2(.7,.25))+.4*(soft(face*3.1)-soft(face*3.1+vec2(.7,.25))));
           color*=mix(1.,.78+.4*lit,rugged);
           color=mix(color,mix(mix(top,low,.55)*.92,mix(low,vec3(1.),.7),mix(.6,lit,rugged)),cap*.94);
-          gl_FragColor=vec4(mix(color,low,foot*.72),1.);
+          gl_FragColor=vec4(mix(mix(color,low,foot*.93),heaven(normalize(at)),lost),1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -148,11 +148,13 @@ export interface Pool {
    * gives the color seen from a point on the water along a line. Without it there is only sky.
    */
   heavens?: string;
+  /** Light of its own, as thick ice has at night. */
+  own?: { value: THREE.Color };
   uniforms?: Record<string, { value: unknown }>;
 }
 
 /** Water with the sky in it. It draws nothing twice: the sky is worked out for each line of sight. */
-export function pool(height: Painter["height"],{west,east,north,south,level,within,deep,rough,air,land,heavens,uniforms={}}: Pool) {
+export function pool(height: Painter["height"],{west,east,north,south,level,within,deep,rough,air,land,heavens,own={value:new THREE.Color(0)},uniforms={}}: Pool) {
   const cell=1.5, across=Math.ceil((east-west)/cell), down=Math.ceil((south-north)/cell), spots: number[]=[], depths: number[]=[], faces: number[]=[];
   for (let j=0;j<=down;j++) for (let i=0;i<=across;i++) {
     const x=west+i*cell, z=north+j*cell;
@@ -168,9 +170,9 @@ export function pool(height: Painter["height"],{west,east,north,south,level,with
   shape.setAttribute("depth",new THREE.Float32BufferAttribute(depths,1));
   shape.setIndex(faces);
   const mesh=new THREE.Mesh(shape,new THREE.ShaderMaterial({
-    transparent:true,depthWrite:false,uniforms:{...AIR,...uniforms,top:air.top,low:air.low,haze:air.haze,time,deep:{value:new THREE.Color(deep)},chop,outline:{value:land?.line ?? null},shades:{value:land?.shades ?? new THREE.Vector4()}},
+    transparent:true,depthWrite:false,uniforms:{...AIR,...uniforms,own,top:air.top,low:air.low,haze:air.haze,time,deep:{value:new THREE.Color(deep)},chop,outline:{value:land?.line ?? null},shades:{value:land?.shades ?? new THREE.Vector4()}},
     vertexShader:"attribute float depth;varying float under;varying vec3 at;varying vec2 flatAt;void main(){under=depth;flatAt=position.xz;vec4 w=modelMatrix*vec4(position,1.);at=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
-    fragmentShader:`${HEAVEN}uniform vec3 top,low,deep;uniform vec2 haze;uniform float time,chop;uniform highp sampler2D outline;uniform vec4 shades;varying float under;varying vec3 at;varying vec2 flatAt;
+    fragmentShader:`${HEAVEN}uniform vec3 top,low,deep,own;uniform vec2 haze;uniform float time,chop;uniform highp sampler2D outline;uniform vec4 shades;varying float under;varying vec3 at;varying vec2 flatAt;
       float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5);}
       float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
       ${heavens ?? "vec3 heavens(vec3 from,vec3 way,vec3 color){return color;}"}
@@ -188,7 +190,7 @@ export function pool(height: Painter["height"],{west,east,north,south,level,with
         for (int i=0;i<4;i++) if (shades[i]>0.) color=mix(color,mix(shore*shades[i],top*.8,.2),smoothstep(0.,.006,over[i]));` : ""}
         // The more steeply somebody looks down, the more they see of the water.
         float glance=.12+.88*pow(1.-clamp(-look.y,0.,1.),4.);
-        color=mix(deep*(shore+top)*.7,color,glance);
+        color=mix(deep*(shore+top)*.7,color,glance)+own*(.5+soft(flatAt*.31)+.4*soft(flatAt*1.7))*(1.-.6*glance);
         color=mix(color,shore,smoothstep(haze.x,haze.y,away));
         gl_FragColor=vec4(color,smoothstep(0.,.1,under)*(.55+.45*glance));
         #include <tonemapping_fragment>

@@ -19,6 +19,7 @@ import { penPals } from "../hither/penpals.ts";
 import { reading } from "../hither/reading.ts";
 import { SERPENT } from "../hither/sign.ts";
 import { camp, GAZE, light, raise } from "../hither/sky.ts";
+import { ends } from "./ends.ts";
 import { boxPost, counter, mail, silver, stump } from "./post.ts";
 import { thirdShadow } from "./shadow.ts";
 import { archFoot, cover, leanTree, spire, STRATA, stone } from "./land.ts";
@@ -71,6 +72,7 @@ export const yon: Painter={
   light,
   ledges:{"long-step":{shape:"step",layers:[0xe9dcc6,0xe0cfb4,0xf2e8d6,0xe4d6bd],top:0xf6eee0}},
   lasting:keepersOf("yon"),
+  ends,
   models:{
     ...bedsOf("yon"),
     "lean-tree":[leanTree(1),leanTree(2),leanTree(3)],

@@ -9,6 +9,7 @@ import { dots } from "../dots.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { stairGround, stairUnder, stairward } from "./crack.ts";
+import { ends, lasting } from "./ends.ts";
 import { finds } from "./finds.ts";
 import { seedBed, THAW_KEEPERS } from "./grove.ts";
 import { nightShift } from "./ending.ts";
@@ -61,7 +62,11 @@ function soil(x: number,z: number,color: THREE.Color) {
     color.lerp(SAND,wet).lerp(DEEP,wet*deep);
   }
   color.multiplyScalar(grain);
+  // Where the ice stopped there is snow that has seen many summers.
+  const old=lasting(x,z);
+  if (old) color.lerp(OLD_SNOW,old);
 }
+const OLD_SNOW=new THREE.Color(0xd8e6f2);
 
 /** The color of something in winter, in summer, and in the Laying Down. */
 /** How much winter is in the light where the player is: an early spring is warm as soon as it is there. */
@@ -96,6 +101,7 @@ export const thaw: Painter={
     };
   },
   models:{...models,"seed-bed":seedBed},
+  ends,
   lasting:THAW_KEEPERS,
   ledges:{"old-mask":{shape:"crack",layers:[0xffffff,0xdff1f8,0xb9dcea,0x9ccbe0],thick:.7,top:0xf4fbff}},
   cover:cover(),

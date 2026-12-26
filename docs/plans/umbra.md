@@ -141,6 +141,10 @@ Then one snake starts.
 
 Quite black, until you shake it. Then you can see everything in the vial. **Side effect:** for ten seconds you hear your own knees.
 
+## The ends: what was decided
+
+Three moons pull at this ground, and at its ends it gave up. First comes a crack, too wide to step over, and then columns, each at a height of its own. In the east it falls away instead, so that one looks out over it at the giant.
+
 ## What it sends home
 
 Anyone who has been there can clap in the valley's caves, and see. And Echo cave turns out to be much bigger than anybody thought.

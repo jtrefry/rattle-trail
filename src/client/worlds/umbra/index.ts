@@ -12,6 +12,7 @@ import { ears as listener } from "./band.ts";
 import { carriers, carryVoices } from "./carry.ts";
 import { buildConcert, tutti } from "./concert.ts";
 import { label, moonsCross, program, reviews, slates } from "./chalk.ts";
+import { ends } from "./ends.ts";
 import { finds } from "./finds.ts";
 import { bowl, ROCK, under } from "./bowl.ts";
 import { clear, keepSounds, shards } from "./glass.ts";
@@ -89,6 +90,7 @@ export const umbra: Painter={
   },
   cover:cover(),
   ledges:{"quiet-shelf":{shape:"columns",layers:[0x857c8e,0x958c9c,0x746b7e],top:0xb9b0c0}},
+  ends,
   models:{
     ...plants,
     ...carriers,

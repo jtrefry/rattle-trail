@@ -61,10 +61,12 @@ const earTree=(seed: number,fine=true): Model=>model(tree=>{
   }
 });
 
-const stone=(seed: number): Model=>model(one=>{
+const stone=(seed: number,fine=true): Model=>model(one=>{
+  if (fine) one.userData.far=stone(seed,false)();
   const look=paint(), [wide,high]=([[1,.8],[1.4,.55],[.7,1.25]] as const)[seed-1]!;
-  put(one,rock(.9,seed*7+2,{color:0x6a6280,top:0xb4a8bc,cut:.7,detail:3}),look,0,.28,0).scale.set(wide,high,1);
-  put(one,rock(.3,seed+44,{color:0x5c5674,top:0xa094ac,detail:1}),look,-.95*wide,.06,.4);
+  put(one,rock(.9,seed*7+2,{color:0x6a6280,top:0xb4a8bc,cut:.7,detail:fine ? 3 : 1}),look,0,.28,0).scale.set(wide,high,1);
+  put(one,rock(.3,seed+44,{color:0x5c5674,top:0xa094ac,detail:fine ? 1 : 0}),look,-.95*wide,.06,.4);
+  if (!fine) return;
   // Small ears have found the shady side.
   for (let i=0;i<4;i++) {
     const turn=2.4+i*.5, up=.25+.22*i*high;
@@ -73,13 +75,14 @@ const stone=(seed: number): Model=>model(one=>{
 });
 
 /** Lava that cooled slowly, and cracked into sixes. */
-const column=(seed: number): Model=>model(one=>{
+const column=(seed: number,fine=true): Model=>model(one=>{
+  if (fine) one.userData.far=column(seed,false)();
   const look=paint({roughness:.85}), tint=new THREE.Color(), pale=new THREE.Color(0xa49cc0), deep=new THREE.Color(0x47415e);
   let n=0;
   for (let q=-2;q<=2;q++) for (let r=-2;r<=2;r++) {
     const s=-q-r, away=Math.max(Math.abs(q),Math.abs(r),Math.abs(s)), here=speck(q*5+seed,r*7+seed);
     if (away>2 || here<.12*away) continue;
-    const tall=Math.max(.25,(2.9-.95*away)*(.6+.75*here)), shape=new THREE.CylinderGeometry(.345,.36,tall+.4,6,4), at=shape.attributes.position!, shades=new Float32Array(3*at.count);
+    const tall=Math.max(.25,(2.9-.95*away)*(.6+.75*here)), shape=new THREE.CylinderGeometry(.345,.36,tall+.4,6,fine ? 4 : 1), at=shape.attributes.position!, shades=new Float32Array(3*at.count);
     for (let i=0;i<at.count;i++) {
       // Worn at the top, and banded where it cooled a little at a time.
       const up=at.getY(i)/(tall+.4)+.5, flat=shape.attributes.normal!.getY(i);
@@ -87,6 +90,8 @@ const column=(seed: number): Model=>model(one=>{
       shades.set([tint.r,tint.g,tint.b],3*i);
     }
     shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
+    // Its last six triangles are its underside, which is in the ground.
+    shape.setIndex([...shape.index!.array].slice(0,-18)).clearGroups();
     put(one,shape,look,.62*(q+r/2),tall/2-.2,.62*.866*r).rotation.set(.03*(here-.5),0,.03*(speck(r,q)-.5));
     n++;
   }

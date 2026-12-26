@@ -7,6 +7,7 @@
 import { LEAF_PICTURES } from "../leaf.ts";
 import type { Painter } from "../painter.ts";
 import { air } from "./air.ts";
+import { endModels, ends } from "./ends.ts";
 import { finds } from "./finds.ts";
 import { cover, flora } from "./flora.ts";
 import { ROOF, fogTop, height, soil } from "./ground.ts";
@@ -24,7 +25,8 @@ export const plume: Painter={
   trail:0xb99468,
   light,
   ledges:{"high-root":{shape:"stump",layers:[0x8a6a4c,0x96765a,0x7d6046],thick:1.9,top:0xe0bd92}},
-  models:{...flora,...story,...roosts},
+  models:{...flora,...story,...roosts,...endModels},
+  ends,
   cover:cover(),
   source:breathPod,
   pictures:[...LEAF_PICTURES,"plume-plants-cut"],

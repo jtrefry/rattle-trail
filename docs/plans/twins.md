@@ -100,6 +100,11 @@ It is a picture of a rattlesnake.
 
 Two colors that never mix, and change places when you are not looking. **Side effect:** for ten seconds, you have an extra shadow, and it is not doing what you do.
 
+## The ends: what was decided
+
+- **Hither** ends at a hedge that nobody has cut for a while, with a field behind it, and then somebody else's hedge. In the south it ends at the sea.
+- **Yon** is a table, and ends at its rim. Far below lies haze, with the tops of other tables in it.
+
 ## What it sends home
 
 A lamp by the valley's ring. Sometimes it blinks. If you blink back, somebody, somewhere, gets a very nice surprise.
