@@ -6,7 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
-import { missing as skip } from "../tools/chrome.mjs";
+import { card, missing as skip, patience } from "../tools/chrome.mjs";
 import { openStage } from "../tools/stage/stage.mjs";
 
 const at=id=>id==="vesper" ? 6000 : 15000;
@@ -17,7 +17,7 @@ const held=stage=>stage.run("stage.cost()");
 /** Its own pictures, and those of its ledge, which every world shares. */
 const belongs=id=>name=>name.startsWith(id+"-") || name.startsWith("kit-");
 
-test("only one far world's pictures are held, and none at home",{timeout:240000,skip},async()=>{
+test("only one far world's pictures are held, and none at home",{timeout:patience(240000),skip},async()=>{
   const stage=await openStage(SMALL);
   try {
     const before=await held(stage);
@@ -45,7 +45,9 @@ test("only one far world's pictures are held, and none at home",{timeout:240000,
   } finally { stage.close(); }
 });
 
-test("ten trips with company leave no more pictures than one",{timeout:600000,skip},async()=>{
+/** Without a graphics card, one trip takes a minute or more. */
+const TRIPS=card ? 10 : 3;
+test("many trips with company leave no more pictures than one",{timeout:patience(600000),skip},async()=>{
   const stage=await openStage({...SMALL,company:true}), nap=()=>new Promise(resolve=>setTimeout(resolve,50));
   const draw=async(id,x,z,frames)=>{ for (let i=0;i<frames;i++) await stage.run(`company.draw(${JSON.stringify(id)},${x},${z},3)`); };
   try {
@@ -60,7 +62,7 @@ test("ten trips with company leave no more pictures than one",{timeout:600000,sk
       last=now;
     }
     const left=[];
-    for (let trip=0;trip<10;trip++) {
+    for (let trip=0;trip<TRIPS;trip++) {
       while (!await stage.run('company.enter("vesper")')) await nap();
       await draw("vesper",5940,40,6);
       const there=await stage.run("company.pictures()");
@@ -69,12 +71,12 @@ test("ten trips with company leave no more pictures than one",{timeout:600000,sk
       left.push(await stage.run("company.pictures()"));
       assert.ok(there>left[trip],"the far world has no pictures of its own");
     }
-    assert.equal(left[9],left[0],`after each trip: ${left}`);
+    assert.equal(left.at(-1),left[0],`after each trip: ${left}`);
     assert.deepEqual(stage.errors,[]);
   } finally { stage.close(); }
 });
 
-test("a world waits for its pictures, and nobody sees it bare",{timeout:120000,skip},async()=>{
+test("a world waits for its pictures, and nobody sees it bare",{timeout:patience(120000),skip},async()=>{
   let release;
   const wait=new Promise(resolve=>{ release=resolve; });
   const stage=await openStage({...SMALL,before:path=>path==="/surfaces/vesper-sand.webp" ? wait : null});
@@ -86,7 +88,7 @@ test("a world waits for its pictures, and nobody sees it bare",{timeout:120000,s
   } finally { stage.close(); }
 });
 
-test("a picture that is lost keeps nobody out",{timeout:120000,skip},async()=>{
+test("a picture that is lost keeps nobody out",{timeout:patience(120000),skip},async()=>{
   const lost=["vesper-sand","vesper-crust-bump","vesper-sail-cut"], stage=await openStage({...SMALL,lost:lost.map(name=>`/surfaces/${name}.webp`)});
   try {
     await stage.enter("vesper");

@@ -5,7 +5,7 @@
 // do as well. This lays them down in a real browser and counts what is drawn.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { missing as skip } from "../tools/chrome.mjs";
+import { missing as skip, patience } from "../tools/chrome.mjs";
 import { SIX } from "../tools/stage/snakes.mjs";
 import { openStage } from "../tools/stage/stage.mjs";
 
@@ -14,7 +14,8 @@ const X=5656, realm=()=>({id:"vesper",name:"vesper",ground:[5360,6640,-240,240],
 const PHONE=[[3,6000,3],[12,1500,2],[45,750,2]], DESK=[[3,60000,3],[12,7000,3],[60,750,2]];
 
 async function lying(phone) {
-  const stage=await openStage({phone,realm});
+  // What it costs does not depend on how large the picture is, only on how far away the snake lies.
+  const stage=await openStage({phone,realm,width:160,height:100});
   const lay=snakes=>stage.run(`stage.lay(${JSON.stringify(snakes)})`);
   /** What the snakes cost, once nobody changes any more. */
   const from=async away=>{
@@ -24,11 +25,12 @@ async function lying(phone) {
     return stage.run("stage.weight()");
   };
   await stage.enter("vesper");
+  await stage.run("stage.alone(true)");
   return {stage,lay,from};
 }
 
 for (const [what,phone,limits] of [["a phone",true,PHONE],["a computer",false,DESK]])
-  test(`one snake costs ${what} less the further away it is`,{timeout:240000,skip},async()=>{
+  test(`one snake costs ${what} less the further away it is`,{timeout:patience(240000),skip},async()=>{
     const {stage,lay,from}=await lying(phone);
     try {
       // The one with the most to draw: two rattles of eight rings.
@@ -42,7 +44,7 @@ for (const [what,phone,limits] of [["a phone",true,PHONE],["a computer",false,DE
     } finally { stage.close(); }
   });
 
-test("six snakes at once cost a phone less than 25,000 triangles in 15 calls, however near they are",{timeout:240000,skip},async()=>{
+test("six snakes at once cost a phone less than 25,000 triangles in 15 calls, however near they are",{timeout:patience(240000),skip},async()=>{
   const {stage,lay,from}=await lying(true);
   try {
     for (const away of [3.5,8,15]) {

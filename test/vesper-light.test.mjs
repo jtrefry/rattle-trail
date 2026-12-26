@@ -6,7 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { missing as skip } from "../tools/chrome.mjs";
+import { missing as skip, patience } from "../tools/chrome.mjs";
 import { DIALS, openStage } from "../tools/stage/stage.mjs";
 import { light, starry, sunHigh } from "../src/client/worlds/vesper/light.ts";
 
@@ -49,7 +49,7 @@ test("the sun stands higher the further west somebody goes",()=>{
 /** The world without anything in it: only its ground, its sky and its light. */
 const bare={id:"vesper",name:"Vesper",ground:[X-640,X+640,-240,240],year:1e6,camp:{x:X,z:0},breathes:false,trails:[],rings:[],sources:[],places:[],creatures:[],rides:[],scenes:[],gravity:1,things:[],ledges:[]};
 
-test("the Long Dark is black with stars at every hour, and the far west is white",{timeout:240000,skip},async()=>{
+test("the Long Dark is black with stars at every hour, and the far west is white",{timeout:patience(240000),skip},async()=>{
   const stage=await openStage({width:120,height:76,realm:()=>bare}), last=new Map(HOURS.map(phase=>[phase,Infinity]));
   try {
     await stage.enter("vesper");

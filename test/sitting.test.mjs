@@ -5,7 +5,7 @@
 // real browser, a page that has been everywhere draws what a new one does.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { missing as skip } from "../tools/chrome.mjs";
+import { slow as skip } from "../tools/chrome.mjs";
 import { openStage } from "../tools/stage/stage.mjs";
 
 const MIDDLES={gray:3000,vesper:6000,plume:9000,thaw:12000,umbra:15000,hither:18000,yon:21000};

@@ -35,6 +35,14 @@ sun.shadow.bias=-.0008;
 scene.add(sun,sun.target,ambient,lamp);
 const far=createFar({scene,sun,ambient,lamp,renderer},{tone() {},rustle() {},shake() {},play() {},hush() {}},false);
 const lying: {animal: TrailAnimal, x: number, z: number}[]=[];
+let alone=false;
+/** Take the picture, of the snakes that lie there alone if only they are asked for. */
+function take() {
+  const rest=alone ? scene.children.filter(one=>one.visible && !(one instanceof THREE.Light) && one!==sun.target && !lying.some(({animal})=>animal.object===one)) : [];
+  for (const one of rest) one.visible=false;
+  renderer.render(scene,camera);
+  for (const one of rest) one.visible=true;
+}
 const focus=new THREE.Vector3(), way=new THREE.Vector3();
 
 const you=(there: There | null,x: number,z: number)=>({id:"nobody",name:"",role:"hiker",x,z,facingX:0,facingZ:1,stance:"stand",there,snake:null} as unknown as You);
@@ -72,8 +80,10 @@ const stage={
       sun.target.updateMatrixWorld();
       far.draw(you(now,x,z),{snakes,hikers:[],newborns:[],gems:[],food:[],fish:[],tracks:[],dust:[],playing:{hikers:1,snakes:0}} as unknown as View,focus,camera,1/60,time+i/60);
     }
-    renderer.render(scene,camera);
+    take();
   },
+  /** Leave everything but the snakes out of the picture. Without a graphics card, the rest takes a second every time. */
+  alone(on: boolean) { alone=on; },
   /** How bright the picture is, its middle dot and its brightest, from 0 to 1, in rows of the same height from the top down. */
   bright(rows=3) {
     const gl=renderer.getContext(), {width,height}=canvas, dots=new Uint8Array(4*width*height);
@@ -90,7 +100,7 @@ const stage={
   cost:()=>({pictures:renderer.info.memory.textures,shapes:renderer.info.memory.geometries,held:holding(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
   /** What the snakes alone cost in the last picture, with their shadows. */
   weight() {
-    const cost=(on: boolean)=>{ for (const {animal} of lying) animal.object.visible=on; renderer.render(scene,camera); const {calls,triangles}=renderer.info.render; return {calls,triangles}; };
+    const cost=(on: boolean)=>{ for (const {animal} of lying) animal.object.visible=on; take(); const {calls,triangles}=renderer.info.render; return {calls,triangles}; };
     const none=cost(false), all=cost(true);
     return {calls:all.calls-none.calls,triangles:all.triangles-none.triangles};
   },
