@@ -8,9 +8,8 @@
 //! server starts again, whoever comes back goes on from there, after a polite
 //! stop as after a crash.
 //!
-//! A connection that drops is something else: see `keep_trip` for a far world,
-//! and `spill` for the valley. Those cost something, or nobody would ever run
-//! from a snake. A server that stops costs nobody anything.
+//! A connection that drops writes the same row, and waits ten minutes with it:
+//! see `absent.rt`.
 
 use json::{FromJson, ToJson};
 
@@ -19,7 +18,9 @@ use super::ground::water_mode;
 use super::health::Dosed;
 use super::pack::stow;
 use super::state::{Game, Key, Player, Species};
+use super::balance::Stride;
 use super::longest::Watch;
+use super::shelter::hand_named;
 use super::trip::{Kept, KeptWatch};
 use super::util::pt;
 use super::worlds::of;
@@ -63,11 +64,11 @@ struct Camping {
 /// so that a row of an older server can still be read.
 #[derive(Clone, FromJson, ToJson)]
 pub struct Paused {
-    account: String,
-    snake: bool,
+    pub account: String,
+    pub snake: bool,
     world: String,
-    trip: Kept,
-    watch: Option<KeptWatch>,
+    pub trip: Kept,
+    pub watch: Option<KeptWatch>,
     /// Sources of air they had emptied, and when.
     emptied: Vec<(f64, f64)>,
     hiker: Form,
@@ -83,7 +84,16 @@ pub struct Paused {
     /// In the air, on a creature, or held up by a scene.
     carried: bool,
     /// Which snake they were.
-    who: Option<String>,
+    pub who: Option<String>,
+    /// What they had in their hand.
+    hand: Option<String>,
+    /// The breath they had left to run with, and whether they had none.
+    stride: Option<(f64, bool)>,
+    /// How long until a snake can bite again.
+    fangs: Option<f64>,
+    /// When they last got safe seconds, and what was left of them.
+    pub eased: Option<f64>,
+    pub safe: Option<f64>,
     camping: Camping,
     furthest: f64,
     crawled: f64,
@@ -103,6 +113,20 @@ fn ids(finds: &[&'static Find]) -> Vec<String> {
 
 fn finds(ids: &[String]) -> Vec<&'static Find> {
     ids.iter().filter_map(|id| find_by(id)).collect()
+}
+
+impl Paused {
+    pub fn far(&self) -> bool {
+        of(pt(self.trip.x, self.trip.z)).far.is_some()
+    }
+
+    pub fn hiker_finds(&self) -> Vec<&'static Find> {
+        finds(&self.hiker.finds)
+    }
+
+    pub fn crawler_finds(&self) -> Vec<&'static Find> {
+        finds(&self.crawler.finds)
+    }
 }
 
 impl Player {
@@ -128,6 +152,11 @@ impl Player {
             sunshade: self.gear.open,
             leaf: self.leaf,
             who: self.snake.as_ref().map(|snake| snake.id.clone()),
+            hand: Some(self.kit.hand.to_owned()),
+            stride: self.stride.map(|last| (last.ms, last.locked)),
+            fangs: Some((self.b.cooldown_until - now).max(0.0)),
+            eased: Some(self.contact.eased_at),
+            safe: Some((self.safe_until.max(self.spawn_until) - now).max(0.0)),
             carried: self.airborne() || self.along.is_some() || self.held_up.is_some(),
             camping: Camping {
                 cuts: self.kit.cuts,
@@ -184,6 +213,9 @@ impl Player {
         self.kit.trout_used = camping.trout_used;
         self.kit.dose_used = camping.dose_used;
         self.kit.dose_ready = camping.dose_ready;
+        if let Some(hand) = row.hand.as_deref().and_then(hand_named) {
+            self.kit.hand = hand;
+        }
         self.torch = camping.torch;
         self.lit = camping.lit;
         self.pick = camping.pick;
@@ -315,17 +347,20 @@ impl Game {
     pub fn go_on_with(&mut self, key: Key, row: Paused, stopped: bool) -> bool {
         let now = self.now;
         let Some(player) = self.player_mut(key) else { return false };
-        let who = player.snake.as_ref().map(|snake| snake.id.clone());
-        let changed = row.snake == player.hiker() || (row.who.is_some() && row.who != who);
+        let changed = !player.is_form(&row);
         let set_down = stopped && row.carried && !row.snake;
         player.take_back(&row, now);
+        player.contact.back = true;
         let (lamp, sunshade, leaf) = (row.lamp, row.sunshade, row.leaf);
+        let (stride, since, fangs) = (row.stride, row.trip.since, row.fangs.unwrap_or(0.0));
         self.go_on(key, row.trip, row.watch);
         let Some(player) = self.player_mut(key) else { return false };
         player.health.dose_again(&row.dosed, now);
         player.gear.lamp = lamp;
         player.gear.open = sunshade;
         player.leaf = leaf;
+        player.stride = stride.map(|(ms, locked)| Stride { at: since, ms, locked, running: false, scale: 0.0 });
+        player.b.cooldown_until = player.b.cooldown_until.max(now + fangs);
         if let Some(trip) = player.trip.as_mut() {
             trip.empty_again(&row.emptied);
         }
@@ -346,42 +381,8 @@ impl Game {
             }
         }
         player.b.water = water_mode(at);
+        self.check_the_shelf(key);
         !camp
-    }
-
-    /// Keep the trip of somebody who drops out of a far world. The last
-    /// release reads `trip` and `watch`, which are less than all of it.
-    pub fn keep_left(&mut self, row: Paused) {
-        let account = row.account.clone();
-        self.store.put(&format!("trip:{account}"), &Some(row.trip.clone()));
-        self.store.put(&format!("watch:{account}"), &row.watch.clone());
-        self.store.put(&format!("left:{account}"), &Some(row));
-    }
-
-    /// The trip that this player dropped out of, if it is not too late to go
-    /// on with it, in either form.
-    pub fn take_left(&mut self, key: Key) -> Option<Paused> {
-        let account = self.player(key).filter(|player| !player.drill)?.account.clone();
-        let kept = self.store.get::<Option<Kept>>(&format!("trip:{account}")).flatten()?;
-        let row = self.store.get::<Option<Paused>>(&format!("left:{account}")).flatten()?;
-        // An older server may have kept another trip since.
-        if row.trip.since != kept.since || self.too_late(&kept) {
-            return None;
-        }
-        self.store.put(&format!("trip:{account}"), &None::<Kept>);
-        self.store.put(&format!("watch:{account}"), &None::<KeptWatch>);
-        self.store.put(&format!("left:{account}"), &None::<Paused>);
-        Some(row)
-    }
-
-    /// Nobody goes on with this trip any more. What they had found on it as a
-    /// snake, which `trip` does not say.
-    pub fn forget_left(&mut self, key: Key, since: f64) -> Vec<&'static Find> {
-        let Some(player) = self.player(key) else { return Vec::new() };
-        let left = format!("left:{}", player.account);
-        let Some(row) = self.store.get::<Option<Paused>>(&left).flatten() else { return Vec::new() };
-        self.store.put(&left, &None::<Paused>);
-        if row.trip.since == since { finds(&row.crawler.finds) } else { Vec::new() }
     }
 }
 
@@ -423,6 +424,7 @@ mod tests {
     fn all_of(game: &Game, key: Key) -> Vec<String> {
         let mut row = game.player(key).unwrap().paused(game.now);
         (row.trip.x, row.trip.z, row.trip.since) = (0.0, 0.0, 0.0);
+        (row.eased, row.safe) = (None, None);
         if let Some(watch) = row.watch.as_mut() {
             watch.since = 0.0;
         }
@@ -497,6 +499,7 @@ mod tests {
                 player.role = Role::Snake;
                 player.snake = Some(crate::game::snake::SnakeInfo::local());
             }
+            game.breathe(1);
             let (was, place) = (all_of(&game, 1), at(&game, 1));
             // A reload, a bad connection for a while, and a stop during it.
             for minutes in [0.0, 9.0, 0.5] {
@@ -615,19 +618,6 @@ mod tests {
     }
 
     #[test]
-    fn a_run_through_the_valley_ends_with_its_connection_and_the_next_begins_well() {
-        let mut game = laden();
-        let player = game.player_mut(1).unwrap();
-        (player.trip, player.b.at) = (None, pt(-60.0, 40.0));
-        game.leave(1);
-        join(&mut game, 1, "Ann", "hiker");
-        let player = game.player(1).unwrap();
-        // It costs the way and most of the finds, so nobody does it to get well.
-        assert_eq!((player.foot.bites, player.run.satchel.len(), player.score), (0, 0, 0.0));
-        assert!(player.b.at.x < -100.0);
-    }
-
-    #[test]
     fn a_reload_does_not_use_up_another_charm() {
         let mut game = laden();
         let mut profile = game.profile("Ann");
@@ -640,26 +630,19 @@ mod tests {
     }
 
     #[test]
-    fn nobody_gets_it_twice_and_a_dropped_connection_costs_what_it_always_did() {
+    fn nobody_gets_it_twice() {
         let mut game = stop(laden(), 1.0);
         join(&mut game, 1, "Ann", "hiker");
         assert!(game.paused.is_empty());
-        // Another window of the same player has nothing to go on with.
+        // Another window of the same player goes on with it, and the first is out.
         join(&mut game, 2, "Ann", "hiker");
-        assert!(game.player(2).unwrap().run.satchel.is_empty());
+        assert!(game.player(1).is_none());
+        assert_eq!(game.player(2).unwrap().run.satchel.len(), 2);
         game.leave(2);
-        game.leave(1);
         game.now += 11.0 * 60_000.0;
         join(&mut game, 1, "Ann", "hiker");
         assert!(told(&game, 1, "You were away for a while"));
-        // In the valley there is nothing to come back to at all.
-        let start = at(&game, 1);
-        game.player_mut(1).unwrap().run.satchel = finds(&["jay".to_owned()]);
-        game.player_mut(1).unwrap().b.at = pt(start.x + 9.0, start.z);
-        game.leave(1);
-        let mut game = stop(game, 1.0);
-        join(&mut game, 1, "Ann", "hiker");
-        assert!(game.player(1).unwrap().run.satchel.is_empty() && !told(&game, 1, "The trail stopped"));
+        assert!(game.player(1).unwrap().run.satchel.is_empty());
     }
 
     #[test]

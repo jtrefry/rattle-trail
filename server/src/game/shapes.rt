@@ -57,6 +57,10 @@ type Counts = Dict<String, f64>;
 pub enum ToTrail {
     join(Join),
     heartbeat(Nothing),
+    /// The page is there. It says so every second, and hears `heard`.
+    here(Nothing),
+    /// Leave for good. Whoever only drops out can come back to their run.
+    depart(Nothing),
     r#move(Move),
     jumpBite(Strike),
     fish(Fish),
@@ -327,6 +331,8 @@ pub enum ToPlayer {
     name(Name),
     vial(Vial),
     clock(Clock),
+    /// The answer to `here`.
+    heard(Nothing),
     lasting(Lasting),
     carried(FarVoice),
     outfit(Outfit),
@@ -808,6 +814,8 @@ struct You {
     /// What this player's own hands could do here: send one back with `gear`.
     handy: Option<Vec<Doable>>,
     gear: Option<Vec<Carried>>,
+    /// The packet of seeds on their pack.
+    sprout: Option<Sprout>,
     climb: Option<Climb>,
     heavedAt: Option<f64>,
     /// Their staff has a snake carved round it.
@@ -1499,6 +1507,8 @@ struct Hiker {
     look: Look,
     flair: Option<Flair>,
     gear: Option<Vec<Carried>>,
+    /// The packet of seeds on their pack.
+    sprout: Option<Sprout>,
     climb: Option<Climb>,
     heavedAt: Option<f64>,
     /// Their staff has a snake carved round it.
@@ -1947,6 +1957,18 @@ struct Packable {
     kind: ItemKind,
     have: f64,
     packed: f64,
+}
+
+#[derive(Schema)]
+/// Seeds that somebody carries to the world where they grow.
+struct Sprout {
+    /// The world they are from.
+    from: String,
+    /// Whether there is a shoot, as there is anywhere but at home.
+    out: Option<bool>,
+    /// Where it leans to.
+    x: Option<f64>,
+    z: Option<f64>,
 }
 
 #[derive(Schema)]

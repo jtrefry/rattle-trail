@@ -494,6 +494,8 @@ pub struct Run {
     /// A snake has kept them company already.
     pub warmed: bool,
     pub shown: Shown,
+    /// What the trail has said of the seeds they carry, by where those are from.
+    pub sprouts: Vec<(&'static str, &'static str)>,
     pub voice: super::voices::Voice,
     /// Written once whenever the profile changes: what others see of this
     /// player, and what they see of themselves.
@@ -506,6 +508,22 @@ pub struct Run {
     pub glanced: bool,
     /// Tips that were sent in this run.
     pub tips: Vec<&'static str>,
+}
+
+impl Run {
+    /// Go on with `was`, as far as the trail is concerned: ground that they
+    /// have seen is not new again, and nothing is paid twice. What their page
+    /// was told is another matter, as this may be a new page.
+    pub fn remember(&mut self, was: Run) {
+        self.next_glint = was.next_glint;
+        self.squares = was.squares;
+        self.found_at = was.found_at;
+        self.reached = was.reached;
+        self.owed = was.owed;
+        self.warmed = was.warmed;
+        self.prey = was.prey;
+        self.sprouts = was.sprouts;
+    }
 }
 
 impl Default for Run {
@@ -535,6 +553,7 @@ impl Default for Run {
             met_at: 0.0,
             warmed: false,
             shown: Shown::default(),
+            sprouts: Vec::new(),
             voice: Default::default(),
             flair: String::new(),
             standing: String::new(),
@@ -723,11 +742,10 @@ impl Game {
             out.num("days", profile.days);
             self.send(key, out.finish());
         }
+        self.mind_the_absent(key);
         match (stopped, left) {
             (Some(row), _) => self.unpause(key, row),
-            (None, Some(row)) => {
-                self.go_on_with(key, row, false);
-            }
+            (None, Some(row)) => self.come_back(key, row),
             (None, None) => self.resume_trip(key),
         }
         self.give_thanks(key);

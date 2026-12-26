@@ -73,7 +73,7 @@ import type { Sign } from "./signs.ts";
 import { carryHead, closeUp, jolt, latched, leapHeight, openMouth } from "./lunge.ts";
 import type { Leap } from "./lunge.ts";
 import { trailTime } from "./clock.ts";
-import { drawLasting } from "./lasting.ts";
+import { drawLasting, justLeft } from "./lasting.ts";
 import { PAINTERS } from "./worlds/index.ts";
 import { VALLEY_KEEPERS } from "./worlds/valley/grove.ts";
 import { buildStall } from "./worlds/valley/stall.ts";
@@ -89,6 +89,7 @@ import type { Actor } from "./actor.ts";
 import { drawLeft } from "./left.ts";
 import type { SnakePose } from "./snake.ts";
 import { drawOn } from "./draw-on.ts";
+import { poseSprout } from "./sprout.ts";
 
 /** What is drawn: the player, and what they see. */
 export interface State {
@@ -889,6 +890,11 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       setZoom(1);
     },
     faceEast() { targetYaw = yaw = -Math.PI / 2; },
+    /** Turn to something that would be out of sight, or at the edge of it. `by` is where it is from here. */
+    turnTo(by: {x: number, z: number}) {
+      const turn=turned(Math.atan2(-by.x,-by.z)-yaw);
+      if (Math.abs(turn)>.5) targetYaw=yaw+turn;
+    },
     faceMine(target?: {x: number, z: number} | null) {
       targetYaw = yaw = target ? Math.atan2(target.x, target.z) : 0;
       targetPitch = pitch = viewMode === "eyes" ? -0.23 : viewMode === "follow" ? 0.08 : pitch;
@@ -1073,6 +1079,8 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       const aim=person.line || (person.kit?.busy!>trailTime() && person.kit!.target) || care;
       if (aim) actor.heading=Math.atan2(aim.x-pos.x,aim.z-pos.z);
       else if (cue?.faces && remain<.03) actor.heading=Math.atan2(cue.faces.x-pos.x,cue.faces.z-pos.z);
+      const left=remain<.03 && !person.jumping && justLeft(pos);
+      if (left) actor.heading=Math.atan2(left.x-pos.x,left.z-pos.z);
       actor.heading=atTheRope(person,pos) ?? actor.heading;
       if (care?.step) {
         // A helper is drawn within arm's reach of whoever they help.
@@ -1253,6 +1261,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
         tipHat(dressed,"says" in person ? person.says : null,!full && (!dressed.tool || dressed.tool.name === "staff"));
         bodies.packs.wear(dressed,person,full,water === "swim",dt,frame);
         poseBurden(dressed,(person as Person & Hiker).load,reduceMotion ? 0 : frame,person.self===true);
+        poseSprout(dressed,person,people,reduceMotion ? 0 : frame,dt);
       },()=>{ if (dressed.worn) strip(dressed.worn); });
     }
   };

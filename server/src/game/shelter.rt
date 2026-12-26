@@ -37,6 +37,11 @@ pub fn equip(p: &mut Player, item: &str, now: f64) {
     }
 }
 
+/// This tool, if there is such a one.
+pub fn hand_named(name: &str) -> Option<&'static str> {
+    ["empty", "staff", "axe", "knife", "rod", "pick"].into_iter().find(|tool| *tool == name)
+}
+
 /// What a hiker asks of a cellar.
 pub enum Below {
     Descend,

@@ -102,6 +102,9 @@ export interface Ids {
   "satchel-note": HTMLSpanElement;
   "tasks": HTMLUListElement;
   "above": HTMLDivElement;
+  "unheard": HTMLDivElement;
+  "unheard-why": HTMLElement;
+  "unheard-safe": HTMLSpanElement;
   "gauge": HTMLDivElement;
   "gauge-bar": HTMLDivElement;
   "gauge-air": HTMLDivElement;

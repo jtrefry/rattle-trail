@@ -3,6 +3,7 @@
 
 //! The rules of the trail, with no clock, socket, or network of their own.
 
+pub mod absent;
 pub mod activity;
 pub mod balance;
 pub mod book;
@@ -58,6 +59,7 @@ pub mod setdown;
 pub mod shapes;
 pub mod shelter;
 pub mod snake;
+pub mod sprout;
 pub mod staff;
 pub mod state;
 pub mod store;

@@ -56,22 +56,31 @@ function emptyBed(here: Twin): THREE.Object3D {
   return one;
 }
 
+/** The flower that is printed on a packet, and on the sign over them. */
+function flower(here: Twin,parent: THREE.Object3D,wide: number,x: number,y: number,z: number) {
+  const ink=matte(INK[here],{roughness:.6});
+  for (let k=0;k<8;k++) put(parent,new THREE.CircleGeometry(.3*wide,10),ink,x+.62*wide*Math.sin(k*Math.PI/4),y+.62*wide*Math.cos(k*Math.PI/4),z+.0006*k).castShadow=false;
+  put(parent,new THREE.CircleGeometry(.36*wide,14),matte(0xfff0b8),x,y,z+.006).castShadow=false;
+}
+
+/** One packet of seeds from this world. */
+export function seedPacket(here: Twin): THREE.Object3D {
+  const packet=new THREE.Group();
+  put(packet,new THREE.BoxGeometry(.19,.27,.03),matte(0xf5ecd2,{side:THREE.DoubleSide}),0,0,0);
+  flower(here,packet,.07,0,.03,.017);
+  put(packet,new THREE.BoxGeometry(.13,.014,.034),matte(INK[here],{roughness:.6}),0,-.08,0);
+  return packet;
+}
+
 /** Packets of seeds by the ring, for anybody who is going that way. The sign says what comes up, and what color. */
 function seedCrate(here: Twin): THREE.Object3D {
-  const one=new THREE.Group(), box=new THREE.Group(), wood=matte(0x8a6a48), pale=matte(0xf5ecd2,{side:THREE.DoubleSide}), ink=matte(INK[here],{roughness:.6}), heart=matte(0xfff0b8);
-  const flower=(parent: THREE.Object3D,wide: number,x: number,y: number,z: number)=>{
-    for (let k=0;k<8;k++) put(parent,new THREE.CircleGeometry(.3*wide,10),ink,x+.62*wide*Math.sin(k*Math.PI/4),y+.62*wide*Math.cos(k*Math.PI/4),z+.0006*k).castShadow=false;
-    put(parent,new THREE.CircleGeometry(.36*wide,14),heart,x,y,z+.006).castShadow=false;
-  };
+  const one=new THREE.Group(), box=new THREE.Group(), wood=matte(0x8a6a48), pale=matte(0xf5ecd2,{side:THREE.DoubleSide}), ink=matte(INK[here],{roughness:.6});
   // A stand as high as a hand, and a tray that leans toward you.
   for (const x of [-.44,.44]) for (const [z,tall] of [[-.24,.9],[.24,.68]] as const) put(one,new THREE.BoxGeometry(.07,tall,.07),wood,x,tall/2,z);
   for (const [x,z,wide,deep] of [[0,.33,1.04,.04],[0,-.33,1.04,.04],[.5,0,.04,.66],[-.5,0,.04,.66]] as const) put(box,new THREE.BoxGeometry(wide,.17,deep),wood,x,.07,z);
   put(box,new THREE.BoxGeometry(1,.03,.64),wood,0,0,0);
   for (let i=0;i<12;i++) {
-    const packet=new THREE.Group(), row=Math.floor(i/4);
-    put(packet,new THREE.BoxGeometry(.19,.27,.03),pale,0,0,0);
-    flower(packet,.07,0,.03,.017);
-    put(packet,new THREE.BoxGeometry(.13,.014,.034),ink,0,-.08,0);
+    const packet=seedPacket(here), row=Math.floor(i/4);
     packet.position.set(-.345+.23*(i%4)+.02*(speck(i,2)-.5),.17,-.2+.2*row);
     packet.rotation.set(-.32-.12*speck(i,3),.22*(speck(i,4)-.5),.14*(speck(i,5)-.5));
     box.add(packet);
@@ -81,7 +90,7 @@ function seedCrate(here: Twin): THREE.Object3D {
   one.add(box);
   put(one,new THREE.CylinderGeometry(.03,.035,1.75,8),wood,0,.87,-.36);
   put(one,new THREE.BoxGeometry(.62,.62,.03),pale,0,1.62,-.33);
-  flower(one,.24,0,1.66,-.312);
+  flower(here,one,.24,0,1.66,-.312);
   // An arrow, up. The other world is up from either of them.
   put(one,new THREE.ConeGeometry(.045,.1,3),ink,.24,1.4,-.305).scale.z=.15;
   return one;

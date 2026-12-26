@@ -213,6 +213,11 @@ impl Health {
         }
     }
 
+    /// This much time did not pass for them.
+    pub fn wait(&mut self, now: f64) {
+        self.stepped_at = now;
+    }
+
     pub fn dose_again(&mut self, dosed: &Dosed, now: f64) {
         self.worn = dosed.worn.iter().filter_map(|(id, left)| Some((Trouble::by_id(id)?, now + left))).collect();
         self.rested = dosed.rested;

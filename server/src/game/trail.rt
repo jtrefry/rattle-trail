@@ -8,6 +8,7 @@ use std::f64::consts::PI;
 use axum::Dict;
 use json::{FromJson, ToJson, Value};
 
+use super::absent::Contact;
 use super::activity::Activity;
 use super::balance::{stride, Footing};
 use super::brink;
@@ -61,6 +62,9 @@ const IDLE_MS: f64 = 60_000.0;
 /// Unclaimed snakes waiting on the live trail. Births pause above this.
 const MAX_NEWBORNS: usize = 6;
 const MISS_COOLDOWN_MS: f64 = 10_000.0;
+/// After a bite, a snake has to wind up again. Its hiker gets their feet back
+/// first, and a second in which to use them.
+const BITE_COOLDOWN_MS: f64 = 2500.0;
 const MAX_SUPPLY: f64 = 10_000.0;
 const BIRTH_PLACES: [(&str, Pt); 4] = [
     ("shelf-1", Pt { x: 22.0, z: 48.0 }),
@@ -281,6 +285,7 @@ impl Game {
             signatures: Vec::new(),
             lasting: Lasting::default(),
             paused: Vec::new(),
+            absent: Vec::new(),
             opened_at: 0.0,
             firsts: Vec::new(),
             empty: Dict::new(),
@@ -580,6 +585,7 @@ impl Game {
             // A loaner belongs only to this run.
             snake = Some(snake.unwrap_or_else(SnakeInfo::local));
         }
+        self.take_over(account);
         let quoted = match self.offers.iter().position(|o| o.account == account) {
             Some(at) if at < self.offers.len() => Some(self.offers.remove(at)),
             _ => None,
@@ -721,6 +727,7 @@ impl Game {
             },
             next_rattle_at,
             seen_at: now,
+            contact: Contact::begin(now),
             finished: false,
             at_finish: false,
             score_saved: None,
@@ -839,9 +846,9 @@ impl Game {
     pub fn leave(&mut self, key: Key) {
         self.end_story(key);
         self.take_off(key);
-        // Somebody who drops out of a far world can come back to it.
+        // Whoever drops out can come back to it.
         self.drop_adrift(key);
-        self.keep_trip(key);
+        self.keep_run(key);
         self.let_go(key);
         self.spill(key, "Left on the trail");
         if let Some(player) = self.player_mut(key) {
@@ -873,6 +880,13 @@ impl Game {
         // A page left open on the results gives up its place like an idle one.
         if !player.finished {
             player.seen_at = now;
+        }
+        player.contact.heard(now);
+        if kind == "here" {
+            return self.answer(key);
+        }
+        if kind == "depart" {
+            return self.depart(key);
         }
         if kind == "players" {
             return self.send_players(key);
@@ -1584,6 +1598,9 @@ impl Game {
         if let Some((hiker, spot)) = target {
             self.face_toward(key, spot);
             self.bite_player(hiker, 1500.0, Some(SnakeRef::Player(key)));
+            if let Some(player) = self.player_mut(key) {
+                player.b.cooldown_until = now + BITE_COOLDOWN_MS;
+            }
             self.score_snake(key, Some(hiker));
             self.found_out(key);
             if unseen {
@@ -2410,6 +2427,7 @@ impl Game {
         self.turn_shades();
         self.live_stories();
         self.settle_dens();
+        self.mind_sprouts();
         self.drift();
         self.wander_unclaimed();
         for key in self.keys() {

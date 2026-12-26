@@ -1,0 +1,213 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What a packet of seeds does on the way to where it wants to grow.
+//!
+//! It rides on the outside of the pack. Away from its own soil it puts out a
+//! shoot, for everybody to see, and that leans the way it wants to go: to a
+//! ring, and on the other world to an empty bed. It says nothing itself, so
+//! once at each part of the way the trail does.
+
+use super::gardens::{carries, ON_HITHER, ON_YON};
+use super::lasting::Sort;
+use super::out::Out;
+use super::state::{Game, Key, Player};
+use super::util::{dist, Pt};
+use super::worlds::of;
+
+/// How far from the ring or the crate the way begins, in meters, and how near
+/// a bed is near.
+const ON_THE_WAY: f64 = 7.0;
+const BY_THE_BED: f64 = 9.0;
+
+struct Way {
+    from: &'static str,
+    /// The gardens that these seeds are for.
+    beds: &'static Sort,
+    /// In their own soil, in the valley, and anywhere else that is not theirs.
+    stirs: &'static str,
+    home: &'static str,
+    lost: &'static str,
+    /// On the world they are for, and by an empty bed there.
+    arrives: &'static str,
+    bed: &'static str,
+}
+
+static WAYS: [Way; 2] = [
+    Way {
+        from: "hither",
+        beds: &ON_YON,
+        stirs: "Something turns over in your packet of seeds. It would like to be nearer to the ring.",
+        home: "Your seeds have put out a shoot, to see where you live. It looks at a pine for a long time.",
+        lost: "The shoot on your pack looks round, and folds its leaves. Not here, then.",
+        arrives: "The shoot on your pack stands up straight. This is the place. It leans toward an empty bed.",
+        bed: "The shoot leans out so far that you hold on to it. That bed there. That one.",
+    },
+    Way {
+        from: "yon",
+        beds: &ON_HITHER,
+        stirs: "Your packet of seeds has moved to the other side of the pack. The ring is on that side.",
+        home: "Your seeds have put out a shoot. It tries the air of the valley, and is polite about it.",
+        lost: "The shoot on your pack tastes the air, and shuts its leaves. Somewhere else, please.",
+        arrives: "The shoot on your pack opens both leaves. It has heard about Hither. It leans toward an empty bed.",
+        bed: "The shoot pats your shoulder with a leaf, and points. That bed there. That one.",
+    },
+];
+
+impl Way {
+    fn is_with(&self, player: &Player) -> bool {
+        player.hiker() && carries(player, self.from)
+    }
+
+    /// Whether `player` is on the world that these seeds are for.
+    fn is_over(&self, player: &Player) -> bool {
+        of(player.b.at).lasting.iter().any(|sort| sort.id == self.beds.id)
+    }
+}
+
+fn nearest(places: impl Iterator<Item = Pt>, to: Pt) -> Option<Pt> {
+    places.min_by(|a, b| dist(*a, to).partial_cmp(&dist(*b, to)).unwrap_or(std::cmp::Ordering::Equal))
+}
+
+impl Game {
+    /// Where the seeds of `way` want to go from here: nowhere, if whoever
+    /// carries them could not plant them.
+    fn wanted(&self, player: &Player, way: &Way) -> Option<Pt> {
+        let at = player.b.at;
+        if way.is_over(player) {
+            return self.lasting.bed_for(way.beds, &player.account, at);
+        }
+        nearest(of(at).rings.iter().map(|ring| ring.at), at)
+    }
+
+    /// The packet on this hiker's pack, for everybody who sees them.
+    pub fn sprout_json(&self, player: &Player) -> Option<String> {
+        let way = WAYS.iter().find(|way| way.is_with(player))?;
+        let mut out = Out::new();
+        out.str("from", way.from);
+        out.flag("out", of(player.b.at).id != way.from);
+        if let Some(to) = self.wanted(player, way) {
+            out.place("x", to.x);
+            out.place("z", to.z);
+        }
+        Some(out.finish())
+    }
+
+    /// Say what the seeds are up to, once at each part of the way.
+    pub fn mind_sprouts(&mut self) {
+        for key in self.keys() {
+            for way in &WAYS {
+                self.mind_sprout(key, way);
+            }
+        }
+    }
+
+    fn mind_sprout(&mut self, key: Key, way: &'static Way) {
+        let Some(player) = self.player_mut(key) else { return };
+        if !way.is_with(player) {
+            // The next packet is another one.
+            player.run.sprouts.retain(|(from, _)| *from != way.from);
+            return;
+        }
+        let Some(player) = self.player(key) else { return };
+        let (at, world) = (player.b.at, of(player.b.at));
+        let wanted = self.wanted(player, way);
+        let on_the_way = world.rings.iter().all(|ring| dist(ring.at, at) > ON_THE_WAY);
+        let words = match wanted {
+            Some(bed) if way.is_over(player) && dist(bed, at) < BY_THE_BED => way.bed,
+            _ if !on_the_way || !player.about() => return,
+            None => return,
+            Some(_) if way.is_over(player) => way.arrives,
+            Some(_) if world.id == way.from => way.stirs,
+            Some(_) if world.id == "valley" => way.home,
+            Some(_) => way.lost,
+        };
+        let told = (way.from, words);
+        if player.run.sprouts.contains(&told) {
+            return;
+        }
+        if let Some(player) = self.player_mut(key) {
+            player.run.sprouts.push(told);
+        }
+        self.notice(key, words);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::trip::Trip;
+    use crate::game::util::{pt, Rng};
+    use crate::game::worlds::valley::RING;
+
+    /// Somebody with a packet from Hither, who has just taken it.
+    fn carrier() -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        game.join(1, "ann", &json::from_str("{\"role\":\"hiker\",\"start\":1,\"name\":\"Ann\"}").unwrap(), Known::default());
+        let trip = Trip::new(0.0, game.now);
+        game.player_mut(1).unwrap().trip = Some(trip);
+        go(&mut game, 18003.8, -7.0);
+        assert!(game.take_seeds(1, "seeds"));
+        game
+    }
+
+    fn go(game: &mut Game, x: f64, z: f64) {
+        game.player_mut(1).unwrap().b.at = pt(x, z);
+    }
+
+    fn told(game: &mut Game) -> Vec<String> {
+        game.outbox.clear();
+        game.mind_sprouts();
+        let sent = game.outbox.iter().filter_map(|effect| match effect {
+            Effect::Send(1, text) if text.contains("notice") => Some(text.clone()),
+            _ => None,
+        });
+        sent.collect()
+    }
+
+    fn sprout(game: &Game) -> String {
+        game.sprout_json(game.player(1).unwrap()).unwrap_or_default()
+    }
+
+    #[test]
+    fn something_happens_at_each_part_of_the_way_and_only_once() {
+        let mut game = carrier();
+        assert!(told(&mut game).is_empty(), "not before they have set out");
+        assert!(!sprout(&game).contains("\"out\""), "it does not sprout in its own soil");
+        let way = [(18030.0, 0.0), (RING.x + 20.0, RING.z), (6600.0, 2.0), (21060.0, 0.0), (21068.0, -12.0)];
+        let mut words = Vec::new();
+        for (x, z) in way {
+            go(&mut game, x, z);
+            let said = told(&mut game);
+            assert_eq!(said.len(), 1, "{x} {said:?}");
+            words.extend(said);
+            assert!(told(&mut game).is_empty(), "once is enough");
+        }
+        words.dedup();
+        assert_eq!(words.len(), way.len());
+        // It points at the bed, and is gone when it is in it.
+        assert!(sprout(&game).contains("\"out\":true") && sprout(&game).contains("\"x\":21070"), "{}", sprout(&game));
+        go(&mut game, 21070.0, -12.0);
+        assert!(game.leave_lasting(1, "garden-yon", 0.0));
+        assert!(sprout(&game).is_empty());
+        assert!(told(&mut game).is_empty());
+    }
+
+    #[test]
+    fn it_points_at_no_bed_that_is_taken_or_not_for_them() {
+        let mut game = carrier();
+        go(&mut game, 21070.0, -12.0);
+        game.put_lasting(&ON_YON, 2, "plain", "bo", "Bo");
+        assert!(!sprout(&game).contains("21070"), "{}", sprout(&game));
+        for spot in [0, 1, 3, 4] {
+            game.put_lasting(&ON_YON, spot, "plain", "ann", "Ann");
+        }
+        assert!(!sprout(&game).contains("\"x\""), "four are enough for anybody");
+        assert!(told(&mut game).is_empty());
+    }
+}

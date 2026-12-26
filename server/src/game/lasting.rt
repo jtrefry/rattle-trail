@@ -176,6 +176,18 @@ impl Lasting {
         }
         self.of(sort).next().map(|oldest| oldest.spot as usize).filter(near)
     }
+
+    /// The nearest place where `account` could put one of these, however far:
+    /// a free one, or the oldest if there is none.
+    pub fn bed_for(&self, sort: &Sort, account: &str, at: Pt) -> Option<Pt> {
+        if !sort.again && self.of(sort).filter(|left| left.from == account).count() >= sort.each {
+            return None;
+        }
+        let free = (0..sort.spots.count()).filter(|spot| !self.all.iter().any(|left| left.is_on(sort, *spot)));
+        free.filter_map(|spot| sort.spots.get(spot))
+            .min_by(|a, b| dist(*a, at).partial_cmp(&dist(*b, at)).unwrap_or(std::cmp::Ordering::Equal))
+            .or_else(|| self.of(sort).next().and_then(Left::at))
+    }
 }
 
 /// `When` is written for moments. A sort asks as the plainest one would.
@@ -194,13 +206,16 @@ impl Game {
         if !player.hiker() {
             return Err("");
         }
+        // Where something stands, that has a word of its own to say.
+        let taken = self.lasting.of(sort).any(|left| left.is_on(sort, spot));
+        let why = |words: &'static str| if taken { "" } else { words };
         let mine = self.lasting.of(sort).filter(|left| left.from == player.account).count();
         if mine >= sort.each && !sort.again {
-            return Err(sort.enough);
+            return Err(why(sort.enough));
         }
         let seeds = sort.seeds.is_empty() || carries(player, sort.seeds);
         let ready = seeds && sort.when.iter().all(|when| self.holds_now(player, world, &ASKS, at, *when));
-        if ready { Ok(spot) } else { Err(sort.waits) }
+        if ready { Ok(spot) } else { Err(why(sort.waits)) }
     }
 
     /// What this player could leave where they stand, for the page's buttons.

@@ -10,6 +10,7 @@
 use axum::Dict;
 use json::{FromJson, ToJson};
 
+use super::absent::{Absent, Contact};
 use super::activity::Activity;
 use super::balance::{Footing, Stride};
 use super::firsts::First;
@@ -423,6 +424,7 @@ pub struct Player {
     pub look: Look,
     pub next_rattle_at: f64,
     pub seen_at: f64,
+    pub contact: Contact,
     pub finished: bool,
     pub at_finish: bool,
     pub score_saved: Option<bool>,
@@ -516,7 +518,7 @@ impl Player {
 
     /// Whether nothing may bite this player where they are.
     pub fn sheltered(&self, now: f64) -> bool {
-        sweep_zone(self.b.at) || of(self.b.at).haven(self.b.at) || self.safe_until > now || self.spawn_until > now
+        sweep_zone(self.b.at) || of(self.b.at).haven(self.b.at) || self.safe_until > now || self.spawn_until > now || self.silent(now)
     }
 
     /// Whether nothing on the ground can bite this player.
@@ -646,6 +648,8 @@ pub struct Game {
     pub lasting: Lasting,
     /// Who was playing when the last server stopped, and has yet to come back.
     pub paused: Vec<Paused>,
+    /// What this server remembers of runs that wait for their player.
+    pub absent: Vec<Absent>,
     /// When this server started, or 0 if nobody said so.
     pub opened_at: f64,
     /// Who was the first to understand each creature.

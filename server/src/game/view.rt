@@ -425,6 +425,9 @@ impl Game {
         self.trip_fields(&mut out, p);
         if hiker {
             self.gear_fields(&mut out, p);
+            if let Some(sprout) = self.sprout_json(p) {
+                out.raw("sprout", &sprout);
+            }
             let acts: Vec<String> = self.gear_acts(p.key).iter().map(Act::to_json).collect();
             if !acts.is_empty() {
                 out.raw("handy", &array(&acts));
@@ -483,6 +486,9 @@ impl Game {
                 let tied = self.rope_of(other.key).filter(|rope| rope.guest == other.key).map(|rope| rope.guide);
                 let mut gear = Out::new();
                 self.gear_fields(&mut gear, other);
+                if let Some(sprout) = self.sprout_json(other) {
+                    gear.raw("sprout", &sprout);
+                }
                 if let Some(hose) = self.hose_json(other) {
                     gear.raw("hose", &hose);
                 }

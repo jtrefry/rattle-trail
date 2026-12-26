@@ -656,6 +656,7 @@ fn landing(at: Pt, wind: Pt) -> Option<Pt> {
 #[cfg(test)]
 pub mod testing {
     use super::*;
+    use crate::game::pack::Use;
     use crate::game::store::Store;
     use crate::game::trail::Known;
     use crate::game::util::Rng;
@@ -684,7 +685,14 @@ pub mod testing {
         game
     }
 
+    /// They own what they carry.
     pub fn pack(game: &mut Game, key: Key, items: &[&str]) {
+        let account = game.player(key).unwrap().account.clone();
+        let mut profile = game.profile(&account);
+        for item in items.iter().filter(|id| item_by(id).map_or(false, |item| matches!(item.kind, Use::Medicine))) {
+            profile.stores.insert((*item).to_owned(), items.iter().filter(|other| *other == item).count() as f64);
+        }
+        game.keep_profile(&account, &profile);
         game.player_mut(key).unwrap().run.pack = items.iter().map(|id| id.to_string()).collect();
     }
 

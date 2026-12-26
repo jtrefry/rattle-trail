@@ -279,10 +279,10 @@ pub static WORLD: World = World {
     far: None,
 };
 
-/// Where a seed from Vesper can stand: round the ring, and clear of the pines
-/// and the stall.
+/// Where a seed from Vesper can stand: on the open side of the ring, clear of
+/// the pines, the bushes, and the posts of the stall, as it is small at first.
 const GROVE: [Pt; 4] =
-    [Pt { x: -110.3, z: 43.8 }, Pt { x: -113.6, z: 42.6 }, Pt { x: -111.5, z: 52.2 }, Pt { x: -117.0, z: 42.7 }];
+    [Pt { x: -110.3, z: 43.8 }, Pt { x: -113.6, z: 42.6 }, Pt { x: -116.2, z: 43.6 }, Pt { x: -106.5, z: 42.6 }];
 static LASTING: [Sort; 1] = [Sort {
     when: &[When::Hiker, When::Open, When::Found("sailseed")],
     again: false,

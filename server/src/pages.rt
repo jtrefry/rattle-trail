@@ -53,7 +53,7 @@ impl Pages {
         };
         Ok(Pages {
             website: path("journal.css")?,
-            index: page(&[&path("style.css")?, &path("book.css")?, &path("calm.css")?], &path("game.js")?, &config.origin, config.worlds),
+            index: page(&[&path("style.css")?, &path("book.css")?, &path("calm.css")?], &path("game.js")?, &path("animal-worker.js")?, &config.origin, config.worlds),
             root,
             avatars: Assets::load_dir("/avatars", &dir.join("avatars"))?,
             animations: Assets::load_dir("/animations", &dir.join("animations"))?,

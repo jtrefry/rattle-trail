@@ -56,6 +56,9 @@ export function hearLasting(news: Told) {
 export const ageOf=(left: Left)=>Math.max(0,trailTime()-left.since);
 export const grownBy=(left: Left)=>left.grows ? Math.min(1,ageOf(left)/left.grows) : 1;
 
+/** What somebody within arm's reach of here has just put down, so that they look at it. */
+export const justLeft=(at: { x: number; z: number })=>lasting.all.find(one=>ageOf(one)<1500 && Math.hypot(one.x-at.x,one.z-at.z)<READ);
+
 /** How far away something is still drawn, in meters. */
 const SIGHT=110;
 
@@ -119,7 +122,9 @@ export function nameLeft(you: You) {
   const here=lasting.world===(you.there?.id ?? "valley") && !you.cellar ? lasting.all : [];
   const away=(one: Left)=>Math.hypot(one.x-you.x,one.z-you.z);
   const near=here.filter(one=>away(one)<READ).sort((a,b)=>away(a)-away(b))[0];
-  const one=near && speaking(here.filter(other=>other.kind===near.kind && other.x===near.x && other.z===near.z));
+  // Whoever has just planted one reads of that, and not of an older one that is nearer.
+  const own=here.find(one=>one.mine && ageOf(one)<8000 && away(one)<READ);
+  const one=own ?? (near && speaking(here.filter(other=>other.kind===near.kind && other.x===near.x && other.z===near.z)));
   const empty=you.leaves?.find(other=>!other.open)?.words ?? "";
   const line=$("left-by"), text=one ? one.told+" "+(one.mine ? "you" : one.name)+", "+ago(ageOf(one))+(one.helped ? " · Air for "+one.helped+(one.helped===1 ? " stranger" : " strangers") : "") : empty;
   line.hidden=!text;

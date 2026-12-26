@@ -486,6 +486,14 @@ pub struct Link {
     pub to: Pt,
 }
 
+/// Work out the land of a world, which can take seconds the first time. Whoever
+/// calls this first must not hold up anybody else, so not while a game waits.
+pub fn survey(world: &World) {
+    if let Some(site) = world.site() {
+        site.land();
+    }
+}
+
 impl World {
     pub fn is(&self, other: &World) -> bool {
         self.id == other.id

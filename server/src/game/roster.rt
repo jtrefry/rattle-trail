@@ -68,7 +68,8 @@ impl Game {
     /// Whether the trail is full for `account`. Their own ended run does not
     /// count, because going again may arrive before the old run has left.
     pub fn trail_full(&self, account: &str) -> bool {
-        let taken = self.players.iter().filter(|player| !(player.finished && player.account == account));
+        // They get their own place back.
+        let taken = self.players.iter().filter(|player| player.account != account);
         taken.count() >= MOST_PLAYERS
     }
 

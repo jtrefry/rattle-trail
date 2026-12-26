@@ -28,6 +28,7 @@ import { followed, makeWalk, treadOf, wornBy } from "./worlds/tread.ts";
 import { herd, makeSight } from "./worlds/herd.ts";
 import type { Herd } from "./worlds/herd.ts";
 import { shadowGap } from "./shadow.ts";
+import { lasting } from "./lasting.ts";
 import type { Sight } from "./sights.ts";
 import { makeEvents } from "./events/index.ts";
 import { campTent } from "./worlds/camp.ts";
@@ -448,7 +449,9 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     sights({x,z}: Spot,there: There): Sight[] {
       const near=(sx: number,sz: number,most: number)=>Math.hypot(sx-x,sz-z)<most, all=cover?.sights(x,z,9) ?? [];
       const add=(what: string,sx: number,sz: number,tall: number,wide: number,most=40,rank=0)=>{ const at=nearest(sx,x); if (near(at,sz,most)) all.push({what,x:at,y:height(at,sz),z:sz,tall,wide,rank}); };
-      for (const {kind,at,tall,wide} of crowds) for (const [sx,sz,,size] of at) add(kind,sx,sz,tall*size,wide*size,Math.max(40,12*tall*size));
+      // A bed with something in it is not left for anybody.
+      const sown=(sx: number,sz: number)=>lasting.world===there.id && lasting.all.some(one=>Math.hypot(one.x-sx,one.z-sz)<.1);
+      for (const {kind,at,tall,wide} of crowds) for (const [sx,sz,,size] of at) add(kind==="garden-bed" && sown(sx,sz) ? "garden-sown" : kind,sx,sz,tall*size,wide*size,Math.max(40,12*tall*size));
       for (const {is,creature: {object},tall,wide} of creatures) if (near(object.position.x,object.position.z,60)) all.push({what:is,x:object.position.x,y:object.position.y,z:object.position.z,tall,wide,rank:0});
       for (const [what,sx,sz,tall,wide] of [...painter.sights ?? [],...painter.around?.({x,z}) ?? []]) add(what,sx,sz,tall,wide,40+wide,tall<1 ? 1 : 0);
       for (const [sx,sz] of realm.sources) add("source",sx,sz,1,1.4);

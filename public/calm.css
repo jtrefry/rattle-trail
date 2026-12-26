@@ -8,6 +8,12 @@
 @media(prefers-reduced-motion:no-preference) { #moment,#tip,#biter { animation:arrive .35s ease-out } }
 @keyframes arrive { from { opacity:0; transform:translateY(-8px) } }
 
+/* The trail has gone quiet. Nothing else is news until it is back, and the
+   picture is only what was last heard. */
+#unheard { padding:.6rem 1.1rem .7rem; text-align:center; border:1px solid var(--gold); background:#2b2110f2 }
+#unheard strong { display:block; font-size:1.05rem; color:var(--gold) } #unheard span { display:block; font-size:.92rem; line-height:1.4; text-wrap:balance }
+#play.unheard #trail { opacity:.45 } #play.unheard #above>:not(#unheard,#gauge) { display:none!important }
+
 /* The air. The mark is the way home. */
 #gauge { width:min(330px,100%); padding:8px 14px; text-align:center; border:1px solid #fff2d324; background:var(--glass) }
 #gauge-bar { position:relative; height:12px; margin-bottom:5px; border-radius:3px; background:#fce8c131; outline:1px solid #fff2d355 }

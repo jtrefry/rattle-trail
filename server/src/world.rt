@@ -25,6 +25,7 @@ use crate::game::state::{Claim, Effect, Game, Key, Score};
 use crate::game::store::{write_batch, Store};
 use crate::game::trail::Known;
 use crate::game::util::Rng;
+use crate::game::worlds::{survey, WORLDS};
 
 /// Sockets one account may hold open.
 const SOCKETS_PER_ACCOUNT: usize = 8;
@@ -202,6 +203,10 @@ impl World {
         world.save().map_err(|error| format!("DATA_DIR: {error}"))?;
         let clock = world.clone();
         spawn(move || clock.keep_time());
+        // Each on its own, so that it is all done sooner.
+        for place in WORLDS {
+            spawn(move || survey(place));
+        }
         let disk = world.clone();
         spawn(move || disk.keep_saving());
         if world.api.is_set() {
@@ -370,6 +375,8 @@ impl World {
             if let Some(why) = barred {
                 self.with(|game| game.refuse(key, why));
             } else if self.with(|game| game.player(key).is_none()) {
+                // Just after a start, they wait for it here, and hold up nobody.
+                WORLDS.into_iter().for_each(survey);
                 let known = self.look_up(account, data);
                 self.with(|game| game.join(key, account, data, known));
             }
@@ -445,6 +452,7 @@ impl World {
     // ---- Threads ----
 
     fn keep_time(&self) {
+        WORLDS.into_iter().for_each(survey);
         let mut next = Moment::now();
         let mut frame = 0u32;
         loop {

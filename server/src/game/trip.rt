@@ -38,8 +38,6 @@ pub const CHILLED: f64 = 1.5;
 const EASED: f64 = 1.5;
 /// How close to stand to a source of air.
 pub const SIP: f64 = 2.4;
-/// Air waits this long for somebody whose connection dropped.
-const WAITS_MS: f64 = 10.0 * 60_000.0;
 /// What a snake that curls up beside a fallen hiker is worth, in seconds.
 const COMPANY: f64 = 40.0;
 
@@ -564,25 +562,6 @@ impl Game {
 
     // ---- A dropped connection ----
 
-    /// Keep a far trip for somebody who has gone, so nobody runs out of air
-    /// because of a bad connection. True if there was one.
-    pub fn keep_trip(&mut self, key: Key) -> bool {
-        let now = self.now;
-        let Some(player) = self.player_mut(key) else { return false };
-        if player.finished || player.drill || of(player.b.at).far.is_none() {
-            return false;
-        }
-        let row = player.paused(now);
-        if !player.hiker() {
-            player.trade_places();
-        }
-        player.outing = None;
-        player.run.satchel.clear();
-        player.away.satchel.clear();
-        self.keep_left(row);
-        true
-    }
-
     /// Put a returning hiker back where they were, or bring them home if
     /// they were away too long.
     pub fn resume_trip(&mut self, key: Key) {
@@ -626,10 +605,8 @@ impl Game {
         self.go_on(key, kept, beside);
     }
 
-    /// Nobody could come back while the server was not there.
-    pub fn too_late(&self, kept: &Kept) -> bool {
-        let away = self.now - kept.since.max(self.opened_at);
-        !self.rings_open || away > WAITS_MS || of(pt(kept.x, kept.z)).far.is_none()
+    fn too_late(&self, kept: &Kept) -> bool {
+        !self.rings_open || self.waited_long(kept.since) || of(pt(kept.x, kept.z)).far.is_none()
     }
 
     /// Put a player back where a trip was kept, with everything but the finds.
@@ -806,11 +783,15 @@ impl Game {
 
     /// Time passes for everybody, also for those who stand still.
     pub fn breathe_all(&mut self) {
+        let now = self.now;
         self.play_scenes();
         if self.tend_worlds() {
             self.clock = true;
         }
         for key in self.keys() {
+            if self.player_mut(key).map_or(false, |player| player.silent(now) && player.hold_breath(now)) {
+                continue;
+            }
             if self.player(key).map_or(false, |player| of(player.b.at).far.is_some()) {
                 self.follow_requests(key);
                 self.breathe(key);
@@ -941,6 +922,15 @@ impl Player {
             outing: self.outing.clone(),
         };
         (kept, self.trip.as_ref().map(|trip| KeptWatch { since: now, guide: trip.guide.clone(), watch: trip.watch.clone() }))
+    }
+
+    /// Nobody holds the controls, so this time costs nothing. Always true.
+    fn hold_breath(&mut self, now: f64) -> bool {
+        if let Some(trip) = self.trip.as_mut() {
+            trip.breathed_at = now;
+        }
+        self.health.wait(now);
+        true
     }
 
     /// Step out somewhere else, in peace.

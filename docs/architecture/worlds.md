@@ -207,7 +207,8 @@ static LASTING: [Sort; 1] = [Sort {
 - **Growth is age.** `Left::grown` goes from 0 to 1 in the time that `grows` says, whether or not anybody is there. The page works it out by itself from `trailTime()`.
 - **The button, the name beside it, and the save come with it.** A rule that needs more can read `game.lasting.of(sort)` and call `put_lasting`.
 - **It can be of use to a stranger.** With `air`, a full grown one gives air as the sources of its world do. The first breath of each trip counts in `helped`, and `thanks.rt` tells whoever planted it, also days later. The mark for the way home never counts on one.
-- **It can need seeds from somewhere else.** `seeds` names a world. `gardens.rt` has a crate of them by each ring of the twins, and counts packets taken and sown in the player's tally.
+- **It can need seeds from somewhere else.** `seeds` names a world. `gardens.rt` has a crate of them by each ring of the twins, and counts packets taken and sown in the player's tally. The packet rides on the outside of the pack, and away from its own soil a shoot comes out of it, for everybody to see. It leans to the nearest ring, and on the other world to the nearest bed that is empty. `sprout.rt` says where it leans, and has a line for each part of the way. `src/client/sprout.ts` draws it, and two of them that meet nod to each other.
+- **Whoever puts something down looks at it.** They turn to it, and the view turns too if it was behind them (`justLeft` in `src/client/lasting.ts`).
 
 The page is told once when somebody arrives, and with each change. A world's painter gives a `Keeper` for each sort in `lasting`, by its id: a model, and how it follows its age. `src/client/worlds/valley/grove.ts` has the smallest one. Something that can be seen from another world says so with `seen`, and that world's painter finds it in `lasting.all`, from `src/client/lasting.ts`.
 
@@ -447,7 +448,7 @@ A practice server can start at any moment of any world's year, with `TRAIL_AT="v
 `trip.rt` has the rules of a visit. A hiker carries two tanks, and can pack more. Running takes twice the air, and so does ground that is hot, cold, or foul, unless the pack has the answer. Within 10 meters of a camp or a ring the air is free, nothing bites, and a player can change form.
 
 - **Out of air:** you wake in the valley, and the best of your finds is safe. The rest lies where you fell, and can be fetched. If something still lay where you fell before, it lies there too from then on. The words say which of these is so.
-- **Dropped connection:** the trip waits ten minutes, and nobody breathes meanwhile. The bites, the troubles, and what a medicine is doing wait with it, for a hiker and for a snake.
+- **Dropped connection:** the trip waits ten minutes, and nobody breathes meanwhile. The bites, the troubles, and what a medicine is doing wait with it, for a hiker and for a snake. The rules are below, under *Whoever drops out*.
 - **Coming back in another form:** forms change at a camp or a ring only, so it starts at the camp of that world, with what is theirs. If the hiker was the one who was out, they need the air for the way back. Without it they ran out, as anybody would, and the rest of their finds lies where they stood.
 - **Home through the ring:** everything carried is banked.
 
@@ -461,6 +462,20 @@ A practice server can start at any moment of any world's year, with `TRAIL_AT="v
 
 So give a find with `pick_up`, and a thing for the pack with `give_item`. Both tell the player where it went.
 
+## Whoever drops out
+
+A phone goes from one network to another, and the server hears nothing of it for a minute. `absent.rt` has the rules for that, in the valley as on a far world.
+
+- **One account plays in one place at a time.** The newest connection takes over the player who is out there, with everything they have, at once. The older one is closed with code 4001, and its page says that they went on in another window. So nothing can ever be in two hands: no find, no medicine, no tank.
+- **Every run waits ten minutes,** at the same spot, with the bites, the finds, the nerve, and what is in the hand. After that the best of the finds is kept, as at any other end. A run in which nobody has taken a step yet does not wait, so that they can choose another trailhead.
+- **In the valley each form has a run of its own.** Who drops out as a hiker and comes back as a snake begins a new run as a snake, and the hiker still waits. A snake is no way out of a hiker's trouble.
+- **Leaving is not dropping out.** `Leave game` sends `depart`. It ends a run in the valley. A trip far away waits all the same.
+- **Coming back is no gift.** The seconds in which nothing bites are for somebody who has loaded a world, and they come once in five minutes at most. The breath to run with, and how soon a snake can bite again, wait too.
+- **Silence.** The page sends `here` every second, and the trail answers `heard`. When a page that did so has said nothing for three seconds, nobody holds the controls: its player does not breathe, and nothing bites them.
+- **The page does the same.** After three seconds without a word it says that the trail cannot be heard, and what is safe. It opens a new connection, and goes on in place, without the gate (`src/client/unheard.ts`). After 20 seconds it waits at camp, looks again and again with longer waits, and goes on by itself. A plain request is no way to find out whether the server is there, as it can go down the same dead wire.
+
+`server/tests/restart.mjs` tries it with real sockets. To see it, put a small proxy between the page and a practice server, and let it drop everything without closing anything.
+
 ## Players together
 
 **Guides and guests** are in `guests.rt`. Somebody who has been to the end can take one new hiker through any ring but the last.
@@ -470,7 +485,7 @@ So give a find with `pick_up`, and a thing for the pack with `give_item`. Both t
 - The Outfitter packs for a guest, who cannot know where the guide will go: what the advice for that world says, and never a third tank.
 - A guest gets home as everybody does, but no way back. Their visit counts under `guested` and not under `visits`, so no shortcut opens, and there is no pay for first steps. They cannot take a tonic's ingredient from there.
 - The last ring refuses a guest, even one with the vial in hand, and a guide with somebody on the rope. Its stone is not in their list.
-- Both are paid when the guest is home and the guide is still playing, if it was a walk together, with the guide within 25 meters for at least half of it. A walk is a minute or more on the watch, in any air (see the longest time out), or three things that the guide has shown. A guest has been shown whatever they meet or come to for the first time while the guide is beside them. The most for one day is five times each, and twice for the same two people. If there is no pay, both are told why. Two tabs of one account cannot tie on to each other.
+- Both are paid when the guest is home and the guide is still playing, if it was a walk together, with the guide within 25 meters for at least half of it. A walk is a minute or more on the watch, in any air (see the longest time out), or three things that the guide has shown. A guest has been shown whatever they meet or come to for the first time while the guide is beside them. The most for one day is five times each, and twice for the same two people. If there is no pay, both are told why.
 - Until they have guided somebody, the journal's next step tells a hiker who has been to the end that they can.
 
 To try it, make somebody who has been to the end: `node server/tests/finished.mjs FOLDER` plays the whole journey by the game's own rules, and saves it for a practice server. Everybody else's records in that folder stay as they are. The file says how.
@@ -481,6 +496,6 @@ To try it, make somebody who has been to the end: `node server/tests/finished.mj
 
 **Where people come out:** `room_for` in `trip.rt` gives everybody who comes through a ring, or who is brought to a camp or home to the valley, a place of their own on the free side of the ring. What stands on the other side is solid: `camps.rt` has the tent, the crate, the lamp and the fire of every camp, and its tests walk from there to the ring. The snow house on Thaw stands only as long as the snow. Whoever moves a tent in a painter moves it in that file too.
 
-**How many are there:** each stone shows how many people are on its world. A person in two tabs counts once, and nothing says who.
+**How many are there:** each stone shows how many people are on its world. Nothing says who.
 
 **The longest time out** is in `longest.rt`: seconds on two tanks between one breath of free air and the next, and then home through a ring. Clear air is free as well, but it is no camp, so on Plume the watch waits above the fog, and goes on when the hiker is back in it. A source on the world is fair. An extra tank, a tank from somebody else, and a snake for company are not, so anything new that gives a hiker air from another player calls `lend_air` and not `fill`. The watch needs new ground: every square of 10 meters is new on the way out, and once more on the way home, and buys 10 seconds. After 30 seconds without any, it stops until there is some. So a real walk counts whole, also a slow one, and pacing in front of the tent does not. The gauge carries the time as `out`, and in `waits` why it stands still or does not count, and the panel says both. The boards are in the journal under Camp, with the names that players have chosen, like the other boards.

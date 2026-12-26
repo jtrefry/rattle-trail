@@ -52,8 +52,9 @@ import { PAINTERS } from "./worlds/index.ts";
 import { underfoot } from "./worlds/painter.ts";
 import { JUMP_MS } from "./height.ts";
 import { catchUp, setClock, trailTime } from "./clock.ts";
-import { hearLasting } from "./lasting.ts";
 import { leaving } from "./leaving.ts";
+import { hearLasting, justLeft } from "./lasting.ts";
+import { keepLine } from "./unheard.ts";
 import { hearVoice, setupVoices } from "./voices.ts";
 import { localSnake, normalizeLook, LOOK_COLORS, LOOK_BODIES, LOOK_CLOTH, LOOK_HAIRS, LOOK_SKINS } from "../look.ts";
 
@@ -124,6 +125,8 @@ let routeTarget: Point | null | undefined;
 const mayStep = makeSteps();
 let messageUntil = 0;
 let frameId = 0;
+/** A dead connection can leave a question without an answer for minutes. So whoever waits for one gives it this many milliseconds. */
+const soon = (ms = 15000) => ({signal:AbortSignal.timeout(ms)});
 /** Say `message` in place of what went wrong. */
 const failing = (message: string) => () => { throw new Error(message); };
 
@@ -460,7 +463,11 @@ for (const [here,there] of [["menu-morph","morph-btn"],["menu-leave","leave"]] a
 $("stay").onclick=()=>$("depart").close();
 sayWhileLost(canvas,$("dark"),$("dark-soon"),$("dark-long"));
 $("dark-reload").onclick=()=>location.reload();
-$("depart-confirm").onclick=()=>returnToCamp();
+$("depart-confirm").onclick=()=>{
+  // Without this it would be a dropped connection, and the run would wait.
+  send({type:"depart"});
+  returnToCamp();
+};
 for (const type of ["staff","sweep","kin"] as const) $(type).onclick=()=>send({type});
 $("again").onclick = () => returnToCamp();
 $("full-again").onclick = () => { $("full").close(); start(); };
@@ -747,8 +754,8 @@ async function openSession() {
 
 async function start() {
   const snake=looking?.role===role ? looking.snake : undefined;
-  const error = $("gate-error");
-  error.hidden = true;
+  // Whoever is being looked for reads on.
+  if (!looking) $("gate-error").hidden = true;
   audio.unlock();
   try {
     $("start").disabled = true;
@@ -758,26 +765,35 @@ async function start() {
     }
     $("start").textContent = "Opening trail…";
     if (role === "hiker") await saveLook(true);
-    if (rings && !home) home = await api("GET /home").catch(failing("The trail could not be laid out. Try again."));
+    if (rings && !home) home = await api("GET /home",undefined,soon()).catch(failing("The trail could not be laid out. Try again."));
   } catch (err) {
-    return notYet((err as Error).message || "The trail could not open. Try again.",snake);
+    return notYet(err instanceof DOMException ? "The trail did not answer. Try again." : (err as Error).message || "The trail could not open. Try again.",snake);
   }
+  joinAs(snake ?? $("snake-choice").value);
+}
+
+/** Join the trail, as `snakeId` if this is a snake. */
+function joinAs(snakeId: string) {
+  let mine: NonNullable<typeof trail>;
   try {
-    trail = connect("/ws", hear);
+    // One that has been given up may still have something to say.
+    trail = mine = connect("/ws", data => { if (trail === mine) hear(data); });
   } catch {
     showGateError("This network cannot play Rattle Trail.");
     return;
   }
-  const {socket} = trail;
-  socket.addEventListener("open", async () => {
+  const {socket} = mine;
+  socket.addEventListener("open", () => {
+    if (trail !== mine) return;
     const join: Join = {
       type: "join",
       name: $("name").value,
       role,
       start: Number($("start-point").value),
-      snakeId: snake ?? $("snake-choice").value,
+      snakeId,
     };
-    send(join);
+    mine.send(join);
+    clearInterval(heartbeat);
     let ping=0;
     heartbeat=setInterval(()=>{
       const now=performance.now();
@@ -792,31 +808,55 @@ async function start() {
     },150);
   });
   socket.addEventListener("error", () => {
-    void notYet("This network cannot play Rattle Trail.",snake);
+    // The close that follows says the same to whoever is out there.
+    if (trail === mine && !line.quiet()) void notYet("This network cannot play Rattle Trail.",snakeId);
   });
   socket.addEventListener("close", ({code}) => {
-    if (socket !== trail?.socket) return;
+    if (trail !== mine) return;
     clearInterval(heartbeat);
-    // They never got in, so the next try starts anew.
-    if (!gate.hidden) trail=null;
+    // The next try starts anew.
+    trail=null;
     const playing=!play.hidden && !you?.finished;
-    // Without a word from the server, it crashed or the network did.
-    const gone=playing && (code===RESTART || code===1006);
-    const snake=you?.snake?.id;
-    const words=code===RESTART ? "The trail stops for a moment, and keeps your place. No need to press anything." : gone ? "Lost the trail. Looking for it. No need to press anything." : "Connection lost. Start again when ready.";
-    if (playing) returnToCamp(words);
+    if (playing && code===ELSEWHERE) returnToCamp("You went on in another window. Enter here, and you go on here.");
+    // Without a word from the server, it crashed or the network did. A page that was asleep has been closed with one.
+    else if (playing) return line.lost(code===RESTART ? "The trail stops for a moment" : "");
     $("start").disabled = false;
     $("start").textContent = startLabel();
-    if (gone) void goOn(words,snake);
   });
 }
 
 /** What the server closes a socket with when it stops to start again. */
 const RESTART=1012;
+/** The same player has another connection, which has taken over. */
+const ELSEWHERE=4001;
+/** What the trail says when it has gone quiet. */
+const line=keepLine({
+  playing:()=>!play.hidden && Boolean(you) && !you?.finished,
+  ask:()=>trail?.send({type:"here"}),
+  again() {
+    trail?.socket.close();
+    joinAs(you?.snake?.id ?? "");
+  },
+  show(why) {
+    play.classList.toggle("unheard",why!==null);
+    $("unheard").hidden=why===null;
+    if (why===null) return;
+    letGo();
+    routeTarget=null;
+    $("unheard-why").textContent=why || "The trail cannot be heard";
+    $("unheard-safe").textContent=(why ? "" : "Looking for it. ")+(you?.there && role==="hiker" ? "Nothing happens to you meanwhile. Your place, your finds, and your air are safe." : "Nothing happens to you meanwhile. Your place and your finds are safe.");
+  },
+  giveUp(why) {
+    const words=why ? why+", and keeps your place. No need to press anything." : "Lost the trail. Looking for it. No need to press anything.";
+    const snake=you?.snake?.id;
+    returnToCamp(words);
+    void goOn(words,snake);
+  },
+});
 /** Who the page is looking for the server for, and what it says meanwhile. */
 let looking: {role: Role; snake?: string; words: string} | null = null;
 const pause=(ms: number)=>new Promise(done=>setTimeout(done,ms));
-const answers=()=>api("GET /config").then(()=>true,()=>false);
+const answers=()=>api("GET /config",undefined,soon(5000)).then(()=>true,()=>false);
 /** Somebody could not enter. With nobody there to answer, it is neither their network nor their look: say so, and wait for the server. */
 async function notYet(message: string, snake = $("snake-choice").value) {
   const there=await answers();
@@ -830,33 +870,39 @@ async function notYet(message: string, snake = $("snake-choice").value) {
   showGateError(words);
   await goOn(words,snake);
 }
-/** Wait for the server, and go on as soon as it is there. Whatever else goes wrong meanwhile, such as a server that answers and does not listen yet, is no reason to give up. Whoever turns to something else is left alone. */
+/** Wait for the server, and go on as soon as it is there. Whatever else goes wrong meanwhile, such as a server that answers and does not listen yet, or one that stops again, is no reason to give up: only the waits get longer. Whoever turns to something else is left alone. */
 async function goOn(words: string, snake?: string) {
   const mine=looking={role,snake,words};
-  for (let tries=0;tries<200;) {
-    await pause(1500);
-    // Nobody is put on the trail in a window that they do not see, or while they read.
-    if (document.hidden || document.querySelector("dialog[open]")) continue;
-    if (looking!==mine) return;
-    if (role!==mine.role || $("outfit").hidden) {
-      looking=null;
-      return showGateError("The trail keeps your place. Enter when you are ready.");
+  for (let wait=1500;;wait=Math.min(wait*1.4,30000)) {
+    if (wait>5000) {
+      mine.words=words+" The next look is in "+Math.round(wait/1000)+" seconds.";
+      if (!trail) showGateError(mine.words);
     }
-    tries++;
+    for (let left=wait;left>0;left-=500) {
+      await pause(500);
+      if (looking!==mine) return;
+      if (role!==mine.role || $("outfit").hidden) {
+        looking=null;
+        return showGateError("The trail keeps your place. Enter when you are ready.");
+      }
+    }
+    // Nobody is put on the trail in a window that they do not see, or while they read.
+    while (document.hidden || document.querySelector("dialog[open]")) await pause(500);
+    if (looking!==mine) return;
     if (trail || $("start").disabled) continue;
     if (await answers()) await start();
-    if (!trail && looking===mine) showGateError(words);
+    if (!trail && looking===mine) showGateError(mine.words);
   }
-  if (looking!==mine) return;
-  looking=null;
-  showGateError("The trail is still away. Try again in a while.");
 }
 
 /** Act on one message from the trail. */
 function hear(data: ToPlayer) {
   // Whatever it is, the server is there.
   looking=null;
+  line.heard();
+  if (data.type === "heard") return;
   if (data.type === "error") {
+    if (gate.hidden) return returnToCamp(data.message);
     showGateError(data.message);
     trail?.socket.close();
     return;
@@ -868,7 +914,13 @@ function hear(data: ToPlayer) {
     return;
   }
   if (data.type === "clock") return setClock(data.now);
-  if (data.type === "lasting") return hearLasting(data);
+  if (data.type === "lasting") {
+    hearLasting(data);
+    // Whoever plants something sees it, also with their back to it.
+    const mine=you && justLeft(you);
+    if (mine?.mine) world?.turnTo({x:mine.x-you!.x,z:mine.z-you!.z});
+    return;
+  }
   if (data.type === "carried") return hearVoice(data);
   if (data.type === "welcome") {
     setClock(data.now);
@@ -883,6 +935,8 @@ function hear(data: ToPlayer) {
     $("training").hidden = !practice || role!=="snake";
     $("behavior").value="search";
     $("pace").value="2.8";
+    // They were out there all along, and only the connection is new.
+    const still=!play.hidden;
     // The first view brings the rest.
     you = { id: data.id } as You;
     gate.hidden = true;
@@ -894,14 +948,17 @@ function hear(data: ToPlayer) {
       return;
     }
     you.role = role;
-    setView("follow");
-    if(data.cabinDrill) world.faceMine();
-    else world.faceEast();
-    world.resetZoom();
-    runStarted = trailTime();
+    if (!still) {
+      setView("follow");
+      if(data.cabinDrill) world.faceMine();
+      else world.faceEast();
+      world.resetZoom();
+      runStarted = trailTime();
+    }
     runEnded = resultAfter = 0;
     showControls();
     running = true;
+    cancelAnimationFrame(frameId);
     frameId = requestAnimationFrame(frame);
   }
   lessons.hear(data);
@@ -1011,7 +1068,7 @@ function colorSelect(select: HTMLSelectElement) {
 }
 
 async function saveLook(fromGate: boolean) {
-  const look = await api("PUT /look", readLookForm());
+  const look = await api("PUT /look", readLookForm(), soon());
   writeLookForm(look);
   if (!fromGate) statusEl.textContent = "Hiker look saved.";
   return look;
@@ -1524,7 +1581,8 @@ function jumpBite() {
 }
 
 function send(payload: ToTrail) {
-  trail?.send(payload);
+  // What nobody hears now would all happen at once when they do.
+  if (!line.quiet()) trail?.send(payload);
 }
 
 function setView(mode: ViewMode) {

@@ -19,6 +19,7 @@ BUILDS = [
         # A test that fails has to panic. The program itself may not.
         unproved_tests = [
             "accounts-tests",
+            "game-absent-tests",
             "game-activity-tests",
             "game-balance-tests",
             "game-book-tests",
@@ -57,6 +58,7 @@ BUILDS = [
             "game-setdown-tests",
             "game-rope-tests",
             "game-shapes-tests",
+            "game-sprout-tests",
             "game-store-tests",
             "game-swoop-tests",
             "game-talk-tests",
@@ -121,6 +123,7 @@ BUILDS = [
         proved = proved,
         root = "src/replay.rt",
         unproved_tests = [
+            "game-absent-tests",
             "game-activity-tests",
             "game-balance-tests",
             "game-book-tests",
@@ -159,6 +162,7 @@ BUILDS = [
             "game-setdown-tests",
             "game-rope-tests",
             "game-shapes-tests",
+            "game-sprout-tests",
             "game-store-tests",
             "game-swoop-tests",
             "game-talk-tests",

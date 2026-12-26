@@ -20,10 +20,11 @@ use web::Html;
 /// What a search engine and a friend's phone say of the game.
 const ABOUT: &str = "A free game about hikers and rattlesnakes, in your browser. Cross the valley, and watch where you step.";
 
-/// The page, with the URLs of its style sheets and of its script.
+/// The page, with the URLs of its style sheets, of its script, and of the
+/// worker that builds animals.
 /// `origin` is where the website is, and `journal` is whether it has the field
 /// journal's pages.
-pub fn page(styles: &[&str], script: &str, origin: &str, journal: bool) -> Html {
+pub fn page(styles: &[&str], script: &str, worker: &str, origin: &str, journal: bool) -> Html {
     let mut page = Html::new();
     page.doctype().element("html", &[("lang", "en")], |html| {
         html.element("head", &[], |head| {
@@ -55,7 +56,7 @@ pub fn page(styles: &[&str], script: &str, origin: &str, journal: bool) -> Html 
                 dialogs::anywhere(main);
                 corner::corner(main);
             });
-            body.element_text("script", &[("src", script)], "");
+            body.element_text("script", &[("src", script), ("data-animals", worker)], "");
         });
     });
     page
@@ -67,7 +68,7 @@ mod tests {
 
     #[test]
     fn every_id_is_used_once() {
-        let page = page(&["/style.css"], "/game.js", "", true).into_string();
+        let page = page(&["/style.css"], "/game.js", "/animal-worker.js", "", true).into_string();
         let mut ids: Vec<&str> = page.split(" id=\"").skip(1).filter_map(|rest| rest.split('"').next()).collect();
         let all = ids.len();
         ids.sort();
