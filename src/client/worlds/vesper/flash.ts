@@ -67,7 +67,7 @@ export function flared(light: Light,meters: number,still: boolean): Light {
 
 export function flash({sky,sound}: Stage) {
   AURORA.grain.value=grain();
-  const strength={value:0}, steps=phone ? 16 : 24, tall=phone ? 1 : 1.5;
+  const strength={value:0}, steps=phone ? 16 : 30, tall=phone ? 1 : 1.5;
   const dome=new THREE.Mesh(new THREE.SphereGeometry(146,40,14,0,2*Math.PI,0,Math.PI/2),new THREE.ShaderMaterial({
     ...SHEER,side:THREE.BackSide,blending:THREE.AdditiveBlending,uniforms:{...AURORA,strength},
     vertexShader:"varying vec3 at;void main(){at=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
@@ -79,9 +79,9 @@ export function flash({sky,sound}: Stage) {
         vec2 wave=waved(under*2.4);
         vec3 color=vec3(0.);
         for(int i=0;i<${steps};i++){
-          float high=(float(i)+${phone ? ".5+.3*(dots-.5)" : "dots"})/${steps}.;
+          float high=(float(i)+.5+.3*(dots-.5))/${steps}.;
           // From its lower edge up, a curtain thins out.
-          float there=curtain(under*(1.7+${tall.toFixed(1)}*high)+wave,1.,under*${((phone ? 1.6 : 1)*tall/steps).toFixed(4)}*(1.+.3*length(under)));
+          float there=curtain(under*(1.7+${tall.toFixed(1)}*high)+wave,1.,under*${(1.6*tall/steps).toFixed(4)}*(1.+.3*length(under)));
           vec3 tone=mix(mix(vec3(.05,1.,.42),vec3(.12,.72,.72),smoothstep(.08,.4,high)),vec3(.62,.08,.95),smoothstep(.22,.8,high));
           color+=tone*there*(1.25*exp(-3.1*high)+.16);
         }

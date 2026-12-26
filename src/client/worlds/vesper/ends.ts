@@ -38,7 +38,8 @@ export const ends: Ends={
     {kind:"red-rock",sides:["north","south"],out:5.5,wander:1.8,apart:6.5,sizes:[.5,1.5],wide:1.3,where:x=>.8*(1-cold(x))},
     {kind:"ice",sides:["north","south"],out:5,wander:1.6,apart:6,sizes:[.5,1.3],wide:.9,where:x=>.8*cold(x)*(1-rise(500,570,x-X))},
     // Between two of the sheets of light, or each would cut its shape out of them.
-    {kind:"red-rock",sides:["west"],out:14,wander:.6,apart:17,sizes:[1.4,2.3],wide:1.5},
+    // Beyond the Furnace Gate there is only light.
+    {kind:"red-rock",sides:["west"],out:14,wander:.6,apart:17,sizes:[1.4,2.3],wide:1.5,where:z=>Number(Math.abs(z)>60)},
     {kind:"ice",sides:["east"],out:5,wander:4,apart:8,sizes:[.8,2.1],wide:.9},
   ],
   faces:SIDES.filter(side=>side==="north" || side==="south").flatMap(side=>[

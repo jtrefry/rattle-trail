@@ -61,7 +61,8 @@ export function roofing(group: THREE.Group,height: (x: number,z: number)=>number
     shape.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
     shape.setIndex(faces);
     const mesh=new THREE.Mesh(shape,sailcloth());
-    mesh.castShadow=mesh.receiveShadow=true;
+    // Its own shadow would lie on it in steps, and its lower side is dark without one.
+    mesh.castShadow=true;
     mesh.frustumCulled=false;
     // The camera goes through it, as through one that somebody holds.
     mesh.raycast=()=>{};

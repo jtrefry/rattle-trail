@@ -88,7 +88,10 @@ ShaderChunk.fog_fragment=ShaderChunk.fog_fragment.replace("gl_FragColor.rgb = mi
       // Of a landmark the haze takes less.
       fogFactor*=HAZE_SHARE;
     #endif
-    vec3 way_=vFogWay/max(.001,away),air_=heaven(way_),bright_=mix(air_,airBlaze.xyz,.8),behind_=texelFetch(airBehind,ivec2(gl_FragCoord.xy),0).rgb;
+    vec3 way_=vFogWay/max(.001,away),air_=heaven(way_),behind_=texelFetch(airBehind,ivec2(gl_FragCoord.xy),0).rgb;
+    // Where the bright air is thick there is nothing but light, as white as a picture can be.
+    float veil_=veiled(vFogWay);
+    vec3 bright_=mix(air_,airBlaze.xyz*(1.+1.3*veil_*veil_*veil_),.8);
     // Along the ground the light is bent back up. It looks like water, it is a piece of the sky, and it is always a little farther on.
     vec3 lake_=vec3(0.);
     float wet_=0.;
@@ -107,7 +110,7 @@ ShaderChunk.fog_fragment=ShaderChunk.fog_fragment.replace("gl_FragColor.rgb = mi
     // There is never more haze on a thing than on the hill behind it. What is brighter than the air, as the sun is, shows only where a thing is nearly lost.
     gl_FragColor.rgb=gl_FragColor.rgb*(1.-fogFactor)+min(air_*fogFactor,behind_)+max(behind_-air_,0.)*smoothstep(.6,1.,fogFactor);
     // The bright air lies in front of all that.
-    gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(bright_,1.)).rgb,veiled(vFogWay));
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(bright_,1.)).rgb,veil_);
   } else gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogFactor);`);
 for (const one of Object.values(ShaderLib) as { uniforms: Record<string, THREE.IUniform> }[]) if (one.uniforms.fogColor) Object.assign(one.uniforms,shared);
 Object.assign(UniformsLib.fog,shared);
