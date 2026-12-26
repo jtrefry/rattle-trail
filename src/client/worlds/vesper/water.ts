@@ -139,6 +139,8 @@ function look(shining: Shining,time: { value: number }) {
         ice=mix(ice,vec3(.62,.76,.86),clamp(.9*line+.35*bubbles,0.,1.));
         float frosty=smoothstep(.42,.7,texture2D(grain,spot.xz*.043+.1).r*.7+.3*fine+(down.w>0. ? .34 : .13)*shore-.1)*thick;
         ice=mix(ice,vec3(.60,.70,.82),.75*frosty);
+        // Where it comes out of the Listening Ice it is still as dark and as clear as that.
+        ice=mix(ice,vec3(.016,.030,.052)+.12*line,step(.001,down.w)*smoothstep(${SPRING-15}.,${SPRING}.,east+5.*(fine-.5)));
         // Water runs in streaks, and stands still in the tarn.
         float run=down.w,flows=time*run;
         vec2 at=run>0. ? vec2(down.x*.55+flows*.55,down.y*1.5) : down.xy*.6+vec2(time*.05,time*.035);
