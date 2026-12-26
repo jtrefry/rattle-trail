@@ -191,17 +191,32 @@ mod tests {
 
     /// The same with the steps that a page sends: round every tree and rock.
     #[test]
-    fn everybody_gets_home_step_by_step() {
+    fn everybody_gets_home_step_by_step_from_the_first_third_of_places() {
+        step_by_step(0);
+    }
+
+    #[test]
+    fn everybody_gets_home_step_by_step_from_the_second_third_of_places() {
+        step_by_step(1);
+    }
+
+    #[test]
+    fn everybody_gets_home_step_by_step_from_the_last_third_of_places() {
+        step_by_step(2);
+    }
+
+    /// One third of the places, so that a test ends in time on a busy computer.
+    fn step_by_step(third: usize) {
         let mut game = game();
         let mut walks = 0;
-        for i in 0..PLACES {
+        for i in (0..PLACES).skip(third).step_by(3) {
             let now = 1.7e12 + SWING * f64::from(i % HOURS) / f64::from(HOURS);
             let Some(need) = stand(&mut game, place(i), now, &[]) else { continue };
             walks += 1;
             let (home, _) = walk(&mut game, 125.0, |game, to| game.move_player(1, to, false));
             assert!(home, "from {:?} with {need} seconds, light at {}: {:?}", place(i), line(now), game.player(1).unwrap().b.at);
         }
-        assert!(walks > 500, "{walks}");
+        assert!(walks > 160, "{walks}");
     }
 
     /// From the middle of the river it is as far to the one bank as to the

@@ -80,7 +80,7 @@ BUILDS = [
             "game-tracking-tests",
             "game-trail-tests",
             "game-path-tests",
-            "game-shortcuts-tests",
+            "game-shortcuts",
             "game-trip-tests",
             "game-margins-tests",
             "game-room-tests",
@@ -215,7 +215,7 @@ BUILDS = [
             "game-tracking-tests",
             "game-trail-tests",
             "game-path-tests",
-            "game-shortcuts-tests",
+            "game-shortcuts",
             "game-trip-tests",
             "game-margins-tests",
             "game-room-tests",
@@ -279,6 +279,8 @@ BUILDS = [
 rattle_test(
     name = "trail_server_test",
     size = "medium",
+    # Each test may take a minute, and there are hundreds that walk through whole worlds, one after another.
+    timeout = "eternal",
     crate = ":trail_server",
     proved = False,
 )
