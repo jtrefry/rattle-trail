@@ -105,7 +105,7 @@ The painter draws each ledge in `ledges`, by its id: a shape, the colors of its 
 - A test wants every ledge to be in sight of a trail. A player who has seen one knows `vesper/at-high-shelf`, and it is on their map.
 - The first thing at hand has the F key, and the second has Z. The page gives them out in `keys.ts`, so two buttons never share one.
 
-`src/client/gear/` draws it all. Everything on a body is one skinned shape, whatever is in the pack, so a crowd stays cheap. `things.ts` has the items, `wear.ts` puts them on, and `coat.ts` cuts a coat from the body it is for.
+`src/client/gear/` draws it all. Everything on a body is one skinned shape, whatever is in the pack, so a crowd stays cheap. `things.ts` has the items, `wear.ts` puts them on, `rests.ts` has the place of each on the pack, and `coat.ts` cuts a coat from the body it is for. A test tries on every version of everything, so nothing goes through anything else.
 
 ### Moments
 

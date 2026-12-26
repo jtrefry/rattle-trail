@@ -21,6 +21,8 @@ import { frighten } from "../worlds/shy.ts";
 import { coat, cutOf, follows, measure, tied } from "./coat.ts";
 import type { Body, Pull } from "./coat.ts";
 import { alone } from "./alone.ts";
+import { jarRest, RESTS, TANK_LOW, tankRest } from "./rests.ts";
+import type { Rest } from "./rests.ts";
 import { cupped, fades, fading } from "./fading.ts";
 import type { Fading } from "./fading.ts";
 import { backpack, packPieces } from "./pack.ts";
@@ -193,9 +195,6 @@ function strapped(body: Body,look: string,mouth: number,z: number) {
   if (!all) straps.set(key,all=headstraps(look,(turn,up)=>roundHead(body,middle,turn,mouth+up),middle-z));
   return all.map(one=>({...one,shape:one.shape.clone()}));
 }
-/** Up to five tanks, seen from above: across, and out from the pack. */
-const TANKS=[[-.052,0],[.052,0],[0,-.088],[-.104,-.088],[.104,-.088]] as const;
-
 /** Everything on a body, as one shape with all its versions, and its glass as another. */
 function dressed({body,color}: Worn,rows: readonly Carried[],where: Where,tool: THREE.Object3D | null): Shapes {
   const mask=rows.find(one=>one.id==="mask"), quilted=rows.some(one=>one.id==="satchel" && one.look==="pack-quilted"), look=(id: string)=>rows.find(one=>one.id===id)?.look ?? "";
@@ -247,6 +246,7 @@ function hung(body: Body,row: Carried,where: Where,wearsMask?: Carried): Hung {
     solid.push(tied(at(made(pieces),x,y,z,turn),of));
     if (clear?.length) panes.push(tied(at(made(clear),x,y,z,turn),of));
   };
+  const rest=(thing: Thing | Piece[],[[x,y,z],[a,b,c]]: Rest)=>put(thing,back,x,y,z,[a,b,c]);
   {
     const {id,much,on,holds}=row, look=row.look ?? "", many=much ?? 1;
     if (id==="mask") {
@@ -259,8 +259,8 @@ function hung(body: Body,row: Carried,where: Where,wearsMask?: Carried): Hung {
       }
     } else if (id==="tank") {
       // Somebody who left one for a stranger has the other in the middle.
-      const lone=many===1, shown=lone ? [[0,0]] as const : TANKS.slice(0,many), low=1.205;
-      shown.forEach(([tx,tz],i)=>put(tank(look,i),back,tx,low,-.336+tz,[0,i*1.7,0]));
+      const lone=many===1, low=TANK_LOW;
+      for (let i=0;i<Math.min(5,many);i++) rest(tank(look,i),tankRest(i,many));
       const deep=many>2 ? .1 : .052, wide=many>3 ? .155 : .1;
       put([...strap(wide,deep,.075,0x5a3b2a,-1),...strap(wide,deep,-.105,0x5a3b2a,-1)],back,0,low,-.334-(deep-.052));
       // One pipe between the first two, with a gauge on it. On one alone, the gauge sits on top.
@@ -275,8 +275,8 @@ function hung(body: Body,row: Carried,where: Where,wearsMask?: Carried): Hung {
     } else if (id==="canteen") {
       put(canteen(look),hips,spot.hip+.034+more,.885,-.035,[0,Math.PI/2+.12,-.06]);
       put([{shape:bent([[0,.095,0],[-.018,.13,.002],[-.028,.075,.004]],.0065,{steps:8,round:4}),of:LEATHER,color:0x59402c,size:.08}],hips,spot.hip+.03+more,.885,-.035);
-    } else if (id==="coat" && !where.coat) put(rolled(look),back,0,.925,-.19);
-    else if (id==="sunshade" && !where.shade) put(folded(look),back,-.232,1.235,-.255,[.1,.4,.13]);
+    } else if (id==="coat" && !where.coat) rest(rolled(look),RESTS.coat);
+    else if (id==="sunshade" && !where.shade) rest(folded(look),RESTS.sunshade);
     else if (id==="sunshade" && where.shade==="pack") {
       // Both hands are busy, so the pack holds it up.
       const open=sunshade(look);
@@ -286,11 +286,11 @@ function hung(body: Body,row: Carried,where: Where,wearsMask?: Carried): Hung {
       put(folded(look),back,.03,1.455,-.33,[.06,0,Math.PI/2+.12]);
     } else if (id==="lamp" && where.lamp!=="hand") {
       if (where.lamp==="chest") put(lamp(look,true),back,.12,spot.shoulder-.18,spot.front+more+.052);
-      else put(lamp(look,where.lamp==="lit"),back,-.166,1.14,-.318,[0,.5,0]);
-    } else if (id==="rope" && !on) put(coil(look),back,.262,1.36,-.185,[0,.06,.06]);
-    else if (id==="case") put(medicine(look),back,.165,1.09,-.322,[0,Math.PI+.12,0]);
+      else rest(lamp(look,where.lamp==="lit"),RESTS.lamp);
+    } else if (id==="rope" && !on) rest(coil(look),RESTS.rope);
+    else if (id==="case") rest(medicine(look),RESTS.case);
     else if (id==="vials") put(belted(holds ?? [],waist(body),more),hips,0,BELT.y,BELT.z);
-    else if (id==="jar") for (let i=0;i<Math.min(3,many);i++) put(jar(look,holds?.[i] ?? ""),back,(i-(Math.min(3,many)-1)/2)*.075,1.018,-.312,[0,i,0]);
+    else if (id==="jar") for (let i=0;i<Math.min(3,many);i++) rest(jar(look,holds?.[i] ?? ""),jarRest(i,Math.min(3,many)));
     else if (id==="satchel" && many) {
       const fat=.034+.012*Math.min(5,many), x=-(spot.hip+fat-.004+more);
       put(satchel(look,many),hips,x,.985,-.02,[0,Math.PI,0]);

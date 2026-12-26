@@ -7,7 +7,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { made } from "../src/client/gear/stuff.ts";
+import { jarRest, RESTS, tankRest } from "../src/client/gear/rests.ts";
+import { at, made } from "../src/client/gear/stuff.ts";
 import * as things from "../src/client/gear/things.ts";
 import { feared, frighten } from "../src/client/worlds/shy.ts";
 
@@ -34,6 +35,33 @@ test("nothing in a pack has a hole in its numbers",()=>{
   const shapes=[...Object.entries(DRAWN).flatMap(([item,draw])=>["",...versions.filter(one=>one.item===item).map(one=>one.id)].map(look=>[item+look,draw(look)])),
     ["open",sunshade("")],["lit",lamp("",true)],["alive",jar("","foxfire")],["unknown",jar("","something new")],["full",satchel("",9)],["straps",{pieces:headstraps("mask-mended")}]];
   for (const [name,thing] of shapes) for (const [kind,{array}] of Object.entries(made(all(thing)).attributes)) assert.ok(array.every(Number.isFinite),`${name} has a bad ${kind}`);
+});
+
+/** Points all over a shape, less than a centimeter apart. */
+function* points(shape) {
+  const spots=shape.attributes.position, order=shape.index, [a,b,c]=[0,1,2].map(()=>new THREE.Vector3());
+  for (let i=0;i<(order ?? spots).count;i+=3) {
+    [a,b,c].forEach((corner,k)=>corner.fromBufferAttribute(spots,order ? order.getX(i+k) : i+k));
+    const parts=Math.max(1,Math.ceil(Math.max(a.distanceTo(b),b.distanceTo(c),c.distanceTo(a))/.007));
+    for (let j=0;j<=parts;j++) for (let k=0;k<=parts-j;k++) yield new THREE.Vector3().addScaledVector(a,j/parts).addScaledVector(b,k/parts).addScaledVector(c,1-(j+k)/parts);
+  }
+}
+/** Every small box of space that a thing is in. */
+const boxes=points=>new Set(points.map(({x,y,z})=>[x,y,z].map(n=>Math.floor(n/.008)).join()));
+
+test("nothing on a pack goes through anything else on it",()=>{
+  const placed=(thing,[[x,y,z],turn])=>[...points(at(made(all(thing)),x,y,z,[...turn]))];
+  const looks=item=>["",...versions.filter(one=>one.item===item).map(one=>one.id)];
+  const rows=[
+    ...Object.entries(RESTS).flatMap(([item,rest])=>looks(item).map(look=>({item,look,on:placed(DRAWN[item](look),rest)}))),
+    ...looks("tank").map(look=>({item:"tank",look,on:[0,1,2,3,4].flatMap(i=>placed(tank(look,i),tankRest(i,5)))})),
+    ...looks("jar").map(look=>({item:"jar",look,on:[0,1,2].flatMap(i=>placed(jar(look,""),jarRest(i,3)))})),
+  ].map(row=>({...row,boxes:boxes(row.on)}));
+  for (const one of rows) for (const other of rows) {
+    if (one.item>=other.item) continue;
+    const shared=[...one.boxes].filter(box=>other.boxes.has(box)).length;
+    assert.ok(shared<4,`${one.item} ${one.look} and ${other.item} ${other.look} are in the same place: ${shared} boxes`);
+  }
 });
 
 test("a full pack is light enough for a phone, and lighter from afar",()=>{
