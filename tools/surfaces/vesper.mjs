@@ -31,6 +31,28 @@ const SAIL=`
     return vec2(rise(.018,.085,wide-near),rise(.014,.07,near-wide));
   }`;
 
+/** The skin of a Pacer: old leather with folds, and with creases where the folds cross. */
+const HIDE=`
+  /** How far a point is from the nearest line between two cells. */
+  float crease(vec2 at,vec2 cells,float seed){
+    vec2 p=at*cells,i=floor(p),f=fract(p),best=vec2(9.);
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+      vec2 o=vec2(x,y),c=mod(i+o,cells)+seed*13.7;float d=length(o+hash2(c)-f);
+      if(d<best.x){best.y=best.x;best.x=d;}else if(d<best.y)best.y=d;
+    }
+    return best.y-best.x;
+  }
+  /** How high the skin is, without its grain: 0 at the bottom of a fold. */
+  float skin(vec2 at){
+    vec2 bent=at+.03*vec2(soft(at,vec2(5.),1.),soft(at,vec2(5.),2.))+.012*vec2(soft(at,vec2(17.),3.),soft(at,vec2(17.),4.));
+    // Long folds that run across it, each deep for a while and then gone.
+    float fold=1.;
+    for(int k=0;k<3;k++){float s=float(k);fold-=(.75-.15*s)*rise(.2,.0,abs(soft(bent,vec2(3.+2.*s,11.+9.*s),11.+s)))*rise(.3,.56,cloudy(at,vec2(4.+s,5.),21.+s));}
+    float wide=mix(1.,rise(.0,.34,crease(bent,vec2(17.,25.),1.)),.15+.85*rise(.36,.58,cloudy(at,vec2(4.),31.)));
+    float fine=mix(1.,rise(.0,.5,crease(bent,vec2(47.,66.),2.)),.45+.5*rise(.35,.6,cloudy(at,vec2(6.),32.)));
+    return clamp(.5*fold+.28*wide+.22*fine,0.,1.);
+  }`;
+
 export default {
   // ---- Ground. Each is a square that fits beside itself. ----
 
@@ -100,6 +122,16 @@ export default {
   "bark-bump":{size:[384,512],good:.88,scans:{bark:"japanese_sycamore"},paint:`vec4 paint(vec2 at){
     vec3 scar=grains(at+.02*soft(at,vec2(12.,20.),2.),vec2(9.,30.),4.);
     return vec4(vec3(texture(bark_high,at).r*.8+.25*light(texture(bark,at).rgb)-.15*rise(.16,.05,scar.x)*step(.9,scar.z)),1.);}`},
+
+  // The hide of a Pacer. The creature brings its own colors, and this is what age has done to them.
+  hide:{size:[640,640],good:.7,scans:{grain:"brown_leather"},paint:`${HIDE}
+    vec4 paint(vec2 at){
+      float h=skin(at),patch_=cloudy(at,vec2(4.),7.),fine=light(texture(grain,at*2.).rgb)/max(.02,light(textureLod(grain,at*2.,6.).rgb));
+      vec3 c=mix(vec3(.36,.27,.29),vec3(.93,.9,.88),rise(.1,.95,h));
+      c*=mix(vec3(.86,.83,.86),vec3(1.04,1.02,.99),rise(.25,.7,patch_));
+      return vec4(c*(.45+.55*pow(fine,1.4)),1.);}`},
+  "hide-bump":{size:[512,512],good:.72,scans:{grain:"brown_leather"},paint:`${HIDE}
+    vec4 paint(vec2 at){return vec4(vec3(.1+.62*skin(at)+.22*texture(grain_high,at*2.).r),1.);}`},
 
   // Dark stone, with the gray-green that lives on it where the light never falls.
   rock:{size:[768,768],good:.68,scans:{stone:"lichen_rock"},paint:`vec4 paint(vec2 at){

@@ -396,6 +396,33 @@ impl Site {
         }
     }
 
+    /// Whether a creature stands still now because it has a reason to. All
+    /// others keep going, or whoever goes along would wonder.
+    pub fn rests(self, which: usize, now: f64) -> bool {
+        match self {
+            Site::Vesper => vesper::pacers::rests(which, now),
+            _ => false,
+        }
+    }
+
+    /// Seconds of air that come out of something here for whoever stands at
+    /// `at` from one moment to another, a few seconds later.
+    pub fn breath(self, at: Pt, from: f64, to: f64) -> f64 {
+        match self {
+            Site::Vesper => vesper::pacers::breath(at, from, to),
+            _ => 0.0,
+        }
+    }
+
+    /// Whether a creature breathes out good air for minutes now, so that
+    /// nobody beside it runs out.
+    pub fn airs(self, which: usize, now: f64) -> bool {
+        match self {
+            Site::Vesper => vesper::pacers::yawns(which, now),
+            _ => false,
+        }
+    }
+
     /// How far above the ground a creature is, in meters.
     pub fn high(self, which: usize, now: f64) -> f64 {
         match self {
@@ -422,6 +449,7 @@ impl Site {
     pub fn acts(self, game: &Game, key: Key) -> Vec<Act> {
         match self {
             Site::Gray => gray::acts(game, key),
+            Site::Vesper => vesper::acts(game, key),
             Site::Plume => {
                 let mut acts = glide::acts(game, key, self);
                 acts.extend(plume::door::acts(game, key));

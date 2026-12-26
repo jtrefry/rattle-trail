@@ -386,8 +386,8 @@ mod tests {
             let name = |tie: &Tie| tie.who.as_ref().map_or("?", |(_, name)| name).to_owned();
             life_page(&news, "vesper", who).unwrap().ties.iter().map(|tie| format!("{}{}{}", tie.before, name(tie), tie.after)).collect()
         };
-        // Nobody has drawn a Shadeling yet, so there is no page to lead to.
-        assert_eq!(told("pacer"), ["They eat breath-bells", "They walk with ?"]);
+        // Nobody has watched the Embers yet.
+        assert_eq!(told("pacer"), ["They eat breath-bells", "They walk with ?", "Shadelings live under them"]);
         assert_eq!(told("bell"), ["Pacers eat them"]);
         // Those two lean on each other, and one line on a page says enough.
         let both = super::tests::news(&none, &["vesper", "vesper/pacer-1", "vesper/pacer-2", "vesper/bell-1", "vesper/bell-2"]);

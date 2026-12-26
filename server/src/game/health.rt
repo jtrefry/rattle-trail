@@ -382,6 +382,7 @@ impl Game {
         let world = of(at);
         let (Some(far), Some(site)) = (world.far, world.site()) else { return false };
         beside_animal(far, site, at, now, &WARM)
+            || self.player(key).map_or(false, |player| player.friends.coated())
             || matches!(site.air(at, Some(now)), Air::Hot)
             || site.land().things.iter().any(|thing| {
                 WARM_THINGS.iter().any(|(kind, reach)| *kind == thing.kind && dist(thing.at, at) < *reach)

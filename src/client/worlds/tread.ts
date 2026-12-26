@@ -116,7 +116,7 @@ export const treadOf=(object: THREE.Object3D)=>treads.get(object);
 /** The feet of a creature. Its `move` asks where they are. */
 export function makeTread(object: THREE.Object3D,gait: Gait) {
   const {stands,lift,feet}=gait, spots: Foot[]=feet.map(([x,z])=>({x,y:0,z,up:0})), on: Along={x:0,z:0,dx:0,dz:1}, last=new THREE.Vector3(NaN);
-  let walk: Walk | null=null, loops=0, stride=gait.stride, gone=NaN;
+  let walk: Walk | null=null, loops=0, stride=gait.stride, gone=NaN, was=NaN, before=NaN, stood=0;
   /** Where a foot comes down for the nth time, counted along the way. */
   const lands=(foot: number,n: number)=>feet[foot]![1]+stride*stands/2+stride*(n-feet[foot]![2]);
   const round=(gap: number)=>loops ? gap-loops*Math.round(gap/loops) : gap;
@@ -163,10 +163,13 @@ export function makeTread(object: THREE.Object3D,gait: Gait) {
       if (walk) follow(phase);
       else gone=(Number.isNaN(gone) ? 0 : gone)+(Number.isNaN(last.x) ? 0 : Math.min(.5,Math.hypot(at.x-last.x,at.z-last.z)));
       last.copy(at);
+      // One that stands still puts all its feet down. It does so for a reason, such as a flare, and not between two steps.
+      if (walk && phase!==was) { stood=THREE.MathUtils.clamp(stood+(Math.abs(gone-before)<.12*walk.long*Math.abs(phase-was) ? .05 : -.1),0,1); was=phase; before=gone; }
+      const up=1-rise(0,1,stood);
       const cos=Math.cos(object.rotation.y), sin=Math.sin(object.rotation.y);
       spots.forEach((spot,foot)=>{
         const turns=gone/stride+feet[foot]![2], n=Math.floor(turns), part=turns-n, over=rise(stands,1,part);
-        spot.up=part<stands ? 0 : Math.sin(Math.PI*(part-stands)/(1-stands));
+        spot.up=part<stands ? 0 : up*Math.sin(Math.PI*(part-stands)/(1-stands));
         if (!walk) { spot.x=feet[foot]![0]; spot.z=lands(foot,n)+stride*over-gone; spot.y=lift*spot.up; return; }
         tread.spot(foot,n,on);
         let {x,z}=on;

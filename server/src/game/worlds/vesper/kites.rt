@@ -1,0 +1,255 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The dance of the mooring kites, on the Glass Flats.
+//!
+//! Twenty-four of them hang so high there that only their shadows can be seen,
+//! in four rows. When a hiker comes to the middle of the Flats, the rows begin
+//! to slide from side to side, and at each turn they drop a step. Whoever a
+//! shadow touches sends them all back to the top. When the last row has come
+//! to the edge, they bow and let down a thread.
+//!
+//! The kites elsewhere have a thread too, and whoever feels it knows how long
+//! it is until the next flare.
+//! `src/client/worlds/vesper/dance.ts` works out the same places.
+
+use super::at;
+use super::flare::{flare, SIGNS, WHITE};
+use crate::game::state::{Game, Key, Player};
+use crate::game::util::{dist, pt, Pt};
+use crate::game::worlds::{Act, Mark};
+
+/// The middle of the Flats, and where the thread comes down.
+pub const FLATS: Pt = at(-470.0, 110.0);
+pub const THREAD: Pt = at(-470.0, 134.0);
+/// How many shadows are in a row, and how many rows.
+const WIDE: i32 = 6;
+const DEEP: i32 = 4;
+/// How far apart they are, in meters.
+const APART: f64 = 5.6;
+const ROWS: f64 = 5.0;
+/// Where the first row begins, seen from the middle.
+const TOP: f64 = -20.0;
+/// They slide this far to each side, in this many seconds, and then they drop
+/// a step of this many meters.
+const SLIDES: f64 = 5.5;
+const TURN: f64 = 5.0;
+const STEP: f64 = 3.2;
+/// How many turns it is to the edge.
+const TURNS: f64 = 12.0;
+/// How near a shadow touches, in meters.
+const TOUCH: f64 = 1.35;
+/// They count to three before they begin.
+const READY: f64 = 3.0;
+/// Whoever is this near the middle can begin it, and whoever is that near is in it.
+const BEGINS: f64 = 12.0;
+const IN_IT: f64 = 27.0;
+/// How long the thread hangs there, in milliseconds.
+const HANGS_MS: f64 = 60_000.0;
+
+/// How far the dance has come. 0 is never.
+#[derive(Default)]
+pub struct Dance {
+    start: f64,
+    /// When the thread came down.
+    thread: f64,
+}
+
+impl Dance {
+    /// The thread hangs there.
+    pub fn hangs(&self, now: f64) -> bool {
+        self.thread > 0.0 && now - self.thread < HANGS_MS
+    }
+    #[cfg(test)]
+    pub fn danced() -> Dance {
+        Dance { start: 0.0, thread: f64::MAX }
+    }
+}
+
+/// Where a shadow is, `age` seconds after they began.
+fn shadow(row: i32, place: i32, age: f64) -> Pt {
+    let turns = ((age - READY) / TURN).max(0.0).min(TURNS);
+    let (turn, part) = (turns.floor(), turns - turns.floor());
+    // Out to one side, and in the next turn back to the other.
+    let way = if (turn / 2.0).floor() * 2.0 == turn { 1.0 } else { -1.0 };
+    let aside = way * (2.0 * part - 1.0) * SLIDES;
+    // The step comes at the end of each turn, quickly.
+    let down = STEP * (turn + ((part - 0.9) / 0.1).max(0.0));
+    let left = (f64::from(place) - 0.5 * f64::from(WIDE - 1)) * APART;
+    pt(FLATS.x + left + aside, FLATS.z + TOP - f64::from(row) * ROWS + down)
+}
+
+/// Nothing stands on the floor of the dance: a rock would be in everybody's way.
+pub fn floor() -> impl Iterator<Item = Pt> {
+    (-4..=4).flat_map(|x| (-4..=5).map(move |z| pt(FLATS.x + 5.4 * f64::from(x), FLATS.z + 5.4 * f64::from(z))))
+}
+
+/// How long it is from the count of three to the bow, in seconds.
+fn whole() -> f64 {
+    READY + TURN * TURNS
+}
+
+fn dances(player: &Player, now: f64, range: f64) -> bool {
+    player.about() && player.hiker() && player.b.up(now) < 0.3 && dist(player.b.at, FLATS) < range
+}
+
+/// Whoever is on the Flats, and the shadows. Whether they dance.
+pub fn tend(game: &mut Game) -> bool {
+    let now = game.now;
+    let start = game.kept.vesper.kites.start;
+    if start <= 0.0 {
+        // They would have to fold in the middle of it.
+        let time = flare(now) < -SIGNS - whole() - 10.0;
+        let hangs = game.kept.vesper.kites.hangs(now);
+        if time && !hangs && game.players.iter().any(|player| dances(player, now, BEGINS)) {
+            game.kept.vesper.kites = Dance { start: now, thread: 0.0 };
+            tell(game, "Shadows of kites, in rows. They slide to one side, and wait for you. Do not let one touch you");
+            game.mark_stale();
+            return true;
+        }
+        return hangs || game.players.iter().any(|player| dances(player, now, IN_IT));
+    }
+    let age = (now - start) / 1000.0;
+    if !game.players.iter().any(|player| dances(player, now, IN_IT)) {
+        game.kept.vesper.kites.start = 0.0;
+        game.mark_stale();
+        return false;
+    }
+    if age >= whole() {
+        game.kept.vesper.kites = Dance { start: 0.0, thread: now };
+        tell(game, "They have reached the edge. All of them bow, and one lets down its thread");
+        game.mark_stale();
+        return true;
+    }
+    let touched = |player: &Player| {
+        dances(player, now, IN_IT) && (0..DEEP).any(|row| (0..WIDE).any(|place| dist(shadow(row, place, age), player.b.at) < TOUCH))
+    };
+    if age > READY && game.players.iter().any(touched) {
+        game.kept.vesper.kites.start = now;
+        tell(game, "A shadow went over your foot. All the kites go back to the top, and wait until you are ready");
+        game.mark_stale();
+    }
+    true
+}
+
+fn tell(game: &mut Game, words: &str) {
+    let now = game.now;
+    for key in game.keys() {
+        if game.player(key).map_or(false, |player| dances(player, now, IN_IT)) {
+            game.notice(key, words);
+        }
+    }
+}
+
+/// Whether somebody could put a hand on the thread of a kite.
+pub fn acts(game: &Game, key: Key) -> Option<Act> {
+    let player = game.player(key).filter(|player| player.about() && player.hiker() && player.knows("vesper/kite-3"))?;
+    let kites = || super::super::Site::Vesper.land().things.iter().filter(|thing| thing.kind == "kite");
+    kites().any(|thing| dist(thing.at, player.b.at) < 3.2).then(|| Act { what: "thread", value: 1.0, words: "Feel the kite's thread".to_owned() })
+}
+
+pub fn feel(game: &mut Game, key: Key) {
+    if acts(game, key).is_none() {
+        return;
+    }
+    let since = flare(game.now);
+    let minutes = (-since / 60.0).round().max(1.0);
+    let words = if since >= WHITE {
+        "The thread trembles. It is all over, and the kite is still not sure".to_owned()
+    } else if since >= -SIGNS {
+        "The thread hangs loose. The kite has folded. Get behind something, now".to_owned()
+    } else if minutes < 1.5 {
+        "The thread hums very high. A flare is about a minute away".to_owned()
+    } else {
+        format!("The thread hums low. The next flare is about {minutes} minutes away")
+    };
+    game.notice(key, &words);
+}
+
+pub fn marks(game: &Game) -> Option<Mark> {
+    let (dance, now) = (&game.kept.vesper.kites, game.now);
+    if dance.start > 0.0 {
+        return Some(Mark { kind: "dance", which: 0, at: FLATS, value: (now - dance.start) / 1000.0 });
+    }
+    dance.hangs(now).then(|| Mark { kind: "thread", which: 0, at: THREAD, value: (now - dance.thread) / 1000.0 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::glide::tests::game;
+    use crate::game::worlds::vesper::SWING;
+
+    /// Dance, and step out of the way of whatever comes. How often they were touched, and whether the thread came.
+    fn dance(careful: bool) -> (u32, bool) {
+        let mut game = game("hiker", FLATS);
+        game.now = (1.8e12 / SWING).floor() * SWING + 0.3 * SWING;
+        let (mut again, mut spot) = (0, pt(FLATS.x, FLATS.z + 8.0));
+        game.player_mut(1).unwrap().b.at = FLATS;
+        assert!(tend(&mut game));
+        let mut start = game.kept.vesper.kites.start;
+        for _ in 0..1400 {
+            game.now += 100.0;
+            let age = (game.now - start) / 1000.0;
+            if careful {
+                // Somebody who looks two seconds ahead, and walks.
+                let near = |at: Pt, later: f64| {
+                    let all = (0..DEEP).flat_map(|row| (0..WIDE).map(move |place| (row, place)));
+                    all.map(|(row, place)| dist(shadow(row, place, age + later), at)).fold(99.0, f64::min)
+                };
+                let ways: Vec<Pt> = (0..17).map(|turn| if turn == 16 { pt(0.0, 0.0) } else { pt(2.8 * (f64::from(turn) * 0.3927).sin(), 2.8 * (f64::from(turn) * 0.3927).cos()) }).collect();
+                let after = |way: &Pt, later: f64| pt(spot.x + way.x * later, spot.z + way.z * later);
+                let safe = |way: &Pt| (1..=20).map(|k| f64::from(k) * 0.1).map(|later| near(after(way, later), later)).fold(3.0, f64::min) - 0.03 * dist(after(way, 2.0), FLATS);
+                let best = ways.iter().max_by(|a, b| safe(a).total_cmp(&safe(b))).unwrap();
+                spot = after(best, 0.1);
+            }
+            game.player_mut(1).unwrap().b.at = spot;
+            tend(&mut game);
+            if game.kept.vesper.kites.hangs(game.now) {
+                return (again, true);
+            }
+            if game.kept.vesper.kites.start != start {
+                start = game.kept.vesper.kites.start;
+                again += 1;
+            }
+        }
+        (again, false)
+    }
+
+    #[test]
+    fn somebody_who_looks_where_they_go_gets_the_thread() {
+        assert_eq!(dance(true), (0, true));
+        let (again, thread) = dance(false);
+        assert!(again >= 1 && !thread, "standing still is not enough");
+    }
+
+    /// `test/dance.test.mjs` asks the page for the same places.
+    #[test]
+    fn the_page_draws_them_where_they_are() {
+        let places = [
+            (0, 0, 0.0, -489.5, 90.0),
+            (0, 5, 5.5, -456.0, 90.0),
+            (2, 3, 9.0, -463.9, 83.2),
+            (3, 1, 17.75, -473.45, 83.0),
+            (1, 4, 33.0, -467.1, 104.2),
+            (3, 5, 70.0, -461.5, 113.4),
+        ];
+        for (row, place, age, x, z) in places {
+            assert!(dist(shadow(row, place, age), at(x, z)) < 0.01, "{row}, {place} after {age}");
+        }
+    }
+
+    #[test]
+    fn they_stop_when_everybody_has_gone_and_never_begin_before_a_flare() {
+        let mut game = game("hiker", FLATS);
+        game.now = (1.8e12 / SWING).floor() * SWING + 0.3 * SWING;
+        game.player_mut(1).unwrap().b.at = FLATS;
+        assert!(tend(&mut game) && marks(&game).is_some());
+        game.player_mut(1).unwrap().b.at = at(-300.0, 0.0);
+        assert!(!tend(&mut game) && marks(&game).is_none());
+        game.now = (1.8e12 / SWING).floor() * SWING + 0.8 * SWING - 60_000.0;
+        game.player_mut(1).unwrap().b.at = FLATS;
+        tend(&mut game);
+        assert!(marks(&game).is_none());
+    }
+}

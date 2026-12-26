@@ -51,7 +51,7 @@ impl Reader<'_> {
         let (Some(air), Some(site)) = (self.air, self.here.site()) else { return true };
         match goal {
             At::Here(spot) => site.land().there_and_home(air.at, spot, air.kit) < air.left,
-            At::With(_) | At::Any(_) => air.spare > A_WHILE,
+            At::With(_) | At::Any(_) | At::Them => air.spare > A_WHILE,
         }
     }
 }

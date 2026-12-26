@@ -24,6 +24,7 @@ use super::shelter::hand_named;
 use super::trip::{Kept, KeptWatch};
 use super::util::pt;
 use super::worlds::of;
+use super::worlds::vesper::friends::Friends;
 
 /// A row waits as long as a guest's cookie does. After that nobody can come
 /// back for it.
@@ -94,6 +95,8 @@ pub struct Paused {
     /// When they last got safe seconds, and what was left of them.
     pub eased: Option<f64>,
     pub safe: Option<f64>,
+    /// Who goes along with them on Vesper.
+    friends: Option<Friends>,
     camping: Camping,
     furthest: f64,
     crawled: f64,
@@ -157,6 +160,7 @@ impl Player {
             fangs: Some((self.b.cooldown_until - now).max(0.0)),
             eased: Some(self.contact.eased_at),
             safe: Some((self.safe_until.max(self.spawn_until) - now).max(0.0)),
+            friends: Some(self.friends),
             carried: self.airborne() || self.along.is_some() || self.held_up.is_some(),
             camping: Camping {
                 cuts: self.kit.cuts,
@@ -202,6 +206,7 @@ impl Player {
         self.leftover = row.leftover.clone();
         self.foot.bites = row.bites.min(2);
         self.healed = row.healed;
+        self.friends = row.friends.unwrap_or_default();
         let camping = &row.camping;
         self.kit.cuts = camping.cuts;
         self.kit.tools = camping.tools;

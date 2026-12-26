@@ -48,7 +48,9 @@ impl Player {
         let Some(trip) = &self.trip else { return f64::INFINITY };
         let place = self.along.as_ref().map_or(0, |along| along.place);
         let at = ride.spot(site, place, then).0;
-        let left = trip.air - seconds * self.thirst(ride, site, then);
+        // Beside one that breathes out good air, there is more of it each second.
+        let airs = site.airs(ride.which, now) && site.airs(ride.which, then);
+        let left = if airs { (trip.air + 0.5 * seconds).min(trip.most) } else { trip.air - seconds * self.thirst(ride, site, then) };
         if left <= 0.0 {
             return f64::NEG_INFINITY;
         }

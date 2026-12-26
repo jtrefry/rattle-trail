@@ -12,22 +12,30 @@ import { lump, matte, put, venomCup } from "../props.ts";
 import { AIR, HEAVEN } from "../haze.ts";
 import { lookPast } from "../still.ts";
 import { clouds, pool, ranges, SHEER } from "../vista.ts";
+import { beetles } from "./beetles.ts";
 import { breathBell, hour, wildBell } from "./bells.ts";
 import { cache, caches } from "./caches.ts";
+import { carvings } from "./carvings.ts";
 import { rolls } from "./clearings.ts";
+import { dance } from "./dance.ts";
 import { drift } from "./drift.ts";
+import { coats, embers } from "./embers.ts";
 import { finds } from "./finds.ts";
+import { kite, kites } from "./kites.ts";
 import { knot, stake } from "./knot.ts";
-import { cover, ice, iceTree, kite, redRock, stone } from "./land.ts";
+import { cover, ice, iceTree, redRock, stone } from "./land.ts";
 import { faceOf, light, lightHigh, starry, sunny, sunWay } from "./light.ts";
-import { embers, pacer, shadeling } from "./life.ts";
+import { shadeling } from "./life.ts";
+import { makeMeals } from "./meals.ts";
 import { lostMitten, mittenNest, mittens } from "./mittens.ts";
 import { footStone, nine } from "./nine.ts";
+import { pacer } from "./pacer.ts";
 import { CHAIR, mat, referee } from "./referee.ts";
 import { bank, carries, carve, half, iceAt, inTarn, middle, onStone, POOL, SHORES, SPRING, TARN, X } from "./river.ts";
 import { blankStone, shadowDoor } from "./shadow-door.ts";
 import { lamplight } from "./shadow-room.ts";
 import { beside, makeSpace, pose, sailTree } from "./sails.ts";
+import { shadelings } from "./shadelings.ts";
 import { sounds } from "./sounds.ts";
 import { bleached, brinks, ends, landLeft, landLost } from "./ends.ts";
 import { dent, FINE, polish, seated, seats } from "./seats.ts";
@@ -62,7 +70,7 @@ const wood=(x: number,z: number)=>1-rise(34,54,Math.hypot(x-WOOD.x,z-WOOD.z)+9*n
 
 export const vesper: Painter={
   height,
-  pictures:["bark","bark-bump","crust","crust-bump","frost","frost-bump","litter","litter-bump","plants-cut","rock","rock-bump","sail-bump","sail-cut","sail-share","sand","sand-bump","trail","trail-bump"].map(name=>"vesper-"+name),
+  pictures:["bark","bark-bump","crust","crust-bump","frost","frost-bump","hide","hide-bump","litter","litter-bump","plants-cut","rock","rock-bump","sail-bump","sail-cut","sail-share","sand","sand-bump","trail","trail-bump"].map(name=>"vesper-"+name),
   ground:{
     layers:[{picture:"vesper-sand",size:3.6,deep:.8},{picture:"vesper-crust",size:3.1},{picture:"vesper-litter",size:2.3,deep:1.2},{picture:"vesper-frost",size:3.3}],
     trail:{picture:"vesper-trail",size:2.7},
@@ -106,6 +114,10 @@ export const vesper: Painter={
   models:{
     "sail-tree":[sailTree(1),sailTree(2),sailTree(3)],
     bell:wildBell,
+    // `meals.ts` draws these, because they are eaten.
+    supper:()=>new THREE.Group(),
+    carvings:()=>new THREE.Group(),
+    beetle:()=>new THREE.Group(),
     kite,
     stone:[stone(1),stone(2),stone(3)],
     "red-rock":[redRock(1),redRock(2),redRock(3),redRock(4)],
@@ -242,11 +254,10 @@ function build(stage: Stage) {
   group.add(mirror.mesh);
   makeSpace(stage.realm.things.filter(one=>one.kind==="sail-tree").flatMap(one=>one.at),WOOD);
   const small=drift(stage,wood), drifting=clouds(sky,air,.34);
-  const bet=[referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),lookPast(stage,{seats:"seats"})];
-  const marks=chalk(stage,"chalk"), bells=nine(stage);
+  // Everybody here who does something of their own.
+  const alive=[chalk(stage,"chalk"),nine(stage),makeMeals(stage),carvings(stage),shadelings(stage),coats(stage),beetles(stage),kites(stage),dance(stage),referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),lookPast(stage,{seats:"seats"})];
   return (now: Now)=>{
-    marks(now);
-    bells(now);
+    for (const one of alive) one(now);
     hour.value=now.there.phase;
     const meters=sunny(now,X);
     // It is 12 meters from edge to middle and 140 away: about as wide as five of ours. It looks back at the middle, wherever the sky is.
@@ -267,6 +278,5 @@ function build(stage: Stage) {
     land.scale.y=Math.max(.001,landLeft(now.focus.x));
     lost.value=landLost(now.focus.x);
     land.visible=lost.value<1;
-    for (const part of bet) part(now);
   };
 }

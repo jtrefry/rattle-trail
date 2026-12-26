@@ -19,6 +19,7 @@ use super::found::Found;
 use super::glide::{Flight, Launch, Perched};
 use super::lifted::Holds;
 use super::worlds::plume::tune::Tune;
+use super::worlds::vesper::friends::Friends;
 use super::ground::{Role, Water};
 use super::health::Health;
 use super::guests::{Loose, Rope, Waiting};
@@ -513,6 +514,8 @@ pub struct Player {
     pub held_up: Option<Holds>,
     /// What the whistle vines have heard from them.
     pub tune: Tune,
+    /// What the animals of Vesper do for them.
+    pub friends: Friends,
 }
 
 impl Player {

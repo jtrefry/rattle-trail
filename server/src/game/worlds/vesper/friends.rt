@@ -1,0 +1,408 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What the animals of Vesper do for somebody who is kind to them, or at least
+//! slow.
+//!
+//! - Whoever stays near a Pacer from the edge of the ice to the sand is taken
+//!   along to where it sleeps: see `pacers.rt`.
+//! - A Shadeling moves into the shadow of whoever keeps still near one. It goes
+//!   along, and points at what they have missed. At the first sign of a flare
+//!   it runs, because in the white there are no shadows.
+//! - Embers settle on whoever keeps still among them, and keep them warm until
+//!   they run.
+//! - Whoever drinks with the mirror beetles is cool for a while.
+
+use super::flare::{flare, SIGNS, WHITE};
+use super::{beetles, line, pacers, BELLS, X};
+use crate::game::moments::{At, Gives, Kind};
+use crate::game::state::{Game, Key, Player};
+use crate::game::util::{dist, Pt};
+use crate::game::worlds::{Act, Air, Mark, Site};
+use json::{FromJson, ToJson};
+
+/// How near a Pacer somebody is in its company, in meters, and how long it
+/// waits for whoever falls behind, in milliseconds.
+const BESIDE: f64 = 20.0;
+const WAITS_MS: f64 = 60_000.0;
+/// Near enough to a Shadeling, or to the Embers, in meters.
+const NEAR: f64 = 11.0;
+/// How long somebody has to keep still for either, in milliseconds.
+const STILL_MS: f64 = 4000.0;
+/// A Shadeling that ran does not come back at once, and one that has seen
+/// enough goes home, in milliseconds.
+const SHY_MS: f64 = 60_000.0;
+const STAYS_MS: f64 = 12.0 * 60_000.0;
+/// How far a Shadeling can see something for you, in meters.
+const SEES: f64 = 80.0;
+/// How long a drink keeps somebody cool, in milliseconds.
+const COOL_MS: f64 = 150_000.0;
+/// How long a Pacer looks round, in milliseconds.
+const LOOKS_MS: f64 = 9000.0;
+
+/// Who goes along with somebody here, and what they have from them. Times are
+/// those of the trail, and 0 is never.
+#[derive(Clone, Copy, Debug, Default, PartialEq, FromJson, ToJson)]
+pub struct Friends {
+    /// When they were last beside a Pacer.
+    beside: f64,
+    /// They were with it at the edge of the ice, and then at the sand.
+    ice: bool,
+    sand: bool,
+    /// When it last looked round for them.
+    looked: f64,
+    /// When a Shadeling moved into their shadow, and when the last one left.
+    shadow: f64,
+    left: f64,
+    /// When Embers settled on them.
+    coat: f64,
+    drank: f64,
+}
+
+impl Friends {
+    /// A Shadeling is in their shadow.
+    pub fn shadowed(&self) -> bool {
+        self.shadow > 0.0
+    }
+    pub fn coated(&self) -> bool {
+        self.coat > 0.0
+    }
+    pub fn cool(&self, now: f64) -> bool {
+        self.drank > 0.0 && now - self.drank < COOL_MS
+    }
+    /// They have been with the Pacers through a whole crossing.
+    pub fn crossed(&self) -> bool {
+        self.ice && self.sand
+    }
+    /// All of that at once, for as long as a test takes.
+    #[cfg(test)]
+    pub fn all() -> Friends {
+        Friends { beside: f64::MAX, ice: true, sand: true, shadow: 1.0, coat: 1.0, drank: f64::MAX, ..Friends::default() }
+    }
+}
+
+/// Whether somebody has a shadow at `at`: the sun is up there.
+fn has_shadow(at: Pt, now: f64) -> bool {
+    line(now) - (at.x - X) > -15.0
+}
+
+/// How far the nearest animal of this kind is, in meters.
+fn nearest(id: &str, at: Pt, now: f64) -> f64 {
+    let Some(far) = super::WORLD.far else { return f64::INFINITY };
+    let same = far.creatures.iter().enumerate().filter(|(_, creature)| creature.id == id);
+    same.map(|(which, _)| dist(super::creature(which, now), at)).fold(f64::INFINITY, f64::min)
+}
+
+fn is_out(player: &Player) -> bool {
+    player.about() && player.hiker() && super::WORLD.holds(player.b.at)
+}
+
+/// Follow everybody who is here. Whether something small is about to happen.
+pub fn tend(game: &mut Game) -> bool {
+    let now = game.now;
+    let mut busy = false;
+    for key in game.keys() {
+        let Some(player) = game.player_mut(key).filter(|player| is_out(player)) else { continue };
+        let (at, was) = (player.b.at, player.friends);
+        let known = player.knows("vesper/carvings");
+        let still = player.along.is_some() || player.b.moved_at.map_or(true, |moved| now - moved > STILL_MS);
+        let runs = player.trip.as_ref().map_or(false, |trip| trip.running);
+        let hot = Site::Vesper.air(at, Some(now)) == Air::Hot;
+        let (friends, asked) = company(was, at, now);
+        let (friends, moved) = shadow(friends, at, now, still);
+        let (friends, settled) = coat(friends, at, now, still, runs, hot);
+        player.friends = friends;
+        let changed = friends.shadow != was.shadow || friends.coat != was.coat || friends.looked != was.looked;
+        busy |= friends.shadowed() || friends.coated() || nearest("shadeling", at, now) < 2.0 * NEAR || nearest("embers", at, now) < 2.0 * NEAR;
+        // Whoever knows where they sleep needs no more hints of it.
+        for said in asked.filter(|_| !known).into_iter().chain(moved).chain(settled) {
+            game.notice(key, said);
+        }
+        if changed {
+            game.mark_stale();
+        }
+    }
+    busy
+}
+
+type Next = (Friends, Option<&'static str>);
+
+/// Whether they are still with the Pacers, and how far they have come.
+fn company(mut friends: Friends, at: Pt, now: f64) -> Next {
+    let near = [0, pacers::SLEEPY].iter().any(|which| dist(pacers::way(*which, now), at) < BESIDE);
+    if !near {
+        if now - friends.beside > WAITS_MS {
+            (friends.ice, friends.sand) = (false, false);
+        }
+        return (friends, None);
+    }
+    friends.beside = now;
+    let share = pacers::share(now);
+    if !friends.ice && share > 0.2 && share < 0.32 {
+        (friends.ice, friends.looked) = (true, now);
+        return (friends, Some("The Pacer looks round, here at the edge of the ice. It is walking to the sand now. It seems to be asking"));
+    }
+    if friends.ice && !friends.sand && share > 0.7 && share < 0.82 {
+        (friends.sand, friends.looked) = (true, now);
+        return (friends, Some("The Pacer looks round, here at the edge of the sand. You are still there. One of the two is going to bed soon, and it would not mind company"));
+    }
+    (friends, None)
+}
+
+/// Whether somebody small lives in their shadow.
+fn shadow(mut friends: Friends, at: Pt, now: f64, still: bool) -> Next {
+    let since = flare(now);
+    let flares = since >= -SIGNS && since < WHITE;
+    if friends.shadowed() {
+        let words = if flares {
+            "Your shadow is only yours again. It ran, and it did not say why. It knows something"
+        } else if now - friends.shadow > STAYS_MS {
+            "The Shadeling has seen enough, and goes home. Your shadow feels a little large"
+        } else {
+            return (friends, None);
+        };
+        (friends.shadow, friends.left) = (0.0, now);
+        return (friends, Some(words));
+    }
+    if flares || !still || !has_shadow(at, now) || now - friends.left < SHY_MS || nearest("shadeling", at, now) > NEAR {
+        return (friends, None);
+    }
+    friends.shadow = now;
+    (friends, Some("Something has moved into your shadow. It has your outline now, and very long ears"))
+}
+
+/// Whether they wear a coat of small fires.
+fn coat(mut friends: Friends, at: Pt, now: f64, still: bool, runs: bool, hot: bool) -> Next {
+    let since = flare(now);
+    let white = since >= 0.0 && since < WHITE;
+    if friends.coated() {
+        let words = if runs {
+            "You ran, and the Embers did not. The warmth stays with them"
+        } else if hot || white {
+            "It is warm enough here without you. The Embers go"
+        } else {
+            return (friends, None);
+        };
+        friends.coat = 0.0;
+        return (friends, Some(words));
+    }
+    if !still || runs || hot || white || nearest("embers", at, now) > NEAR {
+        return (friends, None);
+    }
+    friends.coat = now;
+    (friends, Some("The Embers settle on you like a coat of small fires. They stay until you run"))
+}
+
+/// The nearest thing that somebody would have walked past, for their Shadeling
+/// to point at. With little air left, that is a full bell.
+fn sees(game: &Game, player: &Player) -> Option<Pt> {
+    let (at, now) = (player.b.at, game.now);
+    let trip = player.trip.as_ref()?;
+    let nearest = |spots: Vec<Pt>| {
+        let seen = spots.into_iter().filter(|spot| dist(*spot, at) < SEES && dist(*spot, at) > 1.5);
+        seen.min_by(|a, b| dist(*a, at).total_cmp(&dist(*b, at)))
+    };
+    let full = |(which, bell): (usize, &Pt)| super::full(which, trip.used_at(which), now).then_some(*bell);
+    let bells = || nearest(BELLS.iter().enumerate().filter_map(full).collect());
+    if trip.air < 0.5 * trip.most {
+        if let Some(bell) = bells() {
+            return Some(bell);
+        }
+    }
+    let mut spots: Vec<Pt> = player.run.glints.iter().map(|glint| glint.at).collect();
+    for moment in super::MOMENTS.iter() {
+        let At::Here(spot) = moment.at else { continue };
+        let wanted = match moment.gives {
+            Gives::Ingredient(id) => game.rings_open && player.run.needs(id),
+            _ => !player.knows(&moment.name_in(&super::WORLD)),
+        };
+        // The end of the story is not for anybody to point at.
+        if wanted && moment.kind != Kind::Ending {
+            spots.push(spot);
+        }
+    }
+    nearest(spots).or_else(bells)
+}
+
+/// What is here that somebody can do with an animal, beside what moments say.
+pub fn acts(game: &Game, key: Key) -> Option<Act> {
+    let player = game.player(key).filter(|player| is_out(player))?;
+    let thirsty = !player.friends.cool(game.now + 0.5 * COOL_MS);
+    (thirsty && beetles::water_at(player.b.at)).then(|| Act { what: "drink", value: 1.0, words: "Drink with the beetles".to_owned() })
+}
+
+pub fn drink(game: &mut Game, key: Key) {
+    if !acts(game, key).is_some_and(|act| act.what == "drink") {
+        return;
+    }
+    let now = game.now;
+    if let Some(player) = game.player_mut(key) {
+        player.friends.drank = now;
+    }
+    game.notice(key, "It is cold, and tastes of coins. The heat can wait for a few minutes");
+    game.mark_stale();
+}
+
+/// Who has whom with them, for everybody to see, and what theirs shows them.
+pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
+    let now = game.now;
+    let mut out = Vec::new();
+    for player in game.players.iter().filter(|player| is_out(player)) {
+        let (mine, at, friends) = (usize::from(player.key == key), player.b.at, player.friends);
+        if friends.shadowed() {
+            out.push(Mark { kind: "shadeling", which: mine, at, value: (now - friends.shadow) / 1000.0 });
+        }
+        if friends.coated() {
+            out.push(Mark { kind: "coat", which: mine, at, value: (now - friends.coat) / 1000.0 });
+        }
+        if friends.looked > 0.0 && now - friends.looked < LOOKS_MS {
+            out.push(Mark { kind: "company", which: mine, at, value: (now - friends.looked) / 1000.0 });
+        }
+        if let Some(spot) = Some(player).filter(|_| mine == 1 && friends.shadowed()).and_then(|player| sees(game, player)) {
+            out.push(Mark { kind: "points", which: 0, at: spot, value: dist(spot, at) });
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::glide::tests::{self, pass};
+    use crate::game::trip::Trip;
+    use crate::game::worlds::vesper::{at, creature, full, SWING};
+
+    /// The middle of the evening `share` of the way through a swing.
+    fn hour(share: f64) -> f64 {
+        (1.8e12 / SWING).floor() * SWING + share * SWING
+    }
+    /// Somebody with two tanks and nothing in the pack.
+    fn game(role: &str, at: Pt) -> Game {
+        let mut game = tests::game(role, at);
+        let now = game.now;
+        me(&mut game).trip = Some(Trip::new(0.0, now));
+        game
+    }
+    fn me(game: &mut Game) -> &mut Player {
+        game.player_mut(1).unwrap()
+    }
+    fn heard(game: &mut Game) -> String {
+        let out: Vec<String> = game.outbox.iter().map(|effect| format!("{effect:?}")).collect();
+        game.outbox.clear();
+        out.join(" ")
+    }
+
+    #[test]
+    fn a_shadeling_moves_in_with_whoever_keeps_still_and_runs_from_a_flare() {
+        let mut game = game("hiker", at(0.0, 0.0));
+        game.now = hour(0.1 + 0.02);
+        let beside = |game: &mut Game| {
+            let spot = creature(3, game.now);
+            me(game).b.at = spot;
+        };
+        beside(&mut game);
+        let now = game.now;
+        me(&mut game).b.moved_at = Some(now);
+        tend(&mut game);
+        assert!(!me(&mut game).friends.shadowed(), "not while they walk");
+        for _ in 0..6 {
+            pass(&mut game, 1.0);
+            beside(&mut game);
+            tend(&mut game);
+        }
+        assert!(me(&mut game).friends.shadowed());
+        assert!(marks(&game, 1).iter().any(|mark| mark.kind == "shadeling" && mark.which == 1));
+        // It goes along, and points at something that is there.
+        let shown = marks(&game, 1).into_iter().find(|mark| mark.kind == "points").unwrap();
+        assert!(shown.value > 1.5 && shown.value < SEES);
+        game.now = hour(0.8) - SIGNS * 1000.0 + 500.0;
+        tend(&mut game);
+        assert!(!me(&mut game).friends.shadowed(), "it knows about the flare");
+        assert!(marks(&game, 1).iter().all(|mark| mark.kind != "shadeling" && mark.kind != "points"));
+    }
+
+    #[test]
+    fn embers_are_a_coat_until_somebody_runs() {
+        let mut game = game("hiker", at(0.0, 0.0));
+        game.now = hour(0.3);
+        for _ in 0..6 {
+            pass(&mut game, 1.0);
+            me(&mut game).b.at = creature(2, game.now);
+            tend(&mut game);
+        }
+        assert!(me(&mut game).friends.coated());
+        // Far out in the cold, with nothing else that is warm.
+        me(&mut game).b.at = at(430.0, -60.0);
+        assert!(game.warmed(1, at(430.0, -60.0)));
+        me(&mut game).trip.as_mut().unwrap().running = true;
+        tend(&mut game);
+        assert!(!me(&mut game).friends.coated());
+        assert!(!game.warmed(1, at(430.0, -60.0)));
+        assert!(heard(&mut game).contains("The warmth stays with them"));
+    }
+
+    /// Two tanks, nothing in the pack, and only what the Pacer spills and the
+    /// bells that they come by.
+    #[test]
+    fn a_whole_crossing_can_be_walked_under_a_pacer() {
+        for which in [0, pacers::SLEEPY] {
+            let mut game = game("hiker", at(0.0, 0.0));
+            game.now = hour(0.24);
+            let now = game.now;
+            me(&mut game).trip = Some(Trip::new(0.0, now));
+            let (mut least, mut pacer) = (300.0f64, which);
+            while !pacers::asleep(game.now) || game.now < hour(0.965) {
+                game.now += 1000.0;
+                // The other one comes by on its way to bed.
+                if pacers::share(game.now) > 0.83 {
+                    pacer = pacers::SLEEPY;
+                }
+                let spot = pacers::way(pacer, game.now);
+                let here = me(&mut game).b.at;
+                // They cannot walk faster than a hiker does.
+                let gap = dist(here, spot);
+                let step = if gap > 60.0 { gap } else { gap.min(3.0) };
+                me(&mut game).b.at = Pt { x: here.x + (spot.x - here.x) * step / gap.max(0.01), z: here.z + (spot.z - here.z) * step / gap.max(0.01) };
+                game.breathe(1);
+                tend(&mut game);
+                least = least.min(me(&mut game).trip.as_ref().unwrap().air);
+            }
+            assert!(least > 45.0, "with {which}, there were {least} seconds left");
+            assert!(me(&mut game).friends.crossed(), "with {which}");
+            assert!(dist(me(&mut game).b.at, pacers::BED) < 8.0);
+            // It breathes out all that it ate.
+            for _ in 0..30 {
+                pass(&mut game, 1.0);
+                game.breathe(1);
+            }
+            assert!(me(&mut game).trip.as_ref().unwrap().air > 240.0);
+        }
+    }
+
+    #[test]
+    fn whoever_walks_off_is_on_their_own() {
+        let mut friends = Friends::default();
+        let near = |now: f64| pacers::way(0, now);
+        friends = company(friends, near(hour(0.25)), hour(0.25)).0;
+        assert!(friends.ice && !friends.sand);
+        // Half a minute away is nothing.
+        friends = company(friends, at(0.0, 0.0), hour(0.25) + 30_000.0).0;
+        assert!(friends.ice);
+        friends = company(friends, at(0.0, 0.0), hour(0.25) + 62_000.0).0;
+        assert!(!friends.ice);
+        friends = company(friends, near(hour(0.75)), hour(0.75)).0;
+        assert!(!friends.crossed(), "they only came for the sand");
+    }
+
+    #[test]
+    fn with_little_air_left_it_points_at_a_full_bell() {
+        let mut game = game("hiker", at(0.0, 0.0));
+        game.now = hour(0.6);
+        me(&mut game).b.at = at(-40.0, 30.0);
+        me(&mut game).friends = Friends { shadow: 1.0, ..Friends::default() };
+        me(&mut game).trip.as_mut().unwrap().air = 40.0;
+        let spot = sees(&game, game.player(1).unwrap()).unwrap();
+        let which = BELLS.iter().position(|bell| *bell == spot).unwrap();
+        assert!(full(which, 0.0, game.now));
+    }
+}

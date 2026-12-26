@@ -520,6 +520,9 @@ impl Game {
             trip.breathed_at = now;
         }
         trip.breathe(now, felt, chilled);
+        if let Some(site) = world.site() {
+            trip.air = (trip.air + site.breath(at, since, now)).min(trip.most);
+        }
         trip.watch.run(at, ((now - since) / 1000.0).max(0.0).min(10.0), trip.air < before, guided);
         let (mut drank, last) = (false, trip.latest());
         if let Some(site) = world.site() {

@@ -8,11 +8,15 @@
 //! east, and `line` says where it is. The bells, the heat, the ice trees and
 //! the Pacers all follow from that, so start there.
 
+pub mod beetles;
 pub mod caches;
 pub mod flare;
+pub mod friends;
 mod homeward;
+pub mod kites;
 pub mod mittens;
 pub mod nine;
+pub mod pacers;
 pub mod pages;
 pub mod river;
 pub mod shadow;
@@ -35,8 +39,6 @@ const X: f64 = 6000.0;
 const SWING: f64 = 25.0 * 60_000.0;
 /// How far it swings to each side of the middle, in meters.
 const REACH: f64 = 240.0;
-/// How far a Pacer wanders from its way to each side, in meters.
-const WANDERS: f64 = 10.0;
 /// Ground takes a while to warm or cool, so the heat and the cold move less
 /// than the light does.
 const HEAT: f64 = 220.0;
@@ -111,6 +113,11 @@ pub static WORLD: World = World {
             Creature { id: "pacer", name: "A Pacer" },
             Creature { id: "pacer", name: "A Pacer" },
             Creature { id: "embers", name: "Embers" },
+            Creature { id: "shadeling", name: "Shadelings" },
+            Creature { id: "shadeling", name: "Shadelings" },
+            Creature { id: "embers", name: "Embers" },
+            Creature { id: "mirror-beetle", name: "Mirror beetles" },
+            Creature { id: "mirror-beetle", name: "Mirror beetles" },
         ],
         rides: &[PACER, Ride { which: 1, ..PACER }],
         dens: &[
@@ -235,7 +242,7 @@ static LEDGES: [Ledge; 1] = [Ledge {
     high: 7.0,
 }];
 
-static MOMENTS: [Moment; 33] = [
+static MOMENTS: [Moment; 37] = [
     // What somebody left on the ledge. Only a rope gets there.
     Moment {
         act: "Unfold it",
@@ -279,6 +286,17 @@ static MOMENTS: [Moment; 33] = [
         says: "Two rattlesnakes, one pale and one dark, fast asleep back to back. Each is facing its own side, for appearances. Their rattles are touching.",
         hint: "Halfway between the light and the dark, somebody has stopped arguing. Go quietly, south of the camp.",
         ..moment("sleepers", Kind::Story, at(8.0, 92.0))
+    },
+    // Before the chair, or whoever bends down to the beetle would be asked about that.
+    Moment {
+        act: "Look into the beetle's back",
+        range: 1.7,
+        when: &[When::Crouched],
+        says: "In the beetle's back, the Regular is wearing sunglasses. You turn round to look at it. It is not wearing sunglasses.",
+        hint: "A mirror beetle sits by the deckchair, and sees everything that goes on behind it. It is as tall as your boot.",
+        scene: 11.0,
+        steps: &[step("looks", 0.0), step("turns", 5.0), tells("told", 7.0)],
+        ..moment("sunglasses", Kind::Secret, POLISHED)
     },
     Moment {
         act: "Look under the deckchair",
@@ -483,13 +501,13 @@ static MOMENTS: [Moment; 33] = [
         ..moment("pacer-3", Kind::Life("Pacers", 3), CAMP)
     },
     Moment {
-        at: At::With(2),
+        at: At::Any("embers"),
         range: 16.0,
         says: "A drift of orange sparks, going against the wind. So they are not sparks.",
         ..moment("ember-1", Kind::Life("Embers", 1), CAMP)
     },
     Moment {
-        at: At::With(2),
+        at: At::Any("embers"),
         range: 7.0,
         hold: 6.0,
         when: &[When::After("ember-1"), When::Crouched],
@@ -547,7 +565,42 @@ static MOMENTS: [Moment; 33] = [
         gives: Gives::Ingredient("dark-venom"),
         ..moment("dark-cup", Kind::Growing, at(252.0, 20.0))
     },
+    // What the animals show to whoever is patient with them.
+    Moment {
+        range: 14.0,
+        when: &[When::Hiker, When::Crossed],
+        says: "This is where they go to sleep. The light in its belly falls on the rock, and the rock is full of old carvings: Pacers, bells, and very many rattlesnakes, walking through a ring in a line. The last one is looking back, to see if you are coming.",
+        wobble: "we did not carve that. we only posed",
+        hint: "A Pacer goes to bed once in each evening. It only shows the way to whoever has come with it from the ice to the sand.",
+        scene: 32.0,
+        steps: &[step("lies", 0.0), step("shines", 3.0), step("walks", 8.0), tells("told", 16.0)],
+        ..moment("carvings", Kind::Secret, pacers::BED)
+    },
+    Moment {
+        act: "Pull the thread",
+        range: 3.6,
+        when: &[When::Hiker, When::Hangs],
+        says: "You pull, and a kite comes down, for the first time in its life. It touches the ground twice, to be sure that it is all like that. Then it goes back up, to tell the others.",
+        hint: "On the Glass Flats, rows of shadows slide from side to side, and each time they are a step nearer.",
+        scene: 20.0,
+        steps: &[step("pulls", 0.0), step("comes", 1.5), step("lands", 7.0), tells("told", 9.5), step("rises", 14.5)],
+        ..moment("first-landing", Kind::Secret, kites::THREAD)
+    },
+    // The last of all, because it can be done anywhere, and so could stand in
+    // the way of whatever is nearer.
+    Moment {
+        at: At::Them,
+        act: "Wave to your shadow",
+        when: &[When::Hiker, When::Shadowed],
+        says: "You wave to your shadow, and nothing happens. Then it waves back, by itself, with the wrong hand. It is still practicing.",
+        hint: "When somebody lives in your shadow, say hello.",
+        scene: 9.0,
+        steps: &[step("waves", 0.0), step("late", 2.6), tells("told", 5.0)],
+        ..moment("late-wave", Kind::Secret, CAMP)
+    },
 ];
+/// One beetle that has found the camp, and likes it.
+const POLISHED: Pt = at(7.9, 0.5);
 const CAMP: Pt = at(0.0, 0.0);
 const CHAIR: Pt = at(6.0, 2.0);
 
@@ -565,6 +618,11 @@ pub fn things() -> Vec<Thing> {
         thing("cup", at(-240.0, -20.0), 0.0),
         thing("cup", at(252.0, 20.0), 0.0),
         thing("kite", at(-160.0, -40.0), 0.5),
+        // As wide as three people with their arms out, so it takes three circles.
+        thing("carvings", pacers::ROCK, 1.5),
+        thing("carvings", at(17.7, 200.4), 1.4),
+        thing("carvings", at(22.3, 200.4), 1.4),
+        thing("beetle", POLISHED, 0.0),
         thing("sail-tree", at(-85.0, 41.5), 0.45),
         // The oldest sails of all stand round the lake, between the ring and the sun.
         Thing { size: 2.7, ..thing("sail-tree", at(-24.0, -26.5), 1.2) },
@@ -574,6 +632,7 @@ pub fn things() -> Vec<Thing> {
     out.extend(nine::places().map(|at| thing("old-bell", at, 0.0)));
     out.extend(caches::CACHES.iter().map(|at| Thing { turn: caches::faces(*at), ..thing("cache", *at, 0.5) }));
     out.extend(mittens::things());
+    out.extend(pacers::meals().map(|at| thing("supper", at, 0.0)));
     let (keep, roads) = (keep(), roads(Site::Vesper, &WORLD));
     out.extend(wall(&keep).into_iter().filter(|thing| !in_the_way(&roads, thing)));
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
@@ -643,6 +702,10 @@ fn keep() -> Vec<Pt> {
     let mut out = vec![CAMP, at(0.0, -6.0), at(540.0, 60.0), at(-95.5, 52.0), at(-420.0, -50.0), at(-416.0, -47.0)];
     out.extend(BELLS);
     out.extend(mittens::way());
+    out.extend(pacers::meals());
+    out.extend([pacers::ROCK, pacers::BED]);
+    out.extend(beetles::roads());
+    out.extend(kites::floor());
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
     if let Some(far) = WORLD.far {
         out.extend(far.dens.iter().map(|den| den.at));
@@ -658,27 +721,37 @@ pub struct Kept {
     pub nine: nine::Kept,
     pub shadow: shadow::Kept,
     pub caches: caches::Kept,
+    pub kites: kites::Dance,
 }
 
 pub fn tend(game: &mut Game) -> bool {
-    let shadow = shadow::tend(game);
-    nine::tend(game) || shadow
+    // All of them, every time.
+    nine::tend(game) | shadow::tend(game) | friends::tend(game) | kites::tend(game)
 }
 
 pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
     let mut marks = nine::marks(game, key);
     marks.extend(shadow::marks(game));
     marks.extend(caches::marks(game, key));
+    marks.extend(friends::marks(game, key));
+    marks.extend(kites::marks(game));
     marks
 }
 
 pub fn acts(game: &Game, key: Key) -> Vec<Act> {
     let mut acts = shadow::acts(game, key);
     acts.extend(caches::acts(game, key));
+    acts.extend(friends::acts(game, key));
+    acts.extend(kites::acts(game, key));
     acts
 }
 
 pub fn play(game: &mut Game, key: Key, what: &str, value: f64) {
+    match what {
+        "drink" => friends::drink(game, key),
+        "thread" => kites::feel(game, key),
+        _ => {}
+    }
     shadow::play(game, key, what);
     caches::play(game, key, what, value);
 }
@@ -768,18 +841,19 @@ pub fn full(source: usize, used: f64, now: f64) -> bool {
     })
 }
 
-/// Pacers walk where the light ends, one north of the camp and one south.
-/// They wander from side to side as they go, wide round every bell. Where the
-/// light turns back, that takes them round in a curve, so they never stop.
-/// Embers drift about in the cold.
+/// Two Pacers, and all who live by them: Shadelings in the shadow of each, and
+/// Embers after the warmth that one leaves behind. Two columns of beetles in
+/// the west, and more Embers that drift about in the cold.
 pub fn creature(which: usize, now: f64) -> Pt {
-    let turn = TAU * turns(now);
-    let (aside, along) = (WANDERS * (turn * 7.0).sin(), WANDERS * (turn * 7.0).cos());
     match which {
-        0 => at(line(now) - along, 36.0 + 16.0 * (turn * 3.0).sin() + aside),
-        1 => at(line(now) - aside, -54.0 + 14.0 * (turn * 2.0).cos() - along),
-        _ => at(330.0 + 26.0 * (turn * 4.0).sin(), -16.0 + 18.0 * (turn * 5.0).cos()),
+        0 | 1 => return pacers::way(which, now),
+        3 | 4 => return pacers::way(which - 3, now - 3000.0),
+        5 => return pacers::way(0, now - 13_000.0),
+        6 | 7 => return beetles::way(which - 6, now),
+        _ => {}
     }
+    let turn = TAU * turns(now);
+    at(330.0 + 26.0 * (turn * 4.0).sin(), -16.0 + 18.0 * (turn * 5.0).cos())
 }
 
 #[cfg(test)]

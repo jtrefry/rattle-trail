@@ -117,7 +117,7 @@ function rules() {
 
 // ---- Who sits in it ----
 
-const LIES=overland(cloth,[[-1.5,.02],[-.1,0,"coil"]],SIZE);
+export const LIES=overland(cloth,[[-1.5,.02],[-.1,0,"coil"]],SIZE);
 /** Its place in a chair that stands here, turned by this much. */
 function seated(into: Way,x: number,y: number,z: number,turn: number) {
   const cos=Math.cos(turn), sin=Math.sin(turn);
@@ -149,7 +149,7 @@ export function referee(stage: Stage) {
   const watched=({camera,focus}: Now)=>Math.hypot(focus.x-CHAIR.x,focus.z-CHAIR.z)<45 && seen.setFromProjectionMatrix(view.multiplyMatrices((camera as THREE.PerspectiveCamera).projectionMatrix,camera.matrixWorldInverse)).intersectsSphere(ball);
   return (now: Now,away=false)=>{
     const {focus,time,you}=now, far=Math.hypot(focus.x-CHAIR.x,focus.z-CHAIR.z);
-    const turned=playing(now,"second-chair"), reading=playing(now,"deckchair");
+    const turned=playing(now,"second-chair"), reading=playing(now,"deckchair"), peeking=playing(now,"sunglasses");
     all.visible=far<90;
     // Whoever turned it sees it go round. What happens after that, nobody sees.
     if (turned && turned.since("back")<0) { turn=Math.PI*turned.through("turn",3); back=false; }
@@ -171,6 +171,8 @@ export function referee(stage: Stage) {
       if (sunset>0) goal.set(CHAIR.x-20,floor+1.6,CHAIR.z-2);
       if (turned.since("you")>0) goal.set(you.x,floor+1.5,you.z);
     } else if (reading && reading.since("read")>2.4) goal.set(you.x,floor+1.4,you.z);
+    // It has nothing on its nose, and does not know what anybody means.
+    else if (peeking && peeking.since("turns")>.2) goal.set(peeking.x,floor+1,peeking.z);
     if (looks.lengthSq()) looks.lerp(goal,1-Math.exp(-now.dt*3.2)); else looks.copy(goal);
     who.play({way:seated(way,CHAIR.x,floor+.03,CHAIR.z,turn),at:way.rests[0]!,neck:.36,tail:.2,looks,winds:.6,rattles:now.still ? 0 : .5*rise(.985,1,Math.sin(time*.37))},now);
     if (turned) {

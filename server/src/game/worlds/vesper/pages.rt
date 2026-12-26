@@ -5,7 +5,6 @@
 
 use crate::game::book::{body, seen, understood, watched, Being, Body, Life, Pages, Shape, Spin};
 use crate::game::moments::{Moment, When};
-use crate::game::worlds::Air;
 
 pub static PAGES: Pages = Pages {
     line: "It is always sunset there, and if you walk one way you burn, and if you walk the other way you freeze.",
@@ -63,9 +62,9 @@ const LIVES: &[Life] = &[
         steps: &[Moment {
             range: 8.0,
             hold: 8.0,
-            when: &[When::Still, When::Feels(Air::Cold)],
+            when: &[When::Coated],
             says: "Keep quite still, and they stay on you like a coat made of small fires. Run, and they are gone, and so is the heat. They like a calm person.",
-            hint: "Find them where it is cold, and do not move at all.",
+            hint: "Go close to them, and do not move at all.",
             ..understood("ember-3", "Embers", "embers")
         }],
     },
@@ -108,7 +107,7 @@ const LIVES: &[Life] = &[
             },
             Moment {
                 hold: 6.0,
-                when: &[When::Still],
+                when: &[When::Shadowed],
                 says: "Yours is a shadow too, and a good long one. Keep still, and it will move in, and point at things you would have walked past.",
                 hint: "Keep still, and have a good shadow.",
                 ..understood("shadeling-3", "Shadelings", "shadeling")
@@ -129,10 +128,9 @@ const LIVES: &[Life] = &[
                 ..watched("beetle-2", "Mirror beetles", "mirror-beetle")
             },
             Moment {
-                act: "Follow the flash",
-                hold: 3.0,
+                when: &[When::Drank],
                 says: "Twenty flashes in a line are twenty beetles on their way to a drink. In the west, that is the best map there is.",
-                hint: "In the west, they all flash the same way.",
+                hint: "Follow them to where they are going, and drink what they drink.",
                 ..understood("beetle-3", "Mirror beetles", "mirror-beetle")
             },
         ],

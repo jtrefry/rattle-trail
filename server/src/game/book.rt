@@ -654,9 +654,7 @@ mod tests {
 
     /// Lives whose words are ready before their world is. Take a name out
     /// when its world has it: the journal then has a page for it by itself.
-    const NOT_THERE_YET: [&str; 15] = [
-        "vesper/shadeling",
-        "vesper/beetle",
+    const NOT_THERE_YET: [&str; 13] = [
         "vesper/singer",
         "plume/skipper",
         "thaw/dashling",

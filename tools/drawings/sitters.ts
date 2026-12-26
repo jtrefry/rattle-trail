@@ -19,8 +19,12 @@ import { FAR_COMPANIONS, PAINTERS } from "../../src/client/worlds/index.ts";
 import type { Now, Painter, Source } from "../../src/client/worlds/painter.ts";
 import { sleeper } from "../../src/client/worlds/hall/sleeper.ts";
 import { season } from "../../src/client/worlds/thaw/seasons.ts";
+import { limb, matte, painted, put, rock, stoneRing } from "../../src/client/worlds/props.ts";
+import { beetle } from "../../src/client/worlds/vesper/beetles.ts";
+import { moth } from "../../src/client/worlds/vesper/embers.ts";
+import { flyer, SPAN } from "../../src/client/worlds/vesper/kites.ts";
 import { deckchair } from "../../src/client/worlds/vesper/referee.ts";
-import { limb, matte, put, rock, stoneRing } from "../../src/client/worlds/props.ts";
+import { shape as shadelingShape } from "../../src/client/worlds/vesper/shadelings.ts";
 import { pine } from "./pine.ts";
 import { giant, glider, made, snake } from "./snakes.ts";
 import { findModel, FIND_IDS } from "../../src/client/finds.ts";
@@ -134,6 +138,17 @@ function busy(painter: Painter,name: string) {
   return one.object;
 }
 
+/** A shape whose colors are made by the graphics card in the game, with plain ones. `place` may move its corners. */
+function toned(shape: THREE.BufferGeometry,tone: (i: number) => THREE.Color,place?: (i: number) => readonly [number,number,number]) {
+  const at=shape.getAttribute("position"), one=new THREE.BufferGeometry(), spots=new Float32Array(3*at.count), shades=new Float32Array(3*at.count);
+  for (let i=0;i<at.count;i++) { spots.set(place?.(i) ?? [at.getX(i),at.getY(i),at.getZ(i)],3*i); tone(i).toArray(shades,3*i); }
+  one.setAttribute("position",new THREE.BufferAttribute(spots,3));
+  one.setAttribute("color",new THREE.BufferAttribute(shades,3));
+  one.setIndex(shape.index);
+  one.computeVertexNormals();
+  return new THREE.Mesh(one,painted({side:THREE.DoubleSide}));
+}
+
 const POSED: Record<string, (painter: Painter) => Sitter | Promise<Sitter>>={
   // Somebody sits in this one, who is drawn on another page.
   "vesper/deckchair":()=>({object:deckchair(),eye:FROM_ASIDE}),
@@ -154,22 +169,33 @@ const POSED: Record<string, (painter: Painter) => Sitter | Promise<Sitter>>={
     object.children.forEach((one,i)=>{ one.position.multiplyScalar(.52); one.rotation.y=.75+.5*Math.sin(i*2.1); });
     return {object};
   },
-  /** Sixty moths are sixty dots. These are seven, near enough to count their wings. */
-  "vesper/embers"(painter) {
-    const object=new THREE.Group(), {geometry,material}=busy(painter,"embers").children[0] as THREE.InstancedMesh, dark=matte(0x3a1c10);
-    const wing=matte((material as THREE.MeshBasicMaterial).color.getHex(),{side:THREE.DoubleSide});
+  /** Many moths are many dots. These are seven, near enough to count their wings. */
+  "vesper/embers"() {
+    const object=new THREE.Group(), shape=moth(true), shade=shape.getAttribute("shade"), side=shape.getAttribute("side"), at=shape.getAttribute("position");
+    const one=toned(shape,i=>new THREE.Color(shade.getX(i),shade.getY(i),shade.getZ(i)),i=>{
+      // Its wings are half up, as they are most of the time.
+      const out=Math.abs(at.getX(i)), up=side.getX(i) ? .55 : 0;
+      return up ? [side.getX(i)*out*Math.cos(up),at.getY(i)+out*Math.sin(up),at.getZ(i)] : [at.getX(i),at.getY(i),at.getZ(i)];
+    });
     for (let i=0;i<7;i++) {
-      const moth=new THREE.Group(), out=.36*Math.sqrt(i+.3);
-      for (const side of [-1,1]) put(put(moth,geometry.clone(),wing,.055*side,0,0),geometry.clone(),wing,.02*side,-.07,.004).scale.setScalar(.7);
-      moth.children.forEach((one,k)=>{ one.rotation.y=(k ? -1 : 1)*.5; });
-      put(moth,limb([[0,-.09,.03],[0,0,.04],[0,.08,.03]],.018,.008,6),dark);
-      for (const side of [-1,1]) put(moth,limb([[0,.07,.03],[.03*side,.13,.04],[.06*side,.15,.03]],.004,.003,4),dark);
-      moth.position.set(out*Math.sin(i*2.4),.15*i-.12*(i%3),out*Math.cos(i*2.4));
-      moth.rotation.set(-.35+.4*Math.sin(i*4),.6+.5*Math.sin(i*1.7),.7*Math.cos(i*3));
-      moth.scale.setScalar(1.7-.1*i);
-      object.add(moth);
+      const next=one.clone(), out=.15*Math.sqrt(i+.3);
+      next.position.set(out*Math.sin(i*2.4),.07*i-.05*(i%3),out*Math.cos(i*2.4));
+      next.rotation.set(.75-.3*Math.sin(i*4),.6+.5*Math.sin(i*1.7),.4*Math.cos(i*3),"YXZ");
+      next.scale.setScalar(1-.05*i);
+      object.add(next);
     }
     return {object};
+  },
+  /** It is mostly shadow. Here it runs, because then one can see how it is made. */
+  "vesper/shadeling"() {
+    const shape_=shadelingShape(true), eye=shape_.getAttribute("eye"), at=shape_.getAttribute("position");
+    const object=toned(shape_,i=>new THREE.Color(eye.getX(i)>.5 ? 0xf6e2b0 : 0x3a2f4e),i=>[at.getX(i),at.getY(i)+.03*Math.sin(at.getZ(i)*8+1),at.getZ(i)*1.15]);
+    return {object:new THREE.Group().add(object),eye:new THREE.Vector3(1,.45,.8).normalize()};
+  },
+  /** On paper the whole sky does not fit into its back. */
+  "vesper/mirror-beetle"() {
+    const shape_=beetle(2), made=shape_.getAttribute("made");
+    return {object:new THREE.Group().add(toned(shape_,i=>new THREE.Color(made.getX(i)>.8 ? 0xd9d3cc : made.getX(i)>.4 ? 0x8c8480 : 0x3b322e))),eye:new THREE.Vector3(.8,.75,1).normalize()};
   },
   /** In the dark one sees two eyes and nothing else. On paper it is the other way round, unless somebody helps. */
   "umbra/hush"(painter) {
@@ -228,10 +254,23 @@ const POSED: Record<string, (painter: Painter) => Sitter | Promise<Sitter>>={
     return {...bather,object,spine:undefined,eye:new THREE.Vector3(.25,.42,1).normalize()};
   },
   /** Its thread is much longer. */
-  "vesper/kite"(painter) {
-    const object=model(painter,"kite"), drop=3.4;
-    for (const part of object.children) if (part.position.y>5) part.position.y-=drop; else if (part.position.y>2) { part.position.y-=drop/2; part.scale.y=1-drop/6; }
-    return {object,eye:new THREE.Vector3(.7,.2,1).normalize()};
+  "vesper/kite"() {
+    const object=new THREE.Group(), shape_=flyer(true,false), own=shape_.getAttribute("own"), dark=new THREE.Color(0x4a1c26), rim=new THREE.Color(0xf2a25a);
+    const animal=toned(shape_,i=>{
+      const kind=own.getW(i), out=Math.abs(own.getZ(i))/SPAN, eye=Math.hypot((own.getX(i)+.3)/.3,(Math.abs(own.getZ(i))-1.02)/.3);
+      if (kind>.5) return kind>1.5 && kind<2.5 && Math.abs(own.getZ(i))>.05 ? rim : dark;
+      return eye<.5 ? dark : eye<1.1 ? new THREE.Color(0xf6e2b8) : new THREE.Color().lerpColors(dark,rim,Math.min(1,out*2.6));
+    },i=>{
+      const [x,y,z,kind]=[own.getX(i),own.getY(i),own.getZ(i),own.getW(i)], out=Math.abs(z)/SPAN, back=Math.max(0,-.85-x);
+      return kind<.5 ? [x,y+.55*out*out,z*(1-.06*out)] : kind<2.5 ? [x*.8,y-.1*back*back,z+.28*Math.sin(back*2)*Math.min(1,back)] : [x,y,z];
+    });
+    animal.position.set(-1.1,3.4,0);
+    // It leans back, so that one sees it as those below it do.
+    animal.rotation.z=1.02;
+    object.add(animal);
+    put(object,rock(.55,14,{color:0x6b4a42,top:0x9a7360,detail:3}),painted(),0,.2,0);
+    put(object,limb([[0,.6,0],[-.2,1.8,0],[-1,3.3,0]],.012,.012,4,10),matte(0xe8dcc8));
+    return {object,eye:new THREE.Vector3(1,.12,.42).normalize()};
   },
   /** A bell's skin is a trick of the light. On paper it is glass. */
   "vesper/source"(painter) {

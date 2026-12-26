@@ -11,7 +11,7 @@ import { faceWest, noise, phone, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
 import { FADED, FAINT, fallen } from "./litter.ts";
 import { seated } from "./seats.ts";
-import { crystal, foliage, limb, lump, matte, painted, put, rock } from "../props.ts";
+import { crystal, foliage, limb, matte, painted, put, rock } from "../props.ts";
 import type { Cut, Through } from "../thin.ts";
 
 const model=(fill: (group: THREE.Group)=>void): Model=>()=>{ const group=new THREE.Group(); fill(group); return group; };
@@ -24,33 +24,6 @@ const nearAndFar=(fill: (group: THREE.Group,fine: boolean)=>void): Model=>()=>{
   return one;
 };
 const small=(shape: THREE.BufferGeometry): Model=>()=>new THREE.Group().add(new THREE.Mesh(shape,painted()));
-
-// No picture on the website yet: vesper-kite. See NOT_YET in tools/pictures/shots.mjs.
-/** An animal like a sheet of paper, on a string that it made itself. */
-export const kite: Model=()=>{
-  const all=new THREE.Group(), skin=painted({side:THREE.DoubleSide,roughness:.5}), wing=new THREE.BufferGeometry(), spots: number[]=[], shades: number[]=[], faces: number[]=[];
-  put(all,rock(.55,14,{color:0x6b4a42,top:0x9a7360,detail:3}),painted(),0,.2,0);
-  put(all,new THREE.CylinderGeometry(.008,.008,6,3,1,true),matte(0xe8dcc8),0,3,0).castShadow=false;
-  const body=new THREE.Color(0x7a3440), edge=new THREE.Color(0xf2a868), shade=new THREE.Color();
-  for (let i=0;i<=12;i++) {
-    const s=(i-6)/6, out=Math.abs(s);
-    for (const back of [0,1]) {
-      spots.push(1.9*s,.42*out**1.5-.06*back,back ? -1.05+.75*out+.12*Math.cos(i*Math.PI) : 1.1-1.2*out);
-      shade.copy(body).lerp(edge,Math.min(1,out*1.1+.25*back));
-      shades.push(shade.r,shade.g,shade.b);
-    }
-    if (i<12) faces.push(2*i,2*i+1,2*i+2, 2*i+1,2*i+3,2*i+2);
-  }
-  wing.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
-  wing.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
-  wing.setIndex(faces);
-  wing.computeVertexNormals();
-  put(all,wing,skin,0,6,0);
-  put(all,lump(.16,3,.1,1).scale(.8,.55,2.2),matte(0x4f2430),0,6,.35);
-  for (const x of [-.07,.07]) put(all,new THREE.OctahedronGeometry(.03),matte(0xffe2a8),x,6.05,.68);
-  for (let i=0;i<7;i++) put(all,new THREE.OctahedronGeometry(.075-.008*i),matte(i%2 ? 0xf2a868 : 0x5a2f38),0,5.95-.14*i,-1.1-.27*i);
-  return faceWest(all);
-};
 
 const skin=()=>stony("vesper-rock",{size:2.2,deep:1.2,black:.3});
 /** Stones wear a picture, so what they bring themselves is only a tint. */

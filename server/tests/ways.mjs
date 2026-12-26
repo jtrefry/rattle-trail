@@ -29,14 +29,14 @@ const { createFar }=await import("../../src/client/far.ts"), { PAINTERS }=await 
 /** Boxes round what is drawn: to each side, from the ground up, and from the back to the front. Below that it steps over things. */
 const BODIES={
   hauler:[[1.45,.5,3.6,-2.3,3.6]],
-  pacer:[[2.1,.5,2.9,-2.7,2.8],[1.9,2.9,7,-4.4,4.9]],
+  pacer:[[2.1,.5,2.9,-2.7,2.8],[2.1,2.9,7.3,-4.6,5.4],[.6,6.6,8.1,4.4,5.9]],
   tapper:[[1.9,.7,1.8,-1.7,1.7],[.6,1.8,3.4,-1,1.1]],
   // Its body, and the fins that it rows with.
   drifter:[[2.1,-1.6,1.7,-5.6,5.3],[4.6,-1.4,.5,.6,2.8]],
 };
 const HIKER=[.3,.5,1.8,-.3,.3];
-/** Grass bends, moths fly out of the way, and the tails that stream out behind a Drifter are its own. */
-const SOFT=/^(cover|moths|tail)$/;
+/** Grass bends, moths and Embers fly out of the way, and the tails that stream out behind a Drifter are its own. Shadelings live under a Pacer, and the bells of its supper are what it came for. */
+const SOFT=/^(cover|moths|embers|tail|shadeling|supper)$/;
 
 // ---- The way through ----
 

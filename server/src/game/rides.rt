@@ -510,11 +510,13 @@ mod tests {
     }
 
     #[test]
-    fn no_creature_that_takes_company_ever_stops() {
+    fn no_creature_that_takes_company_stops_without_a_reason() {
         for (world, _, site, _, ride) in rides() {
             for now in hours(world) {
                 let pace = dist(site.creature(ride.which, now), site.creature(ride.which, now + 1000.0));
-                assert!(pace > 0.1, "{} {}: {pace} m/s at {:?}", world.id, ride.which, site.creature(ride.which, now));
+                // It gets up slowly, too.
+                let rests = [-4000.0, 0.0, 4000.0].iter().any(|by| site.rests(ride.which, now + by));
+                assert!(pace > 0.1 || rests, "{} {}: {pace} m/s at {:?}", world.id, ride.which, site.creature(ride.which, now));
             }
         }
     }

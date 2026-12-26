@@ -43,10 +43,11 @@ const LIVES=[
   {name:"valley-stag",world:"valley",look:[-15,28,1.6],eye:[-14.4,21.5,1.4],lens:46,legend:"stag",sky:.8,wait:6000},
   {name:"valley-bee",world:"valley",look:[12,14.2,.5],eye:[12.55,15.75,1.2],lens:36,sky:.42},
 
-  life("vesper-pacer","pacer",{away:15,up:1.7,aim:2.6,from:70,lens:40}),
-  life("vesper-ember","embers",{away:10,up:1.5,aim:1.5,from:250,lens:40}),
+  life("vesper-pacer","pacer",{away:21,up:1.7,aim:4.1,from:70,lens:38,aside:1}),
+  life("vesper-ember","embers",{which:1,away:5.5,up:1.5,aim:.7,from:215,lens:46}),
   life("vesper-kite","kite",{away:12,up:1.6,aim:5,from:90,lens:52}),
-  life("vesper-shadeling","shadeling",{away:2.4,up:.5,aim:.2,from:60,lens:32}),
+  // They sit between the feet of a Pacer.
+  life("vesper-shadeling","pacer",{away:6.2,up:1.15,aim:.62,from:115,lens:26}),
   life("vesper-beetle","mirror-beetle",{away:2,up:.6,aim:.1,from:60,lens:30}),
   life("vesper-singer","singer",{away:10,up:2.6,aim:0,from:60,lens:44}),
   life("vesper-bell","source",{away:3.4,up:.9,aim:.4,from:90,lens:38}),
@@ -125,8 +126,6 @@ export const NOT_YET={
   "valley-trout":["src/client/scenery.ts","smooth shapes with a paper tail"],
   "valley-thunder":["src/client/marvels.ts","a smooth dome with a pattern on it, and a ball for a head"],
   "valley-stag":["src/client/marvels.ts","rings and tubes of light, and no stag yet"],
-  "vesper-ember":["src/client/worlds/vesper/life.ts","flat yellow pentagons"],
-  "vesper-kite":["src/client/worlds/vesper/land.ts","a flat board with steps cut into it"],
   "vesper-bell":["src/client/worlds/vesper/bells.ts","a glass bulb on red straw"],
   "vesper-ice-tree":["src/client/worlds/vesper/land.ts","a bent pipe with bent pipes on it"],
   "vesper-dark-side":["src/client/worlds/finishes.ts","it sat in warm red light, and its colors are for the cold and the dark"],

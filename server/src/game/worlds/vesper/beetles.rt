@@ -1,0 +1,102 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Mirror beetles. Two columns of them live in the hot west, and drink where
+//! there is water: at the lake by the camp, and where the river ends. They
+//! march, then all stop at once, turn their backs to the sun, and the flash
+//! goes down the line. So whoever follows them comes to water.
+
+use super::{at, turns, SWING};
+use crate::game::util::{dist, pt, Pt};
+
+/// The way of each column, from its hole in the sand to the water.
+const WAYS: [&[Pt]; 2] = [
+    &[at(-338.0, 14.0), at(-300.0, 12.0), at(-262.0, -4.0), at(-222.0, -16.0), at(-180.0, -24.0), at(-140.0, -24.0), at(-104.0, -20.0), at(-74.5, -15.0)],
+    &[at(-338.0, 48.0), at(-310.0, 66.0), at(-286.0, 84.0), at(-266.0, 104.0), at(-250.0, 120.0), at(-243.0, 126.5)],
+];
+/// When each sets out, as a share of the swing.
+const SETS_OUT: [f64; 2] = [0.55, 0.1];
+/// Shares of the swing: on the way there, at the water, and on the way back.
+/// The rest of it they sleep, with their backs out of the sand.
+const THERE: f64 = 0.3;
+const DRINKS: f64 = 0.24;
+/// How long they march and stand in one beat, in seconds, and the share of it
+/// that they march.
+const BEAT: f64 = 9.0;
+const MARCHES: f64 = 0.62;
+/// How near somebody has to be to where they drink, in meters.
+const REACH: f64 = 5.0;
+
+/// Where the first of a column is.
+pub fn way(which: usize, now: f64) -> Pt {
+    let (Some(way), Some(sets_out)) = (WAYS.get(which), SETS_OUT.get(which)) else { return at(0.0, 0.0) };
+    // In whole beats, and in one beat a march and a rest.
+    let beats = (turns(now) - sets_out).rem_euclid(1.0) * SWING / 1000.0 / BEAT;
+    let step = ((beats - beats.floor()) / MARCHES).min(1.0);
+    let share = (beats.floor() + step * step * (3.0 - 2.0 * step)) * BEAT * 1000.0 / SWING;
+    let gone = if share < THERE {
+        share / THERE
+    } else if share < THERE + DRINKS {
+        1.0
+    } else {
+        (1.0 - (share - THERE - DRINKS) / THERE).max(0.0)
+    };
+    along(way, gone)
+}
+
+/// A place on a way, `share` of the way along it.
+fn along(way: &[Pt], share: f64) -> Pt {
+    let legs = || way.iter().zip(way.iter().skip(1));
+    let mut left = share * legs().map(|(from, to)| dist(*from, *to)).sum::<f64>();
+    for (from, to) in legs() {
+        let long = dist(*from, *to).max(0.001);
+        if left <= long {
+            let part = left / long;
+            return pt(from.x + (to.x - from.x) * part, from.z + (to.z - from.z) * part);
+        }
+        left -= long;
+    }
+    way.last().copied().unwrap_or(at(0.0, 0.0))
+}
+
+/// Everywhere they go, for nothing to grow there.
+pub fn roads() -> impl Iterator<Item = Pt> {
+    WAYS.iter().flat_map(|way| (0..=60).map(|step| along(way, f64::from(step) / 60.0)))
+}
+
+/// Whether there is water at somebody's feet, where beetles drink.
+pub fn water_at(spot: Pt) -> bool {
+    WAYS.iter().filter_map(|way| way.last()).any(|water| dist(*water, spot) < REACH)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::land::Thing;
+    use crate::game::worlds::{Air, Site};
+
+    #[test]
+    fn a_column_comes_out_of_the_heat_and_stops_at_the_water() {
+        for which in [0, 1] {
+            let start = (1.0 + SETS_OUT[which]) * SWING;
+            let hole = way(which, start);
+            assert_eq!(Site::Vesper.air(hole, None), Air::Hot, "{which}");
+            assert!(water_at(way(which, start + (THERE + 0.02) * SWING)));
+            assert!(dist(way(which, start + 0.9 * SWING), hole) < 0.1);
+            for second in 0..1500 {
+                let now = start + f64::from(second) * 1000.0;
+                let pace = dist(way(which, now), way(which, now + 1000.0));
+                assert!(pace < 2.2, "{which} runs at {pace} m/s");
+            }
+        }
+    }
+
+    #[test]
+    fn nothing_stands_in_their_way() {
+        for spot in roads() {
+            let near = |thing: &&Thing| thing.wide > 0.0 && dist(thing.at, spot) < thing.wide + 0.3;
+            let there: Vec<&str> = Site::Vesper.land().things.iter().filter(near).map(|thing| thing.kind).collect();
+            assert!(there.is_empty(), "{there:?} at {spot:?}");
+        }
+    }
+}

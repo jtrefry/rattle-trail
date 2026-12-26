@@ -20,6 +20,7 @@ mod tests {
     use crate::game::trail::Known;
     use crate::game::util::{dist, pt, Pt, Rng};
     use crate::game::worlds::plume::tune::Tune;
+    use crate::game::worlds::vesper::{friends::Friends, kites::Dance};
     use crate::game::worlds::valley::{at_range, CABINS, FINISHES};
     use crate::game::worlds::{of, Door, World, WORLDS};
 
@@ -211,6 +212,8 @@ mod tests {
                     When::High(least) => game.player_mut(1).unwrap().b.lift = Lift::Held(*least),
                     When::Whistled => game.player_mut(1).unwrap().tune = Tune::whistled(),
                     When::Here(_) => crate::game::worlds::vesper::lets(game, moment.id),
+                    When::Crossed | When::Shadowed | When::Coated | When::Drank => game.player_mut(1).unwrap().friends = Friends::all(),
+                    When::Hangs => game.kept.vesper.kites = Dance::danced(),
                     _ => {}
                 }
             }

@@ -122,7 +122,8 @@ static MINES: [Other; 33] = [
     ("star-grotto", "The star grotto", "The stars are crystals. There are more of them than you would think, and nobody has named one."),
 ];
 
-static VESPER: [Other; 32] = [
+static VESPER: [Other; 33] = [
+    ("carvings", "A flat rock", "There is frost all over it, and something under the frost. It is not in the mood to be read."),
     ("lake", "A lake, half frozen", "Half of it is always thawing, and the other half is always freezing. Neither has ever won."),
     ("lake-ice", "A lake, for walking on", "It was water a minute ago, and it will be again. In between, there is a bell out there."),
     ("river", "The river", "It leaves the ice in a hurry and runs straight at the sun. The sun has always been thirstier."),
@@ -340,10 +341,12 @@ static GRAY: [Other; 3] = [
 ];
 
 /// What is drawn as two things, and lives as one: the world, and both names.
-static ALSO: [(&str, &str, &str); 5] = [
+static ALSO: [(&str, &str, &str); 7] = [
     ("valley", "hive", "honey"),
     ("valley", "bullfrog", "frog"),
     ("vesper", "bell", "source"),
+    ("vesper", "supper", "source"),
+    ("vesper", "beetle", "mirror-beetle"),
     ("umbra", "moss", "moss-tree"),
     ("plume", "plume-old", "giant"),
 ];
