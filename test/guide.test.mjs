@@ -70,10 +70,18 @@ test("whoever has done what a tip is about is not told a second time",()=>{
 test("a tip goes when somebody does what it says, and counts as read",()=>{
   const {guide,sent,title}=open();
   guide.hear(tip("stove","The stove in here is hot"));
-  guide.done("stove");
-  assert.equal(title(),"The stove in here is hot","it was not on the screen yet");
+  assert.equal(title(),"The stove in here is hot");
   guide.done("another");
   assert.equal(title(),"The stove in here is hot");
+  guide.done("stove");
+  assert.equal(title(),null);
+  assert.deepEqual(sent.at(-1),{type:"read",tips:["stove"]});
+});
+
+test("whoever does it before the tip has its turn is not told how",()=>{
+  const {guide,sent,title}=open();
+  guide.hear(tip("stove","The stove in here is hot"));
+  guide.done("stove");
   guide.done("stove");
   assert.equal(title(),null);
   assert.deepEqual(sent,[{type:"read",tips:["stove"]}]);

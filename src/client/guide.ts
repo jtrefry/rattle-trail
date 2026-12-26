@@ -68,8 +68,13 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,seen: (
       $("tips-again").textContent="Show the tips again";
       $("tips-again").disabled=false;
     },
-    /** They have just done what this tip is about, so it has been read. */
-    done(id: string) { if (up===id) turns.next(); },
+    /** They have just done what this tip is about. So it has been read, also if it was still waiting for its turn. */
+    done(id: string) {
+      if (up===id) return turns.next();
+      if (old.includes(id)) return;
+      old.push(id);
+      send({type:"read",tips:[id]});
+    },
     /** A tip waits for its turn, and for a calm moment. */
     hear(message: ToPlayer) {
       const did=message.type==="bank" && message.lost ? undefined : DID[message.type], done=did?.filter(id=>begun.has(id) && !old.includes(id)) ?? [];
