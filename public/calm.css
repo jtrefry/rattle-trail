@@ -94,7 +94,7 @@
 #tasks[data-most="1"] li:nth-child(n+2),#tasks[data-most="2"] li:nth-child(n+3) { display:none }
 /* Before the valley they need their hiker, their name, and one button. The page is this small until they ask for more, or have met it. */
 #outfit.first:not([hidden]) { display:flex; flex-direction:column }
-#outfit.first :is(.song,.how-open,#roles,#career,#hike>label,#hike>select,.mission,#choices,.fitting span) { display:none }
+#outfit.first :is(.song,.how-open,#roles,#career,#search-help,#hike>label,#hike>select,.mission,#choices,.fitting span) { display:none }
 #outfit.first:not(.ranked) #camp { display:none }
 #outfit.first #hike { order:1 } #outfit.first #start { order:2 } #outfit.first #everything { order:3; align-self:center; margin-top:.9rem }
 #outfit.first .wardrobe { display:block } #outfit.first #preview { height:clamp(150px,46vh,420px) }

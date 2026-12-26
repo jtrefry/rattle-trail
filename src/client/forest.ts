@@ -103,7 +103,7 @@ function valleyHeight(x: number, z: number) {
   if (x > 68) height += Math.max(0, Math.min(x - 68, 12, (104 - x) / 2)) * 0.72;
   const foothills = THREE.MathUtils.smoothstep(Math.abs(x - 40), 40, 62);
   height += foothills * (1.4 * Math.sin(x * 0.11 + z * 0.08) + 0.7 * Math.cos(z * 0.24));
-  if (nearCave(x, z)) height += 1.6;
+  height += caveMound(x, z);
   const bank = Math.abs(x - 40) - 5;
   if (bank < 2) {
     const shore = -0.23 + 0.09*Math.sin(z*1.7) + 0.03*Math.cos(z*4);
@@ -112,8 +112,10 @@ function valleyHeight(x: number, z: number) {
   return height;
 }
 
-function nearCave(x: number, z: number) {
-  return Math.hypot(x - 14, z - 28) < 2.2 || Math.hypot(x - 48, z - 8) < 2.2 || Math.hypot(x - 70, z - 54) < 2.4;
+/** Each cave is on a mound: level where its rocks stand, and then a slope that one can walk up. */
+function caveMound(x: number, z: number) {
+  const away = Math.min(...CAVES.map((cave) => Math.hypot(x - cave.x, z - cave.z)));
+  return 1.6 * (1 - THREE.MathUtils.smoothstep(away, 2.8, 6));
 }
 
 function finishInstances(mesh: THREE.InstancedMesh) {

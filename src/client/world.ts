@@ -1711,12 +1711,19 @@ export async function createPreview(canvas: HTMLCanvasElement) {
       draw();
     }
   };
+  /** Whether there is a body at the belt, and not only a head and the straps of a pack. Ask right after a picture. */
+  function whole() {
+    const belt = new THREE.Vector3(0,.95,0).project(camera), gl = renderer.getContext(), dot = new Uint8Array(4);
+    gl.readPixels(Math.round((belt.x+1)/2*canvas.width),Math.round((belt.y+1)/2*canvas.height),1,1,gl.RGBA,gl.UNSIGNED_BYTE,dot);
+    return dot[3]! > 0;
+  }
   // On a busy graphics card the first pictures of somebody can miss a part of
-  // them, for as long as a minute. So nobody is shown before the card has all
-  // that they are made of, and the picture is taken again for a while.
+  // them, for as long as a minute. So nobody is shown before they are whole,
+  // and the picture is taken again for a while.
   let again = 0, tries = 0;
   function redraw() {
     draw();
+    if (whole() || tries > 40) canvas.style.opacity = "";
     clearTimeout(again);
     if (tries++ < 60) again = window.setTimeout(redraw,tries < 8 ? 250 : 1000);
   }
@@ -1732,7 +1739,6 @@ export async function createPreview(canvas: HTMLCanvasElement) {
     if (field === "body" || field === "skin" || field === "shirt") angle = 0.35;
     tries = 0;
     void renderer.compileAsync(scene,camera).catch(() => {}).then(() => {
-      canvas.style.opacity = "";
       redraw();
     });
   };

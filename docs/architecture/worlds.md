@@ -526,7 +526,7 @@ A practice server can start at any moment of any world's year, with `TRAIL_AT="v
 
 `trip.rt` has the rules of a visit. A hiker carries two tanks, and can pack more. Running takes twice the air, and so does ground that is hot, cold, or foul, unless the pack has the answer. Within 10 meters of a camp or a ring the air is free, nothing bites, and a player can change form. The gauge goes by whichever is nearer, the camp or a ring from which the camp is in reach, and says which (`Gauge.to`).
 
-- **Out of air:** you wake in the valley, and the best of your finds is safe. The rest lies where you fell, and can be fetched. If something still lay where you fell before, it lies there too from then on. The words say how many finds are where, and nothing about finds to somebody who had none (`what_became` in `trip.rt`).
+- **Out of air:** you wake in the valley, in the glade beside the ring (`WAKES` in `worlds/valley.rt` and `src/layout.ts`), where nothing grows, with somebody's tea on the bench. The best of your finds is safe. The rest lies where you fell, and can be fetched. If something still lay where you fell before, it lies there too from then on. The words say how many finds are where, and nothing about finds to somebody who had none (`what_became` in `trip.rt`).
 - **Dropped connection:** the trip waits ten minutes, and nobody breathes meanwhile. The bites, the troubles, and what a medicine is doing wait with it, for a hiker and for a snake. The rules are below, under *Whoever drops out*.
 - **Coming back in another form:** that one has a run of its own, and the first one waits where it was. The rules are below.
 - **Home through the ring:** everything carried is banked.
