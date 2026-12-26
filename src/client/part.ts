@@ -23,7 +23,7 @@ export function keepInSight(camera: THREE.PerspectiveCamera,middle: THREE.Vector
  *  screen, so an opening has the edge of a bush, and stays where it is when the
  *  camera moves. */
 const LEAFY=`float leafy(vec3 at){
-  vec3 q=at*34.;
+  vec3 q=at*46.;
   return .5+.25*(sin(q.x+2.1*sin(q.y*.73))*sin(q.z*1.07+1.7*sin(q.x*.61))+sin(q.y*1.13+1.9*sin(q.z*.83)));
 }
 `;
@@ -68,9 +68,9 @@ export function partLeaves<T extends THREE.Material>(material: T,what: "leaf" | 
         }`);
     }
     // A creature is always inside the picture of itself, so it keeps to the middle of it.
-    const before=grown ? "(1.-smoothstep(.85,1.7,length((off-uBody.xy)*uBody.zw)))*(1.-smoothstep(uReach-.4,uReach+.05,away))"
+    const before=grown ? "(1.-smoothstep(1.,1.5,length((off-uBody.xy)*uBody.zw)))*(1.-smoothstep(uReach-.4,uReach+.05,away))"
       : "(1.-smoothstep(.2,.42,length(off)))*(1.-smoothstep(uReach-.2,uReach+.9,away))";
-    const lens=what==="low" ? "1.-smoothstep(.35,.8,away)" : what==="leaf" ? "1.-smoothstep(.5,2.1,away)" : grown ? "1.-smoothstep(.45,1.1,away)" : "1.-smoothstep(.7,1.5,away)";
+    const lens=what==="low" ? "1.-smoothstep(.35,.8,away)" : what==="leaf" ? "1.-smoothstep(1.1,1.8,away)" : grown ? "1.-smoothstep(.45,1.1,away)" : "1.-smoothstep(.7,1.5,away)";
     shader.fragmentShader=`uniform float uReach;uniform vec2 uScreen;${open ? "uniform vec4 uNook;" : ""}${grown ? "uniform vec4 uBody;varying vec3 vLeaf;\n"+LEAFY : ""}\n`+shader.fragmentShader.replace("#include <clipping_planes_fragment>",`#include <clipping_planes_fragment>
       {
         float away=1./gl_FragCoord.w;

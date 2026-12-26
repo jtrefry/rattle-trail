@@ -11,6 +11,7 @@ pub mod brink;
 pub mod camps;
 pub mod clock;
 pub mod curtain;
+pub mod detour;
 pub mod directions;
 pub mod firsts;
 pub mod fishing;

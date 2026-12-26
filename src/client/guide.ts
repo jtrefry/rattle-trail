@@ -19,8 +19,8 @@ function remembered(): string[] {
   } catch { return []; }
 }
 
-/** What to do about what has just happened. */
-const SOON=["warning"];
+/** What to do about what is happening now. */
+const SOON=["warning","hiker"];
 /** A tip may be here before the view that it is about, but never by more than this. */
 const SOON_MS=2000;
 

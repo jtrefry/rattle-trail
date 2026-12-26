@@ -1000,6 +1000,8 @@ mod tests {
         let player = game.player_mut(1).unwrap();
         player.trip = world.far.map(|_| Trip::new(0.0, 1.8e12));
         player.run.pack.push("jar".to_owned());
+        // Nobody on their first walk has seen all that.
+        player.run.first = Default::default();
         // They have had every other moment, so that none is in the way.
         for other in world.every().filter(|other| other.id != moment.id) {
             player.run.known.push(other.name_in(world));

@@ -13,6 +13,7 @@ use json::{FromJson, ToJson};
 use super::absent::{Absent, Contact};
 use super::activity::Activity;
 use super::balance::{Footing, Stride};
+use super::detour::Detour;
 use super::firsts::First;
 use super::found::Found;
 use super::glide::{Flight, Launch, Perched};
@@ -393,6 +394,8 @@ pub struct Player {
     pub said: Option<(&'static str, f64)>,
     pub snake: Option<SnakeInfo>,
     pub drill: bool,
+    /// The way they are taking round something that they walked into.
+    pub detour: Option<Detour>,
     pub cabin_drill: bool,
     pub spawn_until: f64,
     pub safe_until: f64,

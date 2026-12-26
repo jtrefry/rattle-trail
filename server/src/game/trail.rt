@@ -19,6 +19,7 @@ use super::lasting::Lasting;
 use super::legend::{pay, Run};
 use super::kit::Gear;
 use super::seek::Seeking;
+use super::detour::get_past;
 use super::ground::{blocked, go_round, in_water, on_trail, resolve_move, swims, water_mode, Role, Water, ABREAST};
 use super::worlds::valley::{cabin_zone, is_finish, near_climb, river, CABINS, CAVES, LOGS, PORCH_EDGE, RIVER_LOGS, RIVER_ROCKS, STARTS, STUMPS};
 use super::look::{Look, CLOTH};
@@ -677,6 +678,7 @@ impl Game {
             },
             snake,
             drill,
+            detour: None,
             cabin_drill,
             spawn_until: if hiker && !cabin_drill { now + 8000.0 } else { 0.0 },
             safe_until: 0.0,
@@ -1247,6 +1249,10 @@ impl Game {
             Some(ledge) => ledge.keep_on(goal),
             None => resolve_move(from, goal, player.role, now < player.b.jump_until, now < player.climb_until),
         };
+        // Something small in the way is walked round.
+        let feet = player.shelf().is_none() && now >= player.b.jump_until && now >= player.climb_until;
+        let (end, detour) = if feet { get_past(from, goal, end, player.detour, player.role, now) } else { (end, None) };
+        player.detour = detour;
         let end = if hiker { self.give_way(key, from, to, end) } else { end };
         let Some(player) = self.player_mut(key) else { return };
         if let Some(step) = step {

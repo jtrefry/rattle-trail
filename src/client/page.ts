@@ -77,6 +77,7 @@ export interface Ids {
   "stats-toggle": HTMLButtonElement;
   "objective": HTMLElement;
   "meters": HTMLDivElement;
+  "progress-track": HTMLDivElement;
   "progress": HTMLDivElement;
   "stats-row": HTMLDivElement;
   "slots": HTMLDivElement;
@@ -92,8 +93,10 @@ export interface Ids {
   "energy": HTMLDivElement;
   "energy-time": HTMLSpanElement;
   "legend": HTMLDivElement;
+  "legend-line": HTMLDivElement;
   "legend-rank": HTMLElement;
   "legend-amber": HTMLSpanElement;
+  "legend-track": HTMLDivElement;
   "legend-xp": HTMLDivElement;
   "nerve": HTMLDivElement;
   "nerve-value": HTMLElement;
@@ -223,6 +226,7 @@ export interface Ids {
   "zoom-in": HTMLButtonElement;
   "menu-morph": HTMLButtonElement;
   "menu-players": HTMLButtonElement;
+  "menu-all": HTMLButtonElement;
   "menu-leave": HTMLButtonElement;
   "resume": HTMLButtonElement;
   "depart": HTMLDialogElement;

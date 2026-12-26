@@ -127,6 +127,8 @@ const mayStep = makeSteps();
 let messageUntil = 0;
 /** When `keepMessage` last looked at the message. */
 let lookedAt = 0;
+/** Until when a sign of a snake stays in the line at the bottom. */
+let signUntil = 0;
 let frameId = 0;
 /** A dead connection can leave a question without an answer for minutes. So whoever waits for one gives it this many milliseconds. */
 const soon = (ms = 15000) => ({signal:AbortSignal.timeout(ms)});
@@ -1588,6 +1590,10 @@ function guide(you: You, world: World) {
     const track = view.tracks?.[0];
     if (track) text = track.kind + (track.fresh ? " · Fresh · Heading " + track.direction : " · Fading");
   }
+  // Signs lie close together, and one after another could not be read. So each stays for a moment.
+  const sign=Boolean(text) && !snake && !mine && !entrance;
+  if (sign && statusEl.textContent && now<signUntil) return;
+  if (sign && statusEl.textContent!==text) signUntil=now+2500;
   if (statusEl.textContent !== text) statusEl.textContent = text;
 }
 
