@@ -195,21 +195,22 @@ mod tests {
 
     #[test]
     fn it_burns_whoever_stands_in_the_light_and_spares_the_shade_and_the_new() {
-        // In the open, in the nearest shade, at the camp, and new in the open.
-        let mut game = before(12.0, &[(-300.0, 0.0), (-300.0, 8.0), (0.0, 0.0), (-300.0, 8.0)]);
+        // In the open, in the nearest shade, at the camp, new in the open, and in the open with a page that says nothing more.
+        let mut game = before(12.0, &[(-300.0, 0.0), (-300.0, 8.0), (0.0, 0.0), (-300.0, 8.0), (-300.0, 0.0)]);
         let now = game.now;
+        game.message(5, &json::from_str("{\"type\":\"here\",\"drawn\":true}").unwrap());
         game.player_mut(4).unwrap().health.set_out("", true, now);
         game.player_mut(2).unwrap().b.at = shade::marks(&game, 4)[0].at;
         wait(&mut game, 11.0);
-        let burned = |game: &Game| [1, 2, 3, 4].map(|key| game.player(key).unwrap().health.has(Trouble::Burn));
-        assert_eq!(burned(&game), [false; 4]);
+        let burned = |game: &Game| [1, 2, 3, 4, 5].map(|key| game.player(key).unwrap().health.has(Trouble::Burn));
+        assert_eq!(burned(&game), [false; 5]);
         // Only whoever is new was told, and shown where to go.
         assert!(told(&game, 4, "The animals know something") && !told(&game, 1, "The animals"));
         let marks = shade::marks(&game, 4);
         assert!(marks.len() == 1 && WORLD.shade_at(marks[0].at, game.now).is_some());
         assert!(shade::marks(&game, 1).is_empty());
         wait(&mut game, 8.0);
-        assert_eq!(burned(&game), [true, false, false, false]);
+        assert_eq!(burned(&game), [true, false, false, false, false]);
         assert!(told(&game, 4, "It lets you off") && !told(&game, 1, "It lets you off"));
         wait(&mut game, 5.0);
         assert!(shade::marks(&game, 4).is_empty());
