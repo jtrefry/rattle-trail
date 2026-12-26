@@ -116,7 +116,8 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
     case "gain":
       if (message.why==="Close call!") audio.closeCall();
       earned.xp+=message.xp; earned.amber+=message.amber;
-      toast(message.why==="Close call!" ? "scare" : "",message.why,worth(message) || "Paid in thanks");
+      // The same friend can be helped any number of times, and pays only a few times a day.
+      toast(message.why==="Close call!" ? "scare" : "",message.why,worth(message) || (message.why==="Close call!" ? "Nerve up" : "Paid in thanks"));
       return true;
     case "find": {
       earned.finds++;
@@ -382,6 +383,12 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
   };
   // ---- In the journal ----
 
+  /** The camp only knows what they pack for the next time. Whoever reads on the way wants to know what is on their back. */
+  function aboutPack() {
+    const {slots,used}=data.pack, mine=playing() && run?.role==="hiker" ? run.legend : null;
+    const filled=mine ? Math.min(slots,slots-mine.room/3+Math.ceil(mine.satchel.length/3)) : used;
+    return filled+" of "+slots+" slots"+(mine ? ", on your back" : ", for next time");
+  }
   /** Nothing is written before the first answer. */
   const once=(leaves: () => Leaf[])=>()=>data ? leaves() : [];
   book.add("today",once(()=>[{id:"next",title:"Today",plate:pages.next,words:pages.today}]));
@@ -389,7 +396,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
   book.add("stories",once(()=>curtainLeaves(data.curtain)));
   const picture=(name: string)=>()=>drawing(name,108,108);
   book.add("camp",once(()=>[
-    {id:"pack",stamp:picture("gear-satchel-plain"),title:"Pack",about:data.pack.used+" of "+data.pack.slots+" slots",note:[...notes("pack").values()],words:pages.pack},
+    {id:"pack",stamp:picture("gear-satchel-plain"),title:"Pack",about:aboutPack(),note:[...notes("pack").values()],words:pages.pack},
     {id:"versions",stamp:picture("gear-canteen-canteen-enamel"),title:"Nicer versions",about:"Of everything you carry",words:()=>versions(data,act)},
     {id:"requests",stamp:picture("gear-lamp-plain"),title:"Requests",about:asking().filter(task=>task.count<task.need).length+" to answer",words:pages.contracts},
     {id:"crafts",stamp:picture("gear-rope-plain"),title:"Crafts",about:data.points>0 ? data.points+" to spend" : "One for each rank",words:pages.craft},

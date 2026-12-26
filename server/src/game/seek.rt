@@ -1,0 +1,378 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Getting warmer. Whoever still needs something for the pot hears it when they
+//! come close, and hears what it waits for when they stand there: an hour, a
+//! lamp to go out, or somebody who can keep still. The journal has said where
+//! to look, and this is for the last part of the way.
+//!
+//! What lives in the valley is there for whoever comes to look for it. Nobody
+//! has to be lucky as well.
+
+use super::balance::running;
+use super::directions::way;
+use super::goods::{find_by, Find, Place};
+use super::ground::{blocked, in_water, Role};
+use super::legend::Glint;
+use super::moments::{between, Gives, Moment, When};
+use super::pack::{ingredient_by, Ingredient, TONICS};
+use super::state::{Game, Key, Player};
+use super::tracking::clear_path;
+use super::util::{dist, pt, Pt};
+use super::worlds::valley::CAVES;
+use super::worlds::{of, World};
+
+/// From here somebody hears that a thing is close.
+const CLOSE: f64 = 60.0;
+/// How often anybody looks round, and how soon the same words come again.
+const LOOKS_MS: f64 = 1_000.0;
+const AGAIN_MS: f64 = 20_000.0;
+const REMINDS_MS: f64 = 300_000.0;
+/// A thing beside a cave shows itself this close, and lies this near to it.
+const BY_A_CAVE: f64 = 14.0;
+const DEEP: f64 = 7.0;
+/// After so many new squares in the dark, a flower opens on the way.
+const DARK_SQUARES: f64 = 5.0;
+
+/// What a hiker has heard about what they look for.
+#[derive(Default)]
+pub struct Seeking {
+    /// What they know to be close, and since when.
+    near: Vec<(&'static str, f64)>,
+    said: String,
+    said_at: f64,
+    looked_at: f64,
+    /// New ground since a flower last opened for them.
+    dark: f64,
+}
+
+/// The finds of the valley that live or glow, and what they are for the pot.
+fn living() -> impl Iterator<Item = (&'static Ingredient, &'static Find)> {
+    TONICS.iter().flat_map(|tonic| tonic.needs.iter()).filter(|thing| thing.lives).filter_map(|thing| Some((thing, find_by(thing.find)?)))
+}
+
+/// Whether the clock has a say in this.
+fn timed(when: &When) -> bool {
+    matches!(when, When::Phase(..) | When::Dial(..))
+}
+
+/// How long until the clock lets it happen, in milliseconds, if it ever does.
+fn until(world: &'static World, moment: &Moment, now: f64) -> Option<f64> {
+    if world.year <= 0.0 {
+        return None;
+    }
+    let right = |at: f64| {
+        let dials = world.site().map_or(Vec::new(), |site| site.dials(at));
+        moment.when.iter().all(|when| match when {
+            When::Phase(from, to) => between(world.phase(at), *from, *to),
+            When::Dial(which, from, to) => dials.get(*which).map_or(false, |value| between(*value, *from, *to)),
+            _ => true,
+        })
+    };
+    (1..=400).map(|step| world.year * f64::from(step) / 400.0).find(|wait| right(now + wait))
+}
+
+/// "in about 3 minutes".
+fn soon(wait: f64) -> String {
+    let minutes = (wait / 60_000.0).ceil();
+    match minutes {
+        minutes if minutes <= 1.0 => "in less than a minute".to_owned(),
+        minutes => format!("in about {minutes} minutes"),
+    }
+}
+
+impl Player {
+    /// Whether the pot could use this, and nothing in their collection already
+    /// stands for it.
+    fn wants(&self, thing: &Ingredient, find: &Find) -> bool {
+        let has = self.run.found.contains_key(find.id) || self.run.satchel.iter().any(|other| other.id == find.id);
+        self.hiker() && self.run.needs(thing.id) && !has
+    }
+}
+
+impl Game {
+    /// Tell a hiker how warm they are getting.
+    pub fn seek(&mut self, key: Key) {
+        let now = self.now;
+        let open = self.rings_open && self.legends;
+        let Some(player) = self.player_mut(key).filter(|player| open && player.hiker() && player.about() && now - player.seeking.looked_at >= LOOKS_MS) else { return };
+        player.seeking.looked_at = now;
+        player.seeking.near.retain(|(_, since)| now - since < REMINDS_MS);
+        let Some((id, words, there)) = self.player(key).and_then(|player| self.warmer(player)) else { return };
+        let Some(player) = self.player_mut(key) else { return };
+        let again = if there { player.seeking.said == words && now - player.seeking.said_at < AGAIN_MS } else { player.seeking.near.iter().any(|(other, _)| *other == id) };
+        if again {
+            return;
+        }
+        if !there {
+            player.seeking.near.push((id, now));
+        }
+        player.seeking.said = words.clone();
+        player.seeking.said_at = now;
+        self.notice(key, &words);
+    }
+
+    /// The nearest thing for the pot, what to say about it, and whether this
+    /// hiker stands where it is.
+    fn warmer(&self, player: &Player) -> Option<(&'static str, String, bool)> {
+        let (at, world) = (player.b.at, of(player.b.at));
+        let grows = world.moments.iter().filter_map(|moment| match moment.gives {
+            // A drop of venom comes from a snake, and those are easy to hear.
+            Gives::Ingredient(id) if player.run.needs(id) && !moment.when.iter().any(|when| matches!(when, When::Holding(_))) => Some((id, Some(moment), self.spot_of(world, moment))),
+            _ => None,
+        });
+        let lies = living().filter(|(thing, find)| player.wants(thing, find)).filter_map(|(thing, find)| {
+            let glint = player.run.glints.iter().find(|glint| glint.find.id == find.id).map(|glint| glint.at);
+            let cave = || CAVES.iter().copied().filter(|_| world.id == "valley" && find.place == Place::Cave).min_by(|a, b| dist(*a, at).total_cmp(&dist(*b, at)));
+            Some((thing.id, None, glint.or_else(cave)?))
+        });
+        let (id, moment, spot) = grows.chain(lies).filter(|(_, _, spot)| dist(*spot, at) < CLOSE).min_by(|a, b| dist(a.2, at).total_cmp(&dist(b.2, at)))?;
+        let thing = ingredient_by(id)?;
+        if let Some(moment) = moment.filter(|moment| dist(spot, at) <= moment.range.max(4.0)) {
+            return Some((id, self.waits_for(player, world, moment, thing, spot)?, true));
+        }
+        let jar = if thing.lives && player.lacks_jar() { ". Bring a jar for it" } else { "" };
+        Some((id, format!("{} is close: {} you{jar}", thing.name, way(at, spot)), false))
+    }
+
+    /// What is still missing, for somebody who stands in the right place.
+    fn waits_for(&self, player: &Player, world: &'static World, moment: &'static Moment, thing: &Ingredient, spot: Pt) -> Option<String> {
+        let missing = |when: &&When| !self.holds_now(player, world, moment, spot, **when);
+        if moment.when.iter().filter(|when| timed(when)).any(|when| missing(&when)) {
+            let wait = until(world, moment, self.now)?;
+            return Some(format!("This is the place, and not the time. {} comes {}", thing.name, soon(wait)));
+        }
+        let left: Vec<&When> = moment.when.iter().filter(missing).collect();
+        if left.iter().any(|when| matches!(when, When::Unlit)) {
+            return Some("It is shy of the light. Put the lamp out, and wait a little".to_owned());
+        }
+        if thing.lives && player.lacks_jar() {
+            return Some(format!("{} is here, and you have no jar for it", thing.name));
+        }
+        if left.iter().any(|when| matches!(when, When::Crouched)) {
+            return Some("Get down low, and keep quite still".to_owned());
+        }
+        // What has a button says the rest itself.
+        (left.is_empty() && moment.act.is_empty() && moment.hold >= 5.0).then(|| "Keep quite still. It is making up its mind".to_owned())
+    }
+
+    /// Put what the pot wants of the valley where the journal says that it is,
+    /// for somebody who has come there. It stays until they have it.
+    pub fn lay_wanted(&mut self, key: Key, night: bool, new_ground: bool) {
+        let Some(player) = self.player(key).filter(|_| self.rings_open) else { return };
+        let (at, face, world) = (player.b.at, player.b.face, of(player.b.at));
+        if world.id != "valley" {
+            return;
+        }
+        let wanted = |(thing, find): &(&'static Ingredient, &'static Find)| player.wants(thing, find) && !player.run.glints.iter().any(|glint| glint.find.id == find.id);
+        let wanted: Vec<&'static Find> = living().filter(wanted).map(|(_, find)| find).collect();
+        for find in wanted {
+            let spot = match find.place {
+                Place::Cave => self.deep_in_a_cave(at),
+                Place::Night if night && new_ground => {
+                    let Some(player) = self.player_mut(key) else { return };
+                    player.seeking.dark += 1.0;
+                    (player.seeking.dark >= DARK_SQUARES).then(|| on_the_way(at, face)).flatten()
+                }
+                _ => None,
+            };
+            let (Some(spot), Some(player)) = (spot, self.player_mut(key)) else { continue };
+            if matches!(find.place, Place::Night) {
+                player.seeking.dark = 0.0;
+            }
+            player.run.lay(find, spot, true);
+        }
+    }
+
+    /// The place nearest to the back of a cave that somebody at `at` can see.
+    fn deep_in_a_cave(&self, at: Pt) -> Option<Pt> {
+        let cave = CAVES.iter().copied().find(|cave| dist(*cave, at) < BY_A_CAVE)?;
+        let round = (0..96).map(|i| {
+            let (z, x) = (f64::from(i) * 2.4).sin_cos();
+            let out = DEEP * f64::from(i) / 96.0;
+            pt(cave.x + out * x, cave.z + out * z)
+        });
+        round.into_iter().find(|spot| lies_open(*spot, at))
+    }
+
+    /// Whether something that lives would rather not be picked up like this. It
+    /// says so. It is still there a moment later.
+    pub fn shuts(&mut self, key: Key, glint: &Glint) -> bool {
+        let now = self.now;
+        let Some(player) = self.player(key).filter(|player| self.rings_open && player.hiker()) else { return false };
+        let words = match glint.find.id {
+            "foxfire" if player.shines() => "It goes dark in your light. Put the lamp out, and take it by its own",
+            "moonflower" if running(player.stride, now) => "It shuts when somebody runs at it. Go slowly",
+            _ => return false,
+        };
+        let Some(player) = self.player_mut(key) else { return false };
+        if player.seeking.said != words || now - player.seeking.said_at >= AGAIN_MS {
+            player.seeking.said = words.to_owned();
+            player.seeking.said_at = now;
+            self.notice(key, words);
+        }
+        true
+    }
+}
+
+/// Whether something can lie here, where somebody at `at` can walk to it.
+fn lies_open(spot: Pt, at: Pt) -> bool {
+    of(at).holds(spot) && !blocked(spot, Role::Hiker) && !in_water(spot) && clear_path(at, spot)
+}
+
+/// A place some steps ahead of somebody who goes that way.
+fn on_the_way(at: Pt, face: Pt) -> Option<Pt> {
+    let ahead = face.z.atan2(face.x);
+    let tries = (0..24).map(|i| {
+        let side = if i % 2 == 0 { 1.0 } else { -1.0 };
+        let (z, x) = (ahead + side * 0.09 * f64::from(i)).sin_cos();
+        pt(at.x + 11.0 * x, at.z + 11.0 * z)
+    });
+    tries.into_iter().find(|spot| lies_open(*spot, at))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::kit::testing::*;
+    use crate::game::legend::{is_night, SKY_MS};
+    use crate::game::moments::At;
+    use crate::game::state::Stance;
+    use crate::game::worlds::WORLDS;
+
+    /// One hiker who needs `id` for the pot and nothing else, and has a jar.
+    fn seeker(id: &str) -> Game {
+        let mut game = gray(&["Ann"]);
+        let player = game.player_mut(1).unwrap();
+        for thing in TONICS.iter().flat_map(|tonic| tonic.needs).filter(|thing| thing.id != id) {
+            player.run.steeped.push(thing.id.to_owned());
+        }
+        player.trip = None;
+        pack(&mut game, 1, &["jar"]);
+        game
+    }
+
+    fn stand(game: &mut Game, at: Pt) {
+        let player = game.player_mut(1).unwrap();
+        player.b.at = at;
+        player.b.moved_at = Some(0.0);
+        player.b.stance = Stance::Stand;
+    }
+
+    fn hears(game: &mut Game) -> String {
+        game.now += LOOKS_MS;
+        game.player_mut(1).unwrap().seeking.said.clear();
+        game.seek(1);
+        game.player(1).unwrap().seeking.said.clone()
+    }
+
+    fn walk(game: &mut Game, to: Pt, sprint: bool) {
+        for _ in 0..200 {
+            let at = game.player(1).unwrap().b.at;
+            let gap = dist(at, to);
+            if gap < 0.3 {
+                return;
+            }
+            let part = (0.3 / gap).min(1.0);
+            game.now += 100.0;
+            ask(game, 1, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{},\"sprint\":{sprint}}}", at.x + (to.x - at.x) * part, at.z + (to.z - at.z) * part));
+        }
+    }
+
+    fn time(game: &mut Game, night: bool) {
+        while is_night(game.now) != night || is_night(game.now + 60_000.0) != night {
+            game.now += SKY_MS / 100.0;
+        }
+    }
+
+    fn has(game: &Game, id: &str) -> bool {
+        game.player(1).unwrap().run.bundle.iter().any(|other| *other == id)
+    }
+
+    /// It is there for whoever comes to look, by any cave, on any day.
+    #[test]
+    fn foxfire_glows_in_every_cave_until_a_light_shines_on_it() {
+        for cave in CAVES {
+            let mut game = seeker("foxfire");
+            time(&mut game, false);
+            // From wherever one can walk up to it.
+            let from = (0..60).map(|i| f64::from(i) * 0.7).map(|turn| pt(cave.x + 9.0 * turn.cos(), cave.z + 9.0 * turn.sin()));
+            let from = from.into_iter().find(|from| lies_open(*from, *from) && game.deep_in_a_cave(*from).is_some()).expect("a way in");
+            stand(&mut game, pt(from.x, from.z + 30.0));
+            assert!(hears(&mut game).starts_with("Living foxfire is close"), "{}", hears(&mut game));
+            stand(&mut game, from);
+            walk(&mut game, pt(from.x + 0.4, from.z), false);
+            let lies = game.player(1).unwrap().run.glints.iter().find(|glint| glint.find.id == "foxfire").expect("it glows").at;
+            assert!(dist(lies, cave) < DEEP);
+            // Not with a lamp, and not without a jar.
+            pack(&mut game, 1, &["jar", "lamp"]);
+            game.player_mut(1).unwrap().gear.lamp = true;
+            walk(&mut game, lies, false);
+            assert!(!has(&game, "foxfire"));
+            game.player_mut(1).unwrap().gear.lamp = false;
+            pack(&mut game, 1, &["lamp"]);
+            walk(&mut game, from, false);
+            walk(&mut game, lies, false);
+            assert!(!has(&game, "foxfire"));
+            pack(&mut game, 1, &["jar"]);
+            walk(&mut game, from, false);
+            walk(&mut game, lies, false);
+            assert!(has(&game, "foxfire"));
+        }
+    }
+
+    #[test]
+    fn a_moonflower_opens_for_a_walk_in_the_dark() {
+        for night in [false, true] {
+            let mut game = seeker("moonflower");
+            time(&mut game, night);
+            // A walk of about fifty meters, round whatever is in the way.
+            for step in 0..7 {
+                let x = -70.0 + 8.0 * f64::from(step);
+                let at = (30..60).map(|z| pt(x, f64::from(z))).into_iter().find(|at| lies_open(*at, *at)).expect("somewhere to walk");
+                stand(&mut game, at);
+                walk(&mut game, pt(at.x + 0.6, at.z), false);
+            }
+            let open = game.player(1).unwrap().run.glints.iter().find(|glint| glint.find.id == "moonflower").map(|glint| glint.at);
+            let took = has(&game, "moonflower");
+            assert_eq!(open.is_some() || took, night);
+        }
+    }
+
+    /// Nobody waits for nothing. What is said about the time is so.
+    #[test]
+    fn whoever_stands_in_the_right_place_hears_what_it_waits_for() {
+        for world in WORLDS.into_iter().filter(|world| world.far.is_some()) {
+            for moment in world.moments {
+                let (Gives::Ingredient(id), At::Here(at)) = (moment.gives, moment.at) else { continue };
+                if moment.when.iter().any(|when| matches!(when, When::Holding(_))) {
+                    continue;
+                }
+                let mut game = seeker(id);
+                let thing = ingredient_by(id).unwrap();
+                for share in 0..23 {
+                    game.now += world.year * f64::from(share) / 23.0;
+                    stand(&mut game, pt(at.x + 30.0, at.z));
+                    game.player_mut(1).unwrap().seeking.near.clear();
+                    assert!(hears(&mut game).starts_with(&format!("{} is close: about 30 meters west of you", thing.name)), "{}", hears(&mut game));
+                    stand(&mut game, at);
+                    let ready = game.ready(game.player(1).unwrap(), world, moment, at);
+                    let words = hears(&mut game);
+                    if let Some(wait) = until(world, moment, game.now).filter(|_| words.contains("not the time")) {
+                        assert!(!ready && words.contains(&soon(wait)), "{words}");
+                        // And then it is so.
+                        let site = world.site().unwrap();
+                        let dials = site.dials(game.now + wait);
+                        for when in moment.when {
+                            if let When::Dial(which, from, to) = when {
+                                assert!(between(dials[*which], *from, *to), "{id}");
+                            }
+                        }
+                    } else {
+                        assert!(ready || words.contains("low") || words.contains("lamp"), "{id}: {words}");
+                    }
+                }
+            }
+        }
+    }
+}

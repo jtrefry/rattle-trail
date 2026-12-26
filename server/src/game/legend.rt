@@ -575,6 +575,12 @@ impl Run {
         has(&self.pack, id)
     }
 
+    /// Put a find on the ground, for this player to come upon.
+    pub fn lay(&mut self, find: &'static Find, at: Pt, waits: bool) {
+        self.next_glint = self.next_glint.wrapping_add(1);
+        self.glints.push(Glint { id: self.next_glint, find, at, waits });
+    }
+
     /// Whether this would still help some tonic along.
     pub fn needs(&self, id: &str) -> bool {
         !self.bundle.contains(&id) && !has(&self.steeped, id)
@@ -1168,7 +1174,7 @@ impl Game {
                 picked.push(glint.clone());
             }
         }
-        picked.retain(|glint| !self.too_bright_to_hold(key, glint));
+        picked.retain(|glint| !self.shuts(key, glint) && !self.too_bright_to_hold(key, glint));
         let Some(player) = self.player_mut(key) else { return };
         for glint in player.run.glints.iter_mut().filter(|glint| dist(glint.at, at) <= reach) {
             glint.waits = true;
@@ -1178,6 +1184,7 @@ impl Game {
         for _ in 0..2 {
             self.lay_glint(key, night);
         }
+        self.lay_wanted(key, night, new_ground);
         if new_ground {
             self.deed(key, &[("ground", 1.0)], pay(1.0, 0.0), "");
             self.reach_landmark(key, at);
@@ -1253,9 +1260,7 @@ impl Game {
             let Some(find) = self.choose_find(spot, lucky, night) else { continue };
             if let Some(player) = self.player_mut(key) {
                 player.run.owed -= 1.0;
-                player.run.next_glint = player.run.next_glint.wrapping_add(1);
-                let id = player.run.next_glint;
-                player.run.glints.push(Glint { id, find, at: spot, waits: false });
+                player.run.lay(find, spot, false);
             }
             return;
         }
@@ -1270,9 +1275,7 @@ impl Game {
         let Some((find, spot)) = next.and_then(|(which, spot)| set.finds.get(*which).map(|find| (find, *spot))) else { return };
         player.run.owed -= 1.0;
         player.run.found_at.push(spot);
-        player.run.next_glint = player.run.next_glint.wrapping_add(1);
-        let id = player.run.next_glint;
-        player.run.glints.push(Glint { id, find, at: spot, waits: false });
+        player.run.lay(find, spot, false);
     }
 
     fn choose_find(&mut self, at: Pt, lucky: f64, night: bool) -> Option<&'static Find> {

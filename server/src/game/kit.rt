@@ -130,7 +130,7 @@ impl Player {
     }
 
     /// Whether nothing alive could be brought home in this pack.
-    fn lacks_jar(&self) -> bool {
+    pub fn lacks_jar(&self) -> bool {
         let (all, full) = self.jars();
         full.len() >= all
     }

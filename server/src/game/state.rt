@@ -24,6 +24,7 @@ use super::guests::{Loose, Rope};
 use super::hose::Hose;
 use super::height::Lift;
 use super::kit::{Adrift, Gear};
+use super::seek::Seeking;
 use super::worlds::valley::sweep_zone;
 use super::lasting::Lasting;
 use super::legend::{Renown, Run};
@@ -491,6 +492,7 @@ pub struct Player {
     pub pressed: Option<super::brink::Pressed>,
     /// What is out of the pack.
     pub gear: Gear,
+    pub seeking: Seeking,
     /// The ledge this player is on, or climbs.
     pub hold: Hold,
     /// A great leaf, in both hands.

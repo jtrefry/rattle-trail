@@ -54,6 +54,7 @@ pub mod rides;
 pub mod room;
 pub mod rope;
 pub mod roster;
+pub mod seek;
 pub mod shade;
 pub mod setdown;
 pub mod shapes;

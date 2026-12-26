@@ -96,11 +96,13 @@ What is in a pack works on every world, because a world only describes what it h
 | `shady` | Creatures large enough to stand under |
 | `ledges` | Places that only a rope reaches: where to stand, the shelf, how wide it is, and how high. A hole goes below zero |
 
-The painter draws each ledge in `ledges`, by its id: a shape, the colors of its layers, and its top. `src/client/worlds/ledge.ts` has the shapes. Nothing grows on a ledge or over a hole, and the ground is left out there.
+The painter draws each ledge in `ledges`, by its id: a shape, the colors of its layers, and its top. `src/client/worlds/ledge.ts` puts it together, and each shape has a file beside it: `ledge-rocks.ts`, `ledge-holes.ts`, `ledge-stump.ts` and `ledge-step.ts`. `ledge-marks.ts` puts the stake, the ring and the scratches on all of them. Nothing grows on a ledge or over a hole, and the ground is left out there.
 
 - **`Game::shade_over(key)` is the only place that decides whether a hiker is in shade,** and it says what gives it: their own sunshade, a friend's, or something that stands there. Heat and flares both ask it.
 - `Game::light_near(at, reach)` says whether a lamp shines on something that would rather be left alone.
 - A moment with the name of a ledge, such as `vesper/high-shelf`, is about what lies on its shelf.
+- A test wants every ledge to be in sight of a trail. A player who has seen one knows `vesper/at-high-shelf`, and it is on their map.
+- The first thing at hand has the F key, and the second has Z. The page gives them out in `keys.ts`, so two buttons never share one.
 
 `src/client/gear/` draws it all. Everything on a body is one skinned shape, whatever is in the pack, so a crowd stays cheap. `things.ts` has the items, `wear.ts` puts them on, and `coat.ts` cuts a coat from the body it is for.
 
@@ -128,6 +130,8 @@ Moment {
 - An ending begins with full tanks for everybody whose ending it is, so nobody faints in the middle of it. Whoever presses the button of a scene that is happening already joins it. It never begins twice.
 - A scene that begins by itself waits while the player is in another one that is still going on close by (`WATCHED` in `moments.rt`), so nobody has to look at two things at once.
 - `shown` names the thing or creature that the player is looking at, if there is no scene. A test finds words that say something happens when nothing does.
+
+A moment that `gives` an ingredient needs no words for whoever is still looking. `seek.rt` says that it is close, and, once they stand there, what it waits for: it reads the `when` of the moment, and looks ahead on the world's own clock for how many minutes. So a new ingredient gets this for free.
 
 An `id` is saved with every player who had that moment. Never change one.
 
