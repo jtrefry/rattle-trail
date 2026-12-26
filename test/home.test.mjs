@@ -18,7 +18,7 @@ test("everything that stands in the valley and its mines is drawn",()=>{
 test("every scene there is played by something",()=>{
   const folder=new URL("../src/client/worlds/valley/",import.meta.url);
   const files=readdirSync(folder).filter(name=>name.endsWith(".ts")).map(name=>readFileSync(new URL(name,folder),"utf8")).join("\n");
-  const played=new Set([...files.matchAll(/playing\(\w+,\s*"([a-z0-9-]+)"\)/g)].map(found=>found[1]));
+  const played=new Set([...files.matchAll(/playing(?:Here)?\(\w+,\s*"([a-z0-9-]+)"[,)]/g)].map(found=>found[1]));
   for (const [place,text] of PLACES) for (const moment of text.split(/\n    Moment \{\n/).slice(1)) {
     if (!/\n\s+scene: /.test("\n"+moment)) continue;
     const id=/moment\("([a-z0-9-]+)"/.exec(moment)[1];

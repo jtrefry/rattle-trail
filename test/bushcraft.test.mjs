@@ -17,7 +17,7 @@ for(const sex of ["male","female"]) test(sex+" rig lands the hatchet, twists fla
   const mixer=new THREE.AnimationMixer(scene);
   mixer.clipAction(animations.find(a=>a.name==="idle")).play();
   mixer.update(0);
-  const group=new THREE.Group(),tool=new THREE.Group(),actor={group,tool};
+  const group=new THREE.Group(),tool=new THREE.Group(),torch=new THREE.Group(),actor={group,tool};
   group.add(scene,tool);
   group.rotation.y=1.3;
   const target=group.localToWorld(new THREE.Vector3(0,.646,.91));
@@ -91,7 +91,7 @@ test("both high routes climb continuously, stay above the river and have solid r
 });
 
 for(const sex of ["male","female"]) test(sex+" tool arm tracks the stride while the torch moves less",async()=>{
-  const {carryMotion,carryTool}=await import("../src/client/bushcraft.ts");
+  const {carryMotion,carryTool,carryTorch}=await import("../src/client/bushcraft.ts");
   const {runClip}=await import("../src/client/run.ts");
   const file=readFileSync("public/animations/rocketbox-anims-"+sex+".glb");
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -102,17 +102,18 @@ for(const sex of ["male","female"]) test(sex+" tool arm tracks the stride while 
   const clip=runClip(scene);
   mixer.stopAllAction();
   mixer.clipAction(clip).play();
-  const group=new THREE.Group(),tool=new THREE.Group(),actor={group,mixer,stride:1,sprint:1};
-  group.add(scene,tool);
+  const group=new THREE.Group(),tool=new THREE.Group(),torch=new THREE.Group(),actor={group,mixer,stride:1,sprint:1};
+  group.add(scene,tool,torch);
   group.rotation.y=1.78;
   const right=[],left=[];
   for(let i=0;i<32;i++) {
     mixer.setTime(i*clip.duration/32);
     actor.armDrive=carryMotion(actor);
-    carryTool(actor,tool,true);
+    carryTool(actor,tool);
+    carryTorch(actor,torch,true);
     right.push(tool.position.z);
-    left.push(actor.torchGrip.z);
-    assert.ok(tool.position.x<-.2 && actor.torchGrip.x>.23);
+    left.push(torch.position.z);
+    assert.ok(tool.position.x<-.2 && torch.position.x>.23);
     const palm=group.worldToLocal(group.getObjectByName("Bip01_R_Hand").localToWorld(new THREE.Vector3(.084,.028,0)));
     assert.ok(palm.distanceTo(tool.position)<.001);
     restoreGrip(actor);
@@ -155,7 +156,7 @@ test("each stalagmite has a clear running loop and breaks a straight chase and s
 
 test("walking stick plants the ferrule on a slope, advances and replants",async()=>{
   const {plantStick}=await import("../src/client/bushcraft.ts");
-  const group=new THREE.Group(),tool=new THREE.Group(),actor={group,stride:1};
+  const group=new THREE.Group(),tool=new THREE.Group(),torch=new THREE.Group(),actor={group,stride:1};
   group.add(tool);
   const floor=(x,z)=>.11*z+.02*x;
   const track=[];

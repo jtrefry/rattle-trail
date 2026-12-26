@@ -147,7 +147,7 @@ export function wool(long: number,sound: Sound): Shown {
   // It goes along the foot of the racks, and not quite straight.
   for (let i=0;i<spots.count;i++) { const x=spots.getX(i); spots.setZ(i,spots.getZ(i)+.16*Math.sin(x*.55)+.07*Math.sin(x*1.7+1)); spots.setY(i,.028+.012*(1+Math.sin(x*4.1))); uv.setXY(i,x*3.2,uv.getY(i)*2); }
   shape.computeVertexNormals();
-  const scarf=put(object,shape,new THREE.MeshStandardMaterial({map:knit,roughness:.95,side:THREE.DoubleSide}));
+  const scarf=put(object,shape,new THREE.MeshStandardMaterial({map:knit,roughness:.95}));
   scarf.castShadow=false;
   const ball=new THREE.Group(), wound=new THREE.Group();
   put(wound,new THREE.SphereGeometry(.13,24,18),green);
