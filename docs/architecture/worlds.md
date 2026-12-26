@@ -387,7 +387,7 @@ The same shares belong in `ground.shares`, so that the ground changes with what 
 **What the haze takes goes over into what stands behind it.** The haze once had the color of the empty sky, so a far tree in front of a dark hill was a pale hole in that hill, and a far tower cut a piece out of a planet. Now the sky, the sun, the planets and the far hills are drawn first, and then copied (`behind.ts`). A thing never has more haze on it than the hill behind it, and once it is lost it is that hill, dot for dot. This asks two things of whoever paints:
 
 - Whatever belongs behind the haze has a `renderOrder` below -10 and is not `transparent`: use `SHEER` from `vista.ts` for what one can see through. Everything else has a larger one.
-- Nothing is seen from farther off than the haze goes. A landmark must be, so let it loom (`vesper/looming.ts`), or draw it into the sky like the far hills.
+- Nothing is seen from farther off than the haze goes. A landmark must be, so let it loom (`vesper/looming.ts`), or draw it into the sky like the far hills. If the haze should also take less of it than of other things, define `HAZE_SHARE` in its shader, as the Sunstair does.
 
 `test/haze.test.mjs` stands a black wall in every world, near and far, and looks for one dot that is paler than what is behind it.
 

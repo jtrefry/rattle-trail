@@ -84,6 +84,10 @@ ShaderChunk.fog_fragment=ShaderChunk.fog_fragment.replace("gl_FragColor.rgb = mi
     float high=cameraPosition.y+vFogWay.y;
     fogFactor=smoothstep(fogNear,fogFar,away*mix(1.,1.45-.75*smoothstep(-1.,13.,high),airMist.y));
     fogFactor=1.-(1.-fogFactor)*(1.-.10*smoothstep(4.,fogNear,away));
+    #ifdef HAZE_SHARE
+      // Of a landmark the haze takes less.
+      fogFactor*=HAZE_SHARE;
+    #endif
     vec3 way_=vFogWay/max(.001,away),air_=heaven(way_),bright_=mix(air_,airBlaze.xyz,.8),behind_=texelFetch(airBehind,ivec2(gl_FragCoord.xy),0).rgb;
     // Along the ground the light is bent back up. It looks like water, it is a piece of the sky, and it is always a little farther on.
     vec3 lake_=vec3(0.);

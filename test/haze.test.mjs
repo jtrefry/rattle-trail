@@ -43,3 +43,18 @@ test("whatever the haze takes goes over into what stands behind it",{timeout:pat
     assert.deepEqual(stage.errors,[]);
   } finally { stage.close(); }
 });
+
+test("the haze leaves the Sunstair to steer by, from the middle of the world",{timeout:patience(240000),skip},async()=>{
+  const stage=await openStage({width:240,height:150,smooth:false,realm});
+  try {
+    await stage.enter("vesper");
+    for (const phase of [.2,.47,.6]) {
+      await stage.draw("vesper",{x:5800,z:-20,yaw:281,pitch:6,phase,up:2.4},20);
+      // Its top stands in the middle of the picture, above every hill.
+      const share=await stage.run(`(()=>{ const c=document.querySelector("canvas"),gl=c.getContext("webgl2"),wide=c.width/3|0,box=new Uint8Array(4*wide*5); gl.readPixels(wide,c.height/2|0,wide,5,gl.RGBA,gl.UNSIGNED_BYTE,box);
+        const light=[]; for (let i=0;i<box.length;i+=4) light.push(box[i]+box[i+1]+box[i+2]); light.sort((a,b)=>a-b); return light[light.length*.03|0]/light[light.length>>1]; })()`);
+      assert.ok(share<.53,`at ${phase} it is ${share} times as bright as the sky beside it`);
+    }
+    assert.deepEqual(stage.errors,[]);
+  } finally { stage.close(); }
+});

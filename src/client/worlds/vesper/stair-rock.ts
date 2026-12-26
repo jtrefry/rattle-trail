@@ -46,13 +46,12 @@ const crown={value:new THREE.Color()}, shaded={value:.5}, share={value:1}, thin=
 const crowned=<T extends THREE.Material>(look: T)=>rework(look,"crowned",shader=>{
   Object.assign(shader.uniforms,{crown,over:shaded,thin});
   truly(shader,share);
-  shader.fragmentShader="uniform vec3 crown;uniform float over,thin;\n"+shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+  // One steers by it, so the haze takes less of it than of anything else.
+  shader.fragmentShader="#define HAZE_SHARE thin\nuniform vec3 crown;uniform float over,thin;\n"+shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
     {
       float edge=1.-abs(dot(normal,normalize(vViewPosition)));
       totalEmissiveRadiance+=crown*(pow(edge,3.)+.55*smoothstep(-.05,.03,over-hidden_)*smoothstep(.02,.3,edge));
-    }`)
-    // One steers by it, so the haze takes less of it than of anything else.
-    .replace("#include <fog_fragment>",THREE.ShaderChunk.fog_fragment.replace("float veil_=0.;","fogFactor*=thin;float veil_=0.;"));
+    }`);
 });
 const skin=()=>clad("vesper-rock","sunstair",()=>crowned(sunlit(stony("vesper-rock",{size:3.1,color:0xffc09a,deep:1.25,black:.301}))));
 /** Where it was cut, it is as smooth as a table. */
