@@ -4,6 +4,7 @@
 // Everything that stands somewhere on Thaw. Whatever has a season is made
 // with `grows`, and comes and goes without being asked.
 import * as THREE from "three";
+import { supplies } from "../camp.ts";
 import type { Painter } from "../painter.ts";
 import { matte, put, venomCup } from "../props.ts";
 import { plants } from "./land.ts";
@@ -13,7 +14,7 @@ import { oldestIce, rubble } from "./stair.ts";
 import { sleeper } from "./sleepers.ts";
 import { bunch, grows, season } from "./seasons.ts";
 
-const WOOD=0x6b4e38, STONE=0x7b8088;
+const STONE=0x7b8088;
 
 export const models: Painter["models"]={
   ...plants,
@@ -41,8 +42,6 @@ export function snowHouse(): THREE.Object3D {
   put(house,bunch(bricks),grows(season.snow,{vertexColors:true})).castShadow=false;
   house.position.set(-4.8,.15,-3.4);
   camp.add(house);
-  put(camp,new THREE.CylinderGeometry(.05,.07,2.6,7),matte(WOOD),3.4,1.3,-3.2);
-  put(camp,new THREE.SphereGeometry(.17,12,9),new THREE.MeshStandardMaterial({color:0xffdda0,emissive:0xffb656,emissiveIntensity:2.6}),3.4,2.62,-3.2).castShadow=false;
-  put(camp,new THREE.BoxGeometry(.9,.55,.6),matte(WOOD),4.2,.28,-2.3).rotation.y=.4;
+  camp.add(supplies());
   return camp;
 }

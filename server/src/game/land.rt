@@ -3,6 +3,7 @@
 
 //! Open ground on a far world: what stands on it, and the way home.
 
+use super::camps::pitched;
 use super::util::{dist, pt, Pt};
 use super::state::{Cover, Spot};
 use super::worlds::{near_line, Air, Area, Clumps, Den, Mulberry, Site, World};
@@ -97,7 +98,8 @@ impl Land {
         // Nobody walks onto a ledge, or off the edge of a hole.
         let ledges = world.outdoors().ledges.iter().map(|ledge| (ledge.shelf, ledge.wide + 0.4, ledge.high));
         let stands = things.iter().filter(|thing| thing.wide > 0.0).map(|thing| (thing.at, thing.wide, site.tall(thing)));
-        for (at, wide, tall) in stands.chain(ledges) {
+        let camp = world.far.into_iter().flat_map(|far| pitched(site, far.camp));
+        for (at, wide, tall) in stands.chain(ledges).chain(camp) {
             // Every square that somebody brushing past it could be in.
             let reach = wide + 0.5;
             let steps = (reach / SQUARE).ceil() as i32;

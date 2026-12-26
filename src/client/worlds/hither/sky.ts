@@ -8,6 +8,7 @@
 // its right. Everything here follows from `sunAt`, and from which of the two
 // worlds you stand on.
 import * as THREE from "three";
+import { stores } from "../camp.ts";
 import { rise, speck } from "../painter.ts";
 import type { Light, Now, Stage } from "../painter.ts";
 import { limb, matte, put, tent, weld } from "../props.ts";
@@ -271,12 +272,12 @@ function stars() {
   return field;
 }
 
-/** Each camp has a tent, and a lamp large enough to be seen from another planet. */
+/** Each camp has a tent, a crate, and a lamp large enough to be seen from another planet. */
 export function camp(canvas: number): THREE.Object3D {
   const all=new THREE.Group(), iron=matte(0x3b4146,{metalness:.5,roughness:.45}), home=tent(canvas);
   home.position.set(-4.4,0,-1.4);
   home.rotation.y=.7;
-  all.add(home);
+  all.add(home,stores());
   // The lamp is a dish and a flame, on three legs, aimed at the neighbors.
   const lamp=new THREE.Group();
   for (let i=0;i<3;i++) {

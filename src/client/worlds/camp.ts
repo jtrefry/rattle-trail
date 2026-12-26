@@ -4,6 +4,7 @@
 // What stands at a camp: a tent, a lantern on a crooked pole, and a crate. The
 // crate has gaps between its boards, rope to carry it by, and a lid that
 // somebody left a little askew. On it stand the jars that a hiker may take.
+// Nobody walks through any of it: the server knows where it is from `camps.rt`.
 import * as THREE from "three";
 import { picture } from "./ink.ts";
 import { speck } from "./painter.ts";
@@ -104,18 +105,30 @@ function lantern() {
   return one;
 }
 
-/** The whole camp. */
-export function campTent(): THREE.Object3D {
-  const camp=new THREE.Group(), home=tent(0xc9a468), stores=crate(), lamp=lantern();
-  home.position.set(-4.4,0,-2.4);
-  home.rotation.y=.7;
+/** The crate, where it stands at every camp. Its front is to the ring, where hikers come from. */
+export function stores(): THREE.Group {
+  const one=crate();
+  one.position.set(4.2,0,-2.3);
+  one.rotation.y=-.6;
+  return one;
+}
+
+/** What there is beside the tent: a lantern on its pole, and the crate. */
+export function supplies(): THREE.Group {
+  const camp=new THREE.Group(), lamp=lantern();
   // A pole that grew like this. Somebody was glad to find it.
   put(camp,limb([[3.4,-.2,-3.2],[3.37,.9,-3.18],[3.44,1.9,-3.22],[3.38,2.5,-3.2],[3.56,2.78,-3.1],[3.76,2.74,-2.98],[3.8,2.64,-2.96]],.062,.026,8,30),matte(0x6e5036));
   for (const [up,turn] of [[1.1,.6],[1.75,3.4]] as const) put(camp,limb([[3.4,up,-3.2],[3.4+.09*Math.sin(turn),up+.05,-3.2+.09*Math.cos(turn)],[3.4+.13*Math.sin(turn),up+.1,-3.2+.13*Math.cos(turn)]],.028,.016,6,5),matte(0x5e432c));
   lamp.position.set(3.8,2.67,-2.96);
-  stores.position.set(4.2,0,-2.3);
-  // Its front is to the ring, where hikers come from.
-  stores.rotation.y=-.6;
-  camp.add(home,lamp,stores);
+  camp.add(lamp,stores());
+  return weld(camp);
+}
+
+/** The whole camp. */
+export function campTent(): THREE.Object3D {
+  const camp=new THREE.Group(), home=tent(0xc9a468);
+  home.position.set(-4.4,0,-2.4);
+  home.rotation.y=.7;
+  camp.add(home,supplies());
   return weld(camp);
 }

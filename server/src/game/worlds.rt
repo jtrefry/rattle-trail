@@ -21,6 +21,7 @@ pub mod vesper;
 pub mod yon;
 
 use super::book::Pages;
+use super::camps::stands_now;
 use super::glide::{self, Loft, Warmth};
 use super::goods::Set;
 use super::land::{Land, Thing};
@@ -523,7 +524,9 @@ impl World {
 
     /// Whether nobody can stand at `at` just now.
     pub fn shut_now(&self, at: Pt, now: f64) -> bool {
-        self.site().map_or(false, |site| matches!(site.air(at, Some(now)), Air::Shut))
+        self.site().map_or(false, |site| {
+            matches!(site.air(at, Some(now)), Air::Shut) || self.far.map_or(false, |far| stands_now(site, far.camp, at, now))
+        })
     }
 
     /// How far through its year this world is, from 0 to 1.

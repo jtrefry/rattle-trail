@@ -253,7 +253,7 @@ These files hold what worlds share, so a new one starts with it:
 | File in `src/client/worlds/` | What it is for |
 |---|---|
 | `painter.ts` | What a world gives, and noise to shape its ground with |
-| `camp.ts` | What stands at a camp, for every world without one of its own: a tent, a lantern on a crooked pole, and the crate with the jars |
+| `camp.ts` | What stands at a camp, for every world without one of its own: a tent, a lantern on a crooked pole, and the crate with the jars. `camps.rt` on the server has the same places, and nobody walks through them |
 | `props.ts` | Rocks, crystals, limbs, leaves, layered stone, a tent, a stone ring. `weld` makes one mesh of a model with many parts, and `grain` gives any surface a texture without a picture to load |
 | `cover.ts` | Grass, leaves, and fronds, and the squares of ground they grow on. Only the squares near the player are drawn |
 | `../events/` | The great events of the far worlds: how each looks and sounds. `../omens.ts` says them in words, and `wonders.rt` has the rules |
@@ -479,7 +479,7 @@ To try it, make somebody who has been to the end: `node server/tests/finished.mj
 
 **What players leave** for each other is in `pack.rt`. Where it may stand is in `setdown.rt`: on the ground in front of them, never at a camp. `src/client/left.ts` draws it, and `settle.ts` shows somebody putting it down. The thanks for it are in `thanks.rt`. They wait in the store until whoever left it comes back.
 
-**Where people come out:** `room_for` in `trip.rt` gives everybody who comes through a ring, or who is brought to a camp or home to the valley, a place of their own on the free side of the ring.
+**Where people come out:** `room_for` in `trip.rt` gives everybody who comes through a ring, or who is brought to a camp or home to the valley, a place of their own on the free side of the ring. What stands on the other side is solid: `camps.rt` has the tent, the crate, the lamp and the fire of every camp, and its tests walk from there to the ring. The snow house on Thaw stands only as long as the snow. Whoever moves a tent in a painter moves it in that file too.
 
 **How many are there:** each stone shows how many people are on its world. A person in two tabs counts once, and nothing says who.
 
