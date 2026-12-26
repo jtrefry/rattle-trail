@@ -5,7 +5,7 @@
 // clock, so that two people can stand there and agree. `deer_at` in
 // `server/src/game/worlds/valley.rt` is the same walk: change both together.
 import * as THREE from "three";
-import { createAnimal } from "procedural-animals";
+import { createAnimal } from "../../hatch.ts";
 import type { Animal } from "procedural-animals";
 import { trailTime } from "../../clock.ts";
 import type { Build } from "./setting.ts";

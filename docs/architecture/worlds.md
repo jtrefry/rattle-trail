@@ -449,6 +449,8 @@ Before a graphics card draws something, it reads the program for it. That takes 
 - **The same text is read once.** Materials share a program if their changes have the same name (`rework.ts`). A creature that changes its shader without a name gets one from the text that it makes.
 - **Short.** `snake-model/only-snakes.ts` takes out of the package's skin whatever no snake has: fur, feathers, fins, the shell of a beetle. All pupils share one program, and a number says which it is. And everything that is lit goes through the lamps in a loop (`lamps.ts`), where three.js writes the whole lighting out once for each.
 
+To shape something large can hold up the page just as long. So a mine is built in small steps while somebody walks up to it (`digMine` in `underground.ts`), and one worker shapes a whole animal (`hatch.ts`).
+
 `test/programs.test.mjs` lets 20 snakes with every kind of eye come and go, in the valley, on Umbra and in the valley again. It fails if the card has to read anything for the first of them, if it reads any program twice on the whole way, or if one has an error. `test/unread.test.mjs` does the rest with a card that reads only when it is told to, and that fails as soon as the page would have to wait for it.
 
 ## Many snakes at once

@@ -5,7 +5,7 @@
 // that it does: a raccoon from a very small bear, a quail from a hen, a vole
 // from a rat, and a toad from a frog. Each gets a coat of its own.
 import * as THREE from "three";
-import { createAnimal } from "procedural-animals";
+import { createAnimal } from "../../hatch.ts";
 import type { Animal } from "procedural-animals";
 import type { Ground } from "../../actor.ts";
 import { loft } from "../loft.ts";

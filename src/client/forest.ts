@@ -26,10 +26,10 @@ import {
 } from "../layout.ts";
 import { makeWorldMaps, mulberry32, skyLight, standardSurface } from "./maps.ts";
 
-import { createAnimal } from "procedural-animals";
+import { createAnimal } from "./hatch.ts";
 import { cellarRoom, trapdoor } from "./cellar.ts";
 import { logWalls, sawnPine } from "./timber.ts";
-import { buildMine, torchModel } from "./underground.ts";
+import { digMine, torchModel } from "./underground.ts";
 import { MINES, mineAt, mineFloor, veinAt } from "../mines.ts";
 import { underfoot } from "./worlds/painter.ts";
 import { partLeaves } from "./part.ts";
@@ -72,6 +72,9 @@ interface Frog extends Point {
   animal?: Animal;
   loading?: boolean;
 }
+
+/** A mine is built while somebody walks up to it, from so many meters away. That takes so many milliseconds of each picture, or this share of the time if the pictures come slowly. */
+const DIG_FROM = 50, DIG_FOR = 5, DIG_SHARE = .3;
 
 const width = MAX_X - MIN_X;
 const centerX = (MIN_X + MAX_X) / 2;
@@ -167,7 +170,24 @@ function terrainColor(x: number, z: number) {
 /** `ready` waits until the graphics card can draw something. */
 export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer, ready: ForestState["ready"]) {
   const maps = makeWorldMaps();
-  const depths = new Map<Mine, BuiltMine>();
+  const depths = new Map<Mine, BuiltMine>(), digs = new Map<Mine, ReturnType<typeof digMine>>();
+  let dug = 0;
+  /** Go on with a mine. When it is done, the graphics card gets ready for it. Whoever is `inside` gets the rest of it at once. */
+  function dig(mine: Mine, inside: boolean) {
+    const now = performance.now(), work = digs.get(mine) ?? digMine(mine,maps,makeVein);
+    const end = inside ? Infinity : now + Math.max(DIG_FOR,now-dug<1000 ? DIG_SHARE * (now-dug) : 0);
+    digs.set(mine,work);
+    do {
+      const step = work.next();
+      if (!step.done) continue;
+      digs.delete(mine);
+      depths.set(mine,step.value);
+      scene.add(step.value.group);
+      void ready(step.value.group);
+      return;
+    } while (performance.now() < end);
+    dug = performance.now();
+  }
   const lights = Array.from({length:4}, () => {
     const light = new THREE.PointLight(0xffb664,0,15,1.75);
     scene.add(light);
@@ -232,11 +252,8 @@ export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer, 
       const mine = mineAt(you.x);
       surface.visible = !mine && !you.there;
       scene.background=mine ? scene.fog!.color : sky.cube;
-      if (mine && !depths.has(mine)) {
-        const depth = buildMine(mine,maps,makeVein);
-        depths.set(mine,depth);
-        scene.add(depth.group);
-      }
+      const next = mine ?? MINES.find(one => Math.hypot(you.x-one.x,you.z-one.z) < DIG_FROM);
+      if (next && !depths.has(next)) dig(next,Boolean(mine));
       active = depths.get(mine!);
       for (const depth of depths.values()) depth.group.visible = depth === active;
       const player = new THREE.Vector3(you.x,groundHeight(you.x,you.z)+1.3,you.z);

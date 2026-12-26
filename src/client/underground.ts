@@ -90,7 +90,18 @@ export function outOfTheRock(mine: Mine,eye: THREE.Vector3) {
     if (!mineBlocked(mine,nx,nz,ROUGH)) { eye.x=nx; eye.z=nz; return; }
   }
 }
-export function buildMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps, color: number) => THREE.Object3D) {
+
+/** A whole mine at once. */
+export function buildMine(...plan: Parameters<typeof digMine>) {
+  const work = digMine(...plan);
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** The same in steps, one for each part of the mine, so that the page can go on in between. */
+export function* digMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps, color: number) => THREE.Object3D) {
   const group = new THREE.Group();
   group.userData.cameraBlock = true;
   const rng = mulberry32(-mine.origin);
@@ -117,6 +128,7 @@ export function buildMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps,
 
   // Merge each block by material so the camera only draws nearby galleries.
   for (const cell of mine.cells) {
+    yield;
     const {i,j,x,z,symbol} = cell;
     const slit=fissures.find(f=>f.mine===mine && f.i===i && f.j===j);
     const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
