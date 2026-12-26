@@ -118,8 +118,9 @@ export async function open(url,{pictures,first,minutes=4}={}) {
         if (!$("gate-error").hidden && !$("start").disabled) $("start").click(); })()`));
     },
     async hold(key,what,check) {
+      // A key that is held repeats, so a page that had to join again hears it too.
       await send("Input.dispatchKeyEvent",{type:"keyDown",key});
-      await until(what,check);
+      await until(what,async()=>{ await send("Input.dispatchKeyEvent",{type:"keyDown",key,autoRepeat:true}); return check(); });
       await send("Input.dispatchKeyEvent",{type:"keyUp",key});
     },
     async picture(name) {

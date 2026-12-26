@@ -260,7 +260,7 @@
 /* On the lowest phones the lines of a long story are closer, so that it ends before the pad, and the panel before the medicine. The choices at a ring have the room of an event. */
 @media(max-height:345px) and (max-width:760px) { #play:has(#doors.many:not([hidden])) #omen:not(.danger) { display:none } #play #stats,#play.far #stats { padding-block:4px } #moment:not(.tale) span { font-size:.78rem; line-height:1.25 } #play.aside #moment.tale>span { line-height:1.18 } }
 @media(max-height:345px) and (max-width:760px) { #play:not(.far):has(#ails .ail) #stats>:is(#balance,#protection) { display:none } #play #ails .ail:not(:only-child) { padding:2px 9px 4px 7px } #play #ails .ail:not(:only-child) svg { width:16px } }
-/* In the smallest window the air takes two lines, and what is at the side begins under them. */
-@media(max-height:500px) and (max-width:560px) { #play.far.aside:has(#gauge:not([hidden])) :is(#moment,#tip:not([hidden])) { top:80px } #play.aside #moment small { letter-spacing:0; text-transform:none; overflow-wrap:anywhere } }
-/* It has no room between the thumbs, and needs none. So a name is as wide as the news, over the views. */
-@media(max-height:500px) and (max-width:560px) and (not (pointer:coarse)) { #sight:not([hidden]) { position:absolute; left:calc(38vw - 165px); bottom:max(100%,52px); width:calc(62vw - 76px); max-width:none; margin:0 } }
+/* In the smallest window the air takes two lines, and what is at the side begins under them. The medicine ends where the stones of a ring begin. */
+@media(max-height:500px) and (max-width:560px) { #play:has(#doors.many:not([hidden])) #care-acts { width:150px } #play.far.aside:has(#gauge:not([hidden])) :is(#moment,#tip:not([hidden])) { top:80px } #play.aside #moment small { letter-spacing:0; text-transform:none; overflow-wrap:anywhere } }
+/* It has no room between the thumbs, and needs none. So a name is as wide as the news, over the views, and what somebody does begins at the left edge. */
+@media(max-height:500px) and (max-width:560px) and (not (pointer:coarse)) { #play:not(.careful) :is(#status:not(:empty),#doors.many) { margin-left:-152px } #sight:not([hidden]) { position:absolute; left:calc(38vw - 165px); bottom:max(100%,52px); width:calc(62vw - 76px); max-width:none; margin:0 } }

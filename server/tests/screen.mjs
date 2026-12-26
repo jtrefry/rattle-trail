@@ -30,6 +30,8 @@ const first=`{ const Real=WebSocket; window.WebSocket=class extends Real {
     const message=JSON.parse(event.data);
     // A real event may begin at any time. The test tells its own.
     if (["omen","omenOver"].includes(message.type)) event.stopImmediatePropagation();
+    // A new connection begins with nothing to say, and what waited is gone.
+    if (message.type==="welcome") window.lines=(window.lines ?? 0)+1;
     if (message.type!=="view") return;
     window.view=message;
     if (!window.change) return;
@@ -129,7 +131,7 @@ try {
   const see=()=>until("a card that is still",()=>page.run(`["moment","tip","biter"].some(id=>document.getElementById(id).getAnimations().some(one=>one.playState==="running")) ? null : (${boxes})()`));
   const wait=ms=>new Promise(done=>setTimeout(done,ms));
   // What somebody gains, and a story, belong to the world that they are on.
-  const tell=message=>page.run(`tell({${["gain","tale","omen"].includes(message.type) ? `world:view.you.there?.id ?? "valley",` : ""}...${JSON.stringify(message)}})`);
+  const tell=(...all)=>page.run(all.map(message=>`tell({${["gain","tale","omen"].includes(message.type) ? `world:view.you.there?.id ?? "valley",` : ""}...${JSON.stringify(message)}})`).join(";"));
   /** Every view is changed by this from now on. */
   const change=code=>page.run(`void (window.change=view=>{ ${code} })`);
   const danger=on=>until(on ? "danger" : "calm",()=>page.run(`document.getElementById("play").classList.contains("careful")===${on}`));
@@ -145,7 +147,7 @@ try {
   /** Tell all the news where only a story cannot wait. It comes at once, one part after another, and leaves `clear` alone. In danger only `helps` comes, and what somebody asked for. */
   async function aside(name,picture,clear,touch,helps=null) {
     const [width,height]=await page.run("[innerWidth,innerHeight]"), parts=new Set();
-    for (const news of NEWS) await tell(news);
+    await tell(...NEWS);
     let now=await until("the story, "+name,async()=>{ const all=await see(); return messages(all).length ? all : null; });
     await page.picture(picture);
     for (;messages(now).length;now=await see()) {
@@ -231,48 +233,55 @@ try {
       await page.resize(width,height,touch);
       await change(BUSY);
       await danger(false);
-      // No message goes by while the test looks, however busy the computer is.
-      await page.run("window.pace=.02");
-      for (const news of NEWS) await tell(news);
-      await until("one message",async()=>messages(await see()).length===1);
-      // By then somebody has read how to help what ails them.
-      await until("names only",()=>page.run(`!document.querySelector("#ails .ail:not(.brief)")`));
-      let busy=await see();
-      const panels=busy.filter(({name})=>!/^toast|^(moment|tip|biter)$/.test(name));
-      const cover=share(panels,width,height);
-      console.log(`${name}: ${(100*cover).toFixed(1)}% covered`);
-      await page.picture(`${where}-${width}-news`);
-      if (width===1000) assert.ok(cover<most,`${name}: ${cover} of the screen is covered`);
-      if (touch) {
-        const small=busy.filter(({name,top,bottom})=>/^(jump|crouch)$/.test(name) && bottom-top>=44);
-        assert.equal(small.length,2,`${name}: a finger can jump and crouch`);
-        assert.deepEqual(await page.run(`(${keys})()`),[],`${name}: these name a key, and there is none`);
-        await otherHand(name);
-      }
-      // Every message in its turn, and not only the first.
       const told=new Set();
-      await page.run("void (window.gained=0)");
-      while (messages(busy).length) {
-        const {text}=messages(busy)[0];
-        told.add(text);
-        apart(busy,width,height,name,text);
-        if (touch) await otherHand(name,text);
-        // On a wide screen the hiker is in the middle, with their head at two fifths of the way down.
-        if (width>=1000) for (const box of messages(busy)) assert.ok(box.bottom<=height*.4,`${name}: this covers the hiker, down to ${box.bottom}: ${text}`);
-        // On a phone the lower half is for what somebody is doing.
-        if (width<=800 && height>500) for (const box of messages(busy)) assert.ok(box.bottom<=height*.45,`${name}: the news comes down to ${box.bottom}: ${text}`);
-        // A story is about what they see, so there it stays at the edge.
-        if (touch && await page.run(`!document.getElementById("moment").hidden && document.getElementById("moment").className==="tale"`))
-          assert.deepEqual(messages(busy).filter(box=>over(box,middle)).map(({name})=>name),[],`${name}: a story covers what it is about: ${text}`);
-        await page.run("window.ahead+=1400");
-        await wait(100);
-        busy=await see();
+      // A busy computer may lose the connection, and whatever waited is gone with it. Then it is all told again.
+      for (let again=true;again;) {
+        const lines=await page.run("window.lines"), lost=async()=>await page.run("window.lines")!==lines;
+        // No message goes by while the test looks, however busy the computer is.
+        await page.run("window.pace=.02");
+        await tell(...NEWS);
+        await until("one message",async()=>await lost() || messages(await see()).length===1);
+        // By then somebody has read how to help what ails them.
+        await until("names only",()=>page.run(`!document.querySelector("#ails .ail:not(.brief)")`));
+        let busy=await see();
+        const panels=busy.filter(({name})=>!/^toast|^(moment|tip|biter)$/.test(name));
+        const cover=share(panels,width,height);
+        console.log(`${name}: ${(100*cover).toFixed(1)}% covered`);
+        await page.picture(`${where}-${width}-news`);
+        if (width===1000) assert.ok(cover<most,`${name}: ${cover} of the screen is covered`);
+        if (touch) {
+          const small=busy.filter(({name,top,bottom})=>/^(jump|crouch)$/.test(name) && bottom-top>=44);
+          assert.equal(small.length,2,`${name}: a finger can jump and crouch`);
+          assert.deepEqual(await page.run(`(${keys})()`),[],`${name}: these name a key, and there is none`);
+          await otherHand(name);
+        }
+        // Every message in its turn, and not only the first.
+        told.clear();
+        await page.run("void (window.gained=0)");
+        while (messages(busy).length) {
+          const {text}=messages(busy)[0];
+          told.add(text);
+          apart(busy,width,height,name,text);
+          if (touch) await otherHand(name,text);
+          // On a wide screen the hiker is in the middle, with their head at two fifths of the way down.
+          if (width>=1000) for (const box of messages(busy)) assert.ok(box.bottom<=height*.4,`${name}: this covers the hiker, down to ${box.bottom}: ${text}`);
+          // On a phone the lower half is for what somebody is doing.
+          if (width<=800 && height>500) for (const box of messages(busy)) assert.ok(box.bottom<=height*.45,`${name}: the news comes down to ${box.bottom}: ${text}`);
+          // A story is about what they see, so there it stays at the edge.
+          if (touch && await page.run(`!document.getElementById("moment").hidden && document.getElementById("moment").className==="tale"`))
+            assert.deepEqual(messages(busy).filter(box=>over(box,middle)).map(({name})=>name),[],`${name}: a story covers what it is about: ${text}`);
+          await page.run("window.ahead+=1400");
+          await wait(100);
+          busy=await see();
+        }
+        await page.run("window.pace=1");
+        // On a small screen what was gained has waited for them.
+        if (width<=800 || height<=500) await until("what was gained",async()=>await lost() || await page.run("window.gained>0"));
+        apart(await see(),width,height,name,"after the last message");
+        if (await lost()) continue;
+        assert.ok(told.size>=MESSAGES,`${name}: only ${told.size} messages came: ${[...told].join(" | ")}`);
+        again=false;
       }
-      const waits=await page.run(`(window.pace=1,JSON.stringify([document.getElementById("play").className,(view.you.there ?? view.you.home)?.scenes.filter(one=>one.ending),document.getElementById("doors").childElementCount]))`);
-      // On a small screen what was gained has waited for them.
-      if (width<=800 || height<=500) await until("what was gained",()=>page.run("window.gained>0"));
-      apart(await see(),width,height,name,"after the last message");
-      assert.ok(told.size>=MESSAGES,`${name}: only ${told.size} messages came: ${[...told].join(" | ")} ${waits}`);
       if (where!=="valley") {
         // The first message at camp, where there is no gauge over it.
         await change(BUSY+CAMP);
