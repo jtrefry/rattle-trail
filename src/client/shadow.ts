@@ -5,6 +5,13 @@
 import * as THREE from "three";
 import type { TrailAnimal } from "./animal.ts";
 
+// The map of shadows reaches 22 meters to each side, and beyond it nothing has any. Where everything lies in the shade, such as in
+// a wood, one saw a straight line of light over the ground there. So shadows grow faint over the last meters of the map.
+const shadows=THREE.ShaderChunk.shadowmap_pars_fragment, points=shadows.indexOf("float getPointShadow(");
+THREE.ShaderChunk.shadowmap_pars_fragment=shadows.slice(0,points).replaceAll("return mix( 1.0, shadow, shadowIntensity );",`
+  vec2 rim=1.-smoothstep(.36,.5,abs(shadowCoord.xy-.5));
+  return mix(1.,shadow,shadowIntensity*rim.x*rim.y*(1.-smoothstep(.92,1.,shadowCoord.z)));`)+shadows.slice(points);
+
 const way=new THREE.Vector3();
 /**
  * The map of shadows is coarse, so the light must reach a little past the first

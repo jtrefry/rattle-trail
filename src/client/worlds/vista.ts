@@ -134,6 +134,8 @@ export function clouds(sky: THREE.Object3D,air: Air,share: number) {
 export interface Pool {
   /** The square it lies in, and how high it stands. The ground decides where its shore is. */
   west: number; east: number; north: number; south: number; level: number;
+  /** How far out this water may lie: from 0 downward there is none. Without it, every dip in the square that is low enough holds some, and is cut off where the square ends. */
+  within?(x: number,z: number): number;
   /** The color of the water itself, for whoever looks straight down. */
   deep: number;
   /** How rough it is: 0 is a mirror. */
@@ -150,12 +152,12 @@ export interface Pool {
 }
 
 /** Water with the sky in it. It draws nothing twice: the sky is worked out for each line of sight. */
-export function pool(height: Painter["height"],{west,east,north,south,level,deep,rough,air,land,heavens,uniforms={}}: Pool) {
+export function pool(height: Painter["height"],{west,east,north,south,level,within,deep,rough,air,land,heavens,uniforms={}}: Pool) {
   const cell=1.5, across=Math.ceil((east-west)/cell), down=Math.ceil((south-north)/cell), spots: number[]=[], depths: number[]=[], faces: number[]=[];
   for (let j=0;j<=down;j++) for (let i=0;i<=across;i++) {
     const x=west+i*cell, z=north+j*cell;
     spots.push(i*cell,0,j*cell);
-    depths.push(level-height(x,z));
+    depths.push(Math.min(level-height(x,z),within?.(x,z) ?? Infinity));
   }
   for (let j=0;j<down;j++) for (let i=0;i<across;i++) {
     const a=j*(across+1)+i, b=a+across+1;

@@ -82,3 +82,24 @@ test("whoever opens the page in the dark sees the ground at once",{timeout:patie
     assert.ok(ground.most>ground.middle+.02,`the ground is as flat as the sky: ${JSON.stringify(ground)}`);
   } finally { stage.close(); }
 });
+
+test("whoever turns round on the spot sees every tree that stands there",{timeout:patience(240000),skip},async()=>{
+  // Rings of trees, near and far, so that every model of them is drawn: the full one, the simple one, and the simplest.
+  const at=[14,30,55,75].flatMap(away=>Array.from({length:12},(_,i)=>[X+away*Math.sin(Math.PI*i/6),away*Math.cos(Math.PI*i/6),.4,1.2,.5]));
+  for (const phone of [true,false]) {
+    const stage=await openStage({width:120,height:76,phone,realm:()=>({...bare,things:[{kind:"sail-tree",at}]})});
+    const look=async(x,yaw)=>{ await stage.draw("vesper",{x,z:0,yaw,phase:.2},12); return (await stage.run("stage.costly(200)")).filter(line=>/ of sail-tree /.test(line)).sort(); };
+    try {
+      await stage.enter("vesper");
+      for (const yaw of [270,0,180]) {
+        await look(X+200,90);
+        await look(X,90);
+        const turned=await look(X,yaw);
+        await look(X+200,yaw);
+        assert.deepEqual(turned,await look(X,yaw),`${phone ? "on a phone" : "on a computer"}, turned to ${yaw}`);
+        assert.ok(turned.length>1,"no trees at all");
+      }
+      assert.deepEqual(stage.errors,[]);
+    } finally { stage.close(); }
+  }
+});

@@ -188,7 +188,9 @@ const inTheLake=`uniform vec3 face,sunAt;uniform float strength;
     float near=max(0.,dot(way,sunAt)),turn=atan(way.z,way.x)*26.;
     color=mix(color,face*1.25,strength*smoothstep(.9945,.9975,near));
     float shore=.028+.05*soft(vec2(turn,1.))*soft(vec2(turn*3.7,5.));
-    return mix(top*.12,color,smoothstep(shore*.8,shore,way.y));
+    // The far shore, as pale as the haze makes it. A wave that is far away is smaller than a dot, so there one sees something between the shore and the sky.
+    float blur=chop*smoothstep(4.,40.,length(from-cameraPosition));
+    return mix(.42*heaven(normalize(vec3(way.x,0.,way.z))),color,smoothstep(shore*.8-blur,shore+blur,way.y));
   }`;
 
 function build(stage: Stage) {
@@ -226,7 +228,7 @@ function build(stage: Stage) {
   sky.add(stars);
   ranges(sky,air,[{seed:31,high:21,kind:"mesas",shade:.74,gap:4.82},{seed:63,high:12,kind:"mesas",shade:.52,gap:4.82},{seed:12,high:5,kind:"hills",shade:.36}]);
   const lakeLight={face:{value:disc.material.uniforms.tint!.value},sunAt:{value:new THREE.Vector3()},strength:{value:1}};
-  const lake=pool(height,{west:LAKE.x-38,east:LAKE.x+36,north:LAKE.z-16,south:LAKE.z+15,level:LAKE.level,deep:0x2a1418,rough:.13,air,heavens:inTheLake,uniforms:lakeLight});
+  const lake=pool(height,{west:LAKE.x-38,east:LAKE.x+36,north:LAKE.z-16,south:LAKE.z+15,level:LAKE.level,within:(x,z)=>1.3-Math.hypot((x-LAKE.x)/31,(z-LAKE.z)/11.5),deep:0x2a1418,rough:.13,air,heavens:inTheLake,uniforms:lakeLight});
   // The Listening Ice is as flat as the lake, and holds as much sky.
   const mirror=pool(height,{west:ICE.x-46,east:ICE.x+46,north:ICE.z-46,south:ICE.z+46,level:-.02,deep:0x1d5a78,rough:.012,air,heavens:inTheLake,uniforms:lakeLight});
   group.add(lake.mesh,mirror.mesh);

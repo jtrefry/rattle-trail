@@ -491,7 +491,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       sky.position.set(camera.position.x,0,camera.position.z);
       lay(focus,reach,tiles.size<9 ? 9 : 1);
       const turned=sight.follow(camera);
-      if (turned) for (const {parts,plain} of crowds) for (const {herd} of [...parts,...plain]) herd.show(sight);
+      if (turned) for (const {parts,plain,faint} of crowds) for (const {herd} of [...parts,...plain,...faint]) herd.show(sight);
       place(focus,reach);
       for (const one of stood) one.visible=Math.hypot(nearest(one.position.x,focus.x)-focus.x,one.position.z-focus.z)<reach+20;
       cover?.follow(now,sight,turned);
