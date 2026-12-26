@@ -141,6 +141,10 @@ impl Game {
         if let Some(moment) = moment.filter(|moment| dist(spot, at) <= moment.range.max(4.0)) {
             return Some((id, self.waits_for(player, world, moment, thing, spot)?, true));
         }
+        // There is something to do right here, and nobody should be sent away from it.
+        if world.site().map_or(false, |site| !site.acts(self, player.key).is_empty()) {
+            return None;
+        }
         let jar = match (thing.lives && player.lacks_jar(), player.owns_jar()) {
             (false, _) => "",
             (true, false) => ". Bring a jar for it",
@@ -259,6 +263,7 @@ mod tests {
     use crate::game::legend::{is_night, SKY_MS};
     use crate::game::moments::At;
     use crate::game::state::Stance;
+    use crate::game::worlds::vesper::gather::TREE;
     use crate::game::worlds::WORLDS;
 
     /// One hiker who needs `id` for the pot and nothing else, and has a jar.
@@ -406,6 +411,18 @@ mod tests {
             let heard = hears(&mut game);
             assert!(heard.starts_with("Living foxfire is close") && heard.ends_with(words), "{heard}");
         }
+    }
+
+    /// The sap goes into a pot in the end, and it comes out of a tree.
+    #[test]
+    fn nobody_is_sent_away_from_what_they_could_put_a_hand_on() {
+        let mut game = seeker("black-sap");
+        let tree = pt(TREE.x + 0.6, TREE.z - 0.6);
+        stand(&mut game, pt(tree.x + 9.0, tree.z));
+        assert!(hears(&mut game).starts_with("Black sap is close"));
+        game.player_mut(1).unwrap().seeking.near.clear();
+        stand(&mut game, tree);
+        assert_eq!(hears(&mut game), "");
     }
 
     /// Nobody waits for nothing. What is said about the time is so.
