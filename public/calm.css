@@ -225,14 +225,22 @@
   #play:has(:is(#moment,#tip,#biter):not([hidden])) #toasts { display:none }
   /* The ring for walking is as high as the news, so on the right it needs a column. */
   #play.right-pad #above { grid-template-columns:min(245px,38vw) minmax(0,1fr) 160px } #play.right-pad.aside :is(#moment,#tip) { width:calc(156px - clamp(10px,2vw,24px)) }
-  /* The medicine is over the ring for walking, in place of what it is for and of the pack. */
+  /* The medicine is over the ring for walking, in place of what it is for and of the pack. It ends where the news begins. */
   #play:has(#care-acts button) #slots,#play:has(#doors.many:not([hidden])) #omen-note { display:none }
   #doors.many button { padding:4px 7px; font-size:.8rem } #doors.many small { font-size:.62rem }
   #play #guide { left:165px; right:213px } #play.right-pad #guide { left:213px; right:165px }
-  #play #care-acts,#play.careful #care-now { left:-152px; right:auto; bottom:152px; width:204px } #play #care-acts { justify-content:flex-start } #care:has(#care-acts button) #ails { display:none }
+  #play #care-acts,#play.careful #care-now { left:-152px; right:auto; bottom:152px; width:min(204px,38vw - 17px) } #play #care-acts { justify-content:flex-start } #care:has(#care-acts button) #ails { display:none }
+  /* What somebody looks at can wait until that is done. */
+  #play:has(#care-acts button) #sight { display:none }
   /* Two of them stand side by side, or the second would reach up to the panel. */
-  #play:not(.careful) #care-acts:has(button:nth-child(2)) button { flex:0 1 97px; padding:4px 6px; font-size:.78rem; line-height:1.2; white-space:normal }
+  #play:not(.careful) #care-acts:has(button:nth-child(2)) button { flex:0 1 min(97px,50% - 4px); padding:4px 6px; font-size:.78rem; line-height:1.2; white-space:normal }
   #play.careful :is(#care-acts,#care-now) { width:150px } .careful #care-acts button { font-size:.8rem; line-height:1.25 }
   /* With the ring for walking on the right, that is still on the left, over Say: there is no room beside the news. */
   #play.right-pad #care-acts,#play.right-pad.careful #care-now { left:-200px; bottom:115px }
 }
+/* With the browser's own bars a phone on its side is lower still. Beside a card an event is its name, its time, and the way, and whatever has more to say takes its place for a while. */
+@media(max-height:345px) and (max-width:760px),(max-height:500px) and (max-width:560px) { #play:has(.toast) #omen-note,#play:has(:is(#moment,#tip,#biter):not([hidden]),.toast.note) #omen:not(.danger) { display:none } }
+/* In the smallest window the air takes two lines, and what is at the side begins under them. */
+@media(max-height:500px) and (max-width:560px) { #play.far.aside:has(#gauge:not([hidden])) :is(#moment,#tip:not([hidden])) { top:80px } #play.aside #moment small { letter-spacing:0; text-transform:none; overflow-wrap:anywhere } }
+/* It has no room between the thumbs, and needs none. So a name is as wide as the news, over the views. */
+@media(max-height:500px) and (max-width:560px) and (not (pointer:coarse)) { #sight:not([hidden]) { position:absolute; left:calc(38vw - 165px); bottom:max(100%,52px); width:calc(62vw - 76px); max-width:none; margin:0 } }

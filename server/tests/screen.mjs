@@ -117,7 +117,7 @@ const messages=all=>all.filter(({name})=>/^(moment|tip|biter)$/.test(name));
 
 let errors=()=>[];
 try {
-  const page=await open(await serve(target,{WORLDS:"on"}),{pictures,first,minutes:40});
+  const page=await open(await serve(target,{WORLDS:"on"}),{pictures,first,minutes:60});
   errors=()=>page.errors;
   // A message slides in, and that is over in no time. In the same breath, so that no other comes in between.
   const see=()=>until("a card that is still",()=>page.run(`["moment","tip","biter"].some(id=>document.getElementById(id).getAnimations().some(one=>one.playState==="running")) ? null : (${boxes})()`));
@@ -188,6 +188,19 @@ try {
           return seen;
         })()`);
         for (const [name,all,text] of seen) apart(all,width,height,`${where} at ${width} by ${height}, ${name}${camp && ", at camp"}`,text);
+      }
+      // The longest story beside all of it, one part after another.
+      await change(BUSY);
+      await tell(NEWS.find(({title})=>title==="Letters"));
+      let all=await until("the longest story",async()=>{
+        const all=await see();
+        if (/^letters/i.test(messages(all)[0]?.text)) return all;
+        await page.run("window.ahead+=1400");
+      });
+      for (;messages(all).length;all=await see()) {
+        apart(all,width,height,`${where} at ${width} by ${height}, with a story`,messages(all)[0].text);
+        await page.run("window.ahead+=1400");
+        await wait(100);
       }
       // With a lit torch in the valley, and without one.
       for (const torch of [true,false]) {
@@ -290,8 +303,7 @@ try {
   await page.click("hiker");
   // The gate beside the ring of stones.
   await page.run(`document.getElementById("start-point").value="1"`);
-  await page.click("start");
-  await page.shown("play");
+  await page.setOut();
   await until("a view",()=>page.run("Boolean(window.view)"));
   // On a first walk most of the screen is not there yet. This is about somebody who has all of it.
   await page.run(`document.getElementById("menu-all").click()`);

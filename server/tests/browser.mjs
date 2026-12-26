@@ -110,6 +110,13 @@ export async function open(url,{pictures,first,minutes=4}={}) {
       await until("#"+id+" to be ready",()=>run(`(b=>b.getClientRects().length>0 && !b.disabled)(document.getElementById("${id}"))`));
       await run(`document.getElementById("${id}").click()`);
     },
+    /** Set out on the trail. A busy computer may take so long that the page gives up and says to try again, so do. */
+    async setOut() {
+      await this.click("start");
+      await until("the trail",()=>run(`(()=>{ const $=id=>document.getElementById(id);
+        if ($("play").getClientRects().length) return true;
+        if (!$("gate-error").hidden && !$("start").disabled) $("start").click(); })()`));
+    },
     async hold(key,what,check) {
       await send("Input.dispatchKeyEvent",{type:"keyDown",key});
       await until(what,check);

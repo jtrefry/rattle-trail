@@ -31,8 +31,7 @@ try {
   };
   for (const role of ["hiker","snake"]) {
     await page.click(role);
-    await page.click("start");
-    await page.shown("play");
+    await page.setOut();
     assert.equal(await page.run(`document.getElementById("source").getClientRects().length===0`),small);
     const place=()=>page.run(`document.getElementById("progress").style.width`);
     const from=await until("a view as a "+role,place);
