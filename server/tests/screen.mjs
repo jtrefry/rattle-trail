@@ -16,7 +16,7 @@ function boxes() {
   const parts="#stats,#gauge,#omen,#moment,#tip,#biter,.toast,#tools>button,#hint,#sight,#status,#left-by,#guide button,.ail,#care-now,#fangs,#bond-meter,#views,#talk-toggle,#moves button,#pad,#speech span";
   return [...document.querySelectorAll(parts)].filter(node=>node.getClientRects().length && getComputedStyle(node).visibility==="visible" && (node.id!=="status" || node.textContent)).map(node=>{
     const {left,top,right,bottom}=node.getBoundingClientRect();
-    return {name:node.id || node.className || node.textContent,left,top,right,bottom,spills:node.id!=="pad" && node.clientWidth>0 && node.scrollWidth>node.clientWidth+1};
+    return {name:node.id || node.className || node.textContent,text:node.innerText,left,top,right,bottom,spills:node.id!=="pad" && node.clientWidth>0 && node.scrollWidth>node.clientWidth+1};
   });
 }
 /** Runs in the page: every button in sight whose words name a key. */
@@ -141,7 +141,7 @@ try {
     let now=await until("the story, "+name,async()=>{ const all=await see(); return messages(all).length ? all : null; });
     await page.picture(picture);
     for (;messages(now).length;now=await see()) {
-      const text=await page.run(`(document.getElementById("moment").hidden ? document.getElementById("tip") : document.getElementById("moment")).innerText`);
+      const {text}=messages(now)[0];
       parts.add(text);
       assert.match(text,helps ?? /^(LETTERS|DIAMONDBACKS)/i,`${name}: everything else waits`);
       if (helps) assert.ok(!now.some(({name})=>name.startsWith("toast")),`${name}: a card came by itself`);
@@ -163,7 +163,8 @@ try {
           const seen=[], $=id=>document.getElementById(id);
           for (const [name,change] of [${EVENTS.map(one=>`[${JSON.stringify(one.name)},view=>{ ${BUSY+camp+event(one)} }]`).join()}]) {
             window.change=change;
-            while (!$("omen-name").textContent.startsWith(name) || $("gauge").hidden!==${where==="valley" || Boolean(camp)}) await new Promise(done=>setTimeout(done,30));
+            const slides=()=>["moment","tip","biter"].some(id=>$(id).getAnimations().some(one=>one.playState==="running"));
+            while (slides() || !$("omen-name").textContent.startsWith(name) || $("gauge").hidden!==${where==="valley" || Boolean(camp)}) await new Promise(done=>setTimeout(done,30));
             seen.push([name,(${boxes})(),$("omen").innerText]);
           }
           return seen;
@@ -200,7 +201,7 @@ try {
       const told=new Set();
       await page.run("void (window.gained=0)");
       while (messages(busy).length) {
-        const text=await page.run(`["moment","tip","biter"].map(id=>document.getElementById(id)).find(one=>!one.hidden)?.textContent`);
+        const {text}=messages(busy)[0];
         told.add(text);
         apart(busy,width,height,name,text);
         if (touch) await otherHand(name,text);

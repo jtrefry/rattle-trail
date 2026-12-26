@@ -1293,12 +1293,13 @@ function notice(text: string,ms=Math.max(3000,1000+55*text.length)) {
 }
 /**
  * A message lasts for as long as somebody can read it. No time passes for it
- * behind a dialog, until there is something to see of a new world, or while
- * the picture stands still, as it does for seconds when a world is new.
+ * behind a dialog or the words about a dead connection, until there is
+ * something to see of a new world, or while the picture stands still, as it
+ * does for seconds when a world is new.
  * Returns whether the words are hidden now.
  */
 function keepMessage(you: You) {
-  const now=trailTime(), since=now-lookedAt, hidden=Boolean(document.querySelector("dialog[open]")) || !world?.seen(you);
+  const now=trailTime(), since=now-lookedAt, hidden=Boolean(document.querySelector("dialog[open]")) || !$("unheard").hidden || !world?.seen(you);
   if (messageUntil>lookedAt) messageUntil+=hidden ? since : Math.max(0,since-1000);
   lookedAt=now;
   return hidden;
@@ -1719,7 +1720,7 @@ function fly(now: You, finger: ReturnType<typeof pad.way>, time: number) {
   return Boolean(now.flight) || now.climbed != null;
 }
 
-/** What the screen says now, over the trail. Behind a dialog, and until there is something to see of a new world, it all waits. */
+/** What the screen says now, over the trail. Where nobody could read it, it all waits. */
 function say(you: You) {
   const now=performance.now();
   if (keepMessage(you)) { turns.rest(now); legend.rest(now); return; }
