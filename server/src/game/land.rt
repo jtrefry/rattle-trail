@@ -427,7 +427,7 @@ impl Land {
     pub fn path(&self, at: Pt, kit: Kit, over: Option<f64>) -> Vec<Pt> {
         let ways = if over.is_some() { &self.over } else { &self.home };
         let Some(way) = KITS.iter().position(|other| *other == kit).and_then(|i| ways.get(i)) else { return Vec::new() };
-        let whole = |(cell, off): &(usize, f64)| off + way.cost[*cell];
+        let whole = |(cell, off): &(usize, f64)| off + way.cost.get(*cell).copied().unwrap_or(f64::INFINITY);
         let holds = |(cell, off): &(usize, f64)| over.map_or(true, |now| (0.0..f64::INFINITY).contains(&self.wait(way, at, *cell, *off, now)));
         let mut cell = self.starts(way, at).filter(holds).min_by(|a, b| whole(a).total_cmp(&whole(b))).map(|(cell, _)| cell);
         let mut path = Vec::new();

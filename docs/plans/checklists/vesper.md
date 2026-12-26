@@ -88,7 +88,7 @@ The plan is [Vesper](../vesper.md). This world sets the standard for the others.
 |---|---|---|---|---|
 | VE-81 | **The four ingredients**: bell dust, kite thread, black sap, an Ember's glow, and both kinds of venom | Each is the adventure on the plan's page, with nothing done for you by a sentence | todo | |
 | VE-82 | **Six finds**, from both sides and the Band, and Dot the Shadeling | Each lies where it belongs. The Shadeling lives in your shadow, and is shy | todo | |
-| VE-83 | **The Dusk Tonic** | The vial's line of light never keeps still. Side effect: you rattle when you walk | todo | |
+| VE-83 | **The Dusk Tonic** | The vial's line of light never keeps still. Side effect: you rattle when you walk | built | VE-83-vials.png, VE-83-rattle-on-the-hip.png, VE-83-steps.png  |
 | VE-84 | **The valley sees the flares** | A green ripple at night, for everybody | todo | |
 | VE-85 | **A sail tree by the ring** | Grows from the first seed brought home, and turns to face the ring | todo | |
 | VE-86 | **The robot's tracks** | Two straight lines that stop in the middle of a dune, seen from above on the way | todo | |
