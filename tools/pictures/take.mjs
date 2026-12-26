@@ -30,7 +30,7 @@ const OUT=process.env.OUT || here("../../public/journal"), SERVER=process.env.SE
 const SIZES={world:[1600,900,[1600,800]],life:[960,720,[960,480]]}, QUALITY=.75;
 
 const only=process.argv.includes("--look"), given=process.argv.slice(2).filter(one=>one!=="--look"), tries=given.filter(one=>one.startsWith("{")).map(one=>JSON.parse(one)), wanted=given.filter(one=>!one.startsWith("{"));
-const chosen=tries.length && !wanted.length ? tries : SHOTS.filter(shot=>wanted.includes(shot.name) || !(shot.name in NOT_YET) && (!wanted.length || wanted.some(name=>name.endsWith("-") ? shot.name.startsWith(name) : shot.name===name)));
+const chosen=[...tries,...tries.length && !wanted.length ? [] : SHOTS.filter(shot=>wanted.includes(shot.name) || !(shot.name in NOT_YET) && (!wanted.length || wanted.some(name=>name.endsWith("-") ? shot.name.startsWith(name) : shot.name===name)))];
 if (!chosen.length) throw new Error("no such picture");
 
 const nap=ms=>new Promise(resolve=>setTimeout(resolve,ms));

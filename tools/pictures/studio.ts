@@ -34,6 +34,8 @@ export interface Shot {
   snakes?: Partial<View["snakes"][number]>[];
   /** The valley's own: its time of day from 0 to 1, small animals by kind, how many trout, and a legend. */
   sky?: number;
+  /** Keep the lamp of whoever stands behind the camera. */
+  lamp?: boolean;
   prey?: [kind: string, x: number, z: number][];
   trout?: number;
   legend?: "stag" | "thunder";
@@ -121,6 +123,8 @@ Object.defineProperty(MessageEvent.prototype,"data",{get(this: MessageEvent) {
   const [eye,look]=spots, apart=Math.hypot(look.x-eye.x,look.z-eye.z) || 1;
   view.you.x=eye.x-3*(look.x-eye.x)/apart; view.you.z=eye.z-3*(look.z-eye.z)/apart;
   if (view.you.there) view.you.there.gauge=null;
+  // Whoever stands behind the camera has put out their lamp, unless the picture needs it.
+  if (!shot.lamp) view.you.gear=view.you.gear?.filter(({id})=>id!=="lamp");
   if (shot.sky!=null) view.sky=shot.sky;
   // A hiker faces the way they last walked, so each of these takes a few steps to their place.
   const back=Math.max(0,1.5-(performance.now()-studio.since)/1000);

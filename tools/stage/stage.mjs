@@ -26,8 +26,17 @@ export const DIALS={
   vesper(phase) { const line=240*Math.sin(2*Math.PI*phase); return [line,.4*line-220,.4*line+220,flare(phase*25*60_000)]; },
   hither:phase=>[Math.sin(2*Math.PI*phase),apart(phase)],
   yon:phase=>[-Math.sin(2*Math.PI*phase),apart(phase)],
-  thaw(phase) { const minute=47*phase; return [1-ramp(23,27,minute)+ramp(42,45,minute),ramp(24,29,minute)-ramp(41,45,minute),1]; },
-  umbra:()=>[0,.4,1],
+  // How high the fog may be, the wind, and whether warm air climbs. The forest breathes four times a day.
+  plume:phase=>[14.5+7.5*Math.cos(8*Math.PI*phase),Math.sin(8*Math.PI*phase),Math.max(-1,Math.min(1,6*Math.sin(2*Math.PI*phase)))],
+  // Snow, bloom, and sunlight, in the minutes of a year.
+  thaw(phase) {
+    const minute=47*(phase%1), mean=2*Math.PI*(minute-35)/47;
+    let turn=mean;
+    for (let i=0;i<8;i++) turn=mean+.25*Math.sin(turn);
+    return [1-ramp(23,27,minute)+ramp(42,45,minute),ramp(24,29,minute)-ramp(41,45,minute),.905/(1-.25*Math.cos(turn))**2];
+  },
+  // It is dark for six of its 26 minutes.
+  umbra:phase=>[Math.max(0,Math.min(1,(180-Math.abs(1560*(phase%1)-936))/8)),.4,1],
 };
 
 /** Ask a practice server what stands in a world. It only tells somebody who has signed in. */

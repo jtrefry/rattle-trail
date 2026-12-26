@@ -168,6 +168,7 @@ function grown(fine: boolean) {
   return mergeGeometries(parts);
 }
 
+// No picture on the website yet: plume-vine. See NOT_YET in tools/pictures/shots.mjs.
 /** The whole plant, and a simpler one to draw from far away. */
 export function whistleVine(): THREE.Object3D {
   const [near,far]=[true,false].map(fine=>new THREE.Group().add(new THREE.Mesh(grown(fine),leafy()))) as [THREE.Group, THREE.Group];

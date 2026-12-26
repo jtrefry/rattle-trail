@@ -37,6 +37,7 @@ interface Foot {
   step: number;
 }
 
+// No picture on the website yet: umbra-tapper. See NOT_YET in tools/pictures/shots.mjs.
 /** Tall, thin, and gentle. It taps the ground to see where it is, and puts each foot down as if the ground were asleep. */
 export function tapper(): Creature {
   const object=new THREE.Group(), body=new THREE.Group(), own=born++%HERD, LEGS=8, UPPER=1.28, LOWER=3.05, HIP=2.42;

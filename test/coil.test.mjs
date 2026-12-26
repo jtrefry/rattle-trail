@@ -173,3 +173,12 @@ test("a giant finishes its coil, whoever makes it rattle or strike meanwhile",as
     whole(animal,"size "+size,{x:0,z:actor.targetZ});
   }
 });
+
+test("a snake that rattles holds its head toward whoever it warns",async()=>{
+  for (const [size,seed,turn] of [[1,1,2],[1,7,0],[.7,2,-1]]) {
+    const animal=await lay(size,"light",{markSeed:seed}), actor={animal,targetX:0,targetZ:0}, {motion}=animal;
+    for (let i=0;i<120;i++) poseTrailSnake(actor,{facingX:Math.sin(turn),facingZ:Math.cos(turn),jumping:false,jumpUntil:0,stance:"coil",rattled:true},.05);
+    const {x,z}=coil(animal), ahead=((motion.px[0]-x)*Math.sin(turn)+(motion.pz[0]-z)*Math.cos(turn))/motion.TL;
+    assert.ok(ahead>.1,`size ${size}, seed ${seed}: its head is only ${ahead.toFixed(2)} of its length ahead of its middle`);
+  }
+});

@@ -126,7 +126,8 @@ static MINES: [Other; 35] = [
     ("star-grotto", "The star grotto", "The stars are crystals. There are more of them than you would think, and nobody has named one."),
 ];
 
-static VESPER: [Other; 53] = [
+static VESPER: [Other; 54] = [
+    ("empty-source", "A slack bell", "It has breathed out, and hangs in folds. Give it time. The light is on its way round."),
     ("carvings", "A flat rock", "There is frost all over it, and something under the frost. It is not in the mood to be read."),
     ("lake", "A lake, half frozen", "Half of it is always thawing, and the other half is always freezing. Neither has ever won."),
     ("lake-ice", "A lake, for walking on", "It was water a minute ago, and it will be again. In between, there is a bell out there."),

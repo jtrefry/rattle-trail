@@ -69,6 +69,7 @@ const MOUTH = `
 
 // Every dot first asks which version it is for, and then the map for its colors.
 const START = `
+  gDot = length(fwidth(vRest));
   if (uFade != 0.0) {
     float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
     if (uFade > 0.0 ? grain >= uFade : grain < -uFade) discard;
@@ -295,6 +296,10 @@ function withScales(shader: string) {
   put("    // scales\n    }\n", SCALES + "    }\n    if (vPat.a >= 0.0) alb = shaded(alb);\n");
   put("  // eyes\n", EYE);
   put("  vec3 col;\n", DUSK + "  vec3 col;\n");
+  // How large a dot is on the skin is asked once, and by every dot. In a branch that a dot does not take, a card
+  // gives its neighbors any number at all, and where the belly meets the flank that drew a row of black specks.
+  put("float detailFade(float k) {", "float gDot;\nfloat detailFade(float k) {");
+  put("length(fwidth(vRest))", "gDot");
   put("void main() {", NAMES + SHADE + "bool isRattle = false;\nvoid main() {" + START);
   put("  vec3 base = vTint.rgb;", "  vec3 base = gUnder;");
   put("max(fwidth(vCoat.x), 0.0011)", "max(fwidth(gAway), 0.0011)");

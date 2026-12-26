@@ -49,8 +49,10 @@ function spin({trail,leader,C,pos}: SnakeMotion,x: number,z: number,by: number) 
 const around=(turn: number) => Math.atan2(Math.sin(turn),Math.cos(turn));
 /** How far a giant's neck leans in over its coil, in radians. */
 const ACROSS=.9;
-/** Where its neck leaves its coil, in lengths of the snake from its nose. */
+/** Where a giant's neck leaves its coil, in lengths of the snake from its nose. */
 const NECK=.2;
+/** The same for a usual snake that sits up and rattles. The library raises 2.6 times .13 of it, and what lies behind that is still coil. */
+const FOOT=.338;
 /** How fast a coil turns to face somebody, in radians a second: a usual one, a giant, and either as it strikes. */
 const TURNS={usual:2.4,giant:.8,strike:9};
 
@@ -59,13 +61,13 @@ const TURNS={usual:2.4,giant:.8,strike:9};
  * does that keeps its eye on somebody. So it never has to strike backward.
  */
 export function turnCoil(motion: SnakeMotion,x: number,z: number,heading: number,dt: number,striking: boolean) {
-  const {gx,gz,byaw,sig,TL}=motion, reach=Math.max(2,TL*.2);
+  const {gx,gz,byaw,sig,TL}=motion, reach=Math.max(2,TL*.2), usual=TL<6;
   let neck=0;
-  while (neck<byaw.length-1 && sig[neck]!<NECK*TL) neck++;
+  while (neck<byaw.length-1 && sig[neck]!<(usual ? FOOT : NECK)*TL) neck++;
   const from=(px: number,pz: number) => around(Math.atan2(px-gx[neck]!,pz-gz[neck]!)-byaw[neck]!);
   // A giant's neck is longer than the way to somebody at its side. So it comes from the far side, across its own coil.
-  const across=TL<6 ? 0 : ACROSS*Math.sign(from(x,z));
-  const left=around(from(x+Math.sin(heading)*reach,z+Math.cos(heading)*reach)-across), most=dt*(striking ? TURNS.strike : TL<6 ? TURNS.usual : TURNS.giant);
+  const across=usual ? 0 : ACROSS*Math.sign(from(x,z));
+  const left=around(from(x+Math.sin(heading)*reach,z+Math.cos(heading)*reach)-across), most=dt*(striking ? TURNS.strike : usual ? TURNS.usual : TURNS.giant);
   // Not for a trifle, or it would never lie still.
   if (Math.abs(left)<.02) return;
   spin(motion,x,z,Math.max(-most,Math.min(most,left)));

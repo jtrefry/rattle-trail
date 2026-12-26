@@ -13,9 +13,11 @@ import { createTrailSnake, shadeSnake } from "../../src/client/snake.ts";
 import { makeUnder } from "../../src/client/shadow.ts";
 import type { Traits } from "../../src/client/snake-skin.ts";
 import type { There, View, You } from "../../src/client/api.ts";
+import type { Sight } from "../../src/client/sights.ts";
 import { settle } from "../../src/client/thrift.ts";
 import { underfoot } from "../../src/client/worlds/painter.ts";
 import { holding } from "../../src/client/worlds/surfaces.ts";
+import { dotsOf, named } from "./seen.ts";
 
 /** Where somebody stands and looks: `yaw` in degrees from north by way of east, `pitch` upward, and `up` above the ground. The camera is `back` meters behind them: 0 for their own eyes, about 4 to follow, and 16 from high above. */
 export interface Look { x: number; z: number; yaw?: number; pitch?: number; up?: number; back?: number; phase?: number; dials?: number[]; time?: number; fov?: number; there?: Partial<There>; snakes?: Partial<View["snakes"][number]>[] }
@@ -118,13 +120,12 @@ const stage={
   },
   /** What has the most triangles of all that is in the picture, with how many of it are drawn. Shadows come on top of that. */
   costly(most=30) {
-    /** Its own name, or that of the nearest thing it is a part of. */
-    const named=(one: THREE.Mesh)=>{ let of: THREE.Object3D | null=one; while (of && !of.name) of=of.parent; return (of ? of.name+" " : "")+(of===one ? "" : one.geometry.type); };
+    const called=(one: THREE.Mesh)=>{ const name=named(one); return (name ? name+" " : "")+(one.name ? "" : one.geometry.type); };
     const all: [triangles: number, line: string][]=[], picture=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     scene.traverseVisible(one=>{
       if (!(one instanceof THREE.Mesh) || one.frustumCulled && !picture.intersectsObject(one)) return;
       const {index,attributes,drawRange}=one.geometry as THREE.BufferGeometry, each=Math.min((index ?? attributes.position!).count,drawRange.count)/3, many=one instanceof THREE.InstancedMesh ? one.count : 1;
-      all.push([each*many,`  ${Math.round(each*many)} triangles: ${many} of ${named(one)} with ${Math.round(each)}${one.castShadow ? ", and a shadow" : ""}`]);
+      all.push([each*many,`  ${Math.round(each*many)} triangles: ${many} of ${called(one)} with ${Math.round(each)}${one.castShadow ? ", and a shadow" : ""}`]);
     });
     return all.sort((a,b)=>b[0]-a[0]).slice(0,most).map(([,line])=>line);
   },
@@ -135,6 +136,17 @@ const stage={
     wall.position.set(at[0],0,at[1]);
     wall.rotation.y=THREE.MathUtils.degToRad(-turn);
     scene.add(wall);
+  },
+  /** All that has a name within 40 meters of a spot, at this hour, as the game would name it. */
+  sights:(id: string,look: Look)=>far.sights(you(there(id,look),look.x,look.z),there(id,look)).map(one=>({...one})),
+  /** The dots of the last picture that show this one thing, without its shadow: red, green, and blue in a row. */
+  seen(sight: Sight) {
+    const gl=renderer.getContext(), {width,height}=canvas;
+    // The shadows stay as they were in the picture before.
+    renderer.shadowMap.autoUpdate=false;
+    const dots=dotsOf(sight,scene,()=>{ take(); const all=new Uint8Array(4*width*height); gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,all); return all; });
+    renderer.shadowMap.autoUpdate=true;
+    return dots;
   },
   realm:far.realm,
   /** For whoever measures a shadow. */

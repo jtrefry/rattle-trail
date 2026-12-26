@@ -14,6 +14,7 @@ export const FINISHES: Partial<Record<string, Finish>>={
   "vesper-sun":{dark:0xa8764a,light:0xfff1d6,share:.62},
   // No picture on the website yet: vesper-dark-side. See NOT_YET in tools/pictures/shots.mjs.
   "vesper-dark":{dark:0x0c1022,light:0x6d7fae,share:.6},
+  // No picture on the website yet: plume-glider. See NOT_YET in tools/pictures/shots.mjs.
   // Green as leaves from above, and pale as the sky from below.
   "plume-glider":{dark:0x2a5a2a,light:0xc6f07e,share:.6,dress:flatten},
   // No picture on the website yet: plume-old-garden. See NOT_YET in tools/pictures/shots.mjs.

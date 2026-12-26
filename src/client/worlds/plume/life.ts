@@ -12,6 +12,7 @@ import { foliage, limb, lump, matte, painted, put, swarm, weld } from "../props.
 export const breathedOut=({there}: Pick<Now,"there">)=>THREE.MathUtils.clamp((22-(there.dials[0] ?? 22))/15,0,1);
 
 const BACK=new THREE.Color(0x5f7a5c), SPOT=new THREE.Color(0xa8c088), BELLY=new THREE.Color(0xf0e6c4), PLEAT=new THREE.Color(0xb8a880);
+// No picture on the website yet: plume-drifter. See NOT_YET in tools/pictures/shots.mjs.
 /** One Drifter, five times as long as it is deep. `fine` is for one close by. */
 export function drifterBody(fine: boolean): THREE.Group {
   const body=new THREE.Group(), around=fine ? 36 : 14, along=fine ? 30 : 14, shape=new THREE.SphereGeometry(1,around,along), at=shape.attributes.position!, shades=new Float32Array(3*at.count), shade=new THREE.Color();
