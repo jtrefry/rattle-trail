@@ -7,7 +7,12 @@ import { windUp } from "./coil.ts";
 export interface Winding { done: boolean; x: number; z: number; psi: number; u: number; total: number; k0: number; kappa(u: number): number }
 
 /** A strike that is going on: how it fades in and out, and when each part of it is over, in its own seconds. */
-export interface Strike { name: string; fade: number; dur: number; T: { cock: number; hold: number; hit: number; stay: number; back: number; end: number } }
+export interface Strike {
+  name: string; fade: number; dur: number;
+  T: { cock: number; hold: number; hit: number; stay: number; back: number; end: number };
+  /** The joint where the neck leaves the coil, how long the neck is from there, how far it bends to the side, and how high it goes. */
+  ia: number; Ls: number; aimYaw: number; aimLift: number;
+}
 
 /** The parts of an animated snake that the game steers. The package does not type them. */
 export interface SnakeMotion {
@@ -27,6 +32,11 @@ export interface SnakeMotion {
   gx: ArrayLike<number>;
   gz: ArrayLike<number>;
   byaw: ArrayLike<number>;
+  /** The same without a jump where a turn is whole, how long each part is, and where each joint is over the ground. */
+  byawU: ArrayLike<number>;
+  len: ArrayLike<number>;
+  hx: ArrayLike<number>;
+  hz: ArrayLike<number>;
   /** Its joints, from the head back: how far along each one is, how high it is lifted, and how much that moves it. */
   sig: ArrayLike<number>;
   bodyLen: number;

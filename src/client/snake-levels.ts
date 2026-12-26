@@ -24,6 +24,8 @@ const PHONE = 1.8, FINE = { phone: 2, desk: 4 };
 const STAYS = .85;
 /** Seconds that a change takes. */
 const TURN = .35;
+/** Who has not been drawn for this many seconds is out of sight. When the page is slow, a snake moves two or three times for each picture. */
+const UNSEEN = .3;
 
 interface Seen { width: number; fine: boolean }
 /** Everybody who may be drawn. The widest on the screen are drawn finely first. */
@@ -56,7 +58,7 @@ export function drawByWidth(animal: TrailAnimal, versions: Versions, phone: bool
   animal.object.add(old, eyes.mesh);
 
   const me: Seen = { width: 0, fine: false };
-  let shown: Shown | null = null, before: Shown | null = null, share = 1, width = 0;
+  let shown: Shown | null = null, before: Shown | null = null, share = 1, width = 0, unseen = 0;
   all.add(me);
 
   const has = FROM.filter(([version]) => versions[version]);
@@ -96,21 +98,20 @@ export function drawByWidth(animal: TrailAnimal, versions: Versions, phone: bool
 
   const update = render.update;
   render.update = step => {
-    const told = update(step);
+    const told = update(step), dt = step?.dt || 0;
     around(ball, render.skeleton.bones, motion.hwMax);
     eyes.follow();
-    me.width = width;
+    unseen = width ? 0 : unseen + dt;
+    if (width) me.width = width;
+    else if (unseen > UNSEEN) { me.width = 0; done(); }
     width = 0;
-    if (me.width) {
-      if (before) {
-        share += (step?.dt || 0) / TURN;
-        if (share >= 1) done();
-      }
-      if (!before && !(phone && turning)) {
-        const next = wanted(me.width);
-        if (shown && next !== shown) { before = shown; shown = next; share = 0; turning = me; }
-      }
-    } else done();
+    if (before) {
+      share += dt / TURN;
+      if (share >= 1) done();
+    } else if (me.width && !(phone && turning)) {
+      const next = wanted(me.width);
+      if (shown && next !== shown) { before = shown; shown = next; share = 0; turning = me; }
+    }
     me.fine = me.width > 0 && isFine(shown);
     old.visible = before !== null;
     eyes.mesh.visible = isFine(shown) || isFine(before) || shown === null;

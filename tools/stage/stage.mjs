@@ -29,15 +29,17 @@ export async function asking(server) {
 /**
  * Open a stage. `realm(id)` says what stands in a world, as `GET /worlds/{id}`
  * does. `lost` names files that must not be found, and `before(path)` may keep
- * a file waiting. `company` opens the game's own picture instead, for hikers:
+ * a file waiting. Whoever compares pictures wants no `smooth` edges, because
+ * a busy card may lose something for one picture: `plain.mjs` tells whether
+ * this one does. `company` opens the game's own picture instead, for hikers:
  * see `company.ts`.
  */
-export async function openStage({realm,phone=false,width=phone ? 390 : 1440,height=phone ? 844 : 900,lost=[],before=()=>{},args=[],company=false}) {
+export async function openStage({realm,phone=false,width=phone ? 390 : 1440,height=phone ? 844 : 900,lost=[],before=()=>{},smooth=true,args=[],company=false}) {
   const {outputFiles:[script]}=await build({entryPoints:[join(root,`tools/stage/${company ? "company" : "stage"}.ts`)],bundle:true,format:"esm",write:false,logLevel:"warning",plugins:[ourSnake]});
   const files=await serve(async path=>(await before(path),path==="/") ? '<meta name="viewport" content="width=device-width"><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas><script type="module" src="/stage.js"></script>'
     : path==="/stage.js" ? script.contents : path.startsWith("/worlds/") ? JSON.stringify(await realm(path.slice(8)))
     : lost.includes(path) ? null : from(join(root,"public"),path));
-  const page=await openPage(files.url,{width,height,phone,args});
+  const page=await openPage(files.url,{width,height,phone,smooth,args});
   while (!await page.run("Boolean(window.stage || window.company)")) await new Promise(resolve=>setTimeout(resolve,50));
   return {...page,
     close() { page.close(); files.close(); },

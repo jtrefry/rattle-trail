@@ -8,7 +8,8 @@
 
 import * as THREE from "three";
 import { turnCoil, windUp } from "./coil.ts";
-import { drawBack, isGiant, keepWatch, strikeOut } from "./giant.ts";
+import { isGiant, keepWatch } from "./giant.ts";
+import { drawBack, strikeOut } from "./lunge.ts";
 import { followCrawl, advanceSnakeRig, catchUp, rested, settle, windingOf } from "./motion.ts";
 import { builtSnake, setCrew } from "./snake-build.ts";
 import { drawByWidth } from "./snake-levels.ts";
@@ -131,6 +132,8 @@ export interface SnakeActor extends Partial<Crawler> {
   lastZ?: number;
   motion?: string | null;
   strikeId?: number;
+  /** How far its neck is too short for whoever it strikes at. */
+  short?: THREE.Vector3 | null;
   /** What is left of its coil, if it struck before that was done. */
   winding?: Winding | null;
   /** Seconds the drawn snake has been far from its real place. */
@@ -193,7 +196,7 @@ export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number)
       animal.play("stand");
       const target=person.prey ?? new THREE.Vector3(x+Math.sin(heading)*2,animal.position.y+(giant ? .95 : .24),z+Math.cos(heading)*2);
       animal.play("strike",{target});
-      if (giant) strikeOut(animal.motion);
+      actor.short=strikeOut(animal.motion,target,new THREE.Vector3(x,animal.position.y,z));
     }
   } else if (person.rattled && coiled) {
     if (actor.motion !== "rattle") {
@@ -226,7 +229,7 @@ export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number)
     actor.motion = "rest";
     animal.stop();
   }
-  if (struck && giant) drawBack(animal.motion);
+  if (struck) drawBack(animal.motion);
   keepWatch(animal,x,z,heading);
   if (coiled || striking) animal.stop();
   else animal.follow(followPos,followVel,{heading});

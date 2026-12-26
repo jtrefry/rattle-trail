@@ -389,6 +389,20 @@ node tools/stage/stage.mjs http://localhost:8787 vesper /tmp/look wall:5925,40,2
 
 That is a name, x, z, which way to look, how far up, and the moment. Two more numbers are how high the camera is and how far behind: `high:5922,30,200,-35,.1,2,16` is what somebody sees in High. The stage has no player in it, so the game itself draws more. Then put it beside the valley. If somebody can tell which was made first, it is not done.
 
+### When something is missing for one picture
+
+A snake, the leaves of all trees, or the whole ground is gone, and in the next picture it is back. Ask first whether the graphics card did it:
+
+```sh
+node tools/stage/plain.mjs
+```
+
+This draws a page of plain three.js, with nothing of the game in it: red knots on a green ground. On the shared card on which these worlds were painted (an NVIDIA L4, asked through OpenGL while many other browsers used it too), knots were missing in every one of 100 pictures, at the size of a phone and at the size of a computer. With rough edges, not one was missing. A missing knot still hides what is behind it: the card remembers how far away it is, and loses its color. The same page never lost anything when Chrome used Vulkan on the same card.
+
+In the game it was the same. In 300 pictures of three snakes 15 meters away on the trail, the snakes came and went 80 times with smooth edges, and never with rough ones. The page had asked for exactly the same things in the pictures with a snake and in those without: the same draws, numbers, textures and settings, one by one. So nothing in the game can cause it or mend it, and players keep their smooth edges. It has nothing to do with how much is drawn, either: 55 things are enough.
+
+So whoever compares pictures asks for rough edges. `openPage` and `openStage` take `smooth:false`, and any other Chrome takes `--webgl-antialiasing-mode=none`. What is still missing then is a fault of the game. `test/steady.test.mjs` looks for one: a snake lies still, near and far, and must be in every picture.
+
 ## Many snakes at once
 
 An ending may need a hundred snakes. `parade.ts` draws them as one crowd, each with its own colors and its rattle. Every part of a snake goes where its head went before it, so there is only one thing to say: which line it follows, and how far along it the head is.

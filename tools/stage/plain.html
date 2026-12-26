@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- Copyright 2026 James Trefry
+     SPDX-License-Identifier: MIT -->
+<meta charset="utf-8"><title>Does this card lose things?</title>
+<style>body{margin:0}canvas{display:block}</style><canvas></canvas>
+<script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
+<script type="module">
+// Nothing here is of the game: a wall of red knots, each drawn by itself, over
+// a green ground and under a blue sky. Nothing moves, so every picture must be
+// like every other. See plain.mjs.
+import * as THREE from "three";
+const canvas=document.querySelector("canvas"), W=innerWidth, H=innerHeight, SIDE=34, PATCH=4;
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true}), scene=new THREE.Scene(), camera=new THREE.OrthographicCamera(0,W,H,0,-500,500);
+renderer.setSize(W,H);
+scene.background=new THREE.Color(0x3366ff);
+const sun=new THREE.DirectionalLight(0xffffff,2), ground=new THREE.Mesh(new THREE.PlaneGeometry(W,H,200,200),new THREE.MeshLambertMaterial({color:0x20a020}));
+sun.position.set(20,30,400);
+ground.position.set(W/2,H/2,-200);
+scene.add(sun,new THREE.AmbientLight(0xffffff,1.5),ground);
+const across=Math.floor(W/SIDE), down=Math.floor(H/SIDE), material=new THREE.MeshStandardMaterial({color:0xff2020,roughness:.8});
+for (let i=0;i<across*down;i++) {
+  const knot=new THREE.Mesh(new THREE.TorusKnotGeometry(SIDE*.22,SIDE*.12,120,16),material);
+  knot.position.set((i%across+.5)*SIDE,H-(Math.floor(i/across)+.5)*SIDE,0);
+  scene.add(knot);
+}
+const small=document.createElement("canvas"), pen=small.getContext("2d",{willReadFrequently:true}), wide=small.width=across*PATCH, high=small.height=down*PATCH;
+pen.imageSmoothingQuality="high";
+
+/** Draw it this often. How many knots were missing in all, and in how many pictures? */
+window.count=async many=>{
+  const pictures=[];
+  while (pictures.length<many) {
+    await new Promise(requestAnimationFrame);
+    renderer.render(scene,camera);
+    pen.drawImage(canvas,0,0,across*SIDE,down*SIDE,0,0,wide,high);
+    pictures.push(pen.getImageData(0,0,wide,high).data);
+  }
+  // Where a knot is missing there is no red.
+  const redness=(data,x,y)=>{ let sum=0; for (let b=0;b<PATCH;b++) for (let a=0;a<PATCH;a++) sum+=data[4*((y*PATCH+b)*wide+x*PATCH+a)]; return sum/PATCH**2; };
+  let missing=0, spoiled=0;
+  for (const data of pictures) {
+    let here=0;
+    for (let y=0;y<down;y++) for (let x=0;x<across;x++) if (redness(data,x,y)<80) here++;
+    missing+=here;
+    if (here) spoiled++;
+  }
+  return {knots:across*down,pictures:many,missing,spoiled};
+};
+</script>

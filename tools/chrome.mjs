@@ -39,13 +39,13 @@ export const slow=missing || !card && "there is no graphics card here to draw wi
 /** How long a test may take, in milliseconds. It takes a few times as long without a card. */
 export const patience=ms=>card ? ms : 4*ms;
 
-/** Open a page. `run` works something out in it, `picture` takes one, and `errors` has what went wrong. A `phone` is touched, and has no mouse. */
-export async function openPage(url,{width=1440,height=900,phone=false,args=[]}={}) {
+/** Open a page. `run` works something out in it, `picture` takes one, and `errors` has what went wrong. A `phone` is touched, and has no mouse. Without `smooth` edges, no card loses anything while it is busy: see `stage/plain.mjs`. */
+export async function openPage(url,{width=1440,height=900,phone=false,smooth=true,args=[]}={}) {
   const profile=mkdtempSync(join(tmpdir(),"page-"));
   // A graphics card is a hundred times faster than none, and headless Chrome has to be told about one.
   const drawing=card ? ["--use-angle=gl-egl","--ignore-gpu-blocklist","--enable-gpu"] : ["--enable-unsafe-swiftshader"];
   const chrome=spawn(program,["--headless","--no-first-run","--hide-scrollbars","--disable-background-timer-throttling",...drawing,
-    `--window-size=${width},${height}`,"--remote-debugging-port=0","--user-data-dir="+profile,...args,"about:blank"],{stdio:"ignore"});
+    `--window-size=${width},${height}`,"--remote-debugging-port=0","--user-data-dir="+profile,...(smooth ? [] : ["--webgl-antialiasing-mode=none"]),...args,"about:blank"],{stdio:"ignore"});
   const stop=()=>{ chrome.kill("SIGKILL"); try { rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100}); } catch {} };
   // Even if this program stops early, take Chrome with it.
   process.on("exit",stop);

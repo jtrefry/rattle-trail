@@ -72,7 +72,7 @@ import { CLAIM, dangerSign, floatHeart, friendSign, placeSign, removeSign, showW
 import type { Sign } from "./signs.ts";
 import { isGiant } from "./giant.ts";
 import { letShow, lieThrough, logOf } from "./hiding.ts";
-import { carryHead, closeUp, jolt, latched, leapHeight, openMouth } from "./lunge.ts";
+import { MISSES, carryHead, closeUp, jolt, latched, leapHeight, openMouth } from "./lunge.ts";
 import type { Leap } from "./lunge.ts";
 import { trailTime } from "./clock.ts";
 import { drawLasting, justLeft } from "./lasting.ts";
@@ -558,7 +558,6 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     bodies.packs.begin(you.there,camera);
     if (state) {
       syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera,bodies,far.seat,far.cast);
-      under((state.view.snakes || []).filter(one=>!one.carriedBy && !one.up && !one.flight && !one.along && !one.jumping).flatMap(({id})=>actors.get(id)?.animal ?? []),camera.position);
       prey(state.view.food ?? [],state.you,{time:frame,dt,still:reduceMotion});
     }
     if (you) {
@@ -795,6 +794,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     stepChips(scene, chips, you, dt);
     showLeaps(actors,state,camera);
     camera.updateMatrixWorld();
+    // Whoever leaps at my face is off the ground. Any other coil only slides on it.
+    const down=(state.view.snakes || []).filter(one=>!one.carriedBy && !one.up && !one.flight && !one.along).flatMap(({id})=>actors.get(id) ?? []).filter(actor=>actor.leap?.hiker!==state!.you.id);
+    under(down.flatMap(({animal,slid})=>animal ? [{animal,slid}] : []),camera.position);
     letShow(Array.from(actors.values()).flatMap(({animal}) => animal?.object.visible ? [animal] : []),camera);
     if (viewMode!=="eyes") far.comeClose(camera);
     if (far.rolled) camera.rotateZ(far.rolled);
@@ -1167,8 +1169,8 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
         else if (trunk!==null) poseGlider(actor,{x:at,y:floor,z},trunk+Math.PI,-1.45,false,0,dt,frame);
         else {
           settleGlider(actor,new THREE.Vector3(at,0,z),Math.atan2(person.facingX || 0,person.facingZ ?? 1));
-          // A giant's own neck reaches somebody. Only a face that comes at the camera is held there.
-          const reaches=isGiant(actor.animal) && actor.leap?.hiker!==state.you?.id, prey=reaches ? chestOf(person.id,state,actors) : null;
+          // Its own neck reaches somebody. Only a face that comes at the camera is held there.
+          const reaches=actor.leap?.hiker!==state.you?.id, prey=reaches ? spotOf(person.id,state,actors,isGiant(actor.animal) ? 1.05 : .5) : null;
           if (reaches || !latched(actor.leap,performance.now(),reduceMotion)) {
             const {animal}=actor, log=person.self ? null : logOf(person);
             const head=log && lieThrough(Object.assign(actor,{animal}),log,person.facingX ?? 1);
@@ -1362,15 +1364,16 @@ function placeDangers(scene: THREE.Scene, actors: Actors, snakes: SnakeSeen[]) {
   }
 }
 
-/** The chest of whoever this snake is biting now, for a neck that reaches it. */
-function chestOf(id: string, {view}: State, actors: Actors) {
+/** Where this snake is biting somebody now, that high on their body, for a neck that reaches it. */
+function spotOf(id: string, {view}: State, actors: Actors, high: number) {
   const time = trailTime(), hiker = (view.hikers || []).find(({bitten}) => bitten?.by===id && time-bitten.at<1000);
   const at = hiker && actors.get(hiker.id)?.group.position;
-  return at ? new THREE.Vector3(at.x,at.y+1.05,at.z) : null;
+  return at ? new THREE.Vector3(at.x,at.y+high,at.z) : null;
 }
 
-/** Throw each striking snake at what it struck. A bite hits the hiker's body,
- * or the camera of the player who is bitten. A miss goes low and falls short. */
+/** Throw each striking snake at what it struck. The player who is bitten sees
+ * the face come at the camera. Everybody else sees the neck shoot out of the
+ * coil, which slides along the ground as far as the neck is too short. */
 function showLeaps(actors: Actors, state: State, camera: THREE.PerspectiveCamera) {
   const you = state.you, now = performance.now(), time = trailTime();
   const bites = [you,...(state.view.hikers || [])].filter(hiker=>hiker.bitten);
@@ -1388,13 +1391,13 @@ function showLeaps(actors: Actors, state: State, camera: THREE.PerspectiveCamera
     snake.leap = { bite:seen.jumpUntil, start:now, hiker:null };
     snake.shownStrike = seen.jumpUntil;
   }
-  for (const [id,snake] of actors) {
+  for (const snake of actors.values()) {
     const { leap, animal } = snake;
     if (!leap || !animal) continue;
     const height = leapHeight(now-leap.start,reduceMotion);
     const hiker = leap.hiker ? actors.get(leap.hiker) : null;
     if (height==null || (leap.hiker && !hiker)) {
-      snake.leap = null;
+      snake.leap = snake.slid = null;
       openMouth(animal,false);
       continue;
     }
@@ -1403,29 +1406,23 @@ function showLeaps(actors: Actors, state: State, camera: THREE.PerspectiveCamera
     if (isGiant(animal) && leap.hiker!==you.id) continue;
     const root = animal.object;
     if (!snake.restPose) snake.restPose = { root, pos:root.position.clone(), rotation:root.quaternion.clone() };
-    const goal = new THREE.Vector3(), ahead = new THREE.Vector3();
-    if (leap.hiker===you.id) {
-      const away = closeUp(camera,animal.motion.headLen,reduceMotion);
-      camera.getWorldDirection(ahead);
-      goal.copy(camera.position).addScaledVector(ahead,away);
-      // The open mouth hangs below the eyes. Center the whole face.
-      goal.y += animal.motion.headLen*.4;
-      camera.rotateX(jolt(now-leap.start,reduceMotion));
-      camera.updateMatrixWorld();
-      ahead.negate();
-    } else {
+    if (leap.hiker!==you.id) {
       const [x,z] = [snake.crawlX ?? actorX(snake),snake.crawlZ ?? actorZ(snake)];
-      if (hiker) {
-        const { x:hx, y:hy, z:hz } = hiker.group.position;
-        ahead.set(hx-x,.35,hz-z).normalize();
-        goal.set(hx,hy+1.05,hz).addScaledVector(ahead,-.22);
-      } else {
-        const [fx,fz] = facing(id,state);
-        ahead.set(fx!,.15,fz!).normalize();
-        goal.set(x,snakeGround(x,z)+(snake.up ?? 0)+.45,z).addScaledVector(ahead,1);
-      }
+      const short = snake.short ?? new THREE.Vector3(), part = height*(hiker ? 1 : Math.min(1,MISSES/(short.length() || 1)));
+      snake.slid = short.clone().multiplyScalar(part);
+      snake.slid.y = snakeGround(x+snake.slid.x,z+snake.slid.z)-snakeGround(x,z);
+      root.position.add(snake.slid);
+      root.updateMatrixWorld(true);
+      continue;
     }
-    carryHead(animal,goal,ahead,height);
+    const goal = new THREE.Vector3(), ahead = new THREE.Vector3(), away = closeUp(camera,animal.motion.headLen,reduceMotion);
+    camera.getWorldDirection(ahead);
+    goal.copy(camera.position).addScaledVector(ahead,away);
+    // The open mouth hangs below the eyes. Center the whole face.
+    goal.y += animal.motion.headLen*.4;
+    camera.rotateX(jolt(now-leap.start,reduceMotion));
+    camera.updateMatrixWorld();
+    carryHead(animal,goal,ahead.negate(),height);
   }
 }
 

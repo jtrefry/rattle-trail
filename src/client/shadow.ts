@@ -41,18 +41,18 @@ export function makeUnder(scene: THREE.Scene) {
     transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4,
     vertexShader:"varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}",
     fragmentShader:"varying vec2 v; void main(){gl_FragColor=vec4(.012,.008,.006,.6*(1.-smoothstep(.1,.5,length(v-.5))));}",
-  }),PATCHES), at=new THREE.Matrix4(), size=new THREE.Vector3(), flat=new THREE.Quaternion();
+  }),PATCHES), at=new THREE.Matrix4(), size=new THREE.Vector3(), spot=new THREE.Vector3(), flat=new THREE.Quaternion();
   patches.frustumCulled=false;
   scene.add(patches);
-  /** Every frame, whoever lies on the ground now, and where they are seen from. */
-  return (snakes: Iterable<TrailAnimal>,from: THREE.Vector3)=>{
+  /** Every frame, whoever lies on the ground now, how far each has slid from its place, and where they are seen from. */
+  return (snakes: Iterable<{animal: TrailAnimal, slid?: THREE.Vector3 | null}>,from: THREE.Vector3)=>{
     let count=0;
-    for (const {motion:{state:{contacts},hwMax}} of snakes) {
+    for (const {animal:{motion:{state:{contacts},hwMax}},slid} of snakes) {
       if (!contacts[0] || contacts[0].position.distanceTo(from)>SEEN) continue;
       size.setScalar(hwMax*6);
       for (let i=1;i<contacts.length && count<PATCHES;i+=2) {
         const {contact,position}=contacts[i]!;
-        if (contact) patches.setMatrixAt(count++,at.compose(position,flat,size));
+        if (contact) patches.setMatrixAt(count++,at.compose(slid ? spot.addVectors(position,slid) : position,flat,size));
       }
     }
     patches.count=count;

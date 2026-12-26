@@ -62,4 +62,6 @@ export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">
   sipped?: Sipped | null;
   /** Where a carried snake was before it was lifted to the fork. */
   restPose?: { root: THREE.Object3D; pos: THREE.Vector3; rotation: THREE.Quaternion } | null;
+  /** How far its coil has slid after its neck, in a strike. */
+  slid?: THREE.Vector3 | null;
 }

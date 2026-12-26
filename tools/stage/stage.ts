@@ -83,7 +83,7 @@ const stage={
       sun.target.updateMatrixWorld();
       far.draw(you(now,x,z),{snakes,hikers:[],newborns:[],gems:[],food:[],fish:[],tracks:[],dust:[],playing:{hikers:1,snakes:0}} as unknown as View,focus,camera,1/60,time+i/60);
     }
-    under(lying.map(({animal})=>animal),camera.position);
+    under(lying,camera.position);
     take();
   },
   /** Leave everything but the snakes out of the picture. Without a graphics card, the rest takes a second every time. */
