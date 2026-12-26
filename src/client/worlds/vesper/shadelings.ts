@@ -98,19 +98,16 @@ function silhouette(stage: Stage) {
   const mood={ears:{value:0},stoop:{value:1},late:{value:0},yours:{value:0},dark:{value:0},breeze:{value:0}};
   const look=rework(new THREE.MeshBasicMaterial({color:0x06030b,side:THREE.DoubleSide,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),"long-ears",shader=>{
     Object.assign(shader.uniforms,mood);
-    shader.vertexShader="varying vec2 on_;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>\non_=vec2((uv.x-.5)*1.7,uv.y*${HIGH.toFixed(1)});`)
-      // It falls on the grass as well, but not on the boots that it begins at.
-      .replace("#include <project_vertex>",`#include <project_vertex>
-      vec4 nearer=projectionMatrix*(mvPosition*(1.-min(.6,.75*smoothstep(.03,.3,uv.y)/max(.1,-mvPosition.z))));gl_Position.z=nearer.z/nearer.w*gl_Position.w;`);
+    shader.vertexShader="varying vec2 on_;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>\non_=vec2((uv.x-.5)*1.7,uv.y*${HIGH.toFixed(1)});`);
     shader.fragmentShader=`varying vec2 on_;uniform float ears,stoop,late,yours,dark,breeze;
       float bar(vec2 p,vec2 a,vec2 b,float r){vec2 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.))-r;}
-      vec2 hand(float up,float beat){return mix(vec2(.31,.84),vec2(.50+.16*sin(beat),1.92),up);}\n`+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+      vec2 hand(float up,float beat){return mix(vec2(.31,.84),vec2(.64+.14*sin(beat),1.78),up);}\n`+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
       vec2 p=vec2(on_.x,on_.y/stoop);float side=p.x<0. ? -1. : 1.;vec2 m=vec2(abs(p.x),p.y);
       float d=min(bar(m,vec2(.10,0.),vec2(.08,.86),.07),bar(m,vec2(0.,.92),vec2(.03,1.32),.19));
       d=min(d,length(p-vec2(0.,1.62))-.125);
       // Two long ears, and one of them is never quite still.
-      vec2 tip=vec2(.19+.04*side*sin(breeze*.9),1.74+.62*ears);
-      d=min(d,bar(m,vec2(.055,1.70),tip,.025+.05*ears*smoothstep(1.7,1.95,m.y)*smoothstep(2.46,2.2,m.y)));
+      vec2 tip=vec2(.23+.05*side*sin(breeze*.9),1.74+.62*ears);
+      d=min(d,bar(m,vec2(.055,1.70),tip,.025+.055*ears*smoothstep(1.7,1.95,m.y)*smoothstep(2.46,2.2,m.y)));
       float up=side>0. ? late : yours;
       vec2 end=hand(up,breeze*(side>0. ? 7.5 : 8.5));
       d=min(d,min(bar(m,vec2(.2,1.36),end,.055),length(m-end)-.05-.05*up));
@@ -119,6 +116,7 @@ function silhouette(stage: Stage) {
   });
   const mesh=new THREE.Mesh(shape,look);
   mesh.raycast=()=>{};
+  mesh.renderOrder=3;
   mesh.frustumCulled=false;
   mesh.visible=false;
   stage.group.add(mesh);
@@ -270,10 +268,10 @@ export function shadelings(stage: Stage) {
         const goal=points_ && lit<.4 ? Math.atan2(points_.x-at.x,points_.z-at.z) : Math.atan2(AWAY.x,AWAY.y);
         if (Number.isNaN(one.way)) one.way=goal;
         one.way+=Math.atan2(Math.sin(goal-one.way),Math.cos(goal-one.way))*Math.min(1,dt*3);
-        const fx=Math.sin(one.way), fz=Math.cos(one.way), wide=THREE.MathUtils.lerp(1.7,1,rise(40,110,meters));
+        const fx=Math.sin(one.way), fz=Math.cos(one.way), wide=THREE.MathUtils.lerp(1.8,1,rise(40,110,meters)), broad=THREE.MathUtils.lerp(1.6,1,rise(40,110,meters));
         const blink=1-rise(.97,1,Math.sin(time*.83+i)), tall=THREE.MathUtils.lerp(1.2,Math.min(2.6,1/Math.sin(high)*.55),lit);
         eyes.forEach((eye,k)=>{
-          const side=(k ? 1 : -1)*.062, ex=at.x+fx*far-fz*side, ez=at.z+fz*far+fx*side;
+          const side=(k ? 1 : -1)*.062*broad, ex=at.x+fx*far-fz*side, ez=at.z+fz*far+fx*side;
           eye.position.set(ex,height(ex,ez)+.03,ez);
           eye.rotation.y=Math.atan2(fx,fz);
           eye.scale.set(grown*wide,1,grown*tall*wide*Math.max(.1,blink));
@@ -282,7 +280,7 @@ export function shadelings(stage: Stage) {
         shade.mesh.visible=seen>.02;
         if (shade.mesh.visible) {
           const waved=scene && (own ? scene.mine : !scene.mine && Math.hypot(scene.x-at.x,scene.z-at.z)<4) ? scene : null, {mood}=shade;
-          shade.lay(at.x,at.z,fx,fz,long,THREE.MathUtils.lerp(1.35,1,rise(40,110,meters)));
+          shade.lay(at.x,at.z,fx,fz,long,broad);
           mood.ears.value=grown; mood.stoop.value=crouch; mood.breeze.value=time;
           mood.dark.value=THREE.MathUtils.lerp(.92,.7,rise(20,90,meters))*seen*Math.max(.35,grown);
           mood.late.value=waved ? waved.through("late",.5)*waved.ending(1.6) : 0;
