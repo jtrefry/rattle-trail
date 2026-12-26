@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What a small animal says, on a small board over its head. In a hard winter

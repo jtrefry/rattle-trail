@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What a bite, a burn, a chill and a cough do to a body, how a medicine looks

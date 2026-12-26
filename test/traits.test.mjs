@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The API chooses a snake's traits by name, and the game must know every name.

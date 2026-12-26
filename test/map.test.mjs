@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 import test from "node:test";
 import assert from "node:assert/strict";

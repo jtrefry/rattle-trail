@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // One of the game's own snakes, with every scale and its own traits, laid along

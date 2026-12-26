@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Who lives under the Listening Ice. Three singers, of whom nobody has ever

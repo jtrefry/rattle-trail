@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A bite as everybody else sees it, with real snakes, frame by frame.

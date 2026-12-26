@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What stands at a camp: a tent, a lantern on a crooked pole, and a crate. The

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A block of old ice with air in it, where a hiker can breathe in winter. The

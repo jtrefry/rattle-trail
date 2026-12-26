@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What hangs in the Hollow Trunk. It goes up and down with the wind, and

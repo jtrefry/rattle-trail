@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // The leap of a snake that bites. The bitten player sees it come at the

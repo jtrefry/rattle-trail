@@ -1,5 +1,4 @@
 #!/bin/sh
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 #
 # Tell the outside alarm that the game is well. trail-ping.timer runs this

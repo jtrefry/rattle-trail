@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The Long Piece, for rattles. It is slow and sad, and then it turns out to

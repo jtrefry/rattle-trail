@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The tune that the Hollow plays when all nine bells are full, and the sounds

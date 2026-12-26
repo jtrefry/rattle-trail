@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! Natural cover a snake can slip into: rock fissures and hollow logs.

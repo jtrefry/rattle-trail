@@ -1,4 +1,3 @@
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 #
 # The private game API for the test trail. It listens on localhost, and only

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The second ring, the one to Thaw. The eleven stones at its foot, where people

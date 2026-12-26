@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A packet of seeds on the outside of a pack, for whoever carries one between

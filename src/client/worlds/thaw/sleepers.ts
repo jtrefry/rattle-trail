@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Everybody who sleeps through the winter: rolled up in a bowl of moss, nose to

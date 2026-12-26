@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A ring lies a hand high over the ground, and a coil begins below that. So it must never be drawn over a snake.

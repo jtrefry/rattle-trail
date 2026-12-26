@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The pictures that a world is covered in: its ground, rock, bark, leaves and

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Vesper: the wind has torn a row of black sails loose. It blows from the

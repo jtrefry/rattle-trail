@@ -1,8 +1,7 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! The private Rattle Trail API: lasting account, snake, score, and
-//! hiker records, built on rattle-tiny-api. Only the trail server calls it.
+//! hiker records, built on rattle-framework-api. Only the trail server calls it.
 
 #![dialect(Rust)]
 #![never_panics]
@@ -14,11 +13,53 @@ mod routes;
 mod season;
 mod traits;
 
+use std::io;
+use std::path::Path;
 use std::process::ExitCode;
 
-use tiny_api::axum;
-use tiny_api::{run, Kit};
+use api::axum;
+use api::{run, setting, Config};
+use store::Store;
+use store_files::Files;
 
 fn main() -> ExitCode {
-    axum::exit(Kit::from_env("trail_records").and_then(|kit| run(records::Records::new(kit))))
+    axum::exit(start())
+}
+
+fn start() -> io::Result<()> {
+    let config = Config::read(|name| {
+        let value = setting(name, "");
+        if name == "API_KEYS" { with_names(&value) } else { value }
+    })?;
+    let files = Files::open(Path::new(&setting("DATA_DIR", "data")))?;
+    run(records::Records::new(config, Store::new(files)))
+}
+
+/// `API_KEYS`, with the name `trail` for every key that has none.
+///
+/// The key on the live server was made before keys had names. Its file stays as
+/// it is, because a release that fails puts back the last program, which reads
+/// the same file and knows no names.
+fn with_names(keys: &str) -> String {
+    let named = |key: &str| {
+        let key = key.trim();
+        if key.is_empty() || key.contains(':') { key.to_string() } else { format!("trail:{key}") }
+    };
+    keys.split(',').map(named).collect::<Vec<String>>().join(",")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use api::Keys;
+
+    #[test]
+    fn a_key_without_a_name_is_the_trail_servers() {
+        assert_eq!(with_names("0123456789abcdef"), "trail:0123456789abcdef");
+        assert_eq!(with_names("trail:0123456789abcdef"), "trail:0123456789abcdef");
+        let both = Keys::parse(&with_names("0123456789abcdef, stock:fedcba9876543210,")).unwrap();
+        assert_eq!(both.holder("0123456789abcdef"), Some("trail"));
+        assert_eq!(both.holder("fedcba9876543210"), Some("stock"));
+        assert!(Keys::parse(&with_names("")).unwrap() == Keys::none());
+    }
 }

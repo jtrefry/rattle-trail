@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // One headless Chrome with one page, for the tools here that draw. It uses the

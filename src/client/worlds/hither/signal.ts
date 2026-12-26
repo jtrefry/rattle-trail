@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The big lamp of each camp, for talking to another planet. Somebody beat a

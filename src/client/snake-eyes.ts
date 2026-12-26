@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // A snake's eyes: their color, and the shape of the pupil. Most snakes have a

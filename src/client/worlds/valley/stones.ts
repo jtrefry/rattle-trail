@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The ring at Cedar Run, late in the night, when nobody is talking. Eleven

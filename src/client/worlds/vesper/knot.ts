@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A leaf from the bright side and a mitten from the dark one, tied to a stone

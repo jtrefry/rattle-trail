@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Keys, for whoever has them. A phone has none, so nothing there names one,

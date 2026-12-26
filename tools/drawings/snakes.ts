@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How rattlesnakes sit for their portraits. Whoever draws one here never leaves

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What grows on Thaw, and what lies there until it does. Half of this is only

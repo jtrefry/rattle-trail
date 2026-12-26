@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The drawing table of draw.mjs. Everybody in the journal sits here once, for

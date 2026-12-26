@@ -1,5 +1,4 @@
 #!/bin/sh
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 #
 # Let only Cloudflare reach ports 80 and 443 on the Linode, and only the

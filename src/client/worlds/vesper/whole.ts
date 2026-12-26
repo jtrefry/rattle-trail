@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // All of Vesper at once, for whoever stands high enough: from the hot side to

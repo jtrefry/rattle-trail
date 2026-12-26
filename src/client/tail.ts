@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How a snake holds its rattle. The rule has no exception: a rattle can always

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What grows on Umbra wears these. The light there is pale by day, and gone in

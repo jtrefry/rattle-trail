@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What lies past the edge of the valley. Nobody can go there, but everybody can

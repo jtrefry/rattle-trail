@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A rattlesnake asleep on a warm server. The tail hangs over the front edge,

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The section on rattlesnakes: what every hiker should know, each snake that a

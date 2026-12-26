@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 import { inWater, blocked, clearPath } from "./layout.ts";
 import type { Point } from "./layout.ts";

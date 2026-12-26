@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! The trail itself: messages, movement, strikes, claims, and the clock.

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Pictures and words that are drawn on something: paper, a screen, a sign.

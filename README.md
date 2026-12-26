@@ -38,7 +38,7 @@ It is all free. There is nothing to buy, and no email or password: you get an ac
 
 ## How it is built
 
-This is also the reference app for two open source frameworks for building with AI. AI wrote the code, and the compiler checked it.
+This is also the reference app for [Rattle Framework](https://github.com/jtrefry/rattle-framework), which is open source and made for building with AI. AI wrote the code, and the compiler checked it.
 
 ```mermaid
 flowchart LR
@@ -52,8 +52,8 @@ flowchart LR
 
 | Part | What it does | Built on |
 |---|---|---|
-| [`server/`](server/README.md) | Serves the page, keeps the accounts, and runs the live trail over WebSockets | [Rattle Web](https://github.com/jtrefry/rattle-web) |
-| [`api/`](api/README.md) | Keeps the snakes, scores, and passkeys, out of reach of the internet | [Rattle Tiny API](https://github.com/jtrefry/rattle-tiny-api) |
+| [`server/`](server/README.md) | Serves the page, keeps the accounts, and runs the live trail over WebSockets | [Rattle Web](https://github.com/jtrefry/rattle-framework-web) |
+| [`api/`](api/README.md) | Keeps the snakes, scores, and passkeys, out of reach of the internet | [Rattle API](https://github.com/jtrefry/rattle-framework-api) |
 | [`src/client/`](src/client) | Draws the trail, in strict TypeScript | [three.js](https://threejs.org) |
 
 Some things worth a look:
@@ -119,6 +119,6 @@ The music was written for this game, and is played on public domain recordings o
 
 ## License
 
-MIT License. See [LICENSE](LICENSE). Copyright 2026 James Trefry. An independent project, not affiliated with Anthropic.
+MIT License. See [LICENSE](LICENSE). An independent project, not affiliated with Anthropic.
 
 The snake at the top is Ridge King, one of eleven epic sets. At most 10 snakes get each.

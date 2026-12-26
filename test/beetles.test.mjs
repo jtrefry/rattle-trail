@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // When a column of mirror beetles stands still, a flash runs down the line, for

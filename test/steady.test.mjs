@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Nobody may be missing for one picture. A snake lies still while a phone draws

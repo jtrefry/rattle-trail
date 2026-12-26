@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How the star map is drawn, in pen and wash: suns with their rays, paths that

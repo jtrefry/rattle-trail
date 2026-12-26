@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The valley's rocks, and its three caves, which are heaps of them. Somebody

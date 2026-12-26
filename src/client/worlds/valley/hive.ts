@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Wild bees in the hollow log near Echo cave. The log is one of the forest's

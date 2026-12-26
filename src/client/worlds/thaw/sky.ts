@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What stands round Thaw: the peaks, the glacier that made it, and the sun.

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Where Umbra ends. Three moons pull at this ground, and here it gave up. It

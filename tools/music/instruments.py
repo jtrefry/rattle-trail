@@ -1,4 +1,3 @@
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 
 """Play notes from recordings of real instruments. All the recordings are CC0: see README.md."""

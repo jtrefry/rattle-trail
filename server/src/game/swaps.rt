@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! Practice-only, one-for-one snake swaps. An invitation moves nothing: each

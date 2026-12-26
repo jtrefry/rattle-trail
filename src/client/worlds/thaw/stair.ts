@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The Blue Stair: a crack in old ice that somebody has cut steps into. One goes

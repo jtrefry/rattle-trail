@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The best place for the best minute of an ordinary day. The sun has flashed,

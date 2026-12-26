@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Going along with a creature. The rules are in `server/src/game/rides.rt`:

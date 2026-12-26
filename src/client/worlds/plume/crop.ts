@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The row in the Snowfields that has a gap in it. Whoever crouches there for

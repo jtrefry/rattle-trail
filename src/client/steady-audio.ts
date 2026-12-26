@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Sounds that go on for as long as somebody asks for them, such as wind, or

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The rock where the Pacers sleep. Somebody carved it before anybody can have

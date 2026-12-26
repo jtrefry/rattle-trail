@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A visiting snake turns paler or darker, and every marking on it still shows.

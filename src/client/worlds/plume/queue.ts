@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The queue at Lantern Shelf. It is always there, and it always moves: round

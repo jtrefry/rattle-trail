@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How finely somebody is drawn, for `hiker-levels.ts`, which chooses it, and

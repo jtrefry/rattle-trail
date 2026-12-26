@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The leaves of Plume, from one picture: a small green one on a stalk, and a

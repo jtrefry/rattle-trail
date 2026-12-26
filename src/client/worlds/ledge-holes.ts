@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A crack in very old ice. It is open where a rope goes down, runs out thin at

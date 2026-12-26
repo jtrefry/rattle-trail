@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Plays the page in headless Chrome, as a hiker and as a snake, against a
@@ -27,6 +26,8 @@ try {
   // Somebody new is shown only what they need to set out. The rest is one button away.
   await page.click("everything");
   await page.shown("outfit");
+  // Somebody new sees only their hiker at first. The clothes and the snake are behind this.
+  await page.click("everything");
   await page.run(`document.getElementById("look-shirt").value="rust"`);
   await page.picture("outfit");
   // On a small screen the buttons are folded into one, and fold after a choice.

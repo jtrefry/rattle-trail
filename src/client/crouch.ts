@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A crouch: the hips sink, the knees bend, and the back leans. The walk goes on

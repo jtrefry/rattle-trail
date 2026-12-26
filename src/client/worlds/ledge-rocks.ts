@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A rock with a flat top, as wind and frost leave one: hard beds that stand

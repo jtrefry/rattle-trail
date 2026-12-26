@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What Umbra sounds like: each sound is worked out here, once, when somebody

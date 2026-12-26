@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // The skin shader of Procedural Animals draws every animal that there is: fur in

@@ -1,5 +1,4 @@
 #!/bin/sh
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 #
 # Put Rattle, its compiler, the libraries, and Bazel where the builds look for
@@ -97,7 +96,7 @@ if [ -e "$compiler" ] && ! ours "$work/rattle"; then
   echo "keeping your own compiler: $compiler"
 else
   mkdir -p "$work/rattle/rattle/build"
-  fetch 'jtrefry/rattle-tiny-api/releases/[^ ]+/rattle' COMPILER_SHA256 "$compiler"
+  fetch 'jtrefry/rattle-framework-api/releases/[^ ]+/rattle' COMPILER_SHA256 "$compiler"
 fi
 
 if ! command -v bazel >/dev/null; then

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Many rattlesnakes at once, for the scenes that need them: lines that march,

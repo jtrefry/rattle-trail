@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Breath-bells. The skin of one is as thin as a soap bubble, with a small light

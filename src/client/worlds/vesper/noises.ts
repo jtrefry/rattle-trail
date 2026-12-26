@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The three sounds of the end that no single tone can make: a whistle with a pea

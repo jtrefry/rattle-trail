@@ -2,7 +2,7 @@
 
 Status: each world has its folder and its note, and every secret and ending is in the code in plain words. The page for readers is there, and so is the first of the secrets that begin here. It goes with [stories](stories.md) and [the big picture](big-picture.md).
 
-Rattle Trail is a showcase for the Rattle language, for `rattle-web`, which runs the trail server, and for `rattle-tiny-api`, which runs the records service. **We want people to read the code, so we hide things in it.** Looking for secrets there is part of the game, and not cheating.
+Rattle Trail is a showcase for the Rattle language, for `rattle-framework-web`, which runs the trail server, and for `rattle-framework-api`, which runs the records service. **We want people to read the code, so we hide things in it.** Looking for secrets there is part of the game, and not cheating.
 
 ## Two ways to play
 
@@ -56,9 +56,9 @@ The hunt brings people in. What they find should show Rattle at its best.
 | **One folder for each world,** with its sky, places, creatures, snakes, story, and secrets | How to describe something large in a small, typed way |
 | **One set of rules for all worlds** | Adding a world without changing the rules |
 | **The light line, seasons, and eclipses** | Small functions of time, each with tests |
-| **The live trail** | A shared game over WebSockets, on `rattle-web` |
-| **World and creature pages on the website** | Pages made on the server, on `rattle-web` |
-| **Snakes, journals, and discoveries** | A small, safe records service, on `rattle-tiny-api` |
+| **The live trail** | A shared game over WebSockets, on `rattle-framework-web` |
+| **World and creature pages on the website** | Pages made on the server, on `rattle-framework-web` |
+| **Snakes, journals, and discoveries** | A small, safe records service, on `rattle-framework-api` |
 
 Each world's folder opens with a short note: what is here, where to start reading, and that something in it is hidden.
 

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The Organ, when somebody plays it. Each of three vents has a moon beside it,

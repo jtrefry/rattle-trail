@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 import type { Point } from "./layout.ts";
 import { MINES, CELL, cavePoint } from "./mines.ts";

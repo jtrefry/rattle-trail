@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What comes up when somebody sows the shape that the Mirror shows: one plant

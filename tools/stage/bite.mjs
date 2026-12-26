@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A bite, picture by picture, as somebody who stands beside it sees it. A

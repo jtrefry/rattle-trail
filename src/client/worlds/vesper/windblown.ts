@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The wind of Vesper always goes from the cold to the hot, because cold air is

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // deploy/update.sh replaces the live game, so it is tested against a pretend

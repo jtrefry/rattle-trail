@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The game, with a camera on a stand. take.mjs builds this in place of the

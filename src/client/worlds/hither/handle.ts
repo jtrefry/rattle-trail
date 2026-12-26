@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The handle of the big lamp. Whoever flashes it is seen to pull it, the slats

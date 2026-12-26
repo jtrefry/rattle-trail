@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Umbra's sky. The giant never moves, because Umbra always keeps the same

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Everything alive on Thaw that is not a flower. Whoever sleeps through the

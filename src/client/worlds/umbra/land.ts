@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What grows and what stands on Umbra. Nothing here has ever needed to look

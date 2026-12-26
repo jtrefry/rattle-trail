@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Three kites that tied themselves to the highest rock there is: the wall beside

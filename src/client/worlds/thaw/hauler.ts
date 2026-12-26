@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The Haulers: two hills of wool with a trunk at one end. They walk over the

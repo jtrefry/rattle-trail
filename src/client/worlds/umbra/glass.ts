@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The crystals of the Shard Field. They are clear: what you see in one is the

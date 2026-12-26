@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The shape of the crack that the Blue Stair goes down into, and nothing else,

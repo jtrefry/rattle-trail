@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A rattlesnake costs a phone little, from near and from far, and six of them

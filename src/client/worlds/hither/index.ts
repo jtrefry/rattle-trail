@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How Hither looks: wet, mild, and blue, with a sea that never goes home.

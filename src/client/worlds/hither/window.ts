@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The ring between Hither and Yon, while it is open. Its floor is gone, and

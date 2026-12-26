@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Base Camp, where everybody waits for the light to come back. A tent of two

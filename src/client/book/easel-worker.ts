@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The worker that draws a player's own snakes. The page sends it a canvas, then

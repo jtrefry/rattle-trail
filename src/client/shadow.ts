@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How close a shadow comes to whoever throws it, and the dark under a snake.

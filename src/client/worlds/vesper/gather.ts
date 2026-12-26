@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What grows on Vesper for the pot, while somebody gets it: the dust that walks

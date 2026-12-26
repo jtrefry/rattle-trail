@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Yon: somebody on the other world has a lamp, and is pointing it at four
