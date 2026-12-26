@@ -102,7 +102,7 @@ const fn note(id: &'static str, spot: Pt, shown: &'static str) -> Moment {
     Moment { range: 5.0, shown, ..moment(id, Kind::Trace, spot) }
 }
 
-static MOMENTS: [Moment; 18] = [
+static MOMENTS: [Moment; 19] = [
     // The slot is close to the robot, so it comes before all talk.
     Moment {
         act: "Slide the server in",
@@ -157,6 +157,12 @@ static MOMENTS: [Moment; 18] = [
         says: "A robot is putting a server into a rack. It looks up. \"You're not supposed to be here. How did you get back?\" It points at the ring. \"Well, go on then.\"",
         hint: "Something is working in the hallway.",
         ..robot("hello", Kind::Story)
+    },
+    Moment {
+        when: &[When::Snake, When::After("hello")],
+        says: "It looks at your rattle, and then at the third server along, where somebody is already asleep. \"One is a colleague,\" it says. \"Two is an infestation.\" It moves a cable out of your way.",
+        wobble: "he says that to everybody. he brings us a blanket in winter",
+        ..robot("colleague", Kind::Secret)
     },
     Moment {
         when: &[When::After("hello"), When::Signed],

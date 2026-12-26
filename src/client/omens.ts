@@ -73,6 +73,8 @@ function words(omen: Omen,you: You,yaw: number): string {
     case "restart": {
       const left=next ? Math.ceil(next[3]/1000) : 3;
       if (next && next[3]<3000) return "Hold still: "+left+" · Restarted "+got+"/"+need;
+      // How far it is all the way round would tell that there is a way round.
+      if (next && away(next[1],next[2])>150) return "Somewhere along the hall · Restarted "+got+"/"+need;
       return (next ? to(next[1],next[2])+" to a dark one" : "All of them are blinking")+" · Restarted "+got+"/"+need;
     }
   }

@@ -327,6 +327,8 @@ impl Game {
         let Some(far) = world.far.filter(|_| !player.finished) else { return };
         let haven = world.haven(at);
         let air = player.trip.as_ref().map_or(0.0, |trip| trip.left());
+        // The robot has to have noticed somebody before they are company.
+        let greeted = world.id != "hall" || player.knows("hall/hello");
         let errands = &mut player.run.errands;
         let out = errands.farthest;
         // A ring somewhere else has air as well, but it is not camp.
@@ -351,7 +353,7 @@ impl Game {
                         let beside = |site: super::worlds::Site| {
                             far.creatures.iter().enumerate().any(|(which, one)| one.id == id && dist(site.creature(which, now), at) < BESIDE)
                         };
-                        if world.site().map_or(false, beside) { seconds } else { 0.0 }
+                        if greeted && world.site().map_or(false, beside) { seconds } else { 0.0 }
                     }
                     "at" => match far.places.iter().find(|place| place.id == id && dist(place.at, at) < place.range) {
                         Some(place) if !errands.been.contains(&place.id) => {

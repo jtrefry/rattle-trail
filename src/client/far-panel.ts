@@ -39,7 +39,9 @@ export function drawFarPanel(you: You,world: Realm | null) {
   $("slots").hidden=!mine || you.role!=="hiker" && !mine.satchel.length;
   if (you.role==="hiker") {
     const words=you.bites+" of 3 bites";
-    if (!$("stats-row").textContent.endsWith(words)) {
+    // In a place where nothing bites, nobody has to count.
+    if (world?.loops && !you.bites) $("stats-row").replaceChildren();
+    else if (!$("stats-row").textContent.endsWith(words)) {
       const marks=make("span","bites","●".repeat(you.bites)+"○".repeat(Math.max(0,3-you.bites))+" ");
       marks.setAttribute("aria-hidden","true");
       $("stats-row").replaceChildren(marks,document.createTextNode(words));

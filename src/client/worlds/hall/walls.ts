@@ -120,7 +120,7 @@ export function fuse(sound: Sound): Shown {
 export function bestOfTheMonth(open: boolean,name: string): Shown {
   const object=new THREE.Group();
   cover(object,0xcfc7b4);
-  panel(object,picture(700,150,pen=>{ pen.fillStyle="#2c3a40"; pen.fillRect(0,0,700,150); pen.textAlign="center"; lined(pen,"EMPLOYEE OF THE MONTH",350,50,690,60,`700 45px ${PRINT}`,"#f3efe4"); }),.72,.154,0,2.38);
+  panel(object,picture(700,150,pen=>{ pen.fillStyle="#2c3a40"; pen.fillRect(0,0,700,150); pen.textAlign="center"; lined(pen,"EMPLOYEE OF THE MONTH",350,54,699,60,`700 43px ${PRINT}`,"#f3efe4"); }),.72,.154,0,2.38);
   const robot=(n: number)=>picture(160,190,pen=>{
     pen.fillStyle=["#8fb0bd","#bda58f","#9fbd8f","#b79fc0"][n%4]!; pen.fillRect(0,0,160,190);
     const tip=(speck(n,3)-.5)*.16; pen.translate(80,105); pen.rotate(tip);
@@ -197,7 +197,8 @@ export function plates(names: readonly string[]): Shown {
   cover(object,0x4a3626,1.6);
   panel(object,picture(1000,130,pen=>{ pen.fillStyle="#4a3626"; pen.fillRect(0,0,1000,130); pen.textAlign="center"; lined(pen,"THEY WENT ALL THE WAY",500,34,990,60,`600 66px ${BOOK}`,"#e7c878"); }),1.4,.182,0,2.42);
   const brass=(name: string)=>picture(440,104,pen=>{ const shine=pen.createLinearGradient(0,0,440,104); shine.addColorStop(0,"#b8893a"); shine.addColorStop(.4,"#ecd08a"); shine.addColorStop(1,"#a5762c"); pen.fillStyle=shine; pen.fillRect(0,0,440,104); pen.textAlign="center"; pen.textBaseline="middle"; pen.fillStyle="#3a2712"; pen.font=`600 ${name.length>13 ? 36 : 48}px ${BOOK}`; pen.fillText(name,220,54,410); });
-  for (let i=0;i<14;i++) { const name=names[i] ?? "", x=i%2 ? .37 : -.37, y=2.16-.2*Math.floor(i/2); put(object,new THREE.BoxGeometry(.64,.15,.014),matte(name ? 0x9c7433 : 0x5b4530,{roughness:.4,metalness:.3}),x,y,.012).castShadow=false; if (name) panel(object,brass(name),.61,.13,x,y,.021); }
+  const all=[...names,"The robot, daily","Somebody asleep"];
+  for (let i=0;i<14;i++) { const name=all[i] ?? "", x=i%2 ? .37 : -.37, y=2.16-.2*Math.floor(i/2); put(object,new THREE.BoxGeometry(.64,.15,.014),matte(name ? 0x9c7433 : 0x5b4530,{roughness:.4,metalness:.3}),x,y,.012).castShadow=false; if (name) panel(object,brass(name),.61,.13,x,y,.021); }
   const whole=weld(object), holds=new THREE.Group(); holds.add(whole);
   return {object:holds};
 }
@@ -209,7 +210,7 @@ export function model(): Shown {
   put(box,new THREE.BoxGeometry(LONG,.012,.3),white,0,.85,.22);
   for (const z of [.075,.365]) for (let i=0;i<48;i++) put(box,new THREE.BoxGeometry(.026,.11,.02),dark,-LONG/2+.015+.03*i,.911,z);
   object.add(weld(box));
-  panel(object,picture(900,110,pen=>{ pen.fillStyle="#f3efe4"; pen.fillRect(0,0,900,110); pen.textAlign="center"; lined(pen,"THE HALLWAY. Actual size, from very far away.",450,36,880,50,`600 38px ${PRINT}`); }),.9,.11,0,.66,.424);
+  panel(object,picture(900,110,pen=>{ pen.fillStyle="#f3efe4"; pen.fillRect(0,0,900,110); pen.textAlign="center"; lined(pen,"THE HALLWAY. Actual size, from very far away.",450,38,880,50,`600 33px ${PRINT}`); }),.9,.11,0,.66,.424);
   const robot=new THREE.Group(); put(robot,new THREE.CapsuleGeometry(.006,.008,4,8),matte(0xeef1f1),0,.012,0); put(robot,new THREE.SphereGeometry(.0062,10,8),matte(0xeef1f1),0,.027,0); put(robot,new THREE.BoxGeometry(.01,.0025,.01),matte(0xe5792b),0,.034,0); robot.position.set(.004,.857,.13); object.add(weld(robot));
   const you=new THREE.Group(); put(you,new THREE.CapsuleGeometry(.0052,.014,4,8),matte(0x3f6f9f),0,.014,0); put(you,new THREE.SphereGeometry(.0052,10,8),matte(0xe0b08c),0,.031,0); put(you,new THREE.BoxGeometry(.01,.013,.007),matte(0x5b4028),0,.02,-.007);
   const walker=new THREE.Group(); walker.add(weld(you)); object.add(walker);
@@ -232,7 +233,7 @@ export function map(): Shown {
     pen.strokeStyle="#26221c"; pen.lineWidth=12; pen.lineCap="round"; pen.beginPath(); pen.moveTo(70,560); pen.lineTo(830,560); pen.stroke();
     pen.setLineDash([4,22]); pen.beginPath(); pen.moveTo(10,560); pen.lineTo(60,560); pen.moveTo(840,560); pen.lineTo(890,560); pen.stroke(); pen.setLineDash([]);
     pen.fillStyle="#c23b2e"; pen.beginPath(); pen.arc(450,560,26,0,7); pen.fill(); lined(pen,"YOU ARE HERE",450,430,800,60,`700 52px ${PRINT}`,"#c23b2e");
-    lined(pen,"Scale: yes",450,900,800,50,`40px ${PRINT}`); lined(pen,"or here. or here",620,620,300,46,`40px ${HAND}`,"#4c6f8f");
+    lined(pen,"Scale: yes",450,900,800,60,`56px ${PRINT}`); lined(pen,"or here. or here",600,620,300,64,`58px ${HAND}`,"#4c6f8f");
   }),.62,.76,0,1.6);
   return still(object);
 }
