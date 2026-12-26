@@ -110,7 +110,7 @@ const whose=(now: Now,name: string)=>people(now).find(one=>one.name===name) ?? p
 // ---- Bell dust ----
 
 const CHIMES=[523.3,587.3,698.5,784,880,1046.5,1174.7] as const;
-function dust({group,height,sound,cast}: Stage) {
+function dust({group,height,sound,cast,close}: Stage) {
   const COUNT=phone ? 420 : 1200, ON=phone ? 70 : 170, once=cues();
   const cloud=(count: number,size: number)=>{
     const shape=new THREE.BufferGeometry(), at=new THREE.BufferAttribute(new Float32Array(3*count),3), shades=new THREE.BufferAttribute(new Float32Array(3*count),3);
@@ -128,7 +128,8 @@ function dust({group,height,sound,cast}: Stage) {
   jar.traverse(node=>{ node.castShadow=false; });
   jar.visible=false;
   group.add(jar);
-  let next=0, covered=0, shown=0, poured=false;
+  let next=0, covered=0, shown=0, poured=false, stands=0;
+  const before=new THREE.Vector2(), front=new THREE.Vector3();
   return (now: Now)=>{
     const {there,time,dt,focus,you}=now, end=there.dials[0] ?? 0, x=X+end, off=Math.abs(x-HOLLOW.x), away=Math.hypot(focus.x-x,Math.max(0,Math.abs(focus.z-HOLLOW.z)-18)), scene=playing(now,"bell-dust");
     const much=(1-rise(21,27,off))*(1-rise(95,130,away));
@@ -163,7 +164,13 @@ function dust({group,height,sound,cast}: Stage) {
       jar.scale.setScalar(Math.max(.01,holds));
       gold.scale.y=Math.max(.02,.62*full);
       shine.opacity=.75+.2*Math.sin(time*9)*Math.sin(time*5.3);
+      // Whoever stands sees it fill, from in front of them. Whoever walks on with the light keeps their eyes on the way.
+      const goes=Math.hypot(wears.x-before.x,wears.z-before.y)/Math.max(.001,dt);
+      stands+=((goes<.5 ? 1 : 0)-stands)*Math.min(1,dt*3);
+      const looks=scene.mine ? rise(.6,1.5,scene.age)*(1-rise(5.4,6.4,scene.age))*rise(.5,.95,stands) : 0, way=Math.atan2(jar.position.x-wears.x,jar.position.z-wears.z);
+      if (looks>0) close(jar.position,front.set(jar.position.x+1.05*Math.sin(way-.35),jar.position.y+.3,jar.position.z+1.05*Math.cos(way-.35)),looks);
     }
+    before.set(wears.x,wears.z);
     if (clings.mesh.visible) {
       const floor=height(wears.x,wears.z), pours=scene ? scene.through("falls",2.6) : 0, last=scene ? scene.ending(3) : 1;
       // So many of them in so small a jar would be one white lump, so there each shines less.
