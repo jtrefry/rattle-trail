@@ -59,11 +59,11 @@ impl Dance {
     /// The thread hangs there.
     pub fn hangs(&self, now: f64) -> bool {
         // Not from later than now, which is on a clock that was set back.
-        self.thread > 0.0 && now - self.thread < HANGS_MS && !(self.thread > now && self.thread.is_finite())
+        self.thread > 0.0 && now - self.thread < HANGS_MS && !(self.thread > now && self.thread < f64::MAX)
     }
     #[cfg(test)]
     pub fn danced() -> Dance {
-        Dance { start: 0.0, thread: f64::INFINITY }
+        Dance { start: 0.0, thread: f64::MAX }
     }
 }
 

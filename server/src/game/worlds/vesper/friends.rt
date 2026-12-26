@@ -81,13 +81,13 @@ impl Friends {
     /// The same, on a clock that somebody has set back: nothing of it can have
     /// happened later than now.
     fn by(self, now: f64) -> Friends {
-        let later = [self.beside, self.looked, self.shadow, self.left, self.coat, self.drank, self.felt.unwrap_or(0.0)].iter().any(|when| *when > now && when.is_finite());
+        let later = [self.beside, self.looked, self.shadow, self.left, self.coat, self.drank, self.felt.unwrap_or(0.0)].iter().any(|when| *when > now && *when < f64::MAX);
         if later { Friends::default() } else { self }
     }
     /// All of that at once, for as long as a test takes.
     #[cfg(test)]
     pub fn all() -> Friends {
-        Friends { beside: f64::INFINITY, ice: true, sand: true, shadow: 1.0, coat: 1.0, drank: f64::INFINITY, ..Friends::default() }
+        Friends { beside: f64::MAX, ice: true, sand: true, shadow: 1.0, coat: 1.0, drank: f64::MAX, ..Friends::default() }
     }
 }
 

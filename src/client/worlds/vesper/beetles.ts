@@ -180,7 +180,8 @@ export function beetles(stage: Stage) {
       column.x=x; column.z=z;
       column.stands=pace>.12 ? 0 : column.stands+dt;
       column.gone+=step*34;
-      const away=Math.hypot(x-now.focus.x,z-now.focus.z), near=away<60, lit=(there.dials[0] ?? 0)-(x-realm.camp.x)>-6;
+      // For as long as there is a piece of the sun over the horizon there.
+      const away=Math.hypot(x-now.focus.x,z-now.focus.z), near=away<60, lit=rise(-95,-35,(there.dials[0] ?? 0)-(x-realm.camp.x));
       if (away<150) seen=true;
       // For a long time in one place, they are asleep in the sand, or at the water.
       // Everybody sees the same flash, so it goes by the clock.
@@ -198,13 +199,13 @@ export function beetles(stage: Stage) {
         crowd.setMatrixAt(n,matrix.compose(at,turn.setFromEuler(way),size.setScalar(near || away<150 ? .88+.24*speck(i,c+3) : 0)));
         mood.setXYZ(n,column.gone+i*2.1,march,0);
         // From far off the glare is larger than the beetle, and stands above the grass.
-        const much=lit ? flash*rise(150,90,away) : 0, glare=at.y+.2+.9*rise(12,45,away);
+        const much=lit*flash*rise(150,90,away), glare=at.y+.2+.9*rise(12,45,away);
         spots.setXYZ(n,px,glare,pz);
         shades.setXYZ(n,much*1.4,much*1.1,much*.75);
         rays.setMatrixAt(n,matrix.makeScale(much,1,1).setPosition(px,glare,pz));
       }
       // A small, dry clatter of feet, and a bright tick for each flash.
-      if (away<16 && !now.still && lit) for (let i=0;i<MANY;i++) if (Math.abs(rests-.35-DOWN*i)<=dt/2) sound.tone(2350+70*i,.09,.016*(1-away/16),"sine",2600+70*i);
+      if (away<16 && !now.still && lit>.1) for (let i=0;i<MANY;i++) if (Math.abs(rests-.35-DOWN*i)<=dt/2) sound.tone(2350+70*i,.09,.016*(1-away/16),"sine",2600+70*i);
     });
     crowd.visible=rays.visible=seen;
     for (const flash of flashes) flash.visible=seen;
