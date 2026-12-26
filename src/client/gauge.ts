@@ -51,7 +51,7 @@ export const sayOut=({out,waits}: Gauge,why=false)=>out==null || (!why && (waits
 export function drawGauge(gauge: Gauge | null | undefined,beyond?: { open: boolean; home: number }) {
   $("gauge").hidden=!gauge;
   if (!gauge) return;
-  const {air,most,home}=gauge, words=beyond ? "Straight on: "+clock(beyond.home)+" to full tanks"+(beyond.open ? "" : ", too far") : advice(gauge);
+  const {air,most,home}=gauge, words=beyond ? "Straight on: "+clock(beyond.home)+(beyond.open ? " to full tanks" : ", too far") : advice(gauge);
   $("gauge-air").style.width=100*air/most+"%";
   $("gauge-home").style.left=Math.min(100,100*home/most)+"%";
   $("gauge-home").hidden=!home;
