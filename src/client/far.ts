@@ -12,7 +12,7 @@ import { partCreature } from "./part.ts";
 import type { Seat } from "./company.ts";
 import { makeFlame } from "./flame.ts";
 import { PAINTERS } from "./worlds/index.ts";
-import { noise, phone, speck, toLine, underfoot } from "./worlds/painter.ts";
+import { lookAt, noise, phone, speck, toLine, underfoot } from "./worlds/painter.ts";
 import type { Air, Creature, Cue, Light, Model, Now, Painter, Sound, Source, Stage } from "./worlds/painter.ts";
 import { makeSoil, TILE } from "./worlds/ground.ts";
 import { bothWays, drawPlainly, PLAINLY } from "./worlds/squares.ts";
@@ -237,7 +237,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     const models=painter.models[kind];
     if (!models) { console.warn("Nothing draws "+kind); return []; }
     const all=Array.isArray(models) ? models : [models];
-    return all.map((model,which)=>crowd(kind,at.filter(([x,z])=>Math.floor(all.length*speck(Math.round(x*9),Math.round(z*9)))===which),model,things));
+    return all.map((model,which)=>crowd(kind,at.filter(([x,z])=>lookAt(all.length,x,z)===which),model,things));
   });
   const ledges=buildLedges(realm.ledges,painter,(object,x,z)=>stand(object,x,z));
   group.add(ledges.solid);

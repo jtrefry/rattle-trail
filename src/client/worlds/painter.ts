@@ -318,6 +318,9 @@ export function speck(i: number, j: number): number {
   return ((n^(n>>>16))>>>0)/4294967296;
 }
 
+/** Which of so many looks something has that stands here. The server asks the same of a sail tree, to know how wide its shadow is: `look_at` in `shadow.rt`. */
+export const lookAt=(many: number,x: number,z: number)=>Math.floor(many*speck(Math.round(x*9),Math.round(z*9)));
+
 const ease=(t: number)=>t*t*(3-2*t);
 const mix=(a: number,b: number,t: number)=>a+(b-a)*t;
 

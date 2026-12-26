@@ -195,8 +195,8 @@ function rootBack(line: Spot[],thick: number[],wear: number): THREE.BufferGeomet
 
 type Spot=[x: number, y: number, z: number];
 interface Tree { trunk: number; top: number; bow: number; foot: number; tall: number; wide: number; which: number }
-/** One tree, one leaf. It has put everything it has into that. */
-const TREES: Tree[]=[
+/** One tree, one leaf. It has put everything it has into that. The server knows these three as well, and gives shade where the shadows of their leaves lie: `LEAVES` in `shadow.rt`. */
+export const TREES: Tree[]=[
   {trunk:.27,top:10.9,bow:.3,foot:1.6,tall:8.7,wide:6.1,which:0},
   // This one never grew tall, and is as wide as a barn door.
   {trunk:.25,top:9,bow:-.35,foot:.95,tall:7.6,wide:6,which:2},

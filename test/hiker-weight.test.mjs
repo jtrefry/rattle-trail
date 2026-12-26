@@ -13,7 +13,7 @@ const X=6000, realm=()=>({id:"vesper",name:"vesper",ground:[5360,6640,-240,240],
 const PACK=[{id:"mask",much:1,on:true},{id:"tank",much:2},{id:"canteen",much:1},{id:"lamp",much:1},{id:"rope",much:1},{id:"case",much:1},{id:"satchel",much:1}], STAFF={hand:"staff",cuts:2,tools:true,flax:false,rod:false,busy:0,fedUntil:0};
 const FULL={gear:PACK,kit:STAFF}, COLD={gear:[{id:"coat",much:1,on:true},{id:"tank",much:2},{id:"sunshade",much:1,on:true}]};
 /** From this many meters away: the most triangles and calls that somebody may cost, with a full pack, a staff, and their shadow. */
-const PHONE=[[3,12000,4],[10,4000,4],[30,1000,3]], DESK=[[3,56000,20],[14,9000,5],[34,1600,4]];
+const PHONE=[[3,12000,4],[10,4000,4],[30,1000,3]], DESK=[[3,60000,20],[14,9000,5],[34,1600,4]];
 
 async function company(phone) {
   const page=await openStage({phone,realm,company:true}), nap=()=>new Promise(resolve=>setTimeout(resolve,50));

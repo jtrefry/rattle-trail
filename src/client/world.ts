@@ -978,7 +978,7 @@ const lit = (light: THREE.Light) => light.visible ? light.intensity*(.21*light.c
 function sendOff(group: THREE.Object3D, worn?: Worn | null) {
   group.removeFromParent();
   worn?.skeleton.dispose();
-  for (const fade of worn?.fades ?? []) fade?.material.dispose();
+  for (const fade of worn?.blends ?? []) fade?.material.dispose();
   group.traverse(part => {
     const body = part as THREE.SkinnedMesh;
     if (!body.isSkinnedMesh || worn?.parts.includes(body)) return;

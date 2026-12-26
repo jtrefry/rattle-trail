@@ -5,11 +5,16 @@
 // look at the numbers behind the light, and then at pictures of it.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import * as THREE from "three";
-import { missing as skip, patience } from "../tools/chrome.mjs";
+import { from, missing as skip, openPage, patience, serve } from "../tools/chrome.mjs";
 import { DIALS, openStage } from "../tools/stage/stage.mjs";
+import { lookAt } from "../src/client/worlds/painter.ts";
+import { TREES } from "../src/client/worlds/vesper/sails.ts";
 import { light, starry, sunHigh } from "../src/client/worlds/vesper/light.ts";
 
+const PUBLIC=fileURLToPath(new URL("../public",import.meta.url));
 const X=6000, HOURS=[0,.25,.75], FAR=600;
 /** The light for somebody this far east of the middle, with everything that shows its color as three numbers. */
 function seen(east,phase,scenes=[]) {
@@ -26,6 +31,37 @@ test("the light stands as high as the server says",()=>{
     const [x,y,z]=light({there:{dials:[0],scenes:[]},focus:{x:X-sunny}},X).from;
     assert.ok(Math.abs(y/Math.hypot(x,z)-up)<.0005 && Math.abs(z/x-14/138)<1e-9,`${sunny} meters`);
   }
+});
+
+/** The leaves as the server knows them: see `LEAVES` in shadow.rt. */
+const LEAVES=[...readFileSync(new URL("../server/src/game/shadow.rt",import.meta.url),"utf8").matchAll(/Leaf \{ foot: ([\d.]+), tall: ([\d.]+), wide: ([\d.]+), edges: \[(.*)\] \}/g)]
+  .map(([,foot,tall,wide,edges])=>({foot:+foot,tall:+tall,wide:+wide,edges:[...edges.matchAll(/\(([\d.]+), ([\d.]+)\)/g)].map(([,south,north])=>[+south,+north])}));
+
+// The test in shadow.rt has the same trees, with the same answers.
+test("a sail tree has the leaf that the server thinks it has",()=>{
+  assert.deepEqual([[5857,4.5],[5866,10],[-3.25,7.11],[0,0]].map(([x,z])=>lookAt(TREES.length,x,z)),[0,2,2,0]);
+  assert.deepEqual(LEAVES.map(({foot,tall,wide})=>({foot,tall,wide:2*wide})),TREES.map(({foot,tall,wide})=>({foot,tall,wide})));
+});
+
+test("the server knows the edge of each leaf",{timeout:patience(60000),skip},async()=>{
+  const files=await serve(path=>path==="/" ? "<canvas></canvas>" : from(PUBLIC,path)), page=await openPage(files.url,{width:100,height:100});
+  try {
+    // How far each leaf goes to both sides of its middle, as a share of half its width, at each tenth of the way up.
+    const drawn=await page.run(`(async()=>{
+      const image=new Image(), canvas=document.querySelector("canvas"), pen=canvas.getContext("2d");
+      image.src="/surfaces/vesper-sail-cut.webp";
+      await image.decode();
+      const {width,height}=Object.assign(canvas,{width:image.width,height:image.height}), one=width/3;
+      pen.drawImage(image,0,0);
+      const dots=pen.getImageData(0,0,width,height).data;
+      return [0,1,2].map(which=>Array.from({length:11},(_,row)=>{
+        const y=Math.min(height-1,Math.round((1-.004-.0992*row)*height)), solid=[...Array(one).keys()].filter(x=>dots[4*(y*width+which*one+x)+3]>127);
+        return solid.length ? [one/2-solid[0],solid.at(-1)-one/2].map(far=>Math.max(0,2*far/one/.986)) : [0,0];
+      }));
+    })()`);
+    TREES.forEach(({which},i)=>LEAVES[i].edges.forEach((edge,row)=>edge.forEach((far,side)=>
+      assert.ok(Math.abs(far-drawn[which][row][side])<.03,`leaf ${i}, ${row} tenths up: ${far}, and ${drawn[which][row][side]} in the picture`))));
+  } finally { page.close(); files.close(); }
 });
 
 test("the light of Vesper has no step, wherever somebody walks",()=>{

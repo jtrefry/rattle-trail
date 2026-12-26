@@ -582,6 +582,7 @@ mod tests {
         let mut profile = game.profile("aa");
         for world in WORLDS.iter().filter(|world| world.far.is_some()) {
             profile.tally.clear();
+            profile.tally.insert("brew".to_owned(), 1.0);
             let told = |profile: &Profile| {
                 let reader = at(profile, world.id, true, false);
                 next(&reader).text(&reader)
@@ -610,6 +611,9 @@ mod tests {
             assert!(steps >= 8 || !world.open || world.id == "hall", "{}: only {steps} steps", world.id);
             assert!(told(&profile).starts_with("First go home, through the ring. Cross the valley"), "{}", told(&profile));
             assert!(then(&at(&profile, world.id, true, false)).is_none());
+            // What they found here can go into a pot, and that is at home too.
+            profile.tally.insert("brew".to_owned(), 0.0);
+            assert!(!could_brew(&profile) || told(&profile).starts_with("First go home, through the ring. Two of the finds"), "{}", told(&profile));
         }
     }
 

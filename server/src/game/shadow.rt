@@ -8,7 +8,8 @@
 //! world is painted with, and the sizes in [`CASTS`] are those of the models.
 //! Shade is where a player sees a shadow, and nowhere else.
 
-use super::util::{dist, pt, Pt};
+use super::terrain::speck;
+use super::util::{dist, pt, round as whole, Pt};
 
 /// Light that comes from one side.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,8 +45,8 @@ const fn round(from: f64, to: f64, wide: f64) -> Part {
 
 /// Everything that is tall enough to stand behind.
 static CASTS: &[(&str, &[Part])] = &[
-    // A black leaf that always faces the sun, on a thin pole.
-    ("sail-tree", &[round(0.0, 1.5, 0.25), Part { from: 1.5, to: 8.8, wide: 2.5, deep: 0.4 }]),
+    // Only its trunk. Its leaf is one of [`LEAVES`].
+    ("sail-tree", &[round(0.0, 1.5, 0.25)]),
     ("red-rock", &[round(0.0, 1.9, 0.8)]),
     ("blank-stone", &[round(0.0, 2.7, 0.8)]),
     ("board", &[round(0.0, 2.6, 0.9)]),
@@ -67,6 +68,45 @@ static CASTS: &[(&str, &[Part])] = &[
     ("stone", &[round(0.0, 0.8, 1.1)]),
     ("tree", &[round(0.0, 3.2, 0.4), round(3.2, 6.4, 1.6)]),
 ];
+
+/// The one leaf of a sail tree of size 1, in meters.
+struct Leaf {
+    /// How high it is tied, and how long it is from there.
+    foot: f64,
+    tall: f64,
+    /// Half of how wide the picture of it is.
+    wide: f64,
+    /// How much of that the leaf fills to the south and to the north, at its
+    /// foot and at each tenth of the way up. No leaf is the same on both sides.
+    edges: [(f64, f64); 11],
+}
+
+/// The three sail trees that the page draws: `TREES` in `sails.ts`. The edges
+/// are those of the leaves in `vesper-sail-cut.webp`, and
+/// test/vesper-light.test.mjs holds them against it.
+static LEAVES: [Leaf; 3] = [
+    Leaf { foot: 1.6, tall: 8.7, wide: 3.05, edges: [(0.06, 0.1), (0.37, 0.53), (0.61, 0.76), (0.74, 0.85), (0.81, 0.93), (0.78, 0.95), (0.63, 0.86), (0.65, 0.75), (0.48, 0.55), (0.18, 0.19), (0.0, 0.0)] },
+    Leaf { foot: 0.95, tall: 7.6, wide: 3.0, edges: [(0.17, 0.02), (0.66, 0.19), (0.8, 0.44), (0.89, 0.58), (0.93, 0.68), (0.9, 0.82), (0.83, 0.86), (0.69, 0.82), (0.5, 0.7), (0.2, 0.46), (0.0, 0.0)] },
+    Leaf { foot: 1.3, tall: 6.2, wide: 2.15, edges: [(0.03, 0.03), (0.52, 0.52), (0.77, 0.76), (0.85, 0.85), (0.93, 0.93), (0.95, 0.93), (0.87, 0.88), (0.72, 0.73), (0.44, 0.46), (0.15, 0.13), (0.0, 0.0)] },
+];
+
+/// Which of so many looks the page gives to whatever stands here: `lookAt` in
+/// `painter.ts`. It hears of the place to a hundredth of a meter.
+fn look_at(many: f64, spot: Pt) -> usize {
+    let square = |along: f64| whole(whole(along * 100.0) / 100.0 * 9.0) as i32;
+    (many * speck(square(spot.x), square(spot.z))) as usize
+}
+
+impl Leaf {
+    /// Whether there is any leaf this far up, from 0 at its foot to 1 at its
+    /// tip, and this many meters south of the middle, or north if below 0.
+    fn covers(&self, up: f64, south: f64) -> bool {
+        let row = |row: f64| self.edges.get(row as usize).map_or(0.0, |edge| if south > 0.0 { edge.0 } else { edge.1 });
+        let below = (up * 10.0).floor();
+        let share = up * 10.0 - below;
+        south.abs() < self.wide * (row(below) * (1.0 - share) + row(below + 1.0) * share) + EDGE
+    }
+}
 
 /// The page draws the shadow of nothing that is farther away than this.
 const DRAWN: f64 = 32.0;
@@ -94,10 +134,36 @@ impl Sun {
         })
     }
 
+    /// Whether this leaf is between the light and any part of somebody who
+    /// stands at `at`. Every leaf faces west. It leans back to look at the
+    /// sun, as `pose` in `sails.ts` says, and its tip bends back a little more.
+    fn behind_leaf(&self, at: Pt, spot: Pt, size: f64, leaf: &Leaf) -> bool {
+        let west = (-self.toward.x).max(0.1);
+        let (climbs, south) = (self.climbs / west, self.toward.z / west);
+        let (sin, cos) = (0.9 * self.climbs.atan() + 0.05).sin_cos();
+        // It is tied to the dark side of the trunk.
+        let (tall, away) = (leaf.tall * size, at.x - spot.x - 0.3 * size);
+        // How far up the leaf the light goes through that would reach them this
+        // high above the ground.
+        let through = |high: f64| (high + away * climbs - leaf.foot * size) / (tall * (cos + sin * climbs)).max(0.01);
+        let (low, high) = (through(0.0).max(0.0), through(BODY).min(1.0));
+        low <= high
+            && away < DRAWN
+            && [0.0, 0.25, 0.5, 0.75, 1.0].iter().any(|share| {
+                let up = low + (high - low) * share;
+                let left = away - up * tall * sin;
+                left > 0.0 && leaf.covers(up, (at.z - spot.z + south * left) / size.max(0.01))
+            })
+    }
+
     /// Whether the shadow of this kind of thing lies on somebody at `at`.
     pub fn hides(&self, at: Pt, kind: &str, spot: Pt, size: f64) -> bool {
-        dist(at, spot) < DRAWN + 8.0
-            && CASTS.iter().find(|(name, _)| *name == kind).map_or(false, |(_, parts)| self.behind(at, spot, size, parts))
+        if dist(at, spot) >= DRAWN + 8.0 {
+            return false;
+        }
+        let leaf = if kind == "sail-tree" { LEAVES.get(look_at(3.0, spot)) } else { None };
+        leaf.map_or(false, |leaf| self.behind_leaf(at, spot, size, leaf))
+            || CASTS.iter().find(|(name, _)| *name == kind).map_or(false, |(_, parts)| self.behind(at, spot, size, parts))
     }
 
     /// The same for a rock with a shelf on it.
@@ -124,12 +190,27 @@ mod tests {
     fn a_low_sun_throws_a_long_shadow_and_a_high_one_a_short_one() {
         let low = strip(Sun::from(-1.0, 0.42, 0.0).unwrap(), "sail-tree", 1.0);
         let high = strip(Sun::from(-1.0, 0.9, 0.0).unwrap(), "sail-tree", 1.0);
-        assert!(low.0 <= 0.0 && low.1 > 19.0 && low.1 < 22.0, "{low:?}");
-        assert!(high.0 <= 0.0 && high.1 > 8.5 && high.1 < 11.0, "{high:?}");
-        // As wide as the leaf, and no wider.
+        assert!(low.0 <= 0.5 && low.1 > 25.5 && low.1 < 27.5, "{low:?}");
+        assert!(high.0 <= 0.5 && high.1 > 14.0 && high.1 < 16.0, "{high:?}");
+        // As wide as the leaf, and no wider. It is a point at the tip, and at
+        // the foot, where only the head of whoever is near is behind it.
         let sun = Sun::from(-1.0, 0.42, 0.0).unwrap();
-        assert!(sun.hides(pt(10.0, 2.4), "sail-tree", TREE, 1.0) && !sun.hides(pt(10.0, 3.0), "sail-tree", TREE, 1.0));
+        for (away, south, north) in [(3.0, 1.4, 1.9), (12.0, 2.65, 3.1), (22.0, 1.7, 1.9)] {
+            for (z, side) in [(south, 1.0), (-north, -1.0)] {
+                assert!(sun.hides(pt(away, z - 0.3 * side), "sail-tree", TREE, 1.0), "{away} meters behind it, {z}");
+                assert!(!sun.hides(pt(away, z + 0.3 * side), "sail-tree", TREE, 1.0), "{away} meters behind it, {z}");
+            }
+        }
         assert!(!sun.hides(pt(-1.0, 0.0), "sail-tree", TREE, 1.0), "there is none on the sunny side");
+    }
+
+    /// The same trees are in test/vesper-light.test.mjs, where the page is
+    /// asked which leaf they have.
+    #[test]
+    fn a_tree_has_the_leaf_that_the_page_draws() {
+        for (x, z, look) in [(5857.0, 4.5, 0), (5866.0, 10.0, 2), (-3.25, 7.111, 2), (0.0, 0.0, 0)] {
+            assert_eq!(look_at(3.0, pt(x, z)), look, "{x}, {z}");
+        }
     }
 
     #[test]

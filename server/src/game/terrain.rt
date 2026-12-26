@@ -17,7 +17,7 @@ pub fn rise(from: f64, to: f64, x: f64) -> f64 {
 }
 
 /// One number from 0 to 1 for a square of the ground.
-fn speck(i: i32, j: i32) -> f64 {
+pub fn speck(i: i32, j: i32) -> f64 {
     let n = (i as u32).wrapping_mul(374_761_393).wrapping_add((j as u32).wrapping_mul(668_265_263));
     let n = (n ^ (n >> 13)).wrapping_mul(1_274_126_177);
     f64::from(n ^ (n >> 16)) / 4_294_967_296.0
