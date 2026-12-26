@@ -26,7 +26,8 @@ export function shadowAt(row: number,place: number,age: number): [x: number, z: 
   return [FLATS.x+(place-.5*(WIDE-1))*APART+aside,FLATS.z+TOP+row*ROWS-down];
 }
 
-/** How high the kite comes from, in meters. */
+/** How far from the thread it lands, and how high it comes from, in meters. */
+const LANDS=3.3;
 const HIGH=38;
 
 export function dance(stage: Stage) {
@@ -75,6 +76,8 @@ export function dance(stage: Stage) {
   const matrix=new THREE.Matrix4(), turn=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), size=new THREE.Vector3(), at=new THREE.Vector3(), from=new THREE.Vector3();
   const spots=Array.from({length:count},()=>new THREE.Vector3(NaN)), cue=cues(), floor=(x: number,z: number)=>height(X+x,z);
   let age=0, share=0, bows=99, step=-1, beat=0, went=false;
+  // Where it lands, seen from the thread: on the far side of whoever pulls, with room for its wings.
+  const lies=new THREE.Vector2(0,-LANDS);
   return (now: Now)=>{
     const {there,dt,focus,you,view}=now, mark=there.marks.find(one=>one.kind==="dance"), hangs=there.marks.find(one=>one.kind==="thread"), scene=playing(now,"first-landing");
     // It goes on evenly between two views. One that is much younger than it was has begun again.
@@ -109,7 +112,7 @@ export function dance(stage: Stage) {
 
     // The thread hangs until somebody pulls it, and then the kite is on it.
     const ground=floor(THREAD.x,THREAD.z), falls=scene ? 1 : hangs ? rise(0,1.6,Math.max(hangs.value,bows)) : 0;
-    const pulled=scene ? .5*Math.sin(Math.PI*rise(0,.5,scene.age))+.35*Math.sin(Math.PI*rise(.7,1.2,scene.age)) : 0;
+    const pulled=scene ? .5*Math.sin(Math.PI*rise(.8,1.3,scene.age))+.35*Math.sin(Math.PI*rise(1.5,2,scene.age)) : 0;
     const sway=now.still ? 0 : .22*Math.sin(beat*1.1), bx=X+THREAD.x+sway, by=ground+1.25+(1-falls)*30-pulled;
     if (!scene) beat+=share>0 ? 0 : dt;
     const goes=scene ? 1-scene.through("comes",1) : 1;
@@ -117,11 +120,13 @@ export function dance(stage: Stage) {
     if (thread.visible) { thread.position.set(bx,by,THREAD.z); thread.rotation.z=.012*Math.sin(beat*1.1+1); bow.position.set(bx,by,THREAD.z); bow.rotation.y=now.still ? 0 : beat; bow.scale.setScalar(goes); }
     // Whoever pulls takes the thread just above its bow, and lets go when it goes slack.
     if (!scene) went=false;
-    else if (scene.age<2.4) {
+    else if (scene.age<3) {
       const who=scene.mine ? you : (view.hikers ?? []).find(one=>Math.hypot(one.x-scene.x,one.z-scene.z)<1.5);
       const dx=who ? who.x-bx : 0, dz=who ? who.z-THREAD.z : 0, long=Math.hypot(dx,dz);
-      if (scene.mine && !went) { went=true; if (long>.8) stroll(bx+.62*dx/long,THREAD.z+.62*dz/long); }
-      if (who && long<1.3) cast.push({id:who.id,faces:{x:bx,z:THREAD.z},hand:{x:.05,y:by-height(who.x,who.z)+.12,z:Math.min(.6,long)},steady:rise(0,.3,scene.age)*(1-rise(1.8,2.3,scene.age))});
+      if (!went && long>.1) lies.set(-dx/long,-dz/long).multiplyScalar(LANDS);
+      if (scene.mine && !went && long>.8) stroll(bx+.62*dx/long,THREAD.z+.62*dz/long);
+      went=true;
+      if (who && long<1.3) cast.push({id:who.id,faces:{x:bx,z:THREAD.z},hand:{x:.05,y:by-height(who.x,who.z)+.12,z:Math.min(.6,long)},steady:rise(0,.3,scene.age)*(1-rise(2.3,2.9,scene.age))});
     }
     body.visible=Boolean(scene);
     dust.visible=false;
@@ -130,25 +135,25 @@ export function dance(stage: Stage) {
       // Once, to try, and once more, to be sure.
       const hop=lands>0 ? .95*Math.max(0,Math.sin(Math.PI*rise(.25,1.75,lands)))+.05*Math.sin(lands*2)*rise(1.7,2.4,lands) : 0;
       const high=ground+low+(HIGH-low)*(1-down)**1.4+hop+HIGH*away*away, round=(1-down)*7+1.1*away*away*3, wide=8*(1-down)*down*2+9*away*away;
-      body.position.set(X+THREAD.x+wide*Math.sin(round),high,THREAD.z+wide*Math.cos(round)-wide);
+      body.position.set(X+THREAD.x+lies.x+wide*Math.sin(round),high,THREAD.z+lies.y+wide*Math.cos(round)-wide);
       // It comes down in a turn, and then looks at whoever pulled.
       const looks=Math.atan2(-(you.z-body.position.z),you.x-body.position.x), faces=lands>0 ? looks+.5*Math.sin(lands*1.3)*rise(2,2.6,lands)*(1-rise(5,6,lands)) : round;
       body.rotation.set(0,faces,.10*Math.sin(age),"YXZ");
       const quick=now.still ? 0 : 1, sits=rise(1.6,2.3,lands)*(1-rise(-.4,.1,rises));
       // Wide open in the air, and hard at work near the ground. When it sits, its wings lie down.
       flap.value=(.22+.30*quick*Math.sin(scene.age*3))*(1-sits)*(1-rise(-1.5,-.3,lands)*(lands<0 ? 1 : 0))+rise(-1.5,-.2,lands)*(1-sits)*(.25+.38*quick*Math.sin(scene.age*9))*(1-rise(1.5,4,rises))+sits*(-.16+.04*Math.sin(scene.age*2));
-      for (const touch of [.1,1.7]) { const part=(lands-touch)/1.3; if (part>0 && part<1) { dust.visible=true; dust.position.set(X+THREAD.x,ground+.06,THREAD.z); dust.scale.setScalar(1.2+3*part); (dust.material as THREE.MeshBasicMaterial).opacity=.5*(1-part); } }
+      for (const touch of [.1,1.7]) { const part=(lands-touch)/1.3; if (part>0 && part<1) { dust.visible=true; dust.position.set(X+THREAD.x+lies.x,ground+.06,THREAD.z+lies.y); dust.scale.setScalar(1.2+3*part); (dust.material as THREE.MeshBasicMaterial).opacity=.5*(1-part); } }
       if (scene.mine && !now.still) {
         // From the side, so that nobody's back is between them and the kite.
-        const side=Math.atan2(focus.x-X-THREAD.x,focus.z-THREAD.z)+.95, landed=rise(5,.5,body.position.y-ground);
+        const side=Math.atan2(focus.x-X-THREAD.x,focus.z-THREAD.z)+1.05, landed=rise(5,.5,body.position.y-ground);
         at.copy(body.position); at.y+=.2+.5*landed;
-        at.x+=.3*landed*(focus.x-at.x); at.z+=.3*landed*(focus.z-at.z);
+        at.x+=.4*landed*(focus.x-at.x); at.z+=.4*landed*(focus.z-at.z);
         from.set(X+THREAD.x+7.4*Math.sin(side),0,THREAD.z+7.4*Math.cos(side));
         from.y=height(from.x,from.z)+1.9;
         close(at,from,rise(.4,1.6,scene.age)*scene.ending(2.5));
       }
     }
-    cue(scene,"pulls",()=>{ sound.tone(196,.4,.06,"triangle",170); sound.tone(1175,.5,.02,"sine",1175,.6); },.1);
+    cue(scene,"pulls",()=>{ sound.tone(196,.4,.06,"triangle",170); sound.tone(1175,.5,.02,"sine",1175,.6); },.9);
     for (let i=0;i<6;i++) cue(scene,"comes",()=>sound.rustle(.5,.05+.01*i,420+40*i),.8*i);
     cue(scene,"lands",()=>{ sound.tone(82,.25,.10,"sine",55); sound.rustle(.3,.06,600); },.1);
     cue(scene,"lands",()=>{ sound.tone(82,.25,.10,"sine",55); sound.rustle(.3,.06,600); },1.75);
