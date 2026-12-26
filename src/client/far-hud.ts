@@ -260,7 +260,7 @@ export const near=(world: Realm,x: number,by: number)=>world.loops ? x+world.loo
 
 const homeRing=({rings,camp}: Realm)=>[...rings].sort((a,b)=>Math.hypot(a[0]-camp.x,a[1]-camp.z)-Math.hypot(b[0]-camp.x,b[1]-camp.z))[0];
 /** What the marks on that map mean. */
-export const realmKey=(world: Realm)=>"You’re the white arrow. The gold circle by the camp is the ring home. "+(world.rings.length>1 ? "The broken one is a ring that leads on from here. " : "")+"Air is where the green dots are.";
+export const realmKey=(world: Realm,known: (id: string) => boolean)=>"You’re the white arrow. The gold circle by the camp is the ring home. "+(world.rings.length>1 ? "The broken one is a ring that leads on from here. " : "")+"Air is where the green dots are."+(world.ledges.some(one=>known(one.id)) ? " A hook is a place for a rope." : "");
 
 /** The map of a far world: its trails, its rings, and the places this player knows. */
 export function drawRealm(canvas: HTMLCanvasElement,world: Realm,you: You,known: (id: string) => boolean,mark: (ctx: CanvasRenderingContext2D,x: number,z: number) => void) {

@@ -316,7 +316,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   let pitch = 0.28;
   let targetYaw = yaw;
   /** The view turned to the rope when they took hold of it. */
-  let onRope = false;
+  let onRope = "";
   let targetPitch = pitch;
   let viewMode = "eyes";
   let zoom = 1;
@@ -560,13 +560,13 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
         (x,z)=>(underfoot.height ?? groundHeight)(x,z),reduceMotion ? 0 : frame,dt);
       lieAbout(you.parcels ?? [],[you,...state.view.hikers].map(one=>({id:one.id,name:one.name,self:one===you,actor:actors.get(one.id)})),reduceMotion ? 0 : frame,dt);
     }
-    const wall = viewMode === "high" || you.climb?.throws ? null : atTheWall(you,you);
-    if (wall != null && !onRope) {
+    const wall = viewMode === "high" ? null : atTheWall(you,you), hold = wall == null ? "" : JSON.stringify(you.climb);
+    if (wall != null && hold !== onRope) {
       // Look at the rope with their own eyes, or over their shoulder, and not through the rock.
       const off = Math.atan2(Math.sin(yaw-wall-Math.PI),Math.cos(yaw-wall-Math.PI)), most = viewMode === "eyes" ? 0 : .95;
       targetYaw = yaw-off+THREE.MathUtils.clamp(off,-most,most);
     }
-    onRope = wall != null;
+    onRope = hold;
     const indoor = mineAt(you.x);
     forest.paintInterior(you,state.view);
     const self = you && actors.get(you.id);

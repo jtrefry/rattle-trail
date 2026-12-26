@@ -336,9 +336,10 @@ $("map-btn").onclick = () => {
     if (realm.loops) return notice("There is no map of this place");
     const yaw = world!.yaw();
     $("field-notes").hidden=true;
-    drawRealm($("chart"),realm,you,id=>far.reached.has(id) || you!.there!.found.includes(id),(ctx,x,z)=>drawPlayer(ctx,x,z,yaw));
+    const known=(id: string)=>far.reached.has(id) || you!.there!.found.includes(id);
+    drawRealm($("chart"),realm,you,known,(ctx,x,z)=>drawPlayer(ctx,x,z,yaw));
     $("map-title").textContent=realm.name;
-    $("map-note").textContent=realmKey(realm);
+    $("map-note").textContent=realmKey(realm,known);
     return $("map").showModal();
   }
   drawMap($("chart"), you, world!.yaw(), surveyed, you.legend ? legend.landmarks() : [], view.omen ?? null);
