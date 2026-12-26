@@ -14,6 +14,7 @@ pub mod flare;
 pub mod friends;
 mod hollow;
 mod homeward;
+pub mod ice;
 pub mod kettle;
 pub mod kites;
 pub mod mittens;
@@ -22,6 +23,7 @@ pub mod pacers;
 pub mod pages;
 pub mod queue;
 pub mod river;
+pub mod round;
 pub mod shade;
 pub mod shadow;
 pub mod stair;
@@ -44,6 +46,8 @@ const X: f64 = 6000.0;
 const SWING: f64 = 25.0 * 60_000.0;
 /// How far it swings to each side of the middle, in meters.
 const REACH: f64 = 240.0;
+/// How far it is from the middle to each end of the map, in meters.
+const HALF: f64 = 624.0;
 /// Ground takes a while to warm or cool, so the heat and the cold move less
 /// than the light does.
 const HEAT: f64 = 220.0;
@@ -57,6 +61,9 @@ const FLATS: Pt = at(-470.0, 110.0);
 const GATE: Pt = at(-590.0, 0.0);
 const HOLLOW: Pt = at(70.0, -110.0);
 const ICE: Pt = at(420.0, 60.0);
+const ORCHARD: Pt = at(190.0, -80.0);
+/// The ice tree with a coat in it. No Pacer comes this way.
+const COAT: Pt = at(176.0, -88.0);
 const WOOD: Pt = at(-95.0, 45.0);
 const SHADOW_STONE: Pt = at(-92.0, 52.0);
 
@@ -87,7 +94,7 @@ pub static WORLD: World = World {
     id: "vesper",
     name: "Vesper",
     open: true,
-    ground: Area { west: X - 620.0, east: X + 620.0, north: -220.0, south: 220.0 },
+    ground: Area { west: X - HALF, east: X + HALF, north: -220.0, south: 220.0 },
     walls: Walls::Open(Site::Vesper),
     cave: false,
     trails: &TRAILS,
@@ -112,8 +119,9 @@ pub static WORLD: World = World {
             Place { id: "sunstair", name: "The Sunstair", at: stair::MIDDLE, range: 30.0 },
             Place { id: "glass-flats", name: "The Glass Flats", at: FLATS, range: 45.0 },
             Place { id: "furnace-gate", name: "The Furnace Gate", at: GATE, range: 25.0 },
+            Place { id: "frost-orchard", name: "The Frost Orchard", at: ORCHARD, range: 34.0 },
             Place { id: "listening-ice", name: "The Listening Ice", at: ICE, range: 44.0 },
-            Place { id: "long-dark", name: "The Long Dark", at: at(540.0, 60.0), range: 30.0 },
+            Place { id: "long-dark", name: "The Long Dark", at: at(540.0, 60.0), range: 44.0 },
         ],
         sources: &BELLS,
         gulp: 38.0,
@@ -126,6 +134,9 @@ pub static WORLD: World = World {
             Creature { id: "embers", name: "Embers" },
             Creature { id: "mirror-beetle", name: "Mirror beetles" },
             Creature { id: "mirror-beetle", name: "Mirror beetles" },
+            Creature { id: "singer", name: "Something under the ice" },
+            Creature { id: "singer", name: "Something under the ice" },
+            Creature { id: "singer", name: "Something under the ice" },
         ],
         rides: &[PACER, Ride { which: 1, ..PACER }],
         dens: &[
@@ -141,8 +152,8 @@ pub static WORLD: World = World {
             Den { at: at(-350.0, 96.0), hunts: true, size: 4.6 },
         ],
         finishes: &[
-            (Area { west: X - 620.0, east: X, north: -220.0, south: 220.0 }, "vesper-sun"),
-            (Area { west: X, east: X + 620.0, north: -220.0, south: 220.0 }, "vesper-dark"),
+            (Area { west: X - HALF, east: X, north: -220.0, south: 220.0 }, "vesper-sun"),
+            (Area { west: X, east: X + HALF, north: -220.0, south: 220.0 }, "vesper-dark"),
         ],
         set: Some(&KEEPSAKES),
         glints: &[
@@ -171,7 +182,7 @@ pub static WORLD: World = World {
 /// One long trail from the light to the dark, and the ways off it. In the far
 /// west it goes up to the first step of the Sunstair. A way past that ends at
 /// the Furnace Gate, straight at the sun, and another at the Glass Flats.
-static TRAILS: [(f64, f64, f64, f64); 14] = [
+static TRAILS: [(f64, f64, f64, f64); 15] = [
     (X - 396.0, -61.0, X - 300.0, -4.0),
     (X - 400.0, -14.0, X - 352.0, -34.6),
     (X - 470.0, 12.0, X - 400.0, -14.0),
@@ -186,7 +197,13 @@ static TRAILS: [(f64, f64, f64, f64); 14] = [
     (X + 420.0, 36.0, X + 540.0, 56.0),
     (X - 60.0, 4.0, X - 95.0, 45.0),
     (X + 60.0, 2.0, X + 70.0, -100.0),
+    (X + 180.0, -4.0, X + 181.0, -82.0),
 ];
+
+/// Ice chimneys along the trail, from where the light turns back to the ice.
+/// Warm breath comes up through them, and beside one it is never cold.
+static CHIMNEYS: [Pt; 7] = [at(205.0, -9.0), at(227.0, 8.0), at(249.0, -4.0), at(271.0, 14.0), at(293.0, 0.5), at(315.0, 21.0), at(337.0, 8.0)];
+const WARMS: f64 = 5.0;
 
 /// Where the breath-bells stand: only as far as the line ever goes.
 static BELLS: [Pt; 15] = [
@@ -256,7 +273,7 @@ static LEDGES: [Ledge; 1] = [Ledge {
     high: 7.0,
 }];
 
-static MOMENTS: [Moment; 37] = [
+static MOMENTS: [Moment; 38] = [
     // What somebody left on the ledge. Only a rope gets there.
     Moment {
         act: "Unfold it",
@@ -437,22 +454,36 @@ static MOMENTS: [Moment; 37] = [
         ..moment("cache-5", Kind::Secret, caches::CACHES[4])
     },
     Moment {
-        act: "Put your ear to the ice, and tap",
-        range: 8.0,
-        hold: 16.0,
-        when: &[When::Crouched],
+        // `ice.rt` hears the taps, and lets this happen when all eight are right.
+        range: 40.0,
+        when: &[When::Crouched, When::Here("ninth")],
         says: "You tap what you hear, and it adds a beat. At eight beats, something enormous rolls over far below, and an eye as big as a dinner plate looks up at you. It is only curious. It adds a ninth.",
-        scene: 25.0,
+        hint: "The Listening Ice taps, very softly, to whoever lies down on it. It is not the ice that taps.",
+        scene: 28.0,
+        steps: &[step("rolls", 0.0), step("eye", 6.0), tells("ninth", 15.0), step("sinks", 21.0)],
         ..moment("listener", Kind::Secret, ICE)
     },
     Moment {
-        range: 10.0,
-        hold: 3.0,
-        when: &[When::Hiker, When::Dial(0, 150.0, 196.0)],
+        // `round.rt` lets them over the end of the map, and this happen.
+        range: 230.0,
+        when: &[When::Hiker, When::Here("over")],
+        says: "You walked away from the sun until the map ran out, and it came up in front of you. That is the Furnace Gate, from behind. You have been all the way round, on foot. It is a very small world.",
+        hint: "Nobody has found out how far the dark goes on. Somebody did come home from it once, and they were sunburned.",
+        scene: 24.0,
+        steps: &[step("rises", 0.0), tells("round", 7.0)],
+        ..moment("round-the-world", Kind::Secret, at(-600.0, 0.0))
+    },
+    Moment {
+        // Anywhere among the trees, as the light goes over the one that has it.
+        range: 46.0,
+        hold: 1.0,
+        when: &[When::Hiker, When::Dial(0, 170.0, 184.0)],
         says: "The light touches the ice trees. For ten seconds all of them chime, and pour. One had a coat frozen inside. It is your size.",
         gives: Gives::Item("coat"),
-        scene: 12.0,
-        ..moment("thaw-coat", Kind::Secret, at(176.0, -60.0))
+        hint: "One of the ice trees in the Frost Orchard has something blue in it, with sleeves.",
+        scene: 15.0,
+        steps: &[step("chime", 0.0), step("pour", 1.5), tells("coat", 8.5)],
+        ..moment("thaw-coat", Kind::Secret, COAT)
     },
     Moment {
         range: 4.2,
@@ -639,6 +670,8 @@ pub fn things() -> Vec<Thing> {
         thing("carvings", at(22.3, 200.4), 1.4),
         thing("beetle", POLISHED, 0.0),
         thing("sail-tree", at(-85.0, 41.5), 0.45),
+        // Somebody hung a coat out, and the wind did the rest.
+        Thing { size: 1.25, ..thing("coat-tree", COAT, 0.8) },
         // The oldest sails of all stand round the lake, between the ring and the sun.
         Thing { size: 2.7, ..thing("sail-tree", at(-24.0, -26.5), 1.2) },
         Thing { size: 2.2, ..thing("sail-tree", at(-66.0, -29.0), 1.0) },
@@ -649,14 +682,29 @@ pub fn things() -> Vec<Thing> {
     out.extend(mittens::things());
     out.extend(pacers::meals().map(|at| thing("supper", at, 0.0)));
     out.extend(stair::walls().map(|(at, wide)| thing("stair-rock", at, wide)));
+    // The second ring stands inside a larger one, and nobody knows who put that up.
+    out.extend((0..STANDING).map(|stone| {
+        let turn = TAU * (f64::from(stone) + 0.5) / f64::from(STANDING);
+        Thing { turn, ..thing("standing", at(540.0 + ROUND * turn.sin(), 60.0 + ROUND * turn.cos()), 0.6) }
+    }));
+    out.extend(CHIMNEYS.iter().enumerate().map(|(i, spot)| {
+        let i = i as f64;
+        Thing { size: 0.95 + 0.3 * (i * 1.9).sin().abs(), turn: i * 2.3, ..thing("chimney", *spot, 0.8) }
+    }));
     let (keep, roads) = (keep(), roads(Site::Vesper, &WORLD));
     out.extend(wall(&keep).into_iter().filter(|thing| !in_the_way(&roads, thing)));
     out.extend(queue::dippers());
     out.extend(hollow::petals(&keep).into_iter().chain(hollow::bells(&keep)).filter(|thing| !in_the_way(&roads, thing)));
+    out.extend(orchard(&keep).into_iter().filter(|thing| !in_the_way(&roads, thing)));
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
         let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 4.0);
         for thing in grown {
-            let bare = !hollow::near(thing.at) && queue::line(thing.at) > 5.0 && !river::near(thing.at, thing.wide + river::BANK);
+            // Inside the stones there is only frost, and on the lake only ice.
+            let bare = !hollow::near(thing.at)
+                && queue::line(thing.at) > 5.0
+                && !river::near(thing.at, thing.wide + river::BANK)
+                && dist(thing.at, at(540.0, 60.0)) > ROUND + 3.0
+                && dist(thing.at, ICE) > 39.0;
             if bare && !shadow::in_the_light(&thing) && !in_the_way(&roads, &thing) && out.iter().all(|other| !same_light(other, &thing)) {
                 out.push(thing);
             }
@@ -668,11 +716,40 @@ pub fn things() -> Vec<Thing> {
     grow(15, "kite", 14, Area::around(at(-130.0, -90.0), 100.0, 70.0), 0.5, (0.8, 1.3));
     grow(16, "stone", 150, Area::around(CAMP, 300.0, 210.0), 0.8, (0.5, 1.6));
     grow(17, "red-rock", 170, Area::around(at(-450.0, 0.0), 165.0, 215.0), 1.1, (0.6, 2.4));
-    grow(18, "ice-tree", 70, Area::around(at(190.0, -80.0), 60.0, 50.0), 0.4, (0.7, 1.4));
     grow(20, "ice-tree", 60, Area::around(at(400.0, 0.0), 200.0, 200.0), 0.4, (0.7, 1.6));
     grow(19, "ice", 230, Area::around(at(450.0, 0.0), 165.0, 215.0), 0.9, (0.6, 2.2));
+    grow(21, "lantern", 58, Area::around(at(545.0, 48.0), 72.0, 88.0), 0.3, (0.65, 1.55));
+    grow(22, "sprouts", 110, Area::around(at(530.0, 48.0), 88.0, 100.0), 0.0, (0.8, 1.7));
+    // The rise at the ends of the map is bare, for whoever comes over it.
+    out.retain(|thing| HALF - (thing.at.x - X).abs() > 4.0 + thing.wide);
     out
 }
+
+/// The Frost Orchard. Behind each tree there is a lee, where no fog comes and
+/// nothing grows. So they stand in rows across the wind, each in the gap of
+/// the row before it, as if somebody had planted them.
+fn orchard(keep: &[Pt]) -> Vec<Thing> {
+    let mut roll = Mulberry { state: 18 };
+    let mut out = Vec::new();
+    for row in 0..9u32 {
+        for tree in 0..11u32 {
+            let aside = if row % 2 == 0 { 0.0 } else { 3.9 };
+            let spot = at(153.0 + 9.0 * f64::from(row) + 2.2 * (roll.next() - 0.5), -121.0 + 7.8 * f64::from(tree) + aside + 2.4 * (roll.next() - 0.5));
+            let size = 0.85 + 0.85 * roll.next() * roll.next();
+            let out_by = dist(spot, pt(ORCHARD.x, ORCHARD.z)) / 40.0;
+            // It thins out toward its edge, and lets the trail in.
+            let stands = roll.next() > out_by * out_by * out_by && !near_line(&TRAILS, spot.x, spot.z, 3.6);
+            if stands && dist(spot, COAT) > 6.0 && keep.iter().all(|one| dist(*one, spot) > 3.2) {
+                out.push(Thing { size, ..thing("ice-tree", spot, 0.35) });
+            }
+        }
+    }
+    out
+}
+
+/// How many tall stones stand round the second ring, and how far out.
+const STANDING: u32 = 12;
+const ROUND: f64 = 9.5;
 
 /// Whether two sail-trees stand so nearly side by side that the leaf of one
 /// would grow through the leaf of the other.
@@ -723,6 +800,7 @@ fn keep() -> Vec<Pt> {
     out.extend([pacers::ROCK, pacers::BED]);
     out.extend(beetles::roads());
     out.extend(kites::floor());
+    out.extend(CHIMNEYS);
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
     if let Some(far) = WORLD.far {
         out.extend(far.dens.iter().map(|den| den.at));
@@ -735,8 +813,10 @@ fn keep() -> Vec<Pt> {
 /// What players have done here. Each of its files says what it keeps.
 #[derive(Default)]
 pub struct Kept {
+    pub ice: ice::Kept,
     pub kettle: kettle::Kept,
     pub nine: nine::Kept,
+    pub round: round::Kept,
     pub shadow: shadow::Kept,
     pub caches: caches::Kept,
     pub kites: kites::Dance,
@@ -746,7 +826,7 @@ pub struct Kept {
 
 pub fn tend(game: &mut Game) -> bool {
     // All of them, every time.
-    nine::tend(game) | flare::tend(game) | shadow::tend(game) | friends::tend(game) | kites::tend(game) | queue::tend(game)
+    nine::tend(game) | flare::tend(game) | shadow::tend(game) | friends::tend(game) | kites::tend(game) | queue::tend(game) | ice::tend(game)
 }
 
 pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
@@ -758,6 +838,8 @@ pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
     marks.extend(kites::marks(game));
     marks.extend(kettle::marks(game));
     marks.extend(queue::marks(game));
+    marks.extend(ice::marks(game));
+    marks.extend(round::marks(game, key));
     marks
 }
 
@@ -768,6 +850,7 @@ pub fn acts(game: &Game, key: Key) -> Vec<Act> {
     acts.extend(kites::acts(game, key));
     acts.extend(kettle::acts(game, key));
     acts.extend(queue::acts(game, key));
+    acts.extend(ice::acts(game, key));
     acts
 }
 
@@ -776,6 +859,7 @@ pub fn play(game: &mut Game, key: Key, what: &str, value: f64) {
         "drink" => friends::drink(game, key),
         "thread" => kites::feel(game, key),
         "kettle" => kettle::play(game, key),
+        "beat" => ice::tap(game, key, value),
         "queue" | "pool" => queue::play(game, key, what),
         _ => {}
     }
@@ -790,18 +874,22 @@ pub fn holds(game: &Game, player: &Player, what: &str) -> bool {
         "below" => shadow::below(player),
         "wrote" => caches::just_wrote(game, player),
         "nine" => nine::just_full(game),
-        _ => false,
+        "over" => round::holds(game, player),
+        _ => ice::holds(game, player, what),
     }
 }
 
 /// For the tests of other files: do whatever a moment waits for, now.
 #[cfg(test)]
 pub fn lets(game: &mut Game, id: &str) {
+    let now = game.now;
     match id {
         "nine-bells" => nine::play(game),
         "shadow-door" => shadow::open(game),
         "take-two" => shadow::put_below(game, 1),
         "cache-left" => caches::write(game, 1),
+        "listener" => game.kept.vesper.ice.hear_all(1, ICE, now),
+        "round-the-world" => game.kept.vesper.round.has_come(1, now),
         _ => {}
     }
 }
@@ -828,7 +916,8 @@ fn ashore(at: Pt, now: Option<f64>) -> Air {
     };
     if x < west {
         Air::Hot
-    } else if x > east {
+    } else if x > east && !(now.is_some() && CHIMNEYS.iter().any(|one| dist(*one, at) < WARMS)) {
+        // The way home is counted as if they were cold: nobody plans on standing still.
         Air::Cold
     } else {
         Air::Fair
@@ -868,6 +957,9 @@ pub fn full(source: usize, used: f64, now: f64) -> bool {
     })
 }
 
+/// The three who sing under the ice come last in the list of creatures.
+const SINGERS: usize = 8;
+
 /// Two Pacers, and all who live by them: Shadelings in the shadow of each, and
 /// Embers after the warmth that one leaves behind. Two columns of beetles in
 /// the west, and more Embers that drift about in the cold.
@@ -880,6 +972,9 @@ pub fn creature(which: usize, now: f64) -> Pt {
         _ => {}
     }
     let turn = TAU * turns(now);
+    if which >= SINGERS {
+        return ice::singer(which - SINGERS, turn);
+    }
     at(330.0 + 26.0 * (turn * 4.0).sin(), -16.0 + 18.0 * (turn * 5.0).cos())
 }
 
@@ -975,6 +1070,18 @@ pub mod tests {
         assert!(trees > 20 && rocks > 100, "{trees} trees and {rocks} rocks");
         // Out in the open there is none.
         assert_eq!(WORLD.shade_at(at(-262.0, 0.0), noon), None);
+    }
+
+    /// Beside a chimney nobody is cold, and the way home counts as if they were.
+    #[test]
+    fn a_chimney_keeps_somebody_warm() {
+        // The light is as far west as it goes, so all of the east is cold.
+        let now = SWING * 100.75;
+        for spot in CHIMNEYS {
+            assert_eq!(air(pt(spot.x + 1.0, spot.z + 3.0), Some(now)), Air::Fair);
+            assert_eq!(air(pt(spot.x + 1.0, spot.z - 9.0), Some(now)), Air::Cold);
+            assert_eq!(air(pt(spot.x + 1.0, spot.z + 3.0), None), Air::Cold);
+        }
     }
 
     #[test]

@@ -49,7 +49,7 @@ const LIVES=[
   // They sit between the feet of a Pacer.
   life("vesper-shadeling","pacer",{away:6.2,up:1.15,aim:.62,from:115,lens:26}),
   life("vesper-beetle","mirror-beetle",{away:2,up:.6,aim:.1,from:60,lens:30}),
-  life("vesper-singer","singer",{away:10,up:2.6,aim:0,from:60,lens:44}),
+  life("vesper-singer","singer",{away:5.4,up:1.9,aim:.1,from:75,lens:46,hikers:[[-2.1,-1.5,115]]}),
   life("vesper-bell","source",{away:3.4,up:.9,aim:.4,from:90,lens:38}),
   life("vesper-sail-tree","sail-tree",{away:15,up:1.6,aim:4,from:80,lens:48}),
   life("vesper-ice-tree","ice-tree",{phase:.26,away:8,up:1.4,aim:2,from:90,lens:44}),
@@ -127,7 +127,6 @@ export const NOT_YET={
   "valley-thunder":["src/client/marvels.ts","a smooth dome with a pattern on it, and a ball for a head"],
   "valley-stag":["src/client/marvels.ts","rings and tubes of light, and no stag yet"],
   "vesper-bell":["src/client/worlds/vesper/bells.ts","a glass bulb on red straw"],
-  "vesper-ice-tree":["src/client/worlds/vesper/land.ts","a bent pipe with bent pipes on it"],
   "vesper-dark-side":["src/client/worlds/finishes.ts","it sat in warm red light, and its colors are for the cold and the dark"],
   "plume-snowherd":["src/client/worlds/plume/life.ts","a loaf on bent sticks"],
   "plume-comb":["src/client/worlds/plume/flora.ts","a flat fan of orange plastic"],

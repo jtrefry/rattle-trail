@@ -823,7 +823,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     inView.show(you.role==="hiker" ? you : null,camera,viewMode==="eyes",frame);
     bodies.packs.finish({you,there:Boolean(you.there),adrift:you.adrift ?? [],eyes:viewMode==="eyes" && you.role==="hiker",camera,bright:lit(sun)+lit(ambient),pace:self?.armDrive ?? 0,dt,time:frame});
     const plain=renderer.toneMappingExposure;
-    eyesight.show(self?.feels?.burn ?? 0,self?.feels?.chill ?? 0,camera,renderer,frame);
+    // Cold air is on the mask of whoever has nothing on against it. A lamp takes the edge off.
+    const gauge=you.role==="hiker" ? you.there?.gauge : null, nips=gauge?.harsh==="cold" ? underfoot.chill(you.x,you.z)*(gauge.relief==="lamp" ? .4 : 1) : 0;
+    eyesight.show(self?.feels?.burn ?? 0,self?.feels?.chill ?? 0,nips,camera,renderer,frame,dt);
     renderer.render(scene, camera);
     renderer.toneMappingExposure=plain;
     programs.keep();

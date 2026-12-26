@@ -23,6 +23,7 @@ import { limb, matte, painted, put, rock, stoneRing } from "../../src/client/wor
 import { beetle } from "../../src/client/worlds/vesper/beetles.ts";
 import { moth } from "../../src/client/worlds/vesper/embers.ts";
 import { flyer, SPAN } from "../../src/client/worlds/vesper/kites.ts";
+import { iceTree } from "../../src/client/worlds/vesper/orchard.ts";
 import { deckchair } from "../../src/client/worlds/vesper/referee.ts";
 import { shape as shadelingShape } from "../../src/client/worlds/vesper/shadelings.ts";
 import { pine } from "./pine.ts";
@@ -271,6 +272,36 @@ const POSED: Record<string, (painter: Painter) => Sitter | Promise<Sitter>>={
     put(object,rock(.55,14,{color:0x6b4a42,top:0x9a7360,detail:3}),painted(),0,.2,0);
     put(object,limb([[0,.6,0],[-.2,1.8,0],[-1,3.3,0]],.012,.012,4,10),matte(0xe8dcc8));
     return {object,eye:new THREE.Vector3(1,.12,.42).normalize()};
+  },
+  /** Nobody has ever seen one. So this is what there is to see: a piece of the lake, and lights that go by below it, two after one another. */
+  "vesper/singer"() {
+    const object=new THREE.Group(), ice=matte(0xa9d2e6,{transparent:true,opacity:.42,roughness:.2,side:THREE.DoubleSide}), white=matte(0xf4fbff,{roughness:1});
+    const slab=new THREE.CylinderGeometry(1.5,1.44,.13,46,1), spots=slab.attributes.position!;
+    for (let i=0;i<spots.count;i++) { const turn=Math.atan2(spots.getX(i),spots.getZ(i)), out=1+.07*Math.sin(turn*3+1)+.05*Math.sin(turn*7)+.035*Math.sin(turn*13+2); spots.setX(i,spots.getX(i)*out*1.05); spots.setZ(i,spots.getZ(i)*out*.95); }
+    slab.computeVertexNormals();
+    put(object,slab,ice,0,1.5,0);
+    for (const line of [[[-1.4,0,.25],[-.8,0,.0],[-.1,0,.2],[.6,0,-.1],[1.45,0,.05]],[[-.1,0,.2],[-.3,0,.7],[-.1,0,1.25]],[[.6,0,-.1],[.45,0,-.6],[.8,0,-1.2]],[[-.8,0,0],[-.95,0,-.45],[-.6,0,-1]]] as [number,number,number][][]) put(object,limb(line,.013,.007,5),white,0,1.57,0);
+    // Two long ones, seen by their lights: the one in front is large, and each behind it is smaller.
+    for (const [who,color] of [0x35c8b4,0x6f9cf0].entries()) for (let k=0;k<7;k++) {
+      const lamp=matte(color,{emissive:color,emissiveIntensity:.5}), big=(k ? .085-.008*k : .15)*(1-.2*who), one=new THREE.Group();
+      put(one,new THREE.SphereGeometry(big,16,12),lamp);
+      for (let r=0;r<10;r++) { const turn=r*Math.PI/5+.2*k, long=big*(r%2 ? .55 : .95), ray=put(one,new THREE.ConeGeometry(.011,long,5),lamp,Math.sin(turn)*(big*1.45+long/2),Math.cos(turn)*(big*1.45+long/2),0); ray.rotation.z=-turn; }
+      one.position.set((who ? -1.15 : 1.05)+(who ? .37 : -.37)*k,(who ? .28 : .82)+.13*Math.sin(k*.95+who*2.2),.75);
+      one.rotation.set(-.45,.32,0);
+      object.add(one);
+    }
+    return {object,eye:new THREE.Vector3(.33,.5,1).normalize()};
+  },
+  /** Its ice shows whatever stands behind it, and on paper that is nothing. So here it is blue where it is thick, and white at each tip. */
+  "vesper/ice-tree"() {
+    const tree=new THREE.Group(), thick=new THREE.Color(0x6fa8cc), tip=new THREE.Color(0xf2faff);
+    // From far away it has fewer feathers, and each is larger, as a pen would have them.
+    (iceTree(3)().userData.far as THREE.Object3D).traverse(part=>{
+      if (!(part instanceof THREE.Mesh)) return;
+      const shape=part.geometry as THREE.BufferGeometry, out=shape.getAttribute("uv");
+      tree.add(toned(shape,i=>thick.clone().lerp(tip,out.getX(i)>1.5 ? .1 : out.getY(i))));
+    });
+    return {object:tree,eye:new THREE.Vector3(1,.12,.55).normalize(),inner:.12};
   },
   /** A bell's skin is a trick of the light. On paper it is glass. */
   "vesper/source"(painter) {

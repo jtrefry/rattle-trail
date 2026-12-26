@@ -47,10 +47,11 @@ const WAITS: Record<string, string>={clear:" · Waits in clear air",still:" · W
 /** The watch for the longest time out. In the panel it is there only while it goes on, and in the journal it says `why` it does not. Nothing at home. */
 export const sayOut=({out,waits}: Gauge,why=false)=>out==null || (!why && (waits==="clear" || waits==="still")) ? "" : clock(out)+(why && waits ? WAITS[waits] ?? "" : "");
 
-export function drawGauge(gauge: Gauge | null | undefined) {
+/** `beyond` is what comes after the end of the map, for whoever is close to where they could walk on. */
+export function drawGauge(gauge: Gauge | null | undefined,beyond?: { open: boolean; home: number }) {
   $("gauge").hidden=!gauge;
   if (!gauge) return;
-  const {air,most,home}=gauge, words=advice(gauge);
+  const {air,most,home}=gauge, words=beyond ? "Straight on: "+clock(beyond.home)+" to full tanks"+(beyond.open ? "" : ", too far") : advice(gauge);
   $("gauge-air").style.width=100*air/most+"%";
   $("gauge-home").style.left=Math.min(100,100*home/most)+"%";
   $("gauge-home").hidden=!home;

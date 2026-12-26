@@ -6,6 +6,7 @@
 // side of the line. Below zero they stand in the dark. The colors run through
 // lists of such numbers, one into the next, so there is no step anywhere.
 import * as THREE from "three";
+import { over } from "../../brink.ts";
 import { rise } from "../painter.ts";
 import type { Light, Now } from "../painter.ts";
 import { flared } from "./flash.ts";
@@ -18,19 +19,63 @@ function dawn({there}: Now) {
   const scene=there.scenes.find(one=>one.id==="sunrise");
   return scene ? rise(0,12,scene.age)*(1-rise(scene.lasts-10,scene.lasts,scene.age)) : 0;
 }
-/** How many meters somebody is on the sunny side of the line. `middle` is the middle of the world. */
-export function sunny(now: Now,middle: number) {
-  const meters=(now.there.dials[0] ?? 0)-(now.focus.x-middle);
-  return meters+Math.max(0,280-meters)*dawn(now);
+/** How far it is from the middle to each end of the map, in meters. */
+export const HALF=624;
+/**
+ * Whoever walks on over the east end comes down in the west. On the last
+ * meters of the dark it begins to dawn in front of them. Over there the sun
+ * comes up in the east, red and huge, and goes over their head to where it
+ * always stands. Only they see it. It takes this many seconds, and less on
+ * the way back.
+ */
+const ROSE=26, SETS=14;
+/** `day` is how far the sun has come, `goes` is which way it is going, and `gone` is how much of it is forgotten in the dark. */
+let seen: Now | null=null, stood=NaN, day=1, goes=0, gone=1;
+function follow(now: Now,east: number) {
+  if (now===seen) return;
+  seen=now;
+  const step=east-stood;
+  stood=east;
+  // One whole round in one step is the way over the end, and nothing else is.
+  if (Math.abs(Math.abs(step)-2*HALF)<20) {
+    if (!goes) day=step<0 ? 0 : 1;
+    goes=step<0 ? 1 : -1;
+    gone=0;
+  } else if (Math.abs(step)>60) goes=0;
+  if (!goes) return;
+  day=THREE.MathUtils.clamp(day+now.dt*(goes>0 ? 1/ROSE : -1/SETS),0,1);
+  if (goes<0 && !day) gone+=now.dt/6;
+  if (goes>0 ? day===1 : gone>=1) goes=0;
 }
+/**
+ * How many meters somebody is on the sunny side of the line, as it looks, and
+ * how high the sun stands, in degrees up from the west. `edge` is how much the
+ * edge of the day on the ground counts: nothing, while the sun goes round.
+ */
+export function daylight(now: Now,middle: number) {
+  const east=now.focus.x-middle, plain=(now.there.dials[0] ?? 0)-east, meters=plain+Math.max(0,280-plain)*dawn(now), high=sunHigh(meters);
+  follow(now,east);
+  if (goes>0 || goes<0 && day) {
+    const all=meters+(east>0 ? 2*HALF : 0), at=ROSE*day, up=rise(0,7,at), rests=rise(5,12,at), climbs=rise(10,ROSE,at);
+    return {meters:-110+125*up+45*rests+(all-60)*climbs,high:188-11*up-4*rests+(sunHigh(all)-173)*climbs,edge:rise(.85,1,day)};
+  }
+  const near=Math.max(goes ? 1-rise(0,1,gone) : 0,east>0 && over(now.there.marks)?.open ? rise(HALF-30,HALF-1,east) : 0);
+  // The sun is far below the ground there, so nobody sees it go round.
+  return {meters:meters+(-110-meters)*rise(.35,1,near),high:high+(-172-high)*rise(0,.35,near),edge:1-rise(0,.35,near)};
+}
+/** Only how many meters it is. */
+export const sunny=(now: Now,middle: number)=>daylight(now,middle).meters;
 
-/** How high the middle of the sun stands, in radians. It touches the ground at the line, and climbs as somebody walks west. */
-export const sunHigh=(meters: number)=>THREE.MathUtils.degToRad(THREE.MathUtils.clamp(2.5+.055*meters,-16,42));
+/** How high the middle of the sun stands, in degrees. It touches the ground at the line, and climbs as somebody walks west. */
+export const sunHigh=(meters: number)=>THREE.MathUtils.clamp(2.5+.055*meters,-16,42);
 /** The way to it. */
-export const sunWay=(meters: number,into=new THREE.Vector3())=>toward(sunHigh(meters),into);
+export const sunWay=(high: number,into=new THREE.Vector3())=>toward(THREE.MathUtils.degToRad(high),into);
 const toward=(high: number,into: THREE.Vector3)=>into.copy(WEST).multiplyScalar(Math.cos(high)).setY(Math.sin(high));
 /** What it lights is lit from a little higher, or no light would reach the ground at all. */
-export const lightHigh=(meters: number)=>{ const high=sunHigh(meters), least=.17; return least+.11*Math.log1p(Math.exp((high-least)/.11)); };
+export function lightHigh(degrees: number) {
+  const up=degrees<-90 ? degrees+360 : degrees, east=up>90, high=THREE.MathUtils.degToRad(east ? 180-up : up), least=.17, lit=least+.11*Math.log1p(Math.exp((high-least)/.11));
+  return east ? Math.PI-lit : lit;
+}
 
 type Stops=readonly (readonly [meters: number, color: number])[];
 /** A color for each distance, and one that runs into the next between them. */
@@ -49,15 +94,15 @@ const dim=(...stops: readonly (readonly [meters: number, much: number])[])=>(met
 const LOOK={
   sun:ramp([[-70,0xff3a14],[0,0xff6630],[110,0xff8a48],[260,0xffae74],[470,0xffd8ae],[720,0xfff4e4]]),
   strength:dim([-72,0],[-28,.28],[10,1.75],[60,2.9],[260,3.7],[720,5.6]),
-  sky:ramp([[-300,0x0b0d1b],[-190,0x141729],[-90,0x18182f],[0,0x231c44],[110,0x3f3058],[270,0x7a5468],[470,0xc09880],[720,0xf6e4cc]]),
-  horizon:ramp([[-300,0x0b0d1b],[-190,0x171a2d],[-95,0x2a1520],[-20,0x7c2a20],[70,0xb84a28],[200,0xcf6a34],[330,0xe89a5c],[500,0xffd8a8],[720,0xfffaf0]]),
-  lee:ramp([[-300,0x0b0d1b],[-190,0x15182a],[-90,0x17182d],[0,0x17142e],[110,0x2b2140],[270,0x5c4256],[470,0xb0907e],[720,0xf4e4d0]]),
+  sky:ramp([[-420,0x060a1d],[-300,0x080d23],[-190,0x141729],[-90,0x18182f],[0,0x231c44],[110,0x3f3058],[270,0x7a5468],[470,0xc09880],[720,0xf6e4cc]]),
+  horizon:ramp([[-420,0x0f2130],[-300,0x122336],[-190,0x171a2d],[-95,0x2a1520],[-20,0x7c2a20],[70,0xb84a28],[200,0xcf6a34],[330,0xe89a5c],[500,0xffd8a8],[720,0xfffaf0]]),
+  lee:ramp([[-420,0x0c1e2c],[-300,0x0f2032],[-190,0x15182a],[-90,0x17182d],[0,0x17142e],[110,0x2b2140],[270,0x5c4256],[470,0xb0907e],[720,0xf4e4d0]]),
   glow:ramp([[-150,0x000000],[-60,0x4a100a],[20,0xb03614],[130,0xc85a28],[330,0xe89a5c],[720,0xffffff]]),
-  bounce:ramp([[-300,0x0b0c18],[-100,0x0c0c1a],[0,0x34222e],[110,0x583a40],[300,0x9a6a58],[720,0xffe8cc]]),
+  bounce:ramp([[-300,0x0a1420],[-100,0x0c0c1a],[0,0x34222e],[110,0x583a40],[300,0x9a6a58],[720,0xffe8cc]]),
   // From the west, where the sky burns, for as long as it does.
   west:ramp([[-300,0x8a94aa],[-190,0x959eb1],[-90,0xa098aa],[-10,0xb89c9c],[90,0xc6aaa0],[270,0xd0b8a6],[470,0xdcc8b8],[720,0xfff2e2]]),
   face:ramp([[-120,0xc81a04],[0,0xff3a10],[110,0xff5a1c],[260,0xff863c],[470,0xffd0a0],[720,0xffffff]]),
-  fill:dim([-300,.46],[-190,.52],[-90,1.1],[0,2.6],[110,3.3],[300,3.3],[720,3.6]),
+  fill:dim([-300,1.15],[-190,.8],[-90,1.1],[0,2.6],[110,3.3],[300,3.3],[720,3.6]),
 };
 
 /** The same for the ground, from the dark to the light, so that whoever is on one side sees how it is on the other. */
@@ -67,9 +112,9 @@ const LEAST=.3;
 
 const from=new THREE.Vector3(), at=new THREE.Vector3(), lit=new THREE.Color(), STARLIGHT=new THREE.Color(0x8fa6e0);
 export function light(now: Now,middle: number): Light {
-  const meters=sunny(now,middle), strength=Math.max(LOOK.strength(meters),LEAST*rise(-150,-118,meters)), way=toward(lightHigh(meters),from);
+  const {meters,high,edge}=daylight(now,middle), strength=Math.max(LOOK.strength(meters),LEAST*edge*rise(-150,-118,meters)), way=toward(lightHigh(high),from);
   // Long after the sun has gone, and when it gives no light at all, the stars take its place.
-  const stars=.1*(1-rise(-215,-150,meters));
+  const stars=.16*(1-rise(-215,-150,meters));
   lit.copy(LOOK.sun(meters)).multiplyScalar(strength);
   return flared({
     sun:stars>0 ? STARLIGHT : LOOK.sun(meters),
@@ -78,11 +123,11 @@ export function light(now: Now,middle: number): Light {
     shadows:stars>0 ? 0 : 1,
     from:stars>0 ? [-14,30,10] : [way.x,way.y,way.z],
     sky:LOOK.sky(meters),horizon:LOOK.horizon(meters),lee:LOOK.lee(meters),glow:LOOK.glow(meters),bounce:LOOK.bounce(meters),
-    disc:sunWay(meters,at).toArray(),
-    fill:LOOK.fill(meters),fillColor:LOOK.west(meters),fillFrom:[-1.1*rise(-120,40,meters),1,0],
+    disc:sunWay(high,at).toArray(),
+    fill:LOOK.fill(meters),fillColor:LOOK.west(meters),fillFrom:[-1.1*rise(-120,40,meters)*THREE.MathUtils.clamp(2*way.x/WEST.x,-1,1),1,0],
     haze:[34,142],mist:.6,
     gloom:1-rise(-130,-15,meters),
-    edge:{x:now.focus.x+meters,high:now.focus.y-1.6,share:rise(-150,-125,meters),sun:SUNLIT,sky:SKYLIT,given:[lit.r,lit.g,lit.b],fills:LOOK.fill(meters)},
+    edge:{x:now.focus.x+meters,high:now.focus.y-1.6,share:edge*rise(-150,-125,meters),sun:SUNLIT,sky:SKYLIT,given:[lit.r,lit.g,lit.b],fills:LOOK.fill(meters)},
   },meters,now.still);
 }
 /** The colors of the sun's own face, and how many stars can be seen. */

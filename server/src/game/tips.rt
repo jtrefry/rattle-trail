@@ -75,7 +75,7 @@ static TIPS: [Tip; 29] = [
     tip("hall", "arrive", Where::On("hall"), "Tip 1 of 1", "Please do not unplug anything. If you are not sure whether something is running, it is."),
     tip("gray", "arrive", Where::On("gray"), "Somebody chose this gray", "There is nothing to find here. It is for practice, and it is very good at it."),
     // What each world says where it ends.
-    tip("vesper-end", "brink", Where::On("vesper"), "The last of the map", "On one side it is only light from here, and on the other only dark. Both go on for a very long way, and neither has a bench."),
+    tip("vesper-end", "brink", Where::On("vesper"), "The last of the map", "On one side it is only light from here, and on the other only dark. Whoever drew the map says that nobody needs to know more than that."),
     tip("plume-end", "brink", Where::On("plume"), "And then more trees", "The forest goes on for ever. Your lungs would like you to know that they do not."),
     tip("thaw-end", "brink", Where::On("thaw"), "As far as the ice came", "The ice carried these stones here, put them down, and has been resting for nine thousand years. You may turn round sooner."),
     tip("umbra-end", "brink", Where::On("umbra"), "It was in one piece once", "Three moons pull at this ground, and here it gave up. It goes on like this for a long way, and none of it is level."),

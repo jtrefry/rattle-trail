@@ -11,7 +11,7 @@ import { inspect, setupSwaps, showMarks } from "./records.ts";
 import { distinction } from "../reputation.ts";
 import { createWorld, createPreview } from "./world.ts";
 import { awaking } from "./sips.ts";
-import { turnAtEnd } from "./brink.ts";
+import { over, turnAtEnd } from "./brink.ts";
 import { STEP_MS, MAX_STEP_MS, SPRINT_MS, RECOVERY_MS, recover } from "../stride.ts";
 import { createSnakePreview } from "./specimen.ts";
 import { bitten as showBiter, forgetBite, openSnake, pictureOf, setLastBite, setupProfiles, showPlaying, snakeName, words } from "./profile.ts";
@@ -1879,7 +1879,7 @@ function frame() {
     if (dx || dz) routeTarget = null;
     // Where a world ends, whoever walks straight on is turned round.
     const realm = you.there && dz < 0 ? world?.realm() : null;
-    if (realm && !reduced.matches) world!.turn(turnAtEnd(realm, you, world!.yaw(), turnDt));
+    if (realm && !reduced.matches) world!.turn(turnAtEnd(realm, you, world!.yaw(), turnDt, over(you.there!.marks)?.open));
     if (routeTarget && Math.hypot(routeTarget.x - you.x, routeTarget.z - you.z) < 0.4) routeTarget = null;
     const hiker = you.role === "hiker";
     const sprint = keys.has("shift") || pad.running() || Boolean(routeTarget?.fast);

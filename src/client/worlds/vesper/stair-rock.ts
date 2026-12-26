@@ -16,7 +16,8 @@ import { stony } from "../clad.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { clad } from "../surfaces.ts";
-import { lightHigh, sunny } from "./light.ts";
+import { over } from "../../brink.ts";
+import { HALF as END_OF_WORLD, lightHigh, sunHigh, sunny } from "./light.ts";
 import { looming } from "./looming.ts";
 import { tallies } from "./score.ts";
 import { BACK, BROAD, climb, DEEP, END, FOOT, HALF, hidden, MIDDLE, RISE, rock, SMALL, spot, STARTS, SUMMIT, toRock, TOP, TREAD, wallTop } from "./stair.ts";
@@ -217,16 +218,22 @@ export function sunstair({group,phone,solid}: Stage) {
   caster.castShadow=true;
   all.add(near,far,caster);
   all.position.set(MIDDLE.x,0,MIDDLE.z);
-  group.add(all);
+  // Vesper is round. Whoever walks over its east end has the rock in front of them.
+  const place=new THREE.Group().add(all), beside=new THREE.Vector3();
+  group.add(place);
   // The camera only needs to know the shape of it.
   solid.push(far);
   const loom=looming(all);
   return (now: Now,middle: number)=>{
-    steep.value=Math.tan(lightHigh(sunny(now,middle)));
-    const away=toRock(now.camera.position.x,now.camera.position.z);
+    steep.value=Math.tan(lightHigh(sunHigh(sunny(now,middle))));
+    // It comes up behind the rise with every step, as anything does behind a horizon.
+    const left=END_OF_WORLD-(now.focus.x-now.realm.camp.x), ahead=left<44 && Boolean(over(now.there.marks)?.open);
+    place.position.set(ahead ? 2*END_OF_WORLD : 0,ahead ? -34*rise(14,44,left) : 0,0);
+    beside.copy(now.camera.position).sub(place.position);
+    const away=toRock(beside.x,beside.z);
     near.visible=away<PLAIN;
     far.visible=!near.visible;
     caster.visible=away<130;
-    loom(now.camera.position);
+    loom(beside);
   };
 }

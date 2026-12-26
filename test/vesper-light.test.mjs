@@ -17,8 +17,8 @@ import { light, starry, sunHigh } from "../src/client/worlds/vesper/light.ts";
 const PUBLIC=fileURLToPath(new URL("../public",import.meta.url));
 const X=6000, HOURS=[0,.25,.75], FAR=600;
 /** The light for somebody this far east of the middle, with everything that shows its color as three numbers. */
-function seen(east,phase,scenes=[]) {
-  const {sun,strength,from,sky,horizon,lee,glow,bounce,fill,fillFrom,fillColor,gloom}=light({there:{dials:DIALS.vesper(phase),scenes},focus:{x:X+east}},X);
+function seen(east,phase,scenes=[],marks=[],dt=0) {
+  const {sun,strength,from,sky,horizon,lee,glow,bounce,fill,fillFrom,fillColor,gloom}=light({there:{dials:DIALS.vesper(phase),scenes,marks},focus:{x:X+east},dt},X);
   const colors=Object.fromEntries(Object.entries({sky,horizon,lee,glow,bounce,fillColor}).map(([name,color])=>[name,new THREE.Color(color).toArray()]));
   // What the sun gives to each way that something may face, so that a color or a way that jumps while it gives nothing is no step.
   const way=new THREE.Vector3(...from).normalize().toArray(), given=way.flatMap(much=>new THREE.Color(sun).multiplyScalar(strength*much).toArray());
@@ -85,6 +85,24 @@ test("the light of Vesper has no step while the sunrise plays",()=>{
   }
 });
 
+test("the light has no step for whoever walks round the world, turns back, and goes round again",()=>{
+  const open=[{kind:"over",which:1,value:100}];
+  for (const hour of [0,.25,.75]) {
+    let east=560, last=seen(east,hour,[],open), risen=0;
+    // Four meters a second, twenty pictures of each. Over, back after a while, and over again before it is dark.
+    for (const [way,seconds] of [[1,40],[-1,24],[1,4],[-1,12],[1,30]]) for (let i=0;i<seconds*20;i++) {
+      east+=way*.2;
+      if (east>624) east-=1248;
+      if (east<-624) east+=1248;
+      const now=seen(east,hour,[],open,.05);
+      for (const [name,numbers] of Object.entries(now)) numbers.forEach((number,j)=>assert.ok(Math.abs(number-last[name][j])<.12,`${name} jumps ${east} meters east at ${hour}: ${last[name]} and ${now[name]}`));
+      last=now;
+      if (east<-590 && way>0) risen=Math.max(risen,now.glow[0]);
+    }
+    assert.ok(risen>.2,"no sun came up in front of them");
+  }
+});
+
 test("the sun stands higher the further west somebody goes",()=>{
   for (let lit=-300;lit<700;lit+=10) assert.ok(sunHigh(lit+10)>=sunHigh(lit));
   assert.equal(starry(-300),1);
@@ -95,18 +113,22 @@ test("the sun stands higher the further west somebody goes",()=>{
 const bare={id:"vesper",name:"Vesper",ground:[X-640,X+640,-240,240],year:25*60_000,camp:{x:X,z:0},breathes:false,trails:[],rings:[],sources:[],places:[],creatures:[],rides:[],scenes:[],gravity:1,things:[],ledges:[]};
 
 test("the Long Dark is black with stars at every hour, and the far west is white",{timeout:patience(240000),skip},async()=>{
-  const stage=await openStage({width:120,height:76,realm:()=>bare}), last=new Map(HOURS.map(phase=>[phase,Infinity]));
+  const stage=await openStage({width:120,height:76,realm:()=>bare}), last=new Map(HOURS.map(phase=>[phase,{sky:Infinity,ground:Infinity}]));
   try {
     await stage.enter("vesper");
     for (const east of [-540,-200,0,200,540]) for (const phase of HOURS) {
       // Both ways along the line of light, so that neither the sun nor its shadow decides alone.
       const both=[];
       for (const yaw of [90,270]) { await stage.draw("vesper",{x:X+east,z:60,yaw,pitch:8,phase},12); both.push(await stage.run("stage.bright(2)")); }
-      const [[eastSky,eastGround],[westSky,westGround]]=both, middle=(eastSky.middle+eastGround.middle+westSky.middle+westGround.middle)/4, where=`${east} meters east at ${phase}`;
-      assert.ok(middle<last.get(phase)+.01,`it gets brighter toward the dark, ${where}: ${middle} after ${last.get(phase)}`);
-      last.set(phase,middle);
+      const [[eastSky,eastGround],[westSky,westGround]]=both, sky=(eastSky.middle+westSky.middle)/2, ground=(eastGround.middle+westGround.middle)/2, was=last.get(phase), where=`${east} meters east at ${phase}`;
+      assert.ok(sky<was.sky+.01,`the sky gets brighter toward the dark, ${where}: ${sky} after ${was.sky}`);
+      // From 200 meters on it is white with frost, which shows as much starlight as there is.
+      assert.ok(ground<Math.max(was.ground+.01,east>=200 ? .19 : 0),`the ground gets brighter toward the dark, ${where}: ${ground} after ${was.ground}`);
+      last.set(phase,{sky,ground});
       if (east===540) {
-        assert.ok(eastSky.middle<.02 && westSky.middle<.02,`the sky is not black ${where}: ${eastSky.middle} and ${westSky.middle}`);
+        // Black, and never a black screen: what stands in front of it has to have an outline.
+        for (const {middle} of [eastSky,westSky]) assert.ok(middle<.055 && middle>.012,`the sky is not black, or nothing but black, ${where}: ${middle}`);
+        for (const {middle} of [eastGround,westGround]) assert.ok(middle>.05,`nobody sees the ground ${where}: ${middle}`);
         assert.ok(eastSky.most>.25 && westSky.most>.25,`there are no stars ${where}`);
       }
       // The line comes to within 300 meters of there, and goes 780 away.

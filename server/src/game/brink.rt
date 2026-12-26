@@ -50,12 +50,13 @@ struct End {
     left: f64,
 }
 
-/// The ends of a far world. One that comes round to itself has only two.
-fn ends(world: &World, at: Pt) -> Vec<End> {
+/// The ends of a far world. One that comes round to itself has only two, and
+/// so has one that is `open` to whoever walks on.
+fn ends(world: &World, at: Pt, open: bool) -> Vec<End> {
     let Some(far) = world.far else { return Vec::new() };
     let ground = &world.ground;
     let mut all = Vec::new();
-    if far.loops.is_none() {
+    if far.loops.is_none() && !open {
         all.push(End { side: Side::West, out: pt(-1.0, 0.0), left: at.x - ground.west });
         all.push(End { side: Side::East, out: pt(1.0, 0.0), left: ground.east - at.x });
     }
@@ -90,10 +91,10 @@ fn onward(world: &World, end: &End, at: Pt, step: Pt, face: Pt, room: f64) -> Pt
 }
 
 /// Where a step toward `to` leads, and what share of the usual pace it has.
-pub fn bend(world: &World, from: Pt, to: Pt, face: Pt) -> (Pt, f64) {
+pub fn bend(world: &World, from: Pt, to: Pt, face: Pt, open: bool) -> (Pt, f64) {
     let mut step = pt(to.x - from.x, to.z - from.z);
     let mut slow = 0.0;
-    for end in ends(world, from) {
+    for end in ends(world, from, open) {
         let over = dot(step, end.out);
         let near = 1.0 - rise(0.0, FELT, end.left);
         if over <= 0.0 || near <= 0.0 {
@@ -108,11 +109,11 @@ pub fn bend(world: &World, from: Pt, to: Pt, face: Pt) -> (Pt, f64) {
 }
 
 /// The end that a step toward `to` goes against, in its last meters.
-pub fn against(world: &World, from: Pt, to: Pt) -> Option<Side> {
+pub fn against(world: &World, from: Pt, to: Pt, open: bool) -> Option<Side> {
     let step = pt(to.x - from.x, to.z - from.z);
     let long = step.x.hypot(step.z);
     let meets = |end: &End| end.left < FELT * 0.6 && dot(step, end.out) > 0.5 * long;
-    ends(world, from).into_iter().find(meets).map(|end| end.side)
+    ends(world, from, open).into_iter().find(meets).map(|end| end.side)
 }
 
 /// The heading of somebody in the air, after `dt` seconds of the wind there.
@@ -122,7 +123,7 @@ pub fn veer(world: &World, at: Pt, way: f64, dt: f64) -> f64 {
     // It lets go of them once they fly a little inward. In a corner the end
     // that they fly against most is the one that counts, or two would cancel out.
     let mut most: Option<(f64, End)> = None;
-    for end in ends(world, at) {
+    for end in ends(world, at, false) {
         let hard = near(&end) * (dot(heads, end.out) + 0.2);
         if hard > most.as_ref().map_or(0.0, |(before, _)| *before) {
             most = Some((hard, end));
@@ -347,6 +348,10 @@ mod tests {
             let ground = &world.ground;
             let middle = pt((ground.west + ground.east) / 2.0, (ground.north + ground.south) / 2.0);
             for side in [Side::West, Side::East, Side::North, Side::South] {
+                // Vesper lets them over there, and `vesper/round.rt` tries it.
+                if side == Side::East && world.site().map_or(false, |site| site.round().is_some()) {
+                    continue;
+                }
                 // Fifteen meters from the edge, `aside` of its middle.
                 let (heads, start): (Pt, &dyn Fn(f64) -> Pt) = match side {
                     Side::West => (pt(-1.0, 0.0), &|aside| pt(ground.west + 15.0, middle.z + aside)),

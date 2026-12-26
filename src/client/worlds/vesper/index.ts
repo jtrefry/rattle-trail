@@ -6,33 +6,37 @@
 // `server/src/game/worlds/vesper.rt` says what is where.
 import * as THREE from "three";
 import { board, chalk } from "../board.ts";
-import { hills, noise, phone, rise, speck } from "../painter.ts";
+import { hills, noise, phone, rise } from "../painter.ts";
 import type { Now, Painter, Stage, Stand } from "../painter.ts";
 import { lump, matte, put, venomCup } from "../props.ts";
 import { AIR, HEAVEN } from "../haze.ts";
-import { clouds, pool, ranges, SHEER } from "../vista.ts";
+import { clouds, ranges, SHEER } from "../vista.ts";
 import { beetles } from "./beetles.ts";
 import { breathBell, hour, wildBell } from "./bells.ts";
 import { cache, caches } from "./caches.ts";
 import { carvings } from "./carvings.ts";
 import { campLamp, campLife, campOf, FIRE, trodden } from "./camp.ts";
 import { rolls } from "./clearings.ts";
+import { besideOne, chimney, chimneys } from "./chimneys.ts";
 import { dance } from "./dance.ts";
+import { lantern, longDark, sprouts, standing } from "./dark.ts";
 import { drift } from "./drift.ts";
 import { dusk } from "./dusk.ts";
 import { coats, embers } from "./embers.ts";
 import { finds } from "./finds.ts";
-import { AURORA, AURORA_BELOW, flash } from "./flash.ts";
+import { flash } from "./flash.ts";
 import { blooms } from "./flowers.ts";
 import { kite, kites } from "./kites.ts";
+import { listeningIce } from "./ice.ts";
 import { knot, stake } from "./knot.ts";
 import { BOWL, bowl, hollow, inBowl, petal } from "./hollow.ts";
-import { cover, ice, iceTree, redRock, stone } from "./land.ts";
-import { faceOf, light, lightHigh, starry, sunny, sunWay } from "./light.ts";
+import { cover, ice, redRock, stone } from "./land.ts";
+import { daylight, faceOf, HALF, light, lightHigh, starry, sunHigh, sunWay } from "./light.ts";
 import { shadeling } from "./life.ts";
 import { makeMeals } from "./meals.ts";
 import { lostMitten, mittenNest, mittens } from "./mittens.ts";
 import { footStone, nine } from "./nine.ts";
+import { coatTree, iceTree, orchard } from "./orchard.ts";
 import { pacer } from "./pacer.ts";
 import { dipper, queue } from "./pool.ts";
 import { CHAIR, mat, referee } from "./referee.ts";
@@ -47,6 +51,8 @@ import { bleached, brinks, ends, landLeft, landLost } from "./ends.ts";
 import { dent, FINE, polish, savedPlace, seats } from "./seats.ts";
 import { stairs, toRock } from "./stair.ts";
 import { sunstair } from "./stair-rock.ts";
+import { makeNight } from "./stars.ts";
+import { under } from "./under.ts";
 import { waters } from "./water.ts";
 import { windblown } from "./windblown.ts";
 
@@ -60,7 +66,22 @@ const wet=(x: number,z: number)=>Math.max(inTarn(x,z),bank(x,z,1.3));
 /** The Listening Ice, from 0 beyond it to 1 on it. */
 const glassy=(x: number,z: number)=>1-rise(38,43,Math.hypot(x-ICE.x,z-ICE.z)+3*noise(x/6,z/6));
 
-function height(x: number,z: number) {
+/** Vesper is round. Past one end of the map is the other, and there is a rise between them. */
+const round=(x: number)=>x-2*HALF*Math.round((x-X)/(2*HALF));
+/** How far the end of the map is, from either side. */
+const brink=(x: number)=>HALF-Math.abs(round(x)-X);
+/** The rise is bare rock and sand, whichever side it is seen from. */
+const inland=(x: number,z: number)=>rise(0,26,brink(x)+5*noise(2,z/4));
+/** Where the light has been longest, there is no color left in the ground. A little of that lies on both sides of the rise. */
+const pale=(x: number,z: number)=>x<X ? bleached(x,z)*(.5+.5*rise(0,30,brink(x))) : .5*(1-rise(0,24,brink(x)));
+/** A picture fits a whole number of times round the world, so that it goes on over the rise. */
+const even=(size: number)=>2*HALF/Math.round(2*HALF/size);
+
+function height(farX: number,z: number) {
+  const x=round(farX), end=brink(x), crest=(4.6+.9*noise(3,z/13)+.5*noise(9,z/5))*(1-rise(0,30,end));
+  return crest+(end<40 ? rise(2,40,end) : 1)*plains(x,z);
+}
+function plains(x: number,z: number) {
   const east=x-X;
   const dunes=1.7*Math.pow(.5+.5*Math.sin(east/17+1.8*noise(east/60,z/45)),2)*rise(150,330,-east);
   const roll=1.7*hills(east/46,z/46)*(1-.6*rise(200,400,Math.abs(east)));
@@ -79,17 +100,18 @@ export const vesper: Painter={
   height,under:stairs,
   pictures:["bark","bark-bump","crust","crust-bump","frost","frost-bump","hide","hide-bump","litter","litter-bump","plants-cut","rock","rock-bump","sail-bump","sail-cut","sail-share","sand","sand-bump","trail","trail-bump"].map(name=>"vesper-"+name),
   ground:{
-    layers:[{picture:"vesper-sand",size:3.6,deep:.8},{picture:"vesper-crust",size:3.1},{picture:"vesper-litter",size:2.3,deep:1.2},{picture:"vesper-frost",size:3.3}],
+    layers:[{picture:"vesper-sand",size:even(3.6),deep:.8},{picture:"vesper-crust",size:even(3.1)},{picture:"vesper-litter",size:even(2.3),deep:1.2},{picture:"vesper-frost",size:even(3.3)}],
     trail:{picture:"vesper-trail",size:2.7},
     fine:[FINE,BOWL,...SHORES],
     black:.24,
-    shares(x,z,steep,share) {
+    shares(farX,z,steep,share) {
+      const x=round(farX), inner=inland(x,z);
       const east=x-X+22*noise(x/30,z/30), mild=rise(-300,-170,east)*(1-rise(120,230,east)), trees=wood(x,z), rough=noise(x/5.3,z/5.3)+.5*noise(x/1.9,z/1.9);
       // Sand gathers where it is flat, and leaves lie wherever a tree has dropped them.
       share[1]=mild*rise(-.62,.22,.8*noise(x/13+5,z/13)+.45*rough+1.2*steep+.25*trees);
       share[2]=1.5*mild*(trees*rise(-.7,.35,rough)+.8*rise(.35,.8,noise(x/17-9,z/17)+.3*rough));
-      share[3]=1.6*rise(90,240,east+38*rough)+2*glassy(x,z);
-      share[0]=.25+.75*(1-mild)*(1-rise(110,230,east));
+      share[3]=1.6*rise(90,240,east+38*rough)*inner+2*glassy(x,z);
+      share[0]=.25+.75*(1-mild)*(1-rise(110,230,east)*inner);
       // Along the water there is only what it has brought.
       const shore=bank(x,z,1.9+rough);
       if (shore) for (let i=1;i<4;i++) share[i]!*=1-.9*shore;
@@ -100,21 +122,23 @@ export const vesper: Painter={
     },
   },
   // The pictures have their own colors. This is what the place does to them.
-  soil(x,z,color) {
-    const east=x-X+22*noise(x/30,z/30), water=inTarn(x,z), shore=bank(x,z,1.5+.6*noise(x/2,z/2)), ice=glassy(x,z);
+  soil(farX,z,color) {
+    const x=round(farX), east=x-X+22*noise(x/30,z/30), water=inTarn(x,z), shore=bank(x,z,1.5+.6*noise(x/2,z/2)), ice=glassy(x,z);
     // Under the trees the ground is old leaves, gone pale.
-    color.setScalar(.86+.62*wood(x,z)).lerp(WARM,rise(110,330,-east));
+    color.setScalar(.86+.62*wood(x,z)).lerp(WARM,rise(110,330,-east)*inland(x,z));
     if (water) color.lerp(MUD,rise(-.05,.3,water));
     if (shore) color.lerp(MUD,.86*shore);
     if (ice) color.lerp(GLASS,ice);
     // Where the light has been longest, there is no color left in it.
-    color.lerp(BLEACHED,bleached(x,z));
+    color.lerp(BLEACHED,pale(x,z));
     polish(x,z,color);
   },
   trail:0xc9a987,
   // From the cold side to the hot one, always.
   wind:[-.9,-.1],
   light:now=>lamplight(now) ?? {...light(now,X),lantern:campLamp(now)},
+  // A little past where the cold begins, and none of it beside a chimney.
+  chill:(x,z,{dials},things)=>rise(-10,70,x-X-(dials[2] ?? 0))*besideOne(things,x,z),
   ledges:{"high-shelf":{shape:"mesa",layers:[0x80503f,0xa06a53,0x8a5644,0xb98a6c,0x6e463b],thick:.62,top:0xc79e80,rag:0x2e7186}},
   ends,
   models:{
@@ -130,7 +154,12 @@ export const vesper: Painter={
     stone:[stone(1),stone(2),stone(3)],
     "red-rock":[redRock(1),redRock(2),redRock(3),redRock(4)],
     ice:[ice(1),ice(2),ice(3)],
-    "ice-tree":[iceTree(1),iceTree(2)],
+    "ice-tree":[iceTree(1),iceTree(2),iceTree(3)],
+    "coat-tree":coatTree,
+    chimney:[chimney(1),chimney(4),chimney(7)],
+    lantern:[lantern(1),lantern(2),lantern(3)],
+    sprouts:[sprouts(1),sprouts(2),sprouts(3)],
+    standing:[standing(1),standing(2),standing(3),standing(4)],
     seats,
     tied:stake,
     scoreboard,
@@ -171,14 +200,15 @@ export const vesper: Painter={
     cache,
     "lost-mitten":lostMitten,
   },
-  // Nothing has ever grown on the Sunstair, and nothing grows through the mat under the chair.
-  cover:[...cover(X,wet,glassy,wood),...blooms((x,z)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)))*(1-trodden(x,z)))].map(one=>({...one,where:(x,z,trail)=>toRock(x,z)<.3 || Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)})),
+  // Nothing has ever grown on the Sunstair, and nothing grows through the mat under the chair, nor where one end of the world comes to the other.
+  cover:[...cover(X,wet,glassy,wood),...blooms((x,z)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)))*(1-trodden(x,z)))].map(one=>({...one,where:(x,z,trail)=>toRock(x,z)<.3 || Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)*rise(18,36,brink(x))})),
   source:breathBell,
   camp:campOf,
   fire:FIRE,
   // Whoever arrives sees the tent and the fire. On a phone there is only room for the tent, where the shadows play.
   gaze:phone ? [.68,.02] : [.12,.02],
-  creatures:{pacer,embers},
+  // Nobody has ever seen a singer. What there is of one is in `under.ts`.
+  creatures:{pacer,embers,singer:()=>({object:new THREE.Group()})},
   // Dust is as good as snow. It is frost in the east, and the lake keeps nothing.
   over:(x,z)=>iceAt(x,z,hour.value) ?? -Infinity,
   marks(x,z,mark) {
@@ -186,7 +216,7 @@ export const vesper: Painter={
     mark.floor.setHex(0x2f1c17).lerp(FROZEN,.8*cold);
     mark.rim.setHex(0x6d4a3a).lerp(FROSTED,cold);
     mark.deep=.08;
-    mark.show=wet(x,z)>.1 ? 0 : .8;
+    mark.show=wet(x,z)>.1 ? 0 : .8*rise(4,20,brink(x));
   },
   companions:{shadeling},
   finds,
@@ -197,25 +227,6 @@ export const vesper: Painter={
   },
   build,
 };
-
-/** The sun, for the water to have in it, and the dark line of the far shore. */
-const inTheLake=`uniform vec3 face,sunAt;uniform float strength;${AURORA_BELOW}
-  vec3 heavens(vec3 from,vec3 way,vec3 color){
-    float near=max(0.,dot(way,sunAt)),turn=atan(way.z,way.x)*26.;
-    color=mix(color+aurora(way),face*1.25,strength*smoothstep(.9945,.9975,near));
-    float shore=.028+.05*soft(vec2(turn,1.))*soft(vec2(turn*3.7,5.));
-    // The far shore, as pale as the haze makes it. A wave that is far away is smaller than a dot, so there one sees something between the shore and the sky.
-    float blur=chop*smoothstep(4.,40.,length(from-cameraPosition));
-    return mix(.42*heaven(normalize(vec3(way.x,0.,way.z))),color,smoothstep(shore*.8-blur,shore+blur,way.y));
-  }`;
-/** The ice lies where it is night most of the time, so it holds the stars as well. */
-const inTheIce=inTheLake.replace("vec3 heavens(","uniform float night;\nvec3 withoutStars(")+`
-  vec3 heavens(vec3 from,vec3 way,vec3 color){
-    float high=asin(clamp(way.y,0.,1.));
-    vec2 p=vec2(atan(way.x,-way.z)*floor(1.+38.*cos(floor(high*40.)/40.)),high*40.), cell=floor(p), spot=.2+.6*vec2(hash(cell),hash(cell+7.3));
-    float star=step(.8,hash(cell+3.1))*(1.-smoothstep(.03,.09,length(fract(p)-spot)));
-    return withoutStars(from,way,color)+night*star*(.25+.6*hash(cell+5.7))*vec3(.9,.95,1.);
-  }`;
 
 function build(stage: Stage) {
   const {sky,group,air}=stage;
@@ -236,58 +247,44 @@ function build(stage: Stage) {
   }));
   disc.renderOrder=-18;
   sky.add(disc);
-  // More stars than anybody has ever seen.
-  const spots=new Float32Array(1500*3), shades=new Float32Array(1500*3);
-  for (let i=0;i<1500;i++) {
-    const y=.03+.97*speck(i,1), turn=2*Math.PI*speck(i,2), wide=Math.sqrt(1-y*y), glow=.35+.65*speck(i,3)**3;
-    spots.set([142*wide*Math.sin(turn),142*y,142*wide*Math.cos(turn)],i*3);
-    shades.set([glow,glow*(.86+.14*speck(i,4)),glow*(.8+.2*speck(i,5))],i*3);
-  }
-  const field=new THREE.BufferGeometry();
-  field.setAttribute("position",new THREE.BufferAttribute(spots,3));
-  field.setAttribute("color",new THREE.BufferAttribute(shades,3));
-  const stars=new THREE.Points(field,new THREE.PointsMaterial({size:1.7,sizeAttenuation:false,vertexColors:true,...SHEER}));
-  stars.renderOrder=-19;
-  stars.frustumCulled=false;
-  sky.add(stars);
+  const night=makeNight(sky,stage.phone);
   // The far land goes under as one comes to the end of the dark, so that there are stars where it was.
   const land=new THREE.Group(), lost={value:0}, end=brinks(stage);
   sky.add(land);
   ranges(land,air,[{seed:31,high:21,kind:"mesas",shade:.74,gap:4.82},{seed:63,high:12,kind:"mesas",shade:.52,gap:4.82},{seed:12,high:5,kind:"hills",shade:.36}],lost);
-  const lakeLight={face:{value:disc.material.uniforms.tint!.value},sunAt:{value:new THREE.Vector3()},strength:{value:1},...AURORA};
-  const water=waters(group,height,lakeLight), hear=sounds(stage.sound);
-  // The Listening Ice is as flat as the tarn, and holds as much sky. At night it glows a little, as all ice does there.
-  const night={value:0}, iceLight={value:new THREE.Color()};
-  const mirror=pool(height,{west:ICE.x-46,east:ICE.x+46,north:ICE.z-46,south:ICE.z+46,level:-.02,deep:0x1d5a78,rough:.012,air,heavens:inTheIce,own:iceLight,uniforms:{...lakeLight,night}});
-  group.add(mirror.mesh);
+  const lakeLight={face:{value:disc.material.uniforms.tint!.value},sunAt:{value:new THREE.Vector3()},strength:{value:1}};
+  const water=waters(group,height,lakeLight), hear=sounds(stage.sound), frozen=listeningIce(height,ICE,air,night);
+  group.add(frozen.mesh);
+  const below=under(stage,frozen,ICE), cold=orchard(stage,X,{x:X+176,z:-88}), warm=chimneys(stage), dark=longDark(stage,X,{x:X+540,z:60},glassy);
   makeSpace(stage.realm.things.filter(one=>one.kind==="sail-tree").flatMap(one=>one.at),WOOD);
   const small=drift(stage,wood), drifting=clouds(sky,air,.34);
   // Everybody here who does something of their own.
-  const alive=[chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),shadelings(stage),coats(stage),beetles(stage),kites(stage),dance(stage),referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),savedPlace(stage)];
+  const alive=[below,dark,cold,chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),shadelings(stage),coats(stage),beetles(stage),kites(stage),dance(stage),referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),savedPlace(stage)];
   const tower=sunstair(stage), flashes=flash(stage);
   return (now: Now)=>{
     for (const one of alive) one(now);
     tower(now,X);
     hour.value=now.there.phase;
-    const meters=sunny(now,X);
+    const {meters,high}=daylight(now,X);
     flashes(now,meters);
     // It is 12 meters from edge to middle and 140 away: about as wide as five of ours. It looks back at the middle, wherever the sky is.
-    sunWay(meters,disc.position).multiplyScalar(139);
+    sunWay(high,disc.position).multiplyScalar(139);
     disc.lookAt(sky.position);
     disc.material.uniforms.tint!.value.copy(faceOf(meters)).multiplyScalar(2.4);
     lakeLight.sunAt.value.copy(disc.position).normalize();
     lakeLight.strength.value=rise(-130,-20,meters);
-    pose.value.set(.9*lightHigh(meters),1-rise(-120,-25,meters));
+    pose.value.set(.9*lightHigh(sunHigh(meters)),1-rise(-120,-25,meters));
     beside.value.set(now.focus.x,now.focus.z);
     water(now);
     hear(now);
     drifting(now.time);
     small(now,faceOf(meters),rise(-70,30,meters));
-    stars.material.opacity=night.value=starry(meters);
-    iceLight.value.setRGB(.004,.011,.021).multiplyScalar(night.value);
-    end(now,starry(meters));
+    night.show(now.time,starry(meters));
+    end(now,starry(meters),rise(-20,120,meters));
     land.scale.y=Math.max(.001,landLeft(now.focus.x));
     lost.value=landLost(now.focus.x);
     land.visible=lost.value<1;
+    frozen.flow(now.time,now.dt);
+    warm(now,air.low.value);
   };
 }

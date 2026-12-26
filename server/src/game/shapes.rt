@@ -1309,7 +1309,11 @@ pub struct Realm {
     year: f64,
     camp: Spot,
     breathes: bool,
+    /// How far it is round, where there is no end and no map.
     loops: Option<f64>,
+    /// How far it is round, where there is a map with two ends, and somebody
+    /// may come over one of them to the other.
+    round: Option<f64>,
     trails: Vec<(f64, f64, f64, f64)>,
     rings: Vec<(f64, f64)>,
     sources: Vec<(f64, f64)>,

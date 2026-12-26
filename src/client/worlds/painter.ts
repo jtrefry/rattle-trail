@@ -39,6 +39,8 @@ export interface Painter {
   light(now: Now): Light;
   /** How far somebody can make out what a thing is, in meters, where that is not as far as it is drawn. */
   sees?(there: There): number;
+  /** How cold the air looks somewhere, from 0 to 1: whoever stands in it can see their breath. */
+  chill?(x: number, z: number, there: There, things: Realm["things"]): number;
   /** Which way the wind blows, east and south, and how hard: 1 is a fresh wind. See `wind.ts`. */
   wind?: readonly [east: number, south: number];
   /** A model for each kind of thing, or a few of them to choose from. They stand on the ground at y = 0. */
@@ -309,12 +311,14 @@ export const underfoot: {
   hauled: Map<string, THREE.Vector3[]>;
   /** How far it is round, if it has no end. */
   loops: number;
+  /** How cold the air looks, from 0 to 1. */
+  chill(x: number, z: number): number;
   /** How hard it pulls. */
   gravity: number;
   /** The ground, or the top of a fog that hides it. */
   top: Painter["height"] | null;
   loft: Realm["loft"];
-} = { height: null, dip: () => 0, ledges: [], hauled: new Map(), loops: 0, gravity: 1, top: null, loft: null };
+} = { height: null, dip: () => 0, ledges: [], hauled: new Map(), loops: 0, chill: () => 0, gravity: 1, top: null, loft: null };
 
 // ---- Tools for writing one ----
 

@@ -194,7 +194,7 @@ fn spreads(kind: &str) -> f64 {
         "kite" => 2.7,
         "drift" => 2.6,
         "moss-tree" => 2.4,
-        "ice-tree" => 2.1,
+        "ice-tree" => 3.0,
         "ear-tree" => 1.9,
         "giant-flower" | "stone" => 1.3,
         "flowers" | "seedhead" | "lamplighter" => 0.5,

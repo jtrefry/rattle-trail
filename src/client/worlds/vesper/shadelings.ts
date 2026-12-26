@@ -15,7 +15,7 @@ import { limb } from "../props.ts";
 import { cues, playing } from "../scene.ts";
 import { starlit } from "../thin.ts";
 import { SIGNS, WHITE } from "./flare.ts";
-import { lightHigh, sunny, sunWay } from "./light.ts";
+import { lightHigh, sunHigh, sunny, sunWay } from "./light.ts";
 
 /** The places of the two troupes, and of the Pacers that they live under, in the world's list of creatures. */
 const TROUPES=[[3,0],[4,1]] as const;
@@ -249,7 +249,7 @@ export function shadelings(stage: Stage) {
     const cue=cues();
     return (now: Now,close: number)=>{
       const {there,time,dt}=now, all=there.marks.filter(mark=>mark.kind==="shadeling").sort((a,b)=>b.which-a.which);
-      const meters=sunny(now,realm.camp.x), high=lightHigh(meters), lit=rise(-70,-25,meters), shows=there.marks.find(mark=>mark.kind==="points");
+      const meters=sunny(now,realm.camp.x), high=lightHigh(sunHigh(meters)), lit=rise(-70,-25,meters), shows=there.marks.find(mark=>mark.kind==="points");
       const scene=playing(now,"late-wave");
       bodies.forEach((one,i)=>{
         const mark=all[i], {head,ears,eyes,points,at,shade}=one;

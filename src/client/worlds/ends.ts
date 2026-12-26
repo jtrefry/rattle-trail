@@ -36,10 +36,8 @@ export interface Row {
   where?(along: number,side: Side): number;
 }
 export interface Ends {
-  /** How much higher the ground is, `out` meters beyond a side. It is 0 at the edge, or where it begins. */
+  /** How much higher the ground is, `out` meters beyond a side. It is 0 at the edge. */
   rise(side: Side,out: number,along: number): number;
-  /** How far inside a side the ground begins to change, where that is not at the edge. `out` is below 0 there. Not on Plume, whose server knows how high the ground is. */
-  begins?: Partial<Record<Side, number>>;
   rows?: readonly Row[];
   /** Walls of rock or ice, each in one piece. See `front.ts`. */
   faces?: readonly Face[];
@@ -70,17 +68,14 @@ export function withEnds({height,ends}: Pick<Painter, "height" | "ends">,{ground
   return {
     things,
     height(x: number,z: number) {
-      let inside=0, sum=0, shares=0;
+      let sum=0, shares=0;
       const over=beyond(ground,x,z);
       // In a corner two ends meet, and each has its share.
       for (const side of SIDES) {
-        const out=over[side], begins=ends.begins?.[side] ?? 0, along=side==="north" || side==="south" ? x : z;
-        if (out<=-begins) continue;
-        const edge=begins && ends.rise(side,Math.min(0,out),along);
-        inside+=edge;
-        if (out>0) { sum+=out*(ends.rise(side,out,along)-edge); shares+=out; }
+        const out=over[side];
+        if (out>0) { sum+=out*ends.rise(side,out,side==="north" || side==="south" ? x : z); shares+=out; }
       }
-      return height(x,z)+inside+(shares && sum/shares);
+      return height(x,z)+(shares && sum/shares);
     },
     /** How much grows at a point, as a share of what would. */
     grows:(x: number,z: number)=>1-(1-(ends.grows ?? .5))*rise(0,5,outside(ground,x,z)),

@@ -20,6 +20,7 @@ use super::kit::{Felt, Shade};
 use super::land::{Kit, HARSH};
 use super::legend::pay;
 use super::longest::Watch;
+use super::moments::{Kind, Scene};
 use super::names::{called, on, within};
 use super::out::{array, Out};
 use super::outfitter::Outing;
@@ -483,10 +484,16 @@ impl Game {
                 player.b.at.x += length;
             }
         }
+        if let Some(site) = world.site() {
+            site.cross(self, key);
+        }
+        let Some(player) = self.player(key) else { return };
         let at = player.b.at;
         let hiker = player.hiker();
-        // Nobody who watches the end of a story is carried away in the middle.
-        let given = player.given(Gift::Air) || self.an_end_is_on(at);
+        // Nobody who watches the end of a story is carried away in the middle,
+        // and a secret costs nobody the air that they need for the way home.
+        let secret = |scene: &Scene| scene.moment.kind == Kind::Secret && scene.whose.contains(&key) && self.now < scene.until();
+        let given = player.given(Gift::Air) || self.an_end_is_on(at) || self.scenes.iter().any(secret);
         let haven = world.haven(at);
         let Some(player) = self.player_mut(key) else { return };
         let finished = player.finished;
@@ -972,6 +979,7 @@ pub fn world_json(world: &'static World) -> Option<String> {
     out.point("camp", far.camp);
     out.bool("breathes", far.breathes);
     out.opt_num("loops", far.loops);
+    out.opt_num("round", world.site().and_then(|site| site.round()));
     out.raw("trails", &list(world.trails.iter().map(|(a, b, c, d)| array(&[*a, *b, *c, *d].map(number))).collect()));
     out.raw("rings", &list(world.rings.iter().map(|ring| spot(&ring.at)).collect()));
     out.raw("sources", &list(far.sources.iter().map(spot).collect()));

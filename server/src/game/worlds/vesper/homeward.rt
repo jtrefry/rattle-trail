@@ -6,7 +6,7 @@
 
 #[cfg(test)]
 mod tests {
-    use super::super::{line, river, SWING, WORLD, X};
+    use super::super::{line, river, stair, SWING, WORLD, X};
     use crate::game::ground::Role;
     use crate::game::land::Kit;
     use crate::game::state::Game;
@@ -35,6 +35,10 @@ mod tests {
     /// Somebody at `at` when the clock says `now`, with exactly as much air as
     /// the mark asks for. None if nobody can be there, or not with two tanks.
     fn stand(game: &mut Game, at: Pt, now: f64, pack: &[&str]) -> Option<f64> {
+        // The way home does not know yet that the Sunstair has walls.
+        if stair::high(at) > 0.0 {
+            return None;
+        }
         if WORLD.shut_now(at, now) || WORLD.haven(at) || crate::game::ground::blocked(at, Role::Hiker) {
             return None;
         }

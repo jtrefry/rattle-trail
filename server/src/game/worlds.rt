@@ -453,10 +453,10 @@ impl Site {
     pub fn play(self, game: &mut Game, key: Key, what: &str, value: f64) {
         match self {
             Site::Gray => gray::play(game, key, what, value),
+            Site::Vesper => vesper::play(game, key, what, value),
             Site::Plume if what == "staff-door" => plume::door::go_through(game, key),
             Site::Plume if what == "whistle" => plume::tune::whistle(game, key, value),
             Site::Plume => glide::play(game, key, self, what, value),
-            Site::Vesper => vesper::play(game, key, what, value),
             _ => {}
         }
     }
@@ -473,7 +473,6 @@ impl Site {
                 acts.extend(plume::tune::acts(game, key));
                 acts
             }
-            Site::Vesper => vesper::acts(game, key),
             _ => Vec::new(),
         }
     }
@@ -498,10 +497,10 @@ impl Site {
     pub fn marks(self, game: &Game, key: Key) -> Vec<Mark> {
         match self {
             Site::Gray => gray::marks(game),
+            Site::Vesper => vesper::marks(game, key),
             Site::Plume => plume::tune::marks(game),
             Site::Hither => hither::marks(game, key),
             Site::Umbra => umbra::marks(game),
-            Site::Vesper => vesper::marks(game, key),
             _ => Vec::new(),
         }
     }
@@ -513,6 +512,24 @@ impl Site {
             Site::Hither => Some(hither::POST),
             Site::Yon => Some(yon::POST),
             _ => None,
+        }
+    }
+
+    /// How far it is round this world, if whoever walks straight on over its end
+    /// comes to the other one. It still has a map, and most are turned round.
+    pub fn round(self) -> Option<f64> {
+        matches!(self, Site::Vesper).then_some(vesper::round::ROUND)
+    }
+
+    /// Whether an end of this world lets this player over.
+    pub fn lets_over(self, player: &Player) -> bool {
+        matches!(self, Site::Vesper) && vesper::round::opens(player)
+    }
+
+    /// Somebody has walked to the very end, and may go on.
+    pub fn cross(self, game: &mut Game, key: Key) {
+        if let Site::Vesper = self {
+            vesper::round::cross(game, key);
         }
     }
 

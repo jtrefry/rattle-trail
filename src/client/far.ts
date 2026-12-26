@@ -17,6 +17,7 @@ import type { Air, Creature, Cue, Light, Model, Now, Painter, Room, Sound, Sourc
 import { makeSoil, TILE } from "./worlds/ground.ts";
 import { bothWays, drawPlainly, PLAINLY } from "./worlds/squares.ts";
 import { withEnds } from "./worlds/ends.ts";
+import { over } from "./brink.ts";
 import { front } from "./worlds/front.ts";
 import type { Shade } from "./worlds/ground.ts";
 import { breathe, breatheHome, lostAt, AIR, HEAVEN } from "./worlds/haze.ts";
@@ -117,7 +118,8 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
       underfoot.height=you.there ? here?.floor ?? PAINTERS[you.there.id]?.height ?? (()=>0) : null;
       underfoot.dip=here?.dip ?? (()=>0);
       underfoot.ledges=here?.ledges ?? [];
-      underfoot.loops=here?.realm.loops ?? 0;
+      underfoot.loops=here ? wraps(here.realm) : 0;
+      underfoot.chill=(x,z)=>here && you.there ? PAINTERS[you.there.id]?.chill?.(x,z,you.there,here.realm.things) ?? 0 : 0;
       underfoot.gravity=here?.realm.gravity ?? 1;
       underfoot.loft=here?.realm.loft ?? null;
       const {there}=you, painter=there && PAINTERS[there.id];
@@ -206,17 +208,27 @@ interface Crowd {
   near: number;
 }
 
+/** How far it is round, for whoever may come over its end to the other one. */
+const wraps=(realm: Realm)=>realm.loops ?? realm.round ?? 0;
+
 function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,still: boolean) {
   const {scene,sun,ambient,lamp,renderer}=lights;
   const group=new THREE.Group(), sky=new THREE.Group(), ground=new THREE.Group(), things=new THREE.Group();
   group.add(sky,ground,things);
   scene.add(group);
-  const land=withEnds(painter,realm), height=levelled(land.height,realm.ledges), [west,east,north,south]=realm.ground as [number, number, number, number];
+  const land=withEnds(painter,realm), ended=levelled(land.height,realm.ledges), whole=levelled(painter.height,realm.ledges), [west,east,north,south]=realm.ground as [number, number, number, number];
+  /** Whether the player may walk on where a round world ends. Then they see the other side of it there, and otherwise an end. */
+  let lets=false;
+  const height=(x: number,z: number)=>(lets ? whole : ended)(x,z);
   /** What everybody walks on: the ground, or the ice over it. */
   const floor=(x: number,z: number)=>Math.max(height(x,z),painter.over?.(x,z) ?? -Infinity);
-  const length=realm.loops ?? 0;
+  const length=wraps(realm);
   /** The nearest copy of a place, in a world that comes round to itself. */
   const nearest=(x: number,by: number)=>length ? x+length*Math.round((by-x)/length) : x;
+  /** Whether that is on the other side of an end, where one sees no end. */
+  const past=(x: number)=>length>0 && !realm.loops && (x<west || x>east);
+  /** Where one thing is seen from there, if it is. What stands beyond an end is only for whoever has to turn round, and the other side of the world only for the others. */
+  const seenAt=(x: number,by: number)=>{ const at=past(x) ? x : nearest(x,by); return past(at) && lets===past(x) ? null : at; };
 
   const dome=makeDome();
   sky.add(dome.mesh);
@@ -248,8 +260,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     return {is:id,creature,stroll:makeStroll(),...room(box),reaches:reaching(creature.object,box),lamp:hasLamp(creature.object)};
   });
   const company=makeCompany(realm.rides,creatures.map(one=>one.creature),group);
-  const treads=realm.rides.flatMap(ride=>{ const tread=treadOf(creatures[ride.which]!.creature.object); return tread ? [{tread,walk:makeWalk(ride.way,length)}] : []; });
-  for (const {tread,walk} of treads) tread.follow(walk,length);
+  const treads=realm.rides.flatMap(ride=>{ const tread=treadOf(creatures[ride.which]!.creature.object); return tread ? [{tread,walk:makeWalk(ride.way,realm.loops ?? 0)}] : []; });
+  for (const {tread,walk} of treads) tread.follow(walk,realm.loops ?? 0);
   const heavy=treads.filter(one=>one.tread.gait.print);
   const prints=painter.marks && heavy.length ? makePrints(group,realm.camp.x,heavy.map(({tread,walk})=>(
     {tread,lasts:followed(walk,treads.filter(one=>one.walk!==walk).map(one=>one.walk),phone ? 60 : 130)})),floor,painter.marks) : null;
@@ -273,7 +285,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   const onTrail=(x: number,z: number)=>realm.trails.reduce((least,[a,b,c,d])=>{ const by=nearest((a+c)/2,x)-(a+c)/2; return Math.min(least,toLine(x,z,[a+by,b,c+by,d])); },Infinity);
   /** Nothing grows on a ledge, over a hole, or where a herd walks. */
   const worn=wornBy(treads.map(one=>one.tread));
-  const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) || worn(x,z) ? 0 : land.grows(x,z)*one.where(x,z,trail)})),height,onTrail,(x,z)=>realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
+  const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) || worn(x,z) ? 0 : land.grows(x,z)*one.where(x,z,trail)})),height,onTrail,(x,z)=>past(x) && !lets || realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
   const cast: Cue[]=[], solid: THREE.Object3D[]=[things,ledges.solid], rooms: Room[]=[], dip=dipping(realm.ledges);
   const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,solid,rooms,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },stroll:(x,z,fast=false)=>{ world.stroll={x,z,fast}; },roll:turn=>{ world.rolled=turn; },
     close(at,from,share) { world.close={at,from,share}; }};
@@ -301,14 +313,27 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     const near=(px: number,pz: number)=>Math.abs(px-x)<far && Math.abs(pz-z)<far;
     for (const one of under) if (near(nearest(one.x,x),one.z)) all.push({...one,x:nearest(one.x,x)});
     for (const {at,foot,facing} of crowds) for (const [sx,pz,,size,turn] of at) {
-      const px=nearest(sx,x), cos=Math.cos(facing(turn)), sin=Math.sin(facing(turn));
-      if (near(px,pz)) for (const one of foot) all.push({x:px+size*(one.x*cos+one.z*sin),z:pz+size*(one.z*cos-one.x*sin),wide:one.wide*size,dark:one.dark});
+      const px=seenAt(sx,x), cos=Math.cos(facing(turn)), sin=Math.sin(facing(turn));
+      if (px!==null && near(px,pz)) for (const one of foot) all.push({x:px+size*(one.x*cos+one.z*sin),z:pz+size*(one.z*cos-one.x*sin),wide:one.wide*size,dark:one.dark});
     }
     return all.concat(cover?.shades(x-far,x+far,z-far,z+far) ?? []);
   }
   /** Build what is missing near the player, nearest first, and let go of what is far. */
+  let laidAt=NaN;
   function lay(at: Spot,reach: number,most: number) {
     if (!painter.soil && !pictured) return;
+    // Over the end of a round world everything is one whole round further on. What is built comes along.
+    const over=length && Math.abs(at.x-laidAt)>length/2 ? length*Math.sign(at.x-laidAt) : 0;
+    laidAt=at.x;
+    if (over && Number.isInteger(over/TILE)) {
+      const built=[...tiles];
+      tiles.clear();
+      for (const [key,one] of built) {
+        const [i,j]=key.split(",").map(Number) as [number, number];
+        one.mesh.position.x+=over;
+        tiles.set((i+over/TILE)+","+j,one);
+      }
+    }
     const wanted: [away: number, i: number, j: number][]=[];
     const spread=Math.ceil(reach/TILE), ci=Math.floor(at.x/TILE), cj=Math.floor(at.z/TILE);
     for (let i=ci-spread;i<=ci+spread;i++) for (let j=cj-spread;j<=cj+spread;j++) {
@@ -336,6 +361,22 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     }
   }
 
+  /** Where a round world ends, somebody may walk on or not, and that can change while they stand there. The rise hides it. */
+  function turnOver({marks}: There,x: number) {
+    if (!length || realm.loops) return;
+    // Whoever has just come over sees where they came from, until they have gone on a little.
+    const way=over(marks), may=way ? way.open : lets && Math.min(x-west,east-x)<60;
+    if (may===lets) return;
+    lets=may;
+    for (const [key,{mesh,free}] of tiles) if (past((Number(key.split(",")[0])+.5)*TILE)) {
+      free();
+      ground.remove(mesh);
+      tiles.delete(key);
+    }
+    placedAt=null;
+    cover?.again(true);
+  }
+
   // ---- Everything that stands on it ----
 
   let placedAt: Spot | null=null, placedFor=0;
@@ -343,11 +384,17 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   function place(at: Spot,reach: number) {
     if (placedAt && placedFor===reach && Math.hypot(at.x-placedAt.x,at.z-placedAt.z)<STEP) return;
     placedAt={x:at.x,z:at.z}; placedFor=reach;
-    for (const piece of fronts) piece.visible=Math.hypot(piece.userData.middle.x-at.x,piece.userData.middle.z-at.z)<reach+30;
+    for (const piece of fronts) {
+      const {x,z}=piece.userData.middle, there=nearest(x,at.x);
+      piece.position.x=there-x;
+      piece.visible=Math.hypot(there-at.x,z-at.z)<reach+30 && (lets || there===x);
+    }
     for (const one of crowds) {
       const {at: spots,plain,plainFrom,faint,faintFrom,shadeTo,reach: own,small,facing}=one, spread: Bands=[[],[],[],[]], casting: Placed[]=[];
       for (const spot of spots) {
-        const x=nearest(spot[0],at.x), away=Math.hypot(x-at.x,spot[1]-at.z), edge=away-own*spot[3]-STEP;
+        const x=seenAt(spot[0],at.x);
+        if (x===null) continue;
+        const away=Math.hypot(x-at.x,spot[1]-at.z), edge=away-own*spot[3]-STEP;
         if (edge>reach || away>=small*spot[3]) continue;
         const band=faint.length && away>faintFrom ? 3 : plain.length && away>(plainFrom ?? PLAIN*Math.min(1,spot[3])) ? 2 : edge<SHADE ? 0 : 1, here: Placed=[x,...spot];
         spread[band].push(here);
@@ -531,6 +578,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       if (!still) blow(raw.wind,dt);
       shine(light,focus,camera,Boolean(you.gear?.some(one=>one.id==="lamp" && one.on)));
       sky.position.set(camera.position.x,0,camera.position.z);
+      turnOver(there,focus.x);
       lay(focus,reach,tiles.size<9 ? 9 : 1);
       const turned=sight.follow(camera);
       if (turned) for (const {parts,plain,faint} of crowds) for (const {herd} of [...parts,...plain,...faint]) herd.show(sight);

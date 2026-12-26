@@ -138,8 +138,8 @@ export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x:
         return found;
       });
     },
-    /** Forget where the player was. */
-    again() { x=NaN; },
+    /** Forget where the player was, and what grows where, if that is another ground now. */
+    again(anew=false) { x=NaN; if (anew) for (const {known} of all) known.clear(); },
     follow(now: Now,sight: Seen,turned: boolean) {
       const {focus}=now;
       find(now,height);

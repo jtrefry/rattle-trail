@@ -17,7 +17,7 @@ import { cues, playing } from "../scene.ts";
 import { star } from "../star.ts";
 import type { Star } from "../star.ts";
 import { REGULAR } from "../thaw/shift.ts";
-import { sunny, sunWay } from "./light.ts";
+import { sunHigh, sunny, sunWay } from "./light.ts";
 import { deckchair, LIES } from "./referee.ts";
 
 /** How many march in one column, and how far apart, in meters. */
@@ -138,7 +138,7 @@ export function beetles(stage: Stage) {
 
   return (now: Now)=>{
     const {there,dt,time}=now, meters=sunny(now,realm.camp.x);
-    sunWay(Math.max(20,meters),sun);
+    sunWay(sunHigh(Math.max(20,meters)),sun);
     let n=0, seen=false;
     which.forEach((creature,c)=>{
       const [x,z]=there.creatures[creature] ?? [0,1e5], column=columns[c]!, {spots:line}=column, first=line[0];

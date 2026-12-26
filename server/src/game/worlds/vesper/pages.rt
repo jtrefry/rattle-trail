@@ -142,19 +142,25 @@ const LIVES: &[Life] = &[
         model: "singer",
         needs: &[("live below", "ice-tree")],
         steps: &[
-            seen("singer-1", "Under-ice singers", "singer", "Nobody has ever seen one. You have now not seen one too."),
             Moment {
+                range: 30.0,
+                when: &[When::Here("singing")],
+                ..seen("singer-1", "Under-ice singers", "singer", "Nobody has ever seen one. You have now not seen one too.")
+            },
+            Moment {
+                range: 30.0,
                 hold: 12.0,
-                when: &[When::Still],
+                when: &[When::Still, When::Here("singing")],
                 says: "One long note, from a long way down, and another that fits it. Whoever they are, there are at least two of them, and they get on.",
                 hint: "Keep quiet on the ice.",
                 ..watched("singer-2", "Under-ice singers", "singer")
             },
             Moment {
+                range: 14.0,
                 hold: 6.0,
-                when: &[When::Crouched],
-                says: "When something heavy is walking overhead, they go quiet. You were not walking. So it was somebody else.",
-                hint: "Put your ear right down on it.",
+                when: &[When::Crouched, When::Here("singing")],
+                says: "When something heavy walks overhead, they go quiet. You came on your hands and knees, so they did not. Remember that: if they stop while you lie still, it is not you they have heard.",
+                hint: "Creep out over them so softly that they go on singing.",
                 ..understood("singer-3", "Under-ice singers", "singer")
             },
         ],

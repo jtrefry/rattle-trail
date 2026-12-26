@@ -6,6 +6,8 @@ import { atRange, RING } from "../layout.ts";
 import { setupStove } from "./stove.ts";
 import type { createAudio } from "./audio.ts";
 import type { Doable, Packable, Realm, ToTrail, View, You } from "./api.ts";
+import { tap } from "./beat.ts";
+import { over } from "./brink.ts";
 import { ailsOf, setupCare, TROUBLES } from "./care.ts";
 import { $, make } from "./dom.ts";
 import { sayCompany } from "./company.ts";
@@ -80,7 +82,7 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
   function drawActs(you: You) {
     // Where a voice carries, the button only opens the phrases: nobody can say anything else.
     const speak=()=>$("talk-toggle").click();
-    const plays=(type: "play" | "gear",list: Doable[] = [])=>list.map(({what,value,words})=>({words,kind:what==="air" ? value ? "shares urgent" : "shares" : what==="along" ? "passes" : "",press:what==="speak" ? speak : ()=>send({type,what,value})}));
+    const plays=(type: "play" | "gear",list: Doable[] = [])=>list.map(({what,value,words})=>({words,kind:what==="air" ? value ? "shares urgent" : "shares" : what==="along" ? "passes" : "",press:what==="speak" ? speak : ()=>send({type,what,value:what==="beat" ? tap() : value})}));
     const chat=atCounter(you), acts: { words: string; press(): void; kind?: string }[]=[...plays("play",you.there?.acts),...plays("gear",you.handy ?? []),...offers(you)];
     if (chat) acts.push({words:"Talk to the Outfitter",press:()=>{ if (now) say(smallTalk(now)); }});
     const key=JSON.stringify([you.there?.acts,you.handy,you.leaves,choosing,chat]);
@@ -210,7 +212,7 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
       // Nobody breathes while the trail cannot be heard, or while there is no picture.
       const said=you.role==="hiker" ? you.there?.gauge : null, waits=you.held || $("play").classList.contains("unheard");
       const gauge=said && !waits ? runOn(said,(performance.now()-seenAt)/1000) : said;
-      drawGauge(gauge && !you.there!.haven ? gauge : null);
+      drawGauge(gauge && !you.there!.haven ? gauge : null,you.there ? over(you.there.marks) : undefined);
       // Where the air is good, the mask comes off.
       audio.breathe(gauge && !gauge.clear && !you.there!.haven ? worry(gauge) : null);
       // A snake in the air rattles all the way down, louder the nearer it is.

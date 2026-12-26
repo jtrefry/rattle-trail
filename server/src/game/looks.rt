@@ -122,7 +122,7 @@ static MINES: [Other; 33] = [
     ("star-grotto", "The star grotto", "The stars are crystals. There are more of them than you would think, and nobody has named one."),
 ];
 
-static VESPER: [Other; 38] = [
+static VESPER: [Other; 43] = [
     ("carvings", "A flat rock", "There is frost all over it, and something under the frost. It is not in the mood to be read."),
     ("lake", "A lake, half frozen", "Half of it is always thawing, and the other half is always freezing. Neither has ever won."),
     ("lake-ice", "A lake, for walking on", "It was water a minute ago, and it will be again. In between, there is a bell out there."),
@@ -156,6 +156,11 @@ static VESPER: [Other; 38] = [
     ("frost", "Frost feathers", "The wind makes them, out of fog, one at a time. They are not plants. Nobody has liked to say so."),
     ("rime", "Rime", "It looks like a cushion. It is hoping that you will think so too."),
     ("mirror-beetle", "Something silver", "It went behind that."),
+    ("chimney", "Ice chimneys", "Warm breath comes up out of the ground, and freezes on its way out. Stand close. Everybody does."),
+    ("lantern", "Lantern stalks", "They bend down to look at whatever goes by. If you came to stare, you have been stared at first."),
+    ("sprouts", "Young lanterns", "Knee high, and already very interested in you."),
+    ("coat-tree", "An ice tree", "There is something in this one. The wind builds on whatever it finds."),
+    ("standing", "A standing stone", "There is a line cut into it, and the line is cold and faint until somebody comes by."),
     ("singer", "The ice", "You thought that you heard something."),
     ("giant", "A very large snake", "You will want to have seen it from here first."),
     ("shadeling", "A shadow", "It moved. You are nearly sure."),

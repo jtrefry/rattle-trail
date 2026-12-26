@@ -1181,8 +1181,9 @@ impl Game {
             return;
         }
         let world = of(from);
-        let against = brink::against(world, from, to);
-        let (to, pace) = brink::bend(world, from, to, player.b.face);
+        let open = world.site().map_or(false, |site| site.lets_over(player));
+        let against = brink::against(world, from, to, open);
+        let (to, pace) = brink::bend(world, from, to, player.b.face, open);
         let gap = dist(to, from);
         let reeling = player.line.as_ref().map_or(false, |line| line.reel > 0.0);
         if reeling || player.b.latched.is_some() || now < player.kit.busy {

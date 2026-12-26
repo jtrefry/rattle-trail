@@ -142,7 +142,7 @@ const WARM: [(&str, f64); 7] = [
     ("walker", 4.0),
 ];
 /// Things that are always warm.
-const WARM_THINGS: [(&str, f64); 2] = [("spring", 9.0), ("kettle", 3.0)];
+const WARM_THINGS: [(&str, f64); 3] = [("spring", 9.0), ("kettle", 3.0), ("chimney", 5.0)];
 /// How close is close enough to share warmth. The page says two meters too.
 const HUDDLE: f64 = 2.0;
 

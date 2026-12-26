@@ -1,0 +1,230 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Vesper is round, and very small. Whoever walks straight on over the east
+//! end of the map, in the dark, comes over a rise to the Furnace Gate, at the
+//! other end of it. Close to that end their gauge says how far it is to full
+//! tanks from over there, and nobody goes over who could not walk that far.
+//!
+//! The gauge does not know about trails, so what it says is a good deal too
+//! much. Along the trail, somebody with a canteen gets there on one tank.
+
+use super::super::super::ground::blocked;
+use super::super::super::state::{Game, Key, Player};
+use super::super::super::util::{pt, Pt};
+use super::super::Mark;
+use super::{HALF, WORLD};
+
+/// How far it is round. The page draws the ground in squares of 48 meters,
+/// and it is as wide as 26 of them, so that the two ends fit together.
+pub const ROUND: f64 = HALF * 2.0;
+/// How close to the end somebody is when they are told what lies beyond it.
+const SEEN: f64 = 45.0;
+/// The last of this side, and the first of the other.
+const BRINK: f64 = 0.4;
+const DOWN: f64 = 0.8;
+/// Seconds of air to have left over, for standing still and looking at it.
+const SPARE: f64 = 12.0;
+/// Whoever has a canteen walks from there to the camp in 133 seconds, along the
+/// trail. So one tank is enough, less the last steps before the end.
+const ONE_TANK: f64 = 143.0;
+/// How long somebody has just come over.
+const JUST_MS: f64 = 20_000.0;
+
+#[derive(Default)]
+pub struct Kept {
+    over: Vec<(Key, f64)>,
+}
+
+/// The way over an end of the world, from close to it.
+struct Over {
+    /// Meters that are left on this side.
+    left: f64,
+    to: Pt,
+    /// Seconds of air from there to full tanks.
+    home: f64,
+    /// Whether their air is enough for the walk.
+    open: bool,
+}
+
+/// East is open to everybody. The way back is for whoever has been round.
+fn over(player: &Player) -> Option<Over> {
+    let (at, ground) = (player.b.at, &WORLD.ground);
+    let trip = player.trip.as_ref().filter(|_| player.hiker() && player.about())?;
+    let (east, west) = (ground.east - at.x, at.x - ground.west);
+    let (left, to) = if east < SEEN {
+        (east, pt(ground.west + DOWN, at.z))
+    } else if west < SEEN && player.knows("vesper/round-the-world") {
+        (west, pt(ground.east - DOWN, at.z))
+    } else {
+        return None;
+    };
+    let home = player.way_home(to);
+    let open = (player.kit().canteen && trip.air >= ONE_TANK || trip.air >= home + SPARE) && !blocked(to, player.role);
+    Some(Over { left, to, home, open })
+}
+
+/// Whether this player may walk on where the map ends. Then it does not turn them round.
+pub fn opens(player: &Player) -> bool {
+    over(player).map_or(false, |over| over.open)
+}
+
+/// Whoever has walked to the very end, and may go on, is on the other side.
+pub fn cross(game: &mut Game, key: Key) {
+    let now = game.now;
+    let Some(over) = game.player(key).and_then(over).filter(|over| over.left < BRINK && over.open) else { return };
+    let Some(player) = game.player_mut(key) else { return };
+    player.b.at = over.to;
+    player.active = Some(over.to);
+    player.pressed = None;
+    let first = !player.knows("vesper/round-the-world");
+    let kept = &mut game.kept.vesper.round.over;
+    kept.retain(|(other, on)| *other != key && now - on < JUST_MS);
+    kept.push((key, now));
+    if first {
+        game.befall(key, &WORLD, "round-the-world", over.to);
+    }
+}
+
+/// Whether they have just come over: whoever walks with a friend shares it.
+pub fn holds(game: &Game, player: &Player) -> bool {
+    game.kept.vesper.round.over.iter().any(|(key, on)| *key == player.key && game.now - on < JUST_MS)
+}
+
+/// What lies beyond the end, for the gauge of whoever is close to it.
+pub fn marks(game: &Game, key: Key) -> Option<Mark> {
+    let over = game.player(key).and_then(over)?;
+    Some(Mark { kind: "over", which: usize::from(over.open), at: over.to, value: over.home })
+}
+
+/// For a test: as if they had come over just now.
+#[cfg(test)]
+impl Kept {
+    pub fn has_come(&mut self, key: Key, now: f64) {
+        self.over = vec![(key, now)];
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::at;
+    use super::*;
+    use crate::game::glide::tests::{game, say};
+    use crate::game::land::Kit;
+    use crate::game::trip::{Trip, TANK};
+    use crate::game::util::dist;
+    use crate::game::worlds::{of, Air};
+
+    /// A hiker at a place, with this much air and what they packed.
+    fn there(spot: Pt, air: f64, pack: &[&str]) -> Game {
+        let mut game = game("hiker", spot);
+        let now = game.now;
+        let player = game.player_mut(1).unwrap();
+        player.trip = Some(Trip::new(0.0, now));
+        player.run.pack = pack.iter().map(|id| id.to_string()).collect();
+        player.trip.as_mut().unwrap().air = air;
+        game
+    }
+
+    /// Straight on for this many seconds.
+    fn walk(game: &mut Game, way: f64, seconds: f64) {
+        for _ in 0..(seconds * 7.0) as i32 {
+            game.now += 1000.0 / 7.0;
+            let at = game.player(1).unwrap().b.at;
+            say(game, 1, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{},\"sprint\":false}}", at.x + 4.0 * way, at.z));
+            let player = game.player(1).unwrap();
+            assert!(WORLD.holds(player.b.at) && of(player.b.at).is(&WORLD), "{:?}", player.b.at);
+        }
+    }
+
+    #[test]
+    fn straight_on_from_the_dark_is_the_furnace_gate() {
+        let mut game = there(at(HALF - 20.0, 30.0), 200.0, &["canteen"]);
+        walk(&mut game, 1.0, 14.0);
+        let player = game.player(1).unwrap();
+        assert!(player.b.at.x < at(-HALF + 60.0, 0.0).x, "{:?}", player.b.at);
+        assert!((player.b.at.z - 30.0).abs() < 4.0);
+        assert!(!player.knows("vesper/round-the-world"), "told before the sun is up");
+        for _ in 0..80 {
+            game.now += 100.0;
+            game.tick();
+        }
+        assert!(game.player(1).unwrap().knows("vesper/round-the-world"));
+    }
+
+    /// What the gauge says before the last step is true after it, and there is enough air for it.
+    #[test]
+    fn the_way_home_is_told_before_and_true_after() {
+        for pack in [&["canteen"][..], &["canteen", "coat"]] {
+            let mut game = there(at(HALF - 3.0, -40.0), 295.0, pack);
+            let told = marks(&game, 1).unwrap();
+            assert_eq!(told.which, 1);
+            walk(&mut game, 1.0, 3.0);
+            let player = game.player(1).unwrap();
+            assert!(player.b.at.x < at(0.0, 0.0).x);
+            assert!(player.way_home(player.b.at) <= told.value + 1.0, "{pack:?}: {} and then {}", told.value, player.way_home(player.b.at));
+            assert!(player.trip.as_ref().unwrap().air > player.way_home(player.b.at));
+        }
+    }
+
+    /// Somebody who could not get home from there is turned round, as at any other end.
+    #[test]
+    fn nobody_goes_over_with_too_little_air() {
+        let need = {
+            let game = there(at(HALF - 3.0, 0.0), 295.0, &["canteen"]);
+            marks(&game, 1).unwrap().value
+        };
+        assert!(need > ONE_TANK);
+        let mut game = there(at(HALF - 10.0, 0.0), ONE_TANK - 1.0, &["canteen"]);
+        assert_eq!(marks(&game, 1).unwrap().which, 0);
+        walk(&mut game, 1.0, 12.0);
+        assert!(game.player(1).unwrap().b.at.x > at(HALF - 60.0, 0.0).x);
+    }
+
+    /// One tank does it, for whoever carries a canteen: over the end, and then
+    /// all the way to the camp along the trail.
+    #[test]
+    fn one_tank_is_enough() {
+        let mut game = there(at(HALF - 3.0, 0.0), TANK, &["canteen"]);
+        assert_eq!(marks(&game, 1).unwrap().which, 1);
+        walk(&mut game, 1.0, 1.5);
+        let ways = [at(-578.0, 1.2), at(-470.0, 12.0), at(-420.0, -36.0), at(-300.0, -4.0), at(-180.0, 10.0), at(-60.0, 4.0), at(-4.0, 2.5)];
+        for to in ways {
+            for _ in 0..700 {
+                let from = game.player(1).unwrap().b.at;
+                let gap = dist(from, to);
+                if gap < 1.0 {
+                    break;
+                }
+                game.now += 1000.0 / 7.0;
+                let step = pt(from.x + 4.0 * (to.x - from.x) / gap, from.z + 4.0 * (to.z - from.z) / gap);
+                say(&mut game, 1, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{},\"sprint\":false}}", step.x, step.z));
+                let player = game.player(1).unwrap();
+                assert!(player.trip.as_ref().unwrap().air > 5.0, "out of air at {:?}", player.b.at);
+            }
+            assert!(dist(game.player(1).unwrap().b.at, to) < 1.5, "never came to {to:?}: {:?}", game.player(1).unwrap().b.at);
+        }
+        let without = there(at(HALF - 3.0, 0.0), TANK, &[]);
+        assert_eq!(marks(&without, 1).unwrap().which, 0);
+    }
+
+    #[test]
+    fn the_way_back_is_only_for_whoever_has_been_round() {
+        let mut game = there(at(-HALF + 10.0, 0.0), 295.0, &["canteen", "coat"]);
+        assert!(marks(&game, 1).is_none());
+        walk(&mut game, -1.0, 8.0);
+        assert!(game.player(1).unwrap().b.at.x < at(0.0, 0.0).x);
+    }
+
+    /// Nothing stands where somebody comes down, and it is never shut.
+    #[test]
+    fn there_is_room_on_the_other_side() {
+        for side in [-HALF + DOWN, HALF - DOWN] {
+            for z in -219..=219 {
+                let spot = at(side, f64::from(z));
+                assert!(!blocked(spot, crate::game::ground::Role::Hiker), "{spot:?}");
+                assert!(WORLD.site().map_or(false, |site| site.air(spot, None) != Air::Shut && site.land().home(spot, Kit { canteen: true, coat: true }).is_finite()));
+            }
+        }
+    }
+}

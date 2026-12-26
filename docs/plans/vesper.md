@@ -95,6 +95,7 @@ They only fill **when the light line passes over them**. So the air on Vesper mo
 | 6 | **Where the River Ends** | A river runs from the ice toward the sun, gets smaller and smaller, and stops. Everything thirsty is here |
 | 7 | **Bell Hollow** | Hundreds of breath-bells in a bowl of rock. When the line crosses, they chime from one end to the other |
 | 8 | **Frost Orchard** | Trees made of ice, grown by the wind, a little different each time |
+| | **Ice chimneys**, on the way there and beyond | Warm breath comes up out of the ground and freezes on its way out, higher each year. Beside one it is not cold |
 | 9 | **Listening Ice** | A frozen lake, clear as a window. Put your ear to it |
 | 10 | **The Long Dark** | No sun at all, and more stars than you have ever seen. Everything alive here makes its own light |
 
@@ -172,7 +173,7 @@ A first guess at timing, to be tested:
 | 5 | Without bells or friends, you are done |
 | 20 or more | What a good explorer can manage, walking with the light |
 
-Vesper is about 1,200 m from the Furnace Gate to the Long Dark, nearly four times the valley. The reasons are in [the big picture](big-picture.md#the-numbers-that-decide-whether-it-works).
+Vesper is 1,248 m round, from the Furnace Gate to the Long Dark, nearly four times the valley. The reasons are in [the big picture](big-picture.md#the-numbers-that-decide-whether-it-works).
 
 ## How to build it
 
@@ -231,7 +232,13 @@ These were settled while Sail Wood was built:
 - **Shadows of the leaves open slowly.** The sun is so low that a leaf thirty meters off darkens the ground at your feet. Trees throw a shadow from there on, whichever way they are drawn, and that shadow grows from nothing between 32 and 22 meters. Before, it fell on everything at once.
 - **Bells show what they hold.** A full one is round, with a light in it. An empty one is slack, hangs over, and is almost dark. The wild ones, which nobody can drink from, swell as the line comes near and go slack behind it.
 - **How high the sun is.** It touches the ground at the line, and climbs a degree for each 18 meters that somebody walks west, up to 42. That is steeper than it would be on so large a planet, and it is why one walk goes from midnight to noon. The light, the sky, the haze and the leaves all follow that one number, so there is no step anywhere.
-- **How Vesper ends.** In the west there is only more light, until nobody can see what stands in it. The ground is bleached, and the far hills are lost in the glare. In the east the ground bends away, the far land sinks, and there are stars below it. In the north and the south stands one scarp: red where the sun is on it, gray at the line, and the front of a glacier where it is always night.
+- **The ice trees stand in rows across the wind.** Behind each tree nothing grows, because no fog comes there, so the next row fills the gaps. They grow into the wind, so every branch points at the cold: with them behind you, you walk home. When the light comes over, they run off to bare ribs, and what grows in the next swing is another tree. That follows from the clock, so everybody sees the same ones.
+- **The Listening Ice** is quiet for twelve seconds after somebody has walked on it. Whoever crouches and taps is answered: three beats, and one more for each time it is right. It waits as long as somebody needs, and a wrong beat only begins the same one again. Whoever comes up at the end is fourteen meters long, and nobody sees all of it at once: it goes by below, turns over with its two rows of lights, and puts one eye under whoever tapped. Those who sing are smaller, and only their lights are ever seen.
+- **The Long Dark is lit by what lives in it,** and all of it answers: moss under each step, lantern stalks that lean to whoever goes by, and a ring of twelve stones that light one after the other. Its sky has the whole galaxy, which the west never sees.
+- **Seven ice chimneys** stand along the trail from 200 to 340 meters east, about as far apart as a cold hiker wants to walk. Within five meters it is not cold, and a chill gets better. The way home is counted as if they were cold, because it must never promise too much.
+- **Cold air shows before it hurts.** Breath can be seen, and fogs the foot of the mask, and frost sits in its corners. A coat, a chimney or a Pacer keeps the mask clear, and a lamp half clear. The middle of the view is always free.
+- **Vesper is round.** Whoever walks straight on over the east end comes over a rise to the Furnace Gate, and the sun comes up in front of them. From 45 meters before the end the gauge says how far it is to full tanks from over there, and somebody who has less than that is turned round, as at any other end. Whoever has a canteen and one full tank may go too: along the trail that is enough, and the gauge does not know about trails. The way back over the west end is open only to whoever has been round. The sun moves only for the one who came over: nobody at the Gate sees it.
+- **How Vesper ends.** In the west there is only more light, until nobody can see what stands in it. The ground is bleached, and the far hills are lost in the glare. In the east the last of the ground is a bare rise. Behind it the ground falls away, the far land has sunk, and there are stars below. Whoever has air enough to walk on sees the other side of the world there instead (E7). In the north and the south stands one scarp: red where the sun is on it, gray at the line, and the front of a glacier where it is always night.
 - **The Long Dark has a black sky, and a ground that one can see.** It is the darkest place of all worlds, so its sky alone may be darker than [the rule](../architecture/worlds.md). The plants, the stones and the ice there come up as they do in Sail Wood. The Listening Ice holds the stars.
 
 These were settled while the river was built:

@@ -14,6 +14,7 @@ import { hang, lean, pinned, reach, relax, whereIs } from "./limbs.ts";
 import { approach } from "./motion.ts";
 import type { Puffs } from "./puffs.ts";
 import type { Noise } from "./body-audio.ts";
+import { underfoot } from "./worlds/painter.ts";
 
 const V=THREE.Vector3;
 /** One cough is three. When each begins, in seconds. */
@@ -23,6 +24,8 @@ const COUGHING=1.7;
 const SIPPING=1800;
 /** How near a helper steps to whom they help, in meters. */
 const CLOSE=.62;
+/** Seconds between two breaths in the cold. Whoever is chilled breathes faster. */
+export const BREATH=3.4;
 
 /** How much of each thing a body shows now, on its way to how much it should. */
 export interface Feels {
@@ -184,10 +187,10 @@ export function createTroubles(puffs: Puffs,still: boolean,noise: (what: Noise,a
     /** Lay everything over the animation. `other` is the patient, if it is somebody else, `treated` is when somebody else is at work on this body, and `eyes` is where this body's own player looks from. */
     pose(actor: Actor,person: Patient,other: Actor | null,treated: boolean,dt: number,time: number,eyes: THREE.Camera | null) {
       if (!actor.bones?.size || !actor.marks) return;
-      const now=trailTime(), health=person.health;
+      const now=trailTime(), health=person.health, air=underfoot.chill(person.x,person.z);
       if (!actor.feels) {
-        // Bites are counted apart, so somebody who is only bitten has no other record.
-        if (!health && !person.bites) return;
+        // Bites are counted apart, so somebody who is only bitten has no other record. Whoever is only cold can see their breath.
+        if (!health && !person.bites && !air) return;
         actor.feels=feel(actor);
       }
       const feels=actor.feels, marks=actor.marks, down=Boolean(actor.fallen);
@@ -301,10 +304,10 @@ export function createTroubles(puffs: Puffs,still: boolean,noise: (what: Noise,a
       feels.had=has;
       if (chill && person.self && due(feels,"teeth",time,3.4)) noise("teeth",mouth,person);
       if (care && due(feels,"wrap",time,.75)) noise("wrap",mouth,person);
-      if (chill && due(feels,"breath",time,1.9)) for (let i=0;i<7;i++) {
+      if ((chill || air>.1) && due(feels,"breath",time,chill ? 1.9 : BREATH)) for (let i=0;i<7;i++) {
         const t=i/7;
         puffs.emit({shape:"breath",at:mouth.clone().addScaledVector(ahead,.03+.05*t),
-          way:way.copy(ahead).multiplyScalar(.62-.3*t).add(new V(random(.09),.10+random(.05),random(.09))),size:(.075+.03*Math.random())*scale,grows:4.2,color:0xeaf4ff,alpha:.31*(.5+.5*chill),lasts:1.5+.5*t});
+          way:way.copy(ahead).multiplyScalar(.62-.3*t).add(new V(random(.09),.10+random(.05),random(.09))),size:(.075+.03*Math.random())*scale,grows:4.2,color:0xeaf4ff,alpha:.31*(chill ? .5+.5*chill : .85*air),lasts:1.5+.5*t});
       }
       if (burn && due(feels,"sweat",time,.34)) {
         const side=random(1);

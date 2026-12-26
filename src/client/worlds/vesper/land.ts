@@ -7,10 +7,11 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { stony } from "../clad.ts";
 import { blades, cut, leaves } from "../cover.ts";
-import { faceWest, noise, phone, rise, speck } from "../painter.ts";
+import { noise, phone, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
 import { FADED, FAINT, fallen } from "./litter.ts";
 import { trodden } from "./camp.ts";
+import { glass } from "./orchard.ts";
 import { crystal, foliage, limb, matte, painted, put, rock } from "../props.ts";
 import { tidy } from "./seats.ts";
 import type { Cut, Through } from "../thin.ts";
@@ -43,29 +44,13 @@ export const redRock=(seed: number): Model=>nearAndFar((one,fine)=>{
   put(one,rock(.26,seed*5+3,{color:0xd8a088,top:0xffd8c0,detail:fine ? 1 : 0}),look(),-.9*wide,.06,-.7);
 });
 
-const frozen=()=>painted({roughness:.14,emissive:0x16324e,emissiveIntensity:.6});
-
 export const ice=(seed: number): Model=>model(one=>{
   for (let i=0;i<7;i++) {
     const turn=i*2.4+seed, tall=(i ? .5 : 1.4)+1.1*speck(i,seed+2), out=i ? .5+.25*speck(i,seed) : 0;
-    put(one,crystal(.13+.12*speck(i,seed+3),tall,0x3f6fa8,0xeaf8ff),frozen(),out*Math.sin(turn),0,out*Math.cos(turn)).rotation.set(.5*Math.cos(turn)*Number(i>0),i,-.5*Math.sin(turn)*Number(i>0));
+    put(one,crystal(.13+.12*speck(i,seed+3),tall,0x3f6fa8,0xeaf8ff),glass(),out*Math.sin(turn),0,out*Math.cos(turn)).rotation.set(.5*Math.cos(turn)*Number(i>0),i,-.5*Math.sin(turn)*Number(i>0));
   }
   put(one,rock(.62,seed+60,{color:0x8fb0d4,top:0xf2faff,cut:.4,detail:2}),painted(),.1,-.12,.1).scale.y=.5;
 });
-
-// No picture on the website yet: vesper-ice-tree. See NOT_YET in tools/pictures/shots.mjs.
-/** The wind grew them, so every branch leans to the west. */
-export const iceTree=(seed: number): Model=>()=>{
-  const tree=new THREE.Group(), look=frozen(), clear=matte(0xc4e4f6,{roughness:.1,emissive:0x2a4c66,emissiveIntensity:.5});
-  put(tree,limb([[0,-.2,0],[-.1,1,.08],[-.35,2,-.06],[-.9,2.9,0]],.17,.05,6),clear);
-  for (let i=0;i<9;i++) {
-    const up=.8+.23*i, long=.6+.7*speck(i,seed+5), side=(i%2 ? 1 : -1)*(.35+.5*speck(i,seed)), x=-.1-.3*(up/2.4)**2;
-    put(tree,limb([[x,up,0],[x-.35*long,up+.16,side*.5*long],[x-long,up+.12,side*long]],.05,.012,4,5),clear);
-    // Blades of rime, all on the side the wind comes to.
-    for (let k=0;k<3;k++) put(tree,new THREE.ConeGeometry(.05,.34,4).rotateZ(1.75).scale(1,1,.35),look,x-long*(.35+.3*k)-.12,up+.15,side*long*(.35+.3*k)).castShadow=false;
-  }
-  return faceWest(tree);
-};
 
 // ---- What covers the ground ----
 

@@ -3,7 +3,11 @@
 At this place it is always sunset. Walk west and it is noon. Walk east and it is midnight. Only the edge of the light moves.
 
 - `index.ts`: the sky, the ground, and everything that stands on it. Start at `light`, where the sun stands higher the farther west you are.
-- `land.ts`: the red rock, the sail-trees, the ice, and what grows between them.
+- `land.ts`: the red rock, the ice, and what grows between them.
+- `orchard.ts`: the ice trees. They grow into the wind, and are other trees after each swing of the light.
+- `chimneys.ts`: warm breath that freezes on its way out of the ground. Stand close.
+- `ice.ts` and `under.ts`: the Listening Ice, and who is under it.
+- `dark.ts` and `stars.ts`: what makes its own light where there is no other, and the sky over it.
 - `life.ts`: the Pacers, the Embers, the bells, and the Shadeling.
 - `nine.ts` and `hold.ts`: the old bells in the middle of the Hollow, and what they sound like.
 - `shadow-door.ts`, `shadow-room.ts` and `creaks.ts`: the blank stone in Sail Wood.
@@ -12,6 +16,6 @@ At this place it is always sunset. Walk west and it is noon. Walk east and it is
 - `clearings.ts`: where the ground is level and bare.
 - `river.ts` and `water.ts`: where the river and the tarn are and when they are ice, and what that looks like.
 - `finds.ts`: six small things to bring home.
-- `server/src/game/worlds/vesper.rt`: what is true here. Start there at `line`.
+- `server/src/game/worlds/vesper.rt`: what is true here. Start there at `line`. `vesper/round.rt` knows how wide the world is.
 
 Something in it is hidden. The sun is not telling.
