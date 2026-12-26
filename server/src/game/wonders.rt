@@ -844,7 +844,17 @@ mod tests {
     /// The connection drops half way, and once more after they have won.
     #[test]
     fn what_somebody_did_in_an_event_is_theirs_on_the_next_connection() {
-        for wonder in Wonder::ALL {
+        drops_out_of(0);
+    }
+
+    #[test]
+    fn what_somebody_did_in_the_other_events_is_theirs_as_well() {
+        drops_out_of(1);
+    }
+
+    /// Every other event, so that neither test takes long on a busy computer.
+    fn drops_out_of(first: usize) {
+        for wonder in Wonder::ALL.into_iter().skip(first).step_by(2) {
             let about = wonder.about();
             let mut game = trail(4);
             put(&mut game, 1, about.world, 14.0, 4.0);

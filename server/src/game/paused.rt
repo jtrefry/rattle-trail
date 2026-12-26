@@ -775,10 +775,10 @@ mod tests {
     }
 
     #[test]
-    fn whoever_was_off_the_ground_stands_on_it_again() {
+    fn whoever_was_on_a_creature_stands_on_the_ground_again() {
         for world in WORLDS {
             let (Some(far), Some(site)) = (world.far, world.site()) else { continue };
-            // On a creature, all through a year.
+            // All through a year.
             for (i, ride) in far.rides.iter().enumerate() {
                 let mut rode = 0;
                 for hour in 0..12 {
@@ -804,6 +804,12 @@ mod tests {
                 }
                 assert!(rode > 0, "nobody rode {i} on {}", world.id);
             }
+        }
+    }
+
+    #[test]
+    fn whoever_was_off_the_ground_stands_on_it_again() {
+        for world in WORLDS.into_iter().filter(|world| world.far.is_some()) {
             // On a rope, on its way up or down, and on the ledge.
             for ledge in world.outdoors().ledges {
                 for seconds in [0.5, 3.0, 30.0] {
@@ -822,7 +828,11 @@ mod tests {
                 }
             }
         }
-        // Under a leaf, high over all of a world.
+    }
+
+    #[test]
+    fn whoever_was_under_a_leaf_gets_home_from_anywhere() {
+        // High over all of a world.
         let plume = named("plume").unwrap();
         let far = plume.far.unwrap();
         for step in 0..60 {

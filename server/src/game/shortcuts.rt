@@ -337,9 +337,35 @@ fn no_better(game: &mut Game, was: &Had, finds_before: f64, what: &str) {
     assert!(many == finds_before, "{what}: {many} finds were {finds_before}");
 }
 
+/// A share of the far worlds, so that no test takes long on a busy computer.
+fn some_worlds(share: usize) -> impl Iterator<Item = (usize, &'static World)> {
+    WORLDS.into_iter().filter(|world| world.far.is_some()).enumerate().filter(move |(which, _)| which % SHARES == share)
+}
+
+const SHARES: usize = 4;
+
 #[test]
-fn nothing_is_won_and_nothing_is_lost_by_any_way() {
-    for world in WORLDS.iter().filter(|world| world.far.is_some()) {
+fn nothing_is_won_and_nothing_is_lost_by_any_way_a() {
+    any_way(0);
+}
+
+#[test]
+fn nothing_is_won_and_nothing_is_lost_by_any_way_b() {
+    any_way(1);
+}
+
+#[test]
+fn nothing_is_won_and_nothing_is_lost_by_any_way_c() {
+    any_way(2);
+}
+
+#[test]
+fn nothing_is_won_and_nothing_is_lost_by_any_way_d() {
+    any_way(3);
+}
+
+fn any_way(share: usize) {
+    for (_, world) in some_worlds(share) {
         for role in [HIKER, SNAKE] {
             for way in ALL {
                 let what = format!("{way:?} as a {role} on {}", world.id);
@@ -389,10 +415,29 @@ fn two_reloads_do_not_carry_a_hiker_home() {
     assert_eq!(game.player(3).unwrap().run.satchel.len(), 9);
 }
 
-/// Any mixture of them, in any order, for both forms at once.
 #[test]
-fn nothing_is_won_by_many_ways_in_a_row() {
-    for (which, world) in WORLDS.iter().filter(|world| world.far.is_some()).enumerate() {
+fn nothing_is_won_by_many_ways_in_a_row_a() {
+    many_ways(0);
+}
+
+#[test]
+fn nothing_is_won_by_many_ways_in_a_row_b() {
+    many_ways(1);
+}
+
+#[test]
+fn nothing_is_won_by_many_ways_in_a_row_c() {
+    many_ways(2);
+}
+
+#[test]
+fn nothing_is_won_by_many_ways_in_a_row_d() {
+    many_ways(3);
+}
+
+/// Any mixture of them, in any order, for both forms at once.
+fn many_ways(share: usize) {
+    for (which, world) in some_worlds(share) {
         for seed in 0..8u32 {
             let mut dice = Rng::replay(seed * 31 + which as u32);
             let mut game = out(world, if seed % 2 == 0 { HIKER } else { SNAKE });
