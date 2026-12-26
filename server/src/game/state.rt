@@ -230,6 +230,9 @@ pub struct Actor {
     pub homing: bool,
     /// When a giant last let everybody near it know.
     pub warned_at: f64,
+    /// In a mine: somebody has come too close, and it is no longer only a
+    /// warning.
+    pub roused: bool,
 }
 
 /// Wild snakes by the id of their spot, in the order they stirred.

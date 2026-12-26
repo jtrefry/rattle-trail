@@ -66,6 +66,8 @@ pub fn hides() -> &'static Vec<Spot> {
 /// How far from where it coiled a wild snake's lunge can land. The page draws
 /// this same distance on the ground, so a hiker outside it is safe.
 pub const LUNGE: f64 = 2.2;
+/// Whoever stays this far from a snake in a mine is left alone.
+const CLEAR: f64 = 3.0;
 /// How close a chasing snake comes before it coils to lunge.
 const COMMIT: f64 = 1.3;
 /// A snake that holds its ground bites only this close.
@@ -157,6 +159,7 @@ impl Game {
             rest_until: 0.0,
             homing: false,
             warned_at: self.now,
+            roused: false,
         };
         self.add_actor(player, actor)
     }
@@ -384,6 +387,18 @@ impl Actor {
             return Step::Warn;
         }
         let underground = of(self.b.at).cave;
+        // There is no way round in a mine. Whoever keeps well clear of it is
+        // told, and may pass.
+        if underground && !self.returning && !self.roused {
+            if gap > spot.reach.unwrap_or(0.0).max(5.0) + 1.0 {
+                return Step::Gone;
+            }
+            if gap > CLEAR {
+                self.b.stance = Stance::Coil;
+                return Step::Wait;
+            }
+            self.roused = true;
+        }
         // A sentry holds its flank while the hiker moves away, and waits for
         // a clear line instead of chasing around a blind corner.
         let approaching = (self.b.at.x - at.x) * face.x + (self.b.at.z - at.z) * face.z;
@@ -657,7 +672,10 @@ mod tests {
     /// Chase a hiker who walks straight away, and say how it ends: the reach
     /// shown and the gap when the snake lunged, and whether it bit.
     fn chase(speed: f64, head_start: f64) -> Option<(f64, f64, bool)> {
-        let start = pt(-108.0, 40.0);
+        chase_from(pt(-108.0, 40.0), speed, head_start)
+    }
+
+    fn chase_from(start: Pt, speed: f64, head_start: f64) -> Option<(f64, f64, bool)> {
         let mut spot = Spot::new("test".to_string(), start, Cover::None, true);
         spot.patience = 60_000.0;
         let mut b = Body::new(start, Stance::Coil);
@@ -675,6 +693,7 @@ mod tests {
             rest_until: 0.0,
             homing: false,
             warned_at: 0.0,
+            roused: false,
         };
         let mut at = pt(start.x + head_start, start.z);
         for step in 1..400u32 {
@@ -691,6 +710,17 @@ mod tests {
             }
         }
         None
+    }
+
+    #[test]
+    fn whoever_keeps_well_clear_in_a_mine_is_only_warned() {
+        for mine in crate::game::worlds::mines::mines() {
+            // Along the level where everybody comes in.
+            let start = pt(mine.exit.x - 0.4, mine.exit.z - 14.0);
+            let from = |gap: f64| chase_from(start, 0.0, gap);
+            assert!(from(4.0).is_none() && from(5.5).is_none(), "{}", mine.name);
+            assert!(from(1.8).map_or(false, |(_, _, bit)| bit), "{}", mine.name);
+        }
     }
 
     #[test]

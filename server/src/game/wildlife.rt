@@ -44,26 +44,40 @@ fn disturbs(at: Pt) -> bool {
 /// Margins of the trail that stand in for the places this leaves out.
 const INSTEAD: [Pt; 2] = [Pt { x: 16.0, z: 44.5 }, Pt { x: 60.0, z: 39.0 }];
 
-/// Every place a wild snake may wait. The first junction of each mine is
-/// beyond its protected landing.
+/// Where the first snake of a mine waits: so far in that whoever has just
+/// come down the ladder can look round first.
+const FIRST_IN_MINE: f64 = 84.0;
+const LANDING: f64 = 24.0;
+/// The same in a drill, which is short.
+const FIRST_IN_DRILL: f64 = 99.8;
+
+/// Where snakes wait in one mine, with the first of them at `gallery`.
+fn in_mine(m: &Mine, gallery: f64) -> Vec<Spot> {
+    let mut spots = Vec::new();
+    for side in [-1.0, 1.0] {
+        for (at, cover, name) in [
+            (pt(m.exit.x + side * 1.63, gallery), Cover::Gallery, "gallery"),
+            (m.cave_point(m.exit.x + side * 1.58, 56.0), Cover::Cavern, "cavern"),
+            (pt(m.exit.x + side * 3.0 * CELL, -6.0 * CELL + 1.55), Cover::Ledge, "ledge"),
+        ] {
+            spots.push(Spot::new(format!("{}{name}{side}", m.name), at, cover, false));
+        }
+    }
+    spots
+}
+
+/// Every place a wild snake may wait.
 pub fn cover() -> &'static Vec<Spot> {
     static COVER: OnceLock<Vec<Spot>> = OnceLock::new();
     COVER.get_or_init(|| {
         let mut spots = Vec::new();
         for m in mines() {
-            for side in [-1.0, 1.0] {
-                for (at, cover, name) in [
-                    (pt(m.exit.x + side * 1.63, 99.8), Cover::Gallery, "gallery"),
-                    (m.cave_point(m.exit.x + side * 1.58, 56.0), Cover::Cavern, "cavern"),
-                    (pt(m.exit.x + side * 3.0 * CELL, -6.0 * CELL + 1.55), Cover::Ledge, "ledge"),
-                ] {
-                    spots.push(Spot::new(format!("{}{name}{side}", m.name), at, cover, false));
-                }
-            }
+            spots.extend(in_mine(m, FIRST_IN_MINE));
         }
         spots.extend(hides().iter().cloned());
         spots.extend(INSTEAD.iter().enumerate().map(|(i, at)| Spot::new(format!("margin-{i}"), *at, Cover::None, i == 0)));
-        spots.retain(|spot| !blocked(spot.at, Role::Snake) && !disturbs(spot.at));
+        let landed = |at: Pt| mines().iter().any(|mine| dist(at, mine.exit) < LANDING);
+        spots.retain(|spot| !blocked(spot.at, Role::Snake) && !disturbs(spot.at) && !landed(spot.at));
         spots
     })
 }
@@ -86,11 +100,10 @@ fn region(spot: &Spot) -> String {
 /// The three snakes of a mine drill, one at each depth.
 pub fn mine_drill(mine: &'static Mine, rng: &mut Rng) -> Vec<Spot> {
     let mut sites = Vec::new();
+    let mut hides = in_mine(mine, FIRST_IN_DRILL);
+    hides.retain(|spot| !blocked(spot.at, Role::Snake));
     for (i, kind) in [Cover::Gallery, Cover::Cavern, Cover::Ledge].into_iter().enumerate() {
-        let picks: Vec<&Spot> = cover()
-            .iter()
-            .filter(|s| s.cover == kind && mine_at(s.at).map_or(false, |m| m.name == mine.name))
-            .collect();
+        let picks: Vec<&Spot> = hides.iter().filter(|s| s.cover == kind).collect();
         let count = u32::try_from(picks.len()).unwrap_or(0);
         let index = usize::try_from(rng.draw(count)).unwrap_or(0);
         if let Some(spot) = picks.get(index) {
@@ -218,6 +231,8 @@ impl Game {
         } else {
             hunters.saturating_mul(2) < self.sites.len()
         };
+        // The first one in a mine holds its ground.
+        let pursues = pursues && !matches!(base.cover, Cover::Gallery);
         let mut spot = Spot::new(self.rng.uuid(), at, base.cover, pursues);
         spot.source = base.id.clone();
         spot.region = region(base);
@@ -350,6 +365,17 @@ impl Game {
 mod tests {
     use super::*;
     use crate::game::store::Store;
+
+    #[test]
+    fn nothing_waits_where_somebody_comes_down_into_a_mine() {
+        for seed in 1..40 {
+            let mut game = Game::new(false, 1_800_000_000_000.0, Rng::replay(seed), Store::memory());
+            game.balance_wild();
+            for mine in mines() {
+                assert!(game.sites.iter().all(|spot| dist(spot.at, mine.exit) > 20.0), "seed {seed}, {:?}", mine.exit.z);
+            }
+        }
+    }
 
     #[test]
     fn nobody_is_bitten_for_keeping_still_beside_a_hollow_log() {
