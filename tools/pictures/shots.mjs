@@ -65,8 +65,8 @@ const LIVES=[
   life("vesper-bell","source",{which:7,phase:.062,away:3.4,up:1.3,aim:.6,from:184,lens:38}),
   life("vesper-ice-tree","ice-tree",{phase:.26,away:8,up:1.4,aim:2,from:90,lens:44}),
   snake("vesper-sun-side",at("vesper",-262,-34,.3),{finish:"vesper-sun"},{from:80}),
-  // With its back to the dark, where the sun has never been.
-  snake("vesper-dark-side",at("vesper",330,30,.3),{finish:"vesper-dark"},{from:250,phase:.26}),
+  // Among the frost flowers, where the last of the sun comes through the ice trees and warms nobody.
+  snake("vesper-dark-side",at("vesper",231,-86,.3),{finish:"vesper-dark"},{from:95,phase:.26}),
   snake("vesper-old-glass",at("vesper",-350,96,1.4),{finish:"vesper-sun",size:4.6},{from:70,away:11,up:1.7,lens:44,hikers:[[-6,-2,90]]}),
 
   life("plume-drifter","drifter",{away:19,up:2,aim:0,from:40,lens:46}),
@@ -139,7 +139,6 @@ export const NOT_YET={
   "valley-trout":["src/client/scenery.ts","smooth shapes with a paper tail"],
   "valley-thunder":["src/client/marvels.ts","a smooth dome with a pattern on it, and a ball for a head"],
   "valley-stag":["src/client/marvels.ts","rings and tubes of light, and no stag yet"],
-  "vesper-dark-side":["src/client/worlds/finishes.ts","it sat in warm red light, and its colors are for the cold and the dark"],
   "plume-drifter":["src/client/worlds/plume/life.ts","a smooth fish among trees cut from paper"],
   "plume-snowherd":["src/client/worlds/plume/life.ts","a loaf on bent sticks"],
   "plume-comb":["src/client/worlds/plume/flora.ts","a flat fan of orange plastic"],

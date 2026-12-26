@@ -12,7 +12,6 @@ import { lightRattle } from "./umbra/rattle.ts";
 export const FINISHES: Partial<Record<string, Finish>>={
   // Pale scales throw the heat back. Dark ones keep what little there is.
   "vesper-sun":{dark:0xa8764a,light:0xfff1d6,share:.62},
-  // No picture on the website yet: vesper-dark-side. See NOT_YET in tools/pictures/shots.mjs.
   "vesper-dark":{dark:0x0c1022,light:0x6d7fae,share:.6},
   // No picture on the website yet: plume-glider. See NOT_YET in tools/pictures/shots.mjs.
   // Green as leaves from above, and pale as the sky from below.
