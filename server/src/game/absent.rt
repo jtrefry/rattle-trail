@@ -263,7 +263,10 @@ impl Game {
         let Some(player) = self.player(key) else { return };
         let account = player.account.clone();
         let place = self.absent.iter().position(|one| one.account == account && one.since == since);
-        let was = place.filter(|at| *at < self.absent.len()).map(|at| self.absent.remove(at));
+        let was = match place {
+            Some(at) if at < self.absent.len() => Some(self.absent.remove(at)),
+            _ => None,
+        };
         let Some(player) = self.player_mut(key) else { return };
         match eased.filter(|at| now - *at < EASE_AGAIN_MS) {
             Some(at) => {
