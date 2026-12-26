@@ -229,7 +229,9 @@ impl Game {
     /// Tell both that they are not tied any more, and why.
     fn comes_off(&mut self, rope: &Rope) {
         const OWN: &str = "The rope only reaches round the ring, so it came off";
-        let strayed = !self.reaches(rope.guest, rope.ring);
+        // There is nobody to go back to once the guide is through the ring.
+        let gone = self.player(rope.guide).map_or(true, |guide| of(guide.b.at).id != of(rope.ring).id);
+        let strayed = !gone && !self.reaches(rope.guest, rope.ring);
         let why = self.why_off(if strayed { rope.guest } else { rope.guide }, rope.ring);
         let theirs = format!("The rope came off, because {why}");
         self.notice(rope.guest, &if strayed { format!("{OWN}. Go back to tie on again") } else { theirs.clone() });
@@ -733,9 +735,10 @@ mod tests {
         go(&mut game, GUIDE, "vesper");
         assert_eq!(world(&game, GUIDE), "vesper");
         // And if they are back too late, they hear what became of it.
+        // They set out from anywhere near the ring, so a step too far from it changes nothing.
         back(&mut game, GUEST);
-        game.player_mut(GUEST).unwrap().b.at = RING;
-        assert!(heard(&game, GUEST, "AA went on through the ring") && game.tied_to(GUIDE).is_none());
+        assert!(heard(&game, GUEST, "AA went on through the ring") && !heard(&game, GUEST, "Go back to tie on again"));
+        assert!(game.tied_to(GUIDE).is_none());
         // Whoever says goodbye is not waited for.
         let mut game = ring();
         tie(&mut game);
