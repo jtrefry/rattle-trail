@@ -18,7 +18,7 @@ import type { Play } from "../scene.ts";
 import { star } from "../star.ts";
 import type { Star } from "../star.ts";
 import { REGULAR } from "../thaw/shift.ts";
-import { chorus, morning, pea } from "./noises.ts";
+import { chorus, morning, pea, SLOW } from "./noises.ts";
 import { RING } from "./ring.ts";
 import { whistle } from "./referee.ts";
 import { lamplight } from "./shadow-room.ts";
@@ -182,7 +182,9 @@ export function ending(stage: Stage,level: (x: number,z: number) => number,chair
     // ---- What it sounds like ----
     const {near,much}=rows.loud, east=focus.x-6000;
     cue(scene,"hush",()=>{ sound.hush(scene.lasts-scene.age); sound.rustle(3.6,.09,240); });
-    cue(scene,"light",()=>{ sound.play(dawn,.5); sound.rustle(4,.14,520,Math.max(0,(east+420)/88)); });
+    // The light needs a few seconds to draw back, and that is time enough to work out what its coming sounds like.
+    const chord=dawn();
+    cue(scene,"light",()=>{ if (chord) sound.play(chord,.5,0,0,SLOW); sound.rustle(4,.14,520,Math.max(0,(east+420)/88)); });
     cue(scene,"whistle",()=>sound.play(blow,high ? 1 : .62));
     cue(scene,"whistle",()=>{ sound.play(all,1,-.35); sound.play(all,.85,.35,.013,.94); },.62);
     // While they stand there, somebody always has the last word.
