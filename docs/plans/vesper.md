@@ -154,7 +154,7 @@ You have two minutes of air. You stay for one of them.
 | **Bell dust** | Plume | Be standing in Bell Hollow as the line crosses. It falls only on the chime |
 | **Kite thread** | Plume | Give a kite a better rock to tie to, and it leaves you the old thread |
 | **Black sap** | Thaw | Sail trees bleed only on the dark side of the trunk, so carry it out before the light finds it |
-| **An Ember's glow** | Thaw | Crouch in the cold, and keep quite still, until one chooses you |
+| **An Ember's glow** | Thaw | Far out on the dark side, crouch in the cold and keep quite still, until one chooses you |
 
 - **A new collection:** the Vesper set of six finds, from both sides and the Band. Its companion is a Shadeling, which lives in your shadow and is shy.
 

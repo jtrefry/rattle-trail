@@ -215,7 +215,7 @@ pub static TONICS: [Tonic; 6] = [
         needs: &[
             thing("honey", "Wild honey", "Bees have a hollow log in the valley. Go slowly, and stay low."),
             thing("black-sap", "Black sap", "Sail trees bleed only on the dark side of the trunk."),
-            alive("ember-glow", "An Ember's glow", "Crouch in the cold, and keep quite still, until one chooses you."),
+            alive("ember-glow", "An Ember's glow", "Far out on the dark side, crouch in the cold and keep quite still, until one chooses you."),
             thing("dark-venom", "A drop of dark-side venom", "The snake that hums. It would like to be warm."),
         ],
     },

@@ -399,7 +399,8 @@ static MOMENTS: [Moment; 24] = [
     },
     Moment {
         at: At::With(2),
-        range: 6.0,
+        // They drift on for up to eight meters in that time.
+        range: 10.0,
         hold: 14.0,
         when: &[When::Hiker, When::Crouched],
         says: "You keep quite still. They circle, and one of them chooses you, and climbs into your collar. It would like to see somewhere else.",

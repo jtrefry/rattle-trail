@@ -339,6 +339,27 @@ mod tests {
         }
     }
 
+    /// Whoever crouches in the middle of the Embers has time to be chosen,
+    /// wherever those are going.
+    #[test]
+    fn an_ember_chooses_whoever_keeps_still() {
+        let world = crate::game::worlds::named("vesper").unwrap();
+        let moment = world.moments.iter().find(|moment| moment.id == "ember-glow").unwrap();
+        for share in 0..40 {
+            let mut game = seeker("ember-glow");
+            game.now += world.year * f64::from(share) / 40.0;
+            let at = game.spot_of(world, moment);
+            stand(&mut game, at);
+            game.player_mut(1).unwrap().run.known = world.moments.iter().map(|moment| moment.name_in(world)).collect();
+            ask(&mut game, 1, "{\"type\":\"crouch\"}");
+            for _ in 0..18 {
+                game.now += 1000.0;
+                game.tend_moments();
+            }
+            assert!(has(&game, "ember-glow"), "{share}");
+        }
+    }
+
     /// Nobody waits for nothing. What is said about the time is so.
     #[test]
     fn whoever_stands_in_the_right_place_hears_what_it_waits_for() {
