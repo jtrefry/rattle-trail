@@ -26,7 +26,7 @@ flowchart LR
 | `src/client/shadow.ts` | How close a shadow comes to whoever throws it, for a high sun and a low one, and the soft dark under a snake, so that it lies on the ground in the shade as well |
 | `src/client/unheard.ts` | When the trail cannot be heard, and the way back to it |
 | `src/client/waiting.ts` | The note at camp about a run that waits, and for how long |
-| `src/client/patience.ts` | How long the page waits for an answer. Only the time in which it is awake counts |
+| `src/client/patience.ts` | How long the page waits for an answer. Only the time in which it is awake counts. Every question has a limit, or six of them on a dead line would block all others |
 | `src/client/sights.ts` | What somebody looks at: under the mouse, under a finger, or in front of them |
 | `server/src/game/looks.rt` | Its name, and one line about it |
 | `src/client/told.ts` | The words of a story, one part after another |
