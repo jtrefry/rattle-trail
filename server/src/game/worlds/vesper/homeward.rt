@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 //! Whether the mark on the gauge tells the truth on Vesper, where the short
-//! way home may be over ice that is about to go.
+//! way home may be over ice that is about to go. And how long somebody can stay
+//! away who walks with the light, from one bell to the next.
 
 #[cfg(test)]
 mod tests {
-    use super::super::{line, river, SWING, WORLD, X};
+    use super::super::tests::visitor;
+    use super::super::{at, full, line, river, BELLS, SWING, WORLD, X};
     use crate::game::ground::Role;
     use crate::game::land::Kit;
     use crate::game::state::Game;
@@ -257,5 +259,57 @@ mod tests {
             }
         }
         assert!(told > 1000, "it hardly ever counts on the ice: {told}");
+    }
+
+    /// The best bell to go to now for somebody who knows them all, and how many
+    /// seconds from now it has air: far enough ahead to be there when the light is.
+    fn next_bell(from: Pt, left: f64, used: &[(f64, f64)], now: f64) -> (usize, f64) {
+        let mut best = (0, 0.0, f64::NEG_INFINITY);
+        // Not the one in the tarn, which needs a bridge.
+        for (i, bell) in BELLS.iter().enumerate().take(BELLS.len() - 1) {
+            let last = used.iter().find(|(source, _)| *source == i as f64).map_or(0.0, |(_, when)| *when);
+            // A little slower than anybody walks, because of what stands in the way.
+            let there = (dist(*bell, from) / 3.0).ceil() as u32;
+            let Some(ready) = (there..there + 900).map(f64::from).find(|seconds| full(i, last, now + seconds * 1000.0)) else { continue };
+            let gains = (300.0 - left + ready).min(38.0);
+            if ready < left - 10.0 && gains - 0.5 * ready > best.2 {
+                best = (i, ready, gains - 0.5 * ready);
+            }
+        }
+        (best.0, best.1)
+    }
+
+    #[test]
+    fn whoever_walks_with_the_light_stays_out_for_twenty_minutes_on_two_tanks() {
+        for start in 0..6 {
+            // From the edge of the camp, at any hour.
+            let mut game = visitor(at(16.0, 0.0));
+            let hours = SWING * f64::from(start) / 6.0;
+            game.now += hours;
+            game.player_mut(1).unwrap().trip.as_mut().unwrap().skip(hours);
+            let (mut out, mut breaths) = (0.0, 0);
+            while out < 1200.0 {
+                let trip = |game: &Game| game.player(1).unwrap().trip.as_ref().map(|trip| (trip.left(), trip.emptied()));
+                let (left, used) = trip(&game).unwrap();
+                let from = game.player(1).unwrap().b.at;
+                let (bell, seconds) = next_bell(from, left, &used, game.now);
+                let steps = (seconds.max(1.0) * 2.0) as u32;
+                for step in 1..=steps {
+                    let part = f64::from(step) / f64::from(steps);
+                    let spot = pt(from.x + part * (BELLS[bell].x - from.x), from.z + part * (BELLS[bell].z - from.z));
+                    // Round the camp, where the air is free, and that would be no feat.
+                    let spot = if WORLD.haven(spot) { pt(spot.x, 14.0) } else { spot };
+                    game.player_mut(1).unwrap().b.at = spot;
+                    game.now += 500.0;
+                    game.breathe(1);
+                    assert!(game.player(1).unwrap().trip.is_some(), "start {start}: out of air after {out} seconds and {breaths} breaths");
+                }
+                out += f64::from(steps) / 2.0;
+                breaths += usize::from(trip(&game).unwrap().1 != used);
+            }
+            let left = game.player(1).unwrap().trip.as_ref().unwrap().left();
+            println!("start {start}: {breaths} breaths, {left:.0} seconds left");
+            assert!(left > 30.0 && breaths > 15, "start {start}: {breaths} breaths and {left} seconds left");
+        }
     }
 }
