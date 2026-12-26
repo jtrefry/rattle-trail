@@ -11,6 +11,7 @@
 
 import type { ShaderMaterial, Texture } from "three";
 import { TONGUE } from "./mouth.ts";
+import { oneLampAfterAnother, onlySnakes, plain } from "./only-snakes.ts";
 import { blackness, DUSK, SHADE } from "./shade.ts";
 
 const ROWS = 96, TURN = .174;
@@ -95,12 +96,13 @@ const EYE = `
     float slit = length(vec2(abs(q.x) + (0.86 - pupil * pupil) / (2.0 * pupil), q.y)) - (0.86 + pupil * pupil) / (2.0 * pupil), edge = uPupilAt.y > 0.5 ? slit : r - pupil;
     painted = 1.0; mat = 2.0;
     eyeAlb = mix(mix(vTint.rgb * mix(0.62, 1.0, smoothstep(0.36, 0.62, r)), vTint.rgb * 0.3, smoothstep(0.78, 0.96, r)), vec3(0.0025), smoothstep(soft, -soft, edge));
-  } else `;
+  }
+`;
 
 const SCALES = `
-    if (uRowsAt.w > 0.0 && vPat.a < 0.0) {${MOUTH}      // Paler and drier where it meets the lip.
+    if (vPat.a < 0.0) {${MOUTH}      // Paler and drier where it meets the lip.
       float lip = smoothstep(-0.5, 0.0, vPat.a); alb = mix(alb, vec3(0.62, 0.46, 0.40), 0.6 * lip); gCoat *= 1.0 - lip;
-    } else if (uRowsAt.w > 0.0) {
+    } else {
       float s = uRowsAt.x - vRest.z, L = uRowsAt.w, l = -s / L, h = vRest.y / L, ax = abs(vRest.x) / L;
       float q; vec3 row = rowAt(s, q);
       float ang = atan(vRest.x, vRest.y - row.z), gl = surf.x > 0.0 ? surf.x : 0.3;
@@ -175,7 +177,7 @@ const SCALES = `
         pert = vec3(dot(out_, Tr), dot(out_, Br), 0.0) * fd;
         gRough = mix(0.64, 0.3, gl) + 0.16 * (grain - 0.5); gCoat = 0.16 * gl; gWrap = 0.12; aoAmb = 1.0 - 0.5 * groove * fd;
       }
-    } else {
+    }
 `;
 
 // The fangs, and the fleshy sheath around each root.
@@ -206,7 +208,7 @@ const FANGS = `
 // Horn: dark and new next to the tail, then tan, worn pale at the crest of each
 // ring, stained in the groove and black in the gaps.
 const HORN = `
-    if (uRowsAt.w > 0.0 && vRest.z > uRowsAt.x) {${FANGS}    } else if (uRattle.w > 0.0 && vRest.z < uRattle.x + uRattle.z) {
+    if (vRest.z > uRowsAt.x) {${FANGS}    } else {
       isRattle = true;
       float s = max(0.0, (uRattle.x - vRest.z) / uRattle.z); int k = 0;
       for (int i = 1; i < 8; i++) if (float(i) < uRattle.w && s >= uRings[i].x) k = i;
@@ -238,7 +240,7 @@ const HORN = `
         alb = (vec3(0.09, 0.024, 0.0) + vec3(0.62, 0.235, 0.0) * sky + vec3(0.34, 0.10, 0.0) * low + vec3(0.55, 0.36, 0.05) * glint) * (1.0 - 0.92 * gap) * (1.0 - 0.45 * groove) * (0.9 + 0.2 * fine);
         gF0 = vec3(1.0, 0.58, 0.10) * (1.0 - 0.9 * gap); gRough = 0.20 + 0.12 * cloud; gCoat = 0.3; gSSS = vec3(0.0);
       }
-    } else {
+    }
 `;
 
 /** How a snake is measured, for its scales. */
@@ -281,6 +283,27 @@ export function lineOf(measures: Pick<Measures, "long" | "half" | "line" | "firs
   };
 }
 
+/** The skin shader of the package, and what it becomes. It is the same for every snake, so they all share one program. */
+let scaled = { from: "", to: "" };
+function withScales(shader: string) {
+  let text = oneLampAfterAnother(onlySnakes(shader));
+  const put = (at: string, what: string) => {
+    if (text.split(at).length !== 2) throw new Error("the skin shader has changed: " + at);
+    text = text.replace(at, () => what);
+  };
+  put("    // horn\n", HORN);
+  put("    // scales\n    }\n", SCALES + "    }\n    if (vPat.a >= 0.0) alb = shaded(alb);\n");
+  put("  // eyes\n", EYE);
+  put("  vec3 col;\n", DUSK + "  vec3 col;\n");
+  put("void main() {", NAMES + SHADE + "bool isRattle = false;\nvoid main() {" + START);
+  put("  vec3 base = vTint.rgb;", "  vec3 base = gUnder;");
+  put("max(fwidth(vCoat.x), 0.0011)", "max(fwidth(gAway), 0.0011)");
+  put("smoothstep(pw, -pw, vCoat.x + jitS)", "mix(smoothstep(pw, -pw, gAway + jitS), gCover, gFar)");
+  put("mix(base, vPat.rgb, spot)", "mix(base, gOver, spot)");
+  put("  #include <fog_fragment>\n}", "  #include <fog_fragment>\n  if (gRing * uGlow.a > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(uGlow.rgb * gRing, 1.0)).rgb, uGlow.a);\n}");
+  return plain(text);
+}
+
 /** Gives a snake these scales. `half` is its half width at even steps from
  * `first` to `last`, measured from the back of the head towards the tail. `line`
  * is the height the rows turn around at the same steps. */
@@ -295,25 +318,14 @@ export function setScales(material: ShaderMaterial, { neck, long, half, line, fi
   material.uniforms.uRings = { value: Float32Array.from({ length: 18 }, (_, i) => (i % 2 ? sizes : starts)[Math.min(i >> 1, sizes.length - (i % 2))]) };
   material.uniforms.uRattle = { value: [near, middle, unit, sizes.length] };
   material.uniforms.uRattleLook = { value: [...apart, gold ? 1 : 0] };
-  if (material.fragmentShader.includes("uRowsAt")) return;
-  const put = (at: string, text: string) => {
-    if (material.fragmentShader.split(at).length !== 2) throw new Error("the skin shader has changed: " + at);
-    material.fragmentShader = material.fragmentShader.replace(at, () => text);
-  };
-  put("    // surf.w < 0: lower relief", SCALES + "    // surf.w < 0: lower relief");
-  put("  } else if (mat < 7.5) {", "    }\n    if (vPat.a >= 0.0) alb = shaded(alb);\n  } else if (mat < 7.5) {");
-  put("    // mouth: wet, pink-red mucosa", "    if (uRowsAt.w > 0.0) {" + MOUTH + "    } else {\n    // mouth: wet, pink-red mucosa");
-  put("  } else if (mat < 4.5) {", "    }\n  } else if (mat < 4.5) {");
-  put("    // keratin (hoof, horn, beak, claw)", HORN + "    // keratin (hoof, horn, beak, claw)");
-  put("  } else if (mat < 6.5) {", "    }\n  } else if (mat < 6.5) {");
-  put("  vec3 col;\n  if (gHair > 0.5) {", DUSK + "  vec3 col;\n  if (gHair > 0.5) {");
-  put("void main() {", NAMES + SHADE + "bool isRattle = false;\nvoid main() {" + START);
-  put("  vec3 base = vTint.rgb;", "  vec3 base = gUnder;");
-  put("max(fwidth(vCoat.x), 0.0011)", "max(fwidth(gAway), 0.0011)");
-  put("smoothstep(pw, -pw, vCoat.x + jitS)", "mix(smoothstep(pw, -pw, gAway + jitS), gCover, gFar)");
-  put("mix(base, vPat.rgb, spot)", "mix(base, gOver, spot)");
-  put("  if (uPaintEyes > 0.5) {", EYE + "if (uPaintEyes > 0.5) {");
-  put("  #include <fog_fragment>\n}", "  #include <fog_fragment>\n  if (gRing * uGlow.a > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(uGlow.rgb * gRing, 1.0)).rgb, uGlow.a);\n}");
+  layScales(material);
+}
+
+/** Changes the package's skin shader into a snake's. It is the same one for all of them. */
+export function layScales(material: ShaderMaterial) {
+  if (material.fragmentShader === scaled.to) return;
+  if (material.fragmentShader !== scaled.from) scaled = { from: material.fragmentShader, to: withScales(material.fragmentShader) };
+  material.fragmentShader = scaled.to;
   material.needsUpdate = true;
 }
 

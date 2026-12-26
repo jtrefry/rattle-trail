@@ -425,6 +425,16 @@ So whoever compares pictures asks for rough edges. `openPage` and `openStage` ta
 
 One fault of the game did look the same. A slow page moves everybody in several small steps for each picture. A snake that was not drawn since its last step was taken for one that nobody sees, and began again with its coarsest version, so it was full of holes over and over. So ask how long somebody was not drawn, and never how many steps ago. `test/steady.test.mjs` lets a snake lie still, near and far, with one step and with three, and it must be in every picture.
 
+### When the page stands still
+
+Before a graphics card draws something, it reads the program for it. That takes seconds for a long one, and if a picture needs it sooner, the whole page waits. A snake had by far the longest programs of the game, and three.js forgets a program as soon as nothing uses it anymore: each time a lone snake came round a rock, everything stopped, up to 15 seconds on a busy computer. So `src/client/programs.ts` sees to three things:
+
+- **Read ahead.** A snake is not in the picture until `programs.ready(object)` says that the card can draw it. Until then its simple body lies there. `far.ts` gives a whole world to `programs.land(group)` while everybody still walks to the ring, in the light that will be there.
+- **Never forgotten.** One spare of everything that draws a snake stays for good. There is one program for each number of lamps, so the spare is shown every new light at once, by `programs.keep()` after each picture.
+- **Short.** `snake-model/only-snakes.ts` takes out of the package's skin whatever no snake has: fur, feathers, fins, the shell of a beetle. All pupils share one program, and a number says which it is. Every dot stays as it was. And everything that is lit goes through the lamps in a loop (`lamps.ts`), where three.js writes the whole lighting out once for each: the ground of Umbra, with 16 lamps, is read in half the time.
+
+`test/programs.test.mjs` lets 20 snakes with every kind of eye come and go, in the valley, on Umbra and in the valley again. It fails if the card has to read anything for the first of them, if it reads any program twice, or if one has an error. To give a creature that comes and goes a shader of its own, do the same: hold one, and ask for it early.
+
 ## Many snakes at once
 
 An ending may need a hundred snakes. `parade.ts` draws them as one crowd, each with its own colors and its rattle. Every part of a snake goes where its head went before it, so there is only one thing to say: which line it follows, and how far along it the head is.
@@ -453,7 +463,8 @@ For the one that everybody looks at, `star(stage,look,meters)` builds the same s
 
 1. **`snake-build.ts` asks for it.** Two workers build snakes, and stay a while for the next one. A player's own snake goes first, and whoever was here a moment ago is remembered.
 2. **`snake-model/worker.ts` builds it,** and does all the slow work: `light.ts` makes the lighter versions, and `map.ts` paints the skin.
-3. **`snake-levels.ts` draws it,** each time with the version that fits how wide it is on the screen.
+3. **`programs.ts` waits until the graphics card can draw it,** and the page goes on meanwhile.
+4. **`snake-levels.ts` draws it,** each time with the version that fits how wide it is on the screen.
 
 Leave out `quality` and a phone gets a light snake, and a computer a whole one. All versions are ranges in one list of faces, so whatever moves the corners of a snake, such as ribs that spread, moves them in every version. To light up a rattle, set `uGlow` on its skin, as Umbra does. That costs nothing more to draw.
 

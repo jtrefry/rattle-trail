@@ -22,18 +22,21 @@ async function company(phone) {
   // The bodies come a moment after the world.
   let none=await see([]);
   for (let i=0;(await see([{away:4}])).triangles<=none.triangles;i++) { if (i>200) throw new Error("nobody came"); await nap(); none=await see([]); }
-  /** What these cost, once nobody changes any more. */
+  /** What these cost, once nobody changes any more. The world still brings things of its own for a while, so it must weigh the same before and after. */
   const cost=async others=>{
-    for (let i=0;i<6;i++) { await see(others); await nap(); }
-    const all=await see(others);
-    const {calls,triangles}=await see([]);
-    return {calls:all.calls-calls,triangles:all.triangles-triangles};
+    for (let tries=0;tries<20;tries++) {
+      const before=await see([]);
+      for (let i=0;i<6;i++) { await see(others); await nap(); }
+      const all=await see(others), {calls,triangles}=await see([]);
+      if (calls===before.calls && Math.abs(triangles-before.triangles)<100) return {calls:all.calls-calls,triangles:all.triangles-triangles};
+    }
+    throw new Error("the world never came to rest");
   };
   return {page,cost};
 }
 
 for (const [what,phone,limits] of [["a phone",true,PHONE],["a computer",false,DESK]])
-  test(`a hiker with a full pack costs ${what} less the further away they are`,{timeout:300000,skip},async()=>{
+  test(`a hiker with a full pack costs ${what} less the further away they are`,{timeout:900000,skip},async()=>{
     const {page,cost}=await company(phone);
     try {
       for (const [away,triangles,calls] of limits) for (const body of ["Male_Adult_01","Female_Adult_01"]) {
@@ -45,7 +48,7 @@ for (const [what,phone,limits] of [["a phone",true,PHONE],["a computer",false,DE
     } finally { page.close(); }
   });
 
-test("ten hikers around you cost a phone less than 50,000 triangles",{timeout:300000,skip},async()=>{
+test("ten hikers around you cost a phone less than 50,000 triangles",{timeout:900000,skip},async()=>{
   const {page,cost}=await company(true);
   try {
     const ten=await cost(Array.from({length:10},(_,i)=>({away:3+1.5*i,aside:.6*(i%3-1),...i%2 ? FULL : COLD})));

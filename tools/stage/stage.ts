@@ -8,6 +8,7 @@ import * as THREE from "three";
 import type { TrailAnimal } from "../../src/client/animal.ts";
 import { setClock } from "../../src/client/clock.ts";
 import { createFar } from "../../src/client/far.ts";
+import { keepPrograms } from "../../src/client/programs.ts";
 import { createTrailSnake, shadeSnake } from "../../src/client/snake.ts";
 import { makeUnder } from "../../src/client/shadow.ts";
 import type { Traits } from "../../src/client/snake-skin.ts";
@@ -35,7 +36,7 @@ sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{near:1,far:70,left:-22,right:22,top:22,bottom:-22});
 scene.add(sun,sun.target,ambient,lamp);
-const far=createFar({scene,sun,ambient,lamp,renderer},{tone() {},rustle() {},shake() {},play() {},keep() {},hush() {}},false);
+const programs=keepPrograms(renderer,scene,camera), far=createFar({scene,sun,ambient,lamp,renderer,programs},{tone() {},rustle() {},shake() {},play() {},keep() {},hush() {}},false);
 const lying: {animal: TrailAnimal, x: number, z: number}[]=[], under=makeUnder(scene);
 let alone=false;
 /** Take the picture, of the snakes that lie there alone if only they are asked for. */
@@ -61,6 +62,7 @@ const stage={
     for (const {look,x,z,turn=0,shade=0} of snakes) {
       const ground=(x: number,z: number)=>underfoot.height?.(x,z) ?? 0;
       const animal=await createTrailSnake(look,{onTrail:true,ground,water:()=>null,position:new THREE.Vector3(x,ground(x,z),z),heading:turn});
+      await programs.ready(animal.object);
       shadeSnake(animal,shade);
       scene.add(animal.object);
       lying.push({animal,x,z});

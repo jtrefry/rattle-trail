@@ -24,6 +24,15 @@ Object.assign(WebGL2RenderingContext.prototype,{
   drawArraysInstanced(this: WebGL2RenderingContext,...how: Parameters<typeof drawArraysInstanced>) { counts(how[0],how[2],how[3]); drawArraysInstanced.apply(this,how); },
 });
 
+/** Every program that the card was asked to read, and how often. */
+const programs=new Map<string,number>(), texts=new WeakMap<WebGLShader,string>(), {shaderSource,linkProgram}=WebGL2RenderingContext.prototype;
+WebGL2RenderingContext.prototype.shaderSource=function(shader,text) { texts.set(shader,text); shaderSource.call(this,shader,text); };
+WebGL2RenderingContext.prototype.linkProgram=function(program) {
+  const text=this.getAttachedShaders(program)!.map(one=>texts.get(one)).join("");
+  programs.set(text,(programs.get(text) ?? 0)+1);
+  linkProgram.call(this,program);
+};
+
 /** Whether to draw also what the camera does not see. */
 let whole=false;
 const {intersectsObject}=THREE.Frustum.prototype;
@@ -81,6 +90,11 @@ const company={
   },
   person,
   pictures:()=>pictures.size,
+  /** How many programs the card has read for snakes so far, with their shadows, and how many of all it was asked for again. */
+  programs() {
+    const all=[...programs], count=(some: typeof all)=>some.reduce((sum,[,times])=>sum+times,0);
+    return {snakes:count(all.filter(([text])=>/uRings|uIrises|uDQ[^]*DEPTH_PACKING/.test(text))),again:count(all)-all.length};
+  },
   /** What was asked of the card for the last picture, and that picture as 12 by 8 patches of light, from 0 to 255. Call it right after `draw`. */
   seen() {
     const small=document.createElement("canvas"), pen=small.getContext("2d",{willReadFrequently:true})!;

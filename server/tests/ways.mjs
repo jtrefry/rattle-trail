@@ -103,7 +103,7 @@ let wrong=0;
 for (const [n,realm] of realms.entries()) {
   const scene=new THREE.Scene(); scene.fog=new THREE.Fog(0,1,100);
   const silent=new Proxy({},{get:()=>()=>{}}), sun=new THREE.DirectionalLight();
-  const far=createFar({scene,sun,ambient:new THREE.HemisphereLight(),lamp:new THREE.PointLight(),renderer:{domElement:{style:{}},shadowMap:{}}},silent,false), camera=new THREE.PerspectiveCamera(60,1.6,.1,400);
+  const far=createFar({scene,sun,ambient:new THREE.HemisphereLight(),lamp:new THREE.PointLight(),renderer:{domElement:{style:{}},shadowMap:{}},programs:{async land() {}}},silent,false), camera=new THREE.PerspectiveCamera(60,1.6,.1,400);
   const there={id:realm.id,phase:0,dials:dials[n][0],full:realm.sources.map((_,i)=>i),creatures:[],scenes:[],known:[],marks:[],acts:[],ropes:[],caches:[],wind:[0,0],haven:false};
   const you={id:"1",role:"hiker",x:realm.camp.x,z:realm.camp.z,there,stance:"stand",gear:[]}, view={hikers:[],snakes:[]};
   far.enter(you);

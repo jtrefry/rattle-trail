@@ -37,10 +37,15 @@ interface Prey {
   leave?(): void;
 }
 
+/** Waits until the graphics card can draw something. */
+type Ready=(object: THREE.Object3D) => Promise<unknown>;
+/** The first mouse stays when it goes. Otherwise the card would forget how to draw one, and take seconds to learn it again. */
+let first: Animal | null=null;
+
 /** A mouse at home. It is built when somebody first comes near, and does not hold up anything. */
-export function mouseAt({x,z}: Pick<Food, "x" | "z">,ground: Ground): Prey {
+export function mouseAt({x,z}: Pick<Food, "x" | "z">,ground: Ground,ready: Ready): Prey {
   const object=new THREE.Group(), snack=pineSeed(), head=new THREE.Vector3(), way=new THREE.Vector3(), turn=2.1*Math.sin(x*3.1+z);
-  let animal: Animal | null=null, asked=false, drawn=false, doing="", quiet=FORGETS, pace=1, sunk=0, wasX=0, wasZ=0;
+  let animal: Animal | null=null, asked=false, gone=false, drawn=false, doing="", quiet=FORGETS, pace=1, sunk=0, wasX=0, wasZ=0;
   snack.visible=false;
   object.add(snack);
   rest(object,.26,.26).position.set(x,ground(x,z)+.012,z);
@@ -51,11 +56,14 @@ export function mouseAt({x,z}: Pick<Food, "x" | "z">,ground: Ground): Prey {
     if (want) void animal.play(want,{loop:true});
     doing=want;
   }
-  return {object,leave() { object.clear(); animal?.dispose(); },live(you,{dt,still}) {
+  return {object,leave() { gone=true; object.clear(); if (animal!==first) animal?.dispose(); },live(you,{dt,still}) {
     const away=Math.hypot(you.x-x,you.z-z);
     if (away<30 && !asked) {
       asked=true;
-      mouse({ground,position:new THREE.Vector3(x,ground(x,z),z),heading:turn}).then(one=>{
+      mouse({ground,position:new THREE.Vector3(x,ground(x,z),z),heading:turn}).then(async one=>{
+        await ready(one.object);
+        first ??= one;
+        if (gone) { if (one!==first) one.dispose(); return; }
         animal=one;
         object.add(one.object);
       }).catch((error: unknown)=>console.error("Could not build a mouse",error));
@@ -96,7 +104,7 @@ function lizardAt({x,z}: Pick<Food, "x" | "z">,ground: Ground): Prey {
 }
 
 /** Draws all of them, wherever the server says that there is one now. */
-export function preyIn(scene: THREE.Scene,ground: Ground) {
+export function preyIn(scene: THREE.Scene,ground: Ground,ready: Ready) {
   const all=new Map<string, Prey>();
   return (food: Food[],you: Looker,now: Parameters<Prey["live"]>[1])=>{
     for (const [id,one] of all) if (!food.some(item=>item.id===id)) {
@@ -107,7 +115,7 @@ export function preyIn(scene: THREE.Scene,ground: Ground) {
     for (const item of food) {
       let one=all.get(item.id);
       if (!one) {
-        all.set(item.id,one=(item.kind==="lizard" ? lizardAt : mouseAt)(item,ground));
+        all.set(item.id,one=(item.kind==="lizard" ? lizardAt : mouseAt)(item,ground,ready));
         scene.add(one.object);
       }
       one.live(you,now);

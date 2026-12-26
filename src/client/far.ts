@@ -32,6 +32,7 @@ import { herd, makeSight } from "./worlds/herd.ts";
 import type { Herd } from "./worlds/herd.ts";
 import { patience } from "./patience.ts";
 import { shadowGap } from "./shadow.ts";
+import type { Programs } from "./programs.ts";
 import { lasting } from "./lasting.ts";
 import type { Sight } from "./sights.ts";
 import { makeEvents } from "./events/index.ts";
@@ -61,6 +62,7 @@ interface Lights {
   ambient: THREE.HemisphereLight;
   lamp: THREE.PointLight;
   renderer: THREE.WebGLRenderer;
+  programs: Programs;
 }
 
 /** After this many milliseconds nobody will answer, so ask again. On a slow line the answer takes longer, so each try gets twice the time of the last. */
@@ -86,10 +88,13 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
     const coming: NonNullable<typeof next>={id,world:null};
     next=coming;
     // A question that got lost, as when the server stops, is never answered.
-    Promise.all([api("GET /worlds/{id}",undefined,{path:{id},signal:patience(LOST*2**Math.min(tries,4))}),gather(pictures(painter),LATE)]).then(([realm])=>{
+    Promise.all([api("GET /worlds/{id}",undefined,{path:{id},signal:patience(LOST*2**Math.min(tries,4))}),gather(pictures(painter),LATE)]).then(async ([realm])=>{
       if (next!==coming) return;
       tries=0;
-      coming.world=buildWorld(realm,painter,lights,sound,still);
+      const world=buildWorld(realm,painter,lights,sound,still);
+      // The graphics card reads what draws it while everybody still walks, and not at the first step there.
+      try { await lights.programs.land(world.group); } catch (error) { world.discard(); throw error; }
+      if (next===coming) coming.world=world; else world.discard();
     }).catch(error=>{
       // Ask again: without its world a player would walk in the dark.
       console.error(error);
@@ -457,6 +462,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     glance:undefined as Painter["gaze"], stroll:undefined as { x: number; z: number; fast: boolean } | undefined, rolled:0, close:undefined as { at: THREE.Vector3; from: THREE.Vector3; share: number } | undefined,
     /** What the camera must not go through. */
     solid,
+    group,
     show() { calmest=Infinity; gust=1; WIND.blows.value.set(...painter.wind ?? CALM); group.visible=true; placedAt=null; phase=NaN; dials.length=0; cover?.again(); },
     hide() {
       group.visible=false;

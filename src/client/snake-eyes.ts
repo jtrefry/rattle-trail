@@ -8,6 +8,8 @@ import * as THREE from "three";
 import type { TrailAnimal } from "./animal.ts";
 import { skinOf } from "./snake-skin.ts";
 import type { Traits } from "./snake-skin.ts";
+import "./lamps.ts";
+import { sameNoise } from "../snake-model/only-snakes.ts";
 import { irisesOf } from "../snake-model/paint.ts";
 
 // Which of the package's own pupils each one starts from, and how small and
@@ -45,31 +47,46 @@ vec3 galaxy(vec2 q) {
   return sky * (1.0 - hole);
 }
 `;
-const PUPIL = "col = mix(col, vec3(0.0025), smoothstep(pw, -pw, pd));";
-const SHAPES: Record<string, [at: string, text: string][]> = {
-  star: [["return length(qn) - uPupil;", "vec2 s = abs(qn) * vec2(1.22, 1.0) + 1e-4; return pow(pow(s.x, 0.62) + pow(s.y, 0.62), 1.0 / 0.62) - uPupil;"]],
-  // Hot in the middle, and it lights the iris around it.
-  ember: [[PUPIL, `float heat = smoothstep(0.02, -uPupil * 0.9, pd), beat = 0.88 + 0.12 * sin(uEyeTime * 2.0);
-  col = mix(col, vec3(0.02, 0.002, 0.0), smoothstep(pw, -pw, pd));
-  gEyeGlow = mix(vec3(0.90, 0.06, 0.002), vec3(1.0, 0.40, 0.05), heat) * smoothstep(pw, -pw, pd) * beat + vec3(0.75, 0.10, 0.01) * exp(-max(pd, 0.0) * 6.5) * 0.45 * beat;`]],
-  galaxy: [[PUPIL, "col = galaxy(qn);"]],
-};
+// Every pupil is in the one shader, and a number says which it is. So all snakes
+// share a program, and the card reads it once.
+const KINDS = ["slit", "round", "star", "ember", "galaxy"], is = (name: string) => `uPupilKind == ${KINDS.indexOf(name)}`;
+/** How far a spot is from the edge of the pupil, below 0 inside it. */
+const EDGE = `
+  if (${is("slit")} || ${is("ember")}) {
+    float hh = 0.93, R = (hh * hh + uPupil * uPupil) / (2.0 * uPupil);
+    return length(vec2(abs(qn.x) + R - uPupil, qn.y)) - R;
+  }
+  if (${is("star")}) { vec2 s = abs(qn) * vec2(1.22, 1.0) + 1e-4; return pow(pow(s.x, 0.62) + pow(s.y, 0.62), 1.0 / 0.62) - uPupil; }
+  return length(qn) - uPupil;`;
+const INSIDE = `
+  if (${is("galaxy")}) col = galaxy(qn);
+  else if (${is("ember")}) {
+    // Hot in the middle, and it lights the iris around it.
+    float heat = smoothstep(0.02, -uPupil * 0.9, pd), beat = 0.88 + 0.12 * sin(uEyeTime * 2.0);
+    col = mix(col, vec3(0.02, 0.002, 0.0), smoothstep(pw, -pw, pd));
+    gEyeGlow = mix(vec3(0.90, 0.06, 0.002), vec3(1.0, 0.40, 0.05), heat) * smoothstep(pw, -pw, pd) * beat + vec3(0.75, 0.10, 0.01) * exp(-max(pd, 0.0) * 6.5) * 0.45 * beat;
+  } else col = mix(col, vec3(0.0025), smoothstep(pw, -pw, pd));`;
 
-/** Rebuilds the eye's shader with one of our own pupils. */
-function reshape(material: THREE.Material, name: string, time: { value: number }) {
+/** Puts our own pupils into the shader of an eye. `kind` is one of KINDS. */
+function reshape(material: THREE.Material, kind: string, time: { value: number }) {
   const compile = material.onBeforeCompile, key = material.customProgramCacheKey;
+  // The package has a program for each shape. Ours has them all, so it is always the same one.
+  material.defines!.PUPIL_TYPE = 0;
   material.onBeforeCompile = (shader, renderer) => {
     compile(shader, renderer);
-    shader.uniforms.uEyeTime = time;
+    Object.assign(shader.uniforms, { uEyeTime: time, uPupilKind: { value: KINDS.indexOf(kind) } });
     const put = (at: string, text: string) => {
       if (shader.fragmentShader.split(at).length !== 2) throw new Error("the eye shader has changed: " + at);
       shader.fragmentShader = shader.fragmentShader.replace(at, () => text);
     };
-    for (const [at, text] of SHAPES[name]!) put(at, text);
+    put("  return length(qn) - uPupil;", EDGE);
+    put("  col = mix(col, vec3(0.0025), smoothstep(pw, -pw, pd));", INSIDE);
+    put("float pupilSD(vec2 qn) {", "uniform int uPupilKind;\nfloat pupilSD(vec2 qn) {");
     put("vec3 irisColor(vec2 q) {", NAMES + "vec3 irisColor(vec2 q) {");
     put("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += gEyeGlow * onCornea;");
+    shader.fragmentShader = sameNoise(shader.fragmentShader, "evn3", "\n}\n");
   };
-  material.customProgramCacheKey = () => key() + "-" + name;
+  material.customProgramCacheKey = () => key() + "-pupils";
   material.needsUpdate = true;
 }
 
@@ -86,16 +103,21 @@ export function paintEyes(animal: TrailAnimal, look: Traits) {
   animal.render.setEyeLook({ ...PUPILS[name], lids: "none", cornea: .5, envSpecular: .3 });
   // Both eyes are drawn at once, so the first one's material serves for both.
   const [{ material }] = eyes;
-  if (SHAPES[name]) {
-    const time = { value: 0 }, update = animal.render.update;
-    // The snake's own clock, so a picture comes out the same each time.
-    animal.render.update = step => { time.value += step?.dt || 0; return update(step); };
-    reshape(material, name, time);
-  }
+  const time = { value: 0 }, update = animal.render.update;
+  // The snake's own clock, so a picture comes out the same each time.
+  animal.render.update = step => { time.value += step?.dt || 0; return update(step); };
+  reshape(material, KINDS.includes(name) ? name : PUPILS[name].pupil, time);
   pairUp(material, irisesOf(look).map(irisOf));
   // From afar the same eyes are painted on the skin, with the same pupils.
   const small = skinOf(animal).material.uniforms, now = animal.render.eyeUniforms.uPupil, slit = PUPILS[name].pupil === "slit";
   Object.defineProperty(small.uPupilAt, "value", { get: () => [Math.max(slit ? .2 : .1, now.value), slit ? 1 : 0] });
+}
+
+/** Eyes that nobody has, drawn as every snake's are (programs.ts). It takes one with a slit from the package. */
+export function spareEyes(material: THREE.Material) {
+  reshape(material, "slit", { value: 0 });
+  pairUp(material, [irisOf(0), irisOf(0)]);
+  return new THREE.InstancedMesh(new THREE.SphereGeometry(.01, 3, 2), material, 2);
 }
 
 const FADE = "uEyeFade";

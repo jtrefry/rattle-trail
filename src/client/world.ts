@@ -53,6 +53,8 @@ import type { Noise } from "./body-audio.ts";
 import { collapseClip } from "./collapse.ts";
 import { createMarvels } from "./marvels.ts";
 import { createFar, glowing, ringHears } from "./far.ts";
+import { keepPrograms } from "./programs.ts";
+import type { Programs } from "./programs.ts";
 import { clearing, keepInSight } from "./part.ts";
 import { stoneRing } from "./worlds/props.ts";
 import type { Sound } from "./worlds/painter.ts";
@@ -205,6 +207,8 @@ interface Bodies {
   packs: ReturnType<typeof createGear>;
   /** Who cannot be drawn as they should be. */
   odd: ReturnType<typeof makeSpare>;
+  /** What the graphics card draws snakes with. */
+  programs: Programs;
   /** Where the sun is, from whoever plays. */
   light: THREE.Vector3;
   /** The camera, while it is in the player's own head. */
@@ -250,10 +254,10 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   const ambient=new THREE.HemisphereLight(0xdaebff, 0x957150, 1.25);
   scene.add(ambient);
 
-  const forest = createForest(scene, renderer);
+  const ready = (object: THREE.Object3D) => programs.ready(object), forest = createForest(scene, renderer, ready);
   mendWhenBack(canvas,scene,forest.shine);
   const gear=riverGear(forest.surface,groundHeight) as RiverGear;
-  const prey=preyIn(scene,groundHeight);
+  const prey=preyIn(scene,groundHeight,ready);
   gear.floor=floorHeight;
   addWaymarks(scene, groundHeight);
 
@@ -276,7 +280,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   scene.add(torch,fire);
   const marvels = createMarvels(scene,{sun,ambient,renderer,lamp:fire,still:reduceMotion,
     ground:(x,z)=>waterSurface(x,z) ?? floorHeight(x,z)});
-  const far = createFar({scene,sun,ambient,lamp:fire,renderer},sound,reduceMotion);
+  const programs = keepPrograms(renderer,scene,camera,forest.surface);
+  const far = createFar({scene,sun,ambient,lamp:fire,renderer,programs},sound,reduceMotion);
   // Cold, until a snake rattles beside it.
   const ring = home && stoneRing();
   if (ring) {
@@ -295,7 +300,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     person:look=>avatars.size===2 && clips.m ? makeActor({look:look as Look},avatars,clips,false) : null});
   const person = (look: Partial<Look>) => avatars.has(normalizeLook(look).body) && clips.f ? makeActor({look:look as Look},avatars,clips,false) : null;
   const valley = valleySights(groundHeight,forest,home?.things ?? []);
-  const stories = home && valleyStories(home,{forest,scene,ground:floorHeight,sound,still:reduceMotion,person,warm:object=>renderer.compileAsync(object,camera,scene)});
+  const stories = home && valleyStories(home,{forest,scene,ground:floorHeight,sound,still:reduceMotion,person,warm:ready});
   const puffs = createPuffs(scene,reduceMotion);
   const waves = createGroundWaves(scene,(x,z) => floorHeight(x,z),reduceMotion);
   const bodies: Bodies = {
@@ -305,6 +310,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     cups: createCups(scene),
     packs: createGear(scene,reduceMotion),
     odd: makeSpare(),
+    programs,
     light: new THREE.Vector3(1,1,0),
     eyes: null,
   };
@@ -820,6 +826,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     eyesight.show(self?.feels?.burn ?? 0,self?.feels?.chill ?? 0,camera,renderer,frame);
     renderer.render(scene, camera);
     renderer.toneMappingExposure=plain;
+    programs.keep();
   }
 
   function pick(clientX: number, clientY: number) {
@@ -843,6 +850,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     if (at.z > 1 || Math.abs(at.x) > 1 || Math.abs(at.y) > 1) return null;
     return { x: (at.x + 1) / 2 * canvas.clientWidth, y: (1 - at.y) / 2 * canvas.clientHeight };
   }
+
+  programs.keep();
 
   return {
     render,
@@ -1094,7 +1103,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actor.targetX=THREE.MathUtils.lerp(person.flingFrom.x,person.x,t);
       actor.targetZ=THREE.MathUtils.lerp(person.flingFrom.z,person.z,t);
     }
-    if (person.role === "snake") ensureTrailSnake(scene, actor, person, frame);
+    if (person.role === "snake") ensureTrailSnake(bodies.programs, scene, actor, person, frame);
     const flew=Boolean(actor.sky), sky=actor.sky=person.bites>=3 ? null : (actor.follow ??= follower())(person,dt);
     if (flew && !sky) actor.touched=frame;
     // In a world that comes round to itself, go on from the other end.
@@ -1357,7 +1366,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
   drawRopes(scene,tied.map(([guest,guide])=>[actors.get(guest!)?.group,actors.get(guide!)?.group]));
   placeTracks(scene, actors, state.view.tracks || [], groundHeight);
   placeDangers(scene, actors, state.view.snakes || []);
-  placeUnclaimed(scene, actors, state.view.newborns || [],dt,frame,camera,CLAIM[state.you?.role==="snake" ? "snake" : "hiker"]);
+  placeUnclaimed(bodies.programs,scene, actors, state.view.newborns || [],dt,frame,camera,CLAIM[state.you?.role==="snake" ? "snake" : "hiker"]);
 }
 
 /** Ring each snake that can bite, at the distance the server bites from. */
@@ -1458,7 +1467,7 @@ function showLeaps(actors: Actors, state: State, camera: THREE.PerspectiveCamera
   }
 }
 
-function placeUnclaimed(scene: THREE.Scene, actors: Actors, items: NewbornSeen[], dt: number, frame: number, camera: THREE.Camera, claim: number) {
+function placeUnclaimed(programs: Programs, scene: THREE.Scene, actors: Actors, items: NewbornSeen[], dt: number, frame: number, camera: THREE.Camera, claim: number) {
   const seen = new Set();
   for (const item of items) {
     const id = `prop-newborn-${item.id}`;
@@ -1477,7 +1486,7 @@ function placeUnclaimed(scene: THREE.Scene, actors: Actors, items: NewbornSeen[]
       actor = { group: snakeMesh(colorFor(look), scale, look), lookKey: lookKeyNow, alive: true };
       actors.set(id, actor);
       scene.add(actor.group);
-      ensureTrailSnake(scene, actor, { ...look, x: item.x, z: item.z, stance: "coil", stage: item.stage, facingX: 0, facingZ: 1 } as SnakeLook as Person, frame);
+      ensureTrailSnake(programs, scene, actor, { ...look, x: item.x, z: item.z, stance: "coil", stage: item.stage, facingX: 0, facingZ: 1 } as SnakeLook as Person, frame);
     }
     const dx=item.x-(actor.targetX ?? item.x), dz=item.z-(actor.targetZ ?? item.z);
     const distance=Math.hypot(dx,dz);
@@ -1545,7 +1554,7 @@ const PLAIN_AFTER = .8;
 /** Whether a plain snake stands in for the real one: it takes long, or it could not be built the last time. */
 const isPlain = (actor: Drawn,frame: number)=>!actor.animal && (!actor.snakePending || Boolean(actor.snakeFailed) || frame-actor.snakeFrom!>PLAIN_AFTER);
 
-function ensureTrailSnake(scene: THREE.Scene, actor: Drawn, person: Person, frame: number) {
+function ensureTrailSnake(programs: Programs, scene: THREE.Scene, actor: Drawn, person: Person, frame: number) {
   if (actor.animal || actor.snakePending) return;
   // Its builder comes from the server, which may have been away for a moment.
   if (actor.snakeFailed && performance.now() - actor.snakeFailed < 10000) return;
@@ -1561,7 +1570,9 @@ function ensureTrailSnake(scene: THREE.Scene, actor: Drawn, person: Person, fram
     position: new THREE.Vector3(person.x, 0, person.z),
     heading: Math.atan2(person.facingX || 0, person.facingZ ?? 1),
     onTrail: true,
-  }).then((animal) => {
+  }).then(async (animal) => {
+    // Until it can be drawn without holding up the page, the simple body stays.
+    await programs.ready(animal.object);
     actor.snakePending = false;
     if (!actor.alive) {
       animal.dispose();

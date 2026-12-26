@@ -49,6 +49,8 @@ type Instances = THREE.InstancedMesh;
 
 /** What the parts of the forest that move need for each frame. */
 interface ForestState {
+  /** Waits until the graphics card can draw something. */
+  ready(object: THREE.Object3D): Promise<unknown>;
   water: THREE.Group;
   frogs: Frog[];
   grassShader: { uniforms: THREE.WebGLProgramParametersWithUniforms["uniforms"] | null };
@@ -161,7 +163,8 @@ function terrainColor(x: number, z: number) {
   return new THREE.Color(0x9daeb0).lerp(new THREE.Color(0xffe4a8), light);
 }
 
-export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
+/** `ready` waits until the graphics card can draw something. */
+export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer, ready: ForestState["ready"]) {
   const maps = makeWorldMaps();
   const depths = new Map<Mine, BuiltMine>();
   const lights = Array.from({length:4}, () => {
@@ -184,6 +187,7 @@ export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer) 
   addCliffDressing(surface, maps);
 
   const state = {
+    ready,
     water,
     frogs,
     grassShader,
@@ -1259,7 +1263,8 @@ function moveAmbiance(state: ForestState,frame: number) {
         variant:"bullfrog", seed, quality:"high", heading,
         position:new THREE.Vector3(x,y,z), ground:()=>y,
         castShadow:true, receiveShadow:true,
-      }).then(animal=>{
+      }).then(async animal=>{
+        await state.ready(animal.object);
         frog.animal = animal;
         animal.object.name = "bullfrog";
         frog.scene.add(animal.object);
