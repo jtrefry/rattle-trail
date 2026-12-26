@@ -71,7 +71,7 @@ export function ending(stage: Stage,level: (x: number,z: number) => number,chair
       if (!behind || age<sets-3) behind=clearest(now,BLOWS,[2.5,3.6,1.4].map(left=>over(18.2,left,1.25)));
       const keys: Key[]=[
         // The light goes, and comes back over the whole land, and at the end of it stands the ring.
-        {t:1,from:over(19.3,2.6,2.5),turn:102,up:-5},{t:9,from:over(18.6,2.6,2.9),turn:100,up:-4},{t:17,from:over(18.2,2.6,3.4),turn:97,up:3},{t:21.5,from:over(18.2,2.6,3.4),turn:96,up:5},
+        {t:1,from:over(19.3,2.6,2.5),turn:102,up:-5},{t:9,from:over(18.6,2.6,2.9),turn:100,up:-4},{t:17,from:over(18.2,3.4,3.4),turn:97,up:3},{t:21.5,from:over(18.2,3.4,3.4),turn:96,up:5},
         // Round by the south, to the sun.
         {t:24.5,from:over(18.4,2.8,2),turn:275,up:15},{t:28.5,from:over(18.4,2.8,1.9),turn:275,up:25},
         // Out over the wall, and down to where both lines come, on either side of the way.
@@ -153,8 +153,10 @@ export function ending(stage: Stage,level: (x: number,z: number) => number,chair
     // The light needs a few seconds to draw back, and that is time enough to work out what its coming sounds like.
     const chord=dawn();
     cue(scene,"light",()=>{ if (chord) sound.play(chord,.5,0,0,SLOW); sound.rustle(4,.14,520,Math.max(0,(east+420)/88)); });
-    cue(scene,"whistle",()=>sound.play(blow,high ? 1 : .62));
-    cue(scene,"whistle",()=>{ sound.play(all,1,-.35); sound.play(all,.85,.35,.013,.94); },.62);
+    cue(scene,"whistle",()=>sound.play(blow,high ? .8 : .6));
+    cue(scene,"whistle",()=>{ sound.play(all,.9,-.35); sound.play(all,.78,.35,.013,.94); },.62);
+    // The door closes again, softly and a little lower, for as long as the sun goes down.
+    cue(scene,"home",()=>{ if (chord) sound.play(chord,.2,0,0,SLOW*.75); },3);
     // While they stand there, somebody always has the last word.
     if (blown<-.8 && near>.05 && now.time>next) { next=now.time+.09+.5*speck(Math.floor(now.time*10),3)*(1.2-much); sound.shake(.05+.13*near*speck(Math.floor(now.time*7),5),1.6*speck(Math.floor(now.time*9),1)-.8,.8+.5*speck(Math.floor(now.time*8),2)); }
     if (noses>1.8 && noses<2.4) cue(scene,"noses",()=>{ sound.tone(660,.5,.05,"sine",880); sound.tone(990,.7,.035,"sine",1320,.12); },1.9);

@@ -40,7 +40,7 @@ import { setupGuide } from "./guide.ts";
 import { setupSights } from "./sights.ts";
 import { makeSpare } from "./spare.ts";
 import { createFirstWalk } from "./first-walk.ts";
-import { createCalm, createTurns, inDanger, seesAnEnd, watches } from "./calm.ts";
+import { createCalm, createTurns, inDanger, seesAnEnd, skyShows, watches } from "./calm.ts";
 import { drawFarPanel } from "./far-panel.ts";
 import { withAfar } from "./afar.ts";
 import { setupTags } from "./tags.ts";
@@ -1833,7 +1833,7 @@ function say(you: You) {
   const rest=first.rest(), said=legend.free(now), quiet=rest ? Math.max(turns.free(now),said,first.quiet())+rest : undefined;
   if (turns.free(now)===now || said===now) first.spoke(now);
   // A card that is up is read to the end.
-  turns.tick(now,aside || watches(you) || (rest>0 && said===now),danger && !end,quiet);
+  turns.tick(now,aside || watches(you) || skyShows(you) || (rest>0 && said===now),danger && !end,quiet);
   // A phone has room for a story only at the edge, whatever goes on.
   play.classList.toggle("aside",aside || (small.matches && !$("moment").hidden && $("moment").className==="tale"));
   // There a message has the room of the cards as well, so they wait for it, and a name waits for them all.

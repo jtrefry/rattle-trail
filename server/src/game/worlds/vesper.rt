@@ -326,6 +326,7 @@ static MOMENTS: [Moment; 41] = [
         when: &[When::Crouched],
         says: "Two rattlesnakes, one pale and one dark, fast asleep back to back. Each is facing its own side, for appearances. Their rattles are touching.",
         hint: "Halfway between the light and the dark, somebody has stopped arguing. Go quietly, south of the camp.",
+        shown: "sleepers",
         ..moment("sleepers", Kind::Story, at(8.0, 92.0))
     },
     // Before the chair, or whoever bends down to the beetle would be asked about that.
@@ -718,7 +719,7 @@ pub fn things() -> Vec<Thing> {
         thing("tracks", TRACKS, 0.0),
         thing("cup", at(-240.0, -20.0), 0.0),
         thing("cup", at(252.0, 20.0), 0.0),
-        // Whoever stands on the Sunstair sees these fold, half a minute before the sun flashes.
+        // Round the foot of the Sunstair, where somebody on the way up sees them fold in time.
         thing("kite", at(-372.0, -83.0), 0.5),
         thing("kite", at(-345.0, -59.0), 0.5),
         thing("kite", at(-371.0, -38.0), 0.5),

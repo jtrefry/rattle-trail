@@ -18,6 +18,7 @@ import type { Now, Stage } from "../painter.ts";
 import { clad } from "../surfaces.ts";
 import { over } from "../../brink.ts";
 import { daylight, HALF as END_OF_WORLD, lightHigh, sunColor, sunHigh } from "./light.ts";
+import { lookouts } from "./lookouts.ts";
 import { looming, truly } from "./looming.ts";
 import { suns, tallies } from "./score.ts";
 import { weather } from "./sunrise.ts";
@@ -234,7 +235,8 @@ export function sunstair({group,phone,solid,eyes}: Stage) {
   // What throws the shadow is simple, and lies a little inside of what is seen.
   const caster=new THREE.Mesh(mergeGeometries([plain,steps(1,.3)]),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
   caster.castShadow=true;
-  all.add(near,far,caster);
+  const kites=lookouts(walls);
+  all.add(near,far,caster,kites);
   all.position.set(MIDDLE.x,0,MIDDLE.z);
   // Vesper is round. Whoever walks over its east end has the rock in front of them.
   const place=new THREE.Group().add(all), beside=new THREE.Vector3();
@@ -257,6 +259,7 @@ export function sunstair({group,phone,solid,eyes}: Stage) {
     thin.value=1-.6*rise(40,100,away);
     far.visible=!near.visible;
     caster.visible=away<130;
+    kites.visible=away<95;
     share.value=loom(beside);
   };
 }

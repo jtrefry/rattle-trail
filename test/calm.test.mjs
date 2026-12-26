@@ -5,7 +5,7 @@
 // what is in front of them.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {createCalm,createCards,createTurns,inDanger,seesAnEnd} from "../src/client/calm.ts";
+import {createCalm,createCards,createTurns,inDanger,seesAnEnd,skyShows} from "../src/client/calm.ts";
 import {packNote,slotsOf} from "../src/client/far-panel.ts";
 
 const you=(more={})=>({role:"hiker",id:"me",x:0,z:0,...more});
@@ -24,6 +24,13 @@ test("a hiker is in danger with little air, or near a snake",()=>{
   assert.equal(inDanger(you(),snake(-1,{carriedBy:"me"})),false);
   assert.equal(inDanger(you({there:{haven:true}}),snake(-3)),false);
   assert.equal(inDanger(you({finished:true}),snake(-3)),false);
+});
+
+test("nothing lies over the sky of Vesper while the kites fold, or while the color comes",()=>{
+  const at=(since,id="vesper")=>skyShows(you({there:{id,dials:[0,0,0,since]}}));
+  assert.deepEqual([-60,-31,-20,2,12,40].map(since=>at(since)),[false,true,false,true,true,false]);
+  assert.equal(at(2,"plume"),false);
+  assert.equal(skyShows(you()),false);
 });
 
 test("a snake has to see the hiker that it waits for",()=>{

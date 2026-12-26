@@ -1441,8 +1441,6 @@ mod tests {
         }
     }
 
-    /// Moments whose words still say more than a player can see. Whoever shows one takes it off.
-    const TOLD: [&str; 1] = ["vesper/sleepers"];
     /// Words for something that happens, and not for something that is there.
     const HAPPENING: [&str; 39] = [
         "opens", "open,", "begins", "begin", "falls", "looks up", "rolls", "wakes", "blows", "stands up", "lets go", "comes up", "comes down",
@@ -1460,7 +1458,7 @@ mod tests {
                 }
                 let last = moment.steps.last().map_or(0.0, |step| step.from);
                 assert!(last < moment.scene || moment.steps.is_empty(), "{}/{} ends early", world.id, moment.id);
-                if TOLD.contains(&format!("{}/{}", world.id, moment.id).as_str()) || !moment.steps.is_empty() {
+                if !moment.steps.is_empty() {
                     continue;
                 }
                 let near = |kind: &str| {

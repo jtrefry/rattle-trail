@@ -23,6 +23,12 @@ export const seesAnEnd=(you: You)=>Boolean((you.there ?? you.home)?.scenes.some(
 /** Whether something goes on that this player began, or helped with, and that they should see. News of anything else can wait, but not for ever. */
 export const watches=(you: You)=>Boolean((you.there ?? you.home)?.scenes.some(one=>one.mine && one.age<40));
 
+/** Whether the sky has something to show that is over in a few seconds: on Vesper the kites fold, or the color comes back after the white. A tip must not lie over that. */
+export const skyShows=({there}: You)=>{
+  const since=there?.id==="vesper" ? there.dials[3] : undefined;
+  return since!==undefined && ((since>-34 && since<-27) || (since>-1 && since<24));
+};
+
 /** Danger, and the moment after it: a snake that steps back is still a snake. */
 export function createCalm(after=1500) {
   let until=0;

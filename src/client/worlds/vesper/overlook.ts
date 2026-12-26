@@ -13,7 +13,8 @@ import { ringing } from "./chimes.ts";
 import { raise } from "./ending.ts";
 import { flare, SIGNS, WHITE } from "./flare.ts";
 import { lamplight } from "./shadow-room.ts";
-import { along, holds, spot } from "./stair.ts";
+import { LOOKOUTS } from "./lookouts.ts";
+import { along, holds } from "./stair.ts";
 import { over, viewing } from "./view.ts";
 import type { Key } from "./view.ts";
 
@@ -23,20 +24,25 @@ const VIEW: readonly Key[]=[
   // Up, and round by the south to the sun, because it is the same sky.
   {t:8.6,from:over(19,2.7,2.8),turn:128,up:13},{t:12.8,from:over(18.6,2.8,2.2),turn:272,up:12},{t:16.4,from:over(18.6,2.8,2.2),turn:275,up:9},
 ];
-/** The kites that hang nearest to the stair. */
-const KITES=spot(-52,8);
+/** Which kite somebody sees best: the one for which they look up or down the least. */
+const easiest=(x: number,y: number,z: number)=>LOOKOUTS.map(one=>({one,up:Math.atan2(one.y-y,Math.hypot(one.x-x,one.z-z))})).reduce((best,other)=>Math.abs(other.up)<Math.abs(best.up) ? other : best);
 
 export function overlook({sound,close,glance}: Stage) {
   const view=viewing();
   let was=flare(), warned=false;
   return (now: Now)=>{
-    const since=flare()-WHITE, {you,still}=now, before=was;
+    const since=flare()-WHITE, {you,focus,still}=now, before=was;
     was=since;
     if (!holds(...along(you.x,you.z)) || playing(now,"sunrise") || lamplight(now)) { view.rest(); warned=false; return; }
     const alone=view.own(now);
-    // They fold like books, and that is all the warning there is.
-    if (since>.5-SIGNS-WHITE && since<4-SIGNS-WHITE) {
-      if (!warned && alone===1) { view.turns(1.8); glance(Math.atan2(you.x-KITES.x,you.z-KITES.z),-.16); }
+    // They fold like books, and that is all the warning there is. It takes them a second, so the view is there before.
+    if (since>-3.2-SIGNS-WHITE && since<4-SIGNS-WHITE) {
+      if (!warned && alone===1) {
+        const {one,up}=easiest(you.x,focus.y+2,you.z);
+        view.turns(1.8);
+        // A little to the right of it, because behind one's own head nobody sees it.
+        glance(Math.atan2(you.x-one.x,you.z-one.z),up-.05,-.22);
+      }
       warned=true;
     } else warned=false;
     // Every bell on Vesper, from far below and from everywhere.

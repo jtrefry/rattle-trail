@@ -193,7 +193,7 @@ export const vesper: Painter={
         }
         put(coil,new THREE.SphereGeometry(.11,10,8),matte(back),side*.1,.45,.02).scale.set(1.5,.6,1);
         // Two rattles, touching in the middle.
-        for (let k=0;k<6;k++) put(coil,new THREE.SphereGeometry(.05-.004*k,8,6),matte(0xd8b988),side*(-.4-.045*k+.24),.14+.03*k,.32).scale.x=.6;
+        for (let k=0;k<6;k++) put(coil,new THREE.SphereGeometry(.05-.004*k,8,6),matte(0xd8b988),side*(-.295-.045*k),.14+.03*k,.32).scale.x=.6;
         coil.position.x=side*.5;
         one.add(coil);
       }
