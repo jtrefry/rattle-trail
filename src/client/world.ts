@@ -478,13 +478,15 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   const lookAlong = makeLook(reduceMotion);
 
   const clock = new THREE.Clock();
-  let frame = 0, cellar = false;
-  /** Which place was in the last picture, whether all of it was there, and whether that was so before. The valley and the cellar stay as they are while somebody is away, and a far world is built again. */
+  let frame = 0;
+  /** Who asked for the cellar already: nobody, somebody in the valley, or somebody in a cabin. */
+  let cellar = 0;
+  /** Which place was in the last picture, whether all of it was there, and whether that was so before. The valley stays as it is while somebody is away, and a far world is built again. */
   let shown = "", complete = false, whole = false;
   const stay = new Set<string>();
-  /** Draw a place. Whoever comes to it for the first time sees nothing until all of it can be drawn. */
+  /** Draw a place. Whoever comes to it for the first time sees nothing until all of it can be drawn. A cellar is only one room, and the card is ready for it long before. */
   function show(place: THREE.Scene, name: string, built = false) {
-    if (name !== shown) [shown, whole] = [name, stay.has(name)];
+    if (name !== shown) [shown, whole] = [name, name === "cellar" || stay.has(name)];
     complete = programs.draw(place,!whole);
     whole ||= complete;
     if (whole && !built) stay.add(name);
@@ -494,6 +496,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   canvas.addEventListener("webglcontextrestored",() => {
     stay.clear();
     whole = false;
+    cellar = 0;
   });
   const air = openAir(scene, reduceMotion);
   /** From 0 on the ground to 1 in the air, which way the flight went last, and how the player looked before it. */
@@ -850,9 +853,10 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     if (ring) ring.glow.emissiveIntensity=glowing(Math.hypot(RING.x-focusX,RING.z-focusZ),ringHears(you,state.view),reduceMotion ? 0 : frame);
     // Without a torch a mine is barely visible. The eyes take a moment to lose the light.
     gloom = approach(gloom,inTheDark(you) ? 1 : 0,dt,.2);
-    // Under every cabin there is a cellar.
-    if (!cellar && whole && self && cabin) {
-      cellar = true;
+    // Under every cabin there is a cellar. The card gets ready for it when it is through with the valley, and in a cabin for whatever the hiker has picked up since.
+    const near = !whole || you.there ? 0 : cabin ? 2 : 1;
+    if (self && near > cellar) {
+      cellar = near;
       programs.ahead(forest.cellar,self.group);
     }
     if (indoor) {
