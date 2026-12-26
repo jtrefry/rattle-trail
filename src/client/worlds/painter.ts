@@ -358,8 +358,8 @@ export const lookAt=(many: number,x: number,z: number)=>Math.floor(many*speck(Ma
 const ease=(t: number)=>t*t*(3-2*t);
 const mix=(a: number,b: number,t: number)=>a+(b-a)*t;
 
-/** 0 below `from`, 1 above `to`, and smooth between. */
-export const rise=(from: number,to: number,x: number)=>THREE.MathUtils.smoothstep(x,from,to);
+/** 0 at `from`, 1 at `to`, no less and no more beyond them, and smooth between. `to` may be the smaller one: then it falls as `x` grows. */
+export const rise=(from: number,to: number,x: number)=>from<=to ? THREE.MathUtils.smoothstep(x,from,to) : 1-THREE.MathUtils.smoothstep(x,to,from);
 
 /** How far a point is from a line, in meters. */
 export function toLine(x: number, z: number, [a,b,c,d]: readonly [number, number, number, number]): number {

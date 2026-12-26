@@ -24,6 +24,13 @@ import { deckchair, LIES } from "./referee.ts";
 const MANY=12, APART=.62;
 /** Seconds from one beetle's flash to the next one's. */
 const DOWN=.13;
+/** When each column sets out, as a share of the year, and how it marches: so many seconds in a beat, and the share of them that it walks. All as in `server/src/game/worlds/vesper/beetles.rt`. */
+const SETS_OUT=[.55,.1] as const, YEAR=1500, BEAT=9, MARCHES=.62;
+/** For how many seconds a column on its way has stood still, by the clock. It is below zero while it marches. */
+export function stood(column: number,phase: number): number {
+  const beats=((phase-(SETS_OUT[column] ?? 0)+1)%1)*YEAR/BEAT;
+  return (beats-Math.floor(beats)-MARCHES)*BEAT;
+}
 
 /** One beetle, 40 centimeters long, that looks along z. `kind` is 1 for polish, and `leg` says which leg a point is on, from 1 to 6. */
 export function beetle(care: 0 | 1 | 2) {
@@ -102,7 +109,14 @@ export function polish(peek?: { seen: { value: THREE.Texture | null }; share: { 
 }
 
 /** The way that the first of a column has come, so that the others can go it too. */
-interface Column { spots: { x: number; z: number }[]; stands: number; turn: number; gone: number }
+interface Column {
+  spots: { x: number; z: number }[];
+  stands: number;
+  gone: number;
+  /** Where its first was in the last picture. */
+  x: number;
+  z: number;
+}
 
 export function beetles(stage: Stage) {
   const {realm,group,height,phone,sound}=stage, which=realm.creatures.flatMap((id,i)=>id==="mirror-beetle" ? [i] : []), count=MANY*which.length;
@@ -122,7 +136,7 @@ export function beetles(stage: Stage) {
   rays.frustumCulled=false;
   rays.raycast=()=>{};
   group.add(rays);
-  const columns: Column[]=which.map(()=>({spots:[],stands:0,turn:0,gone:0})), at=new THREE.Vector3(), way=new THREE.Euler(0,0,0,"YXZ"), turn=new THREE.Quaternion(), size=new THREE.Vector3(), matrix=new THREE.Matrix4(), sun=new THREE.Vector3(), one={x:0,z:0,dx:0,dz:1};
+  const columns: Column[]=which.map(()=>({spots:[],stands:0,gone:0,x:0,z:0})), at=new THREE.Vector3(), way=new THREE.Euler(0,0,0,"YXZ"), turn=new THREE.Quaternion(), size=new THREE.Vector3(), matrix=new THREE.Matrix4(), sun=new THREE.Vector3(), one={x:0,z:0,dx:0,dz:1};
   const sits=camper(stage);
 
   /** A place this many meters behind the first. */
@@ -161,31 +175,36 @@ export function beetles(stage: Stage) {
         else { head.x=x; head.z=z; }
         if (line.length>90) line.pop();
       }
-      const pace=step/Math.max(dt,.001);
+      // Since the last picture, and not since the last place on its way: that is always a little ahead.
+      const pace=Math.hypot(x-column.x,z-column.z)/Math.max(dt,.001);
+      column.x=x; column.z=z;
       column.stands=pace>.12 ? 0 : column.stands+dt;
       column.gone+=step*34;
       const away=Math.hypot(x-now.focus.x,z-now.focus.z), near=away<60, lit=(there.dials[0] ?? 0)-(x-realm.camp.x)>-6;
       if (away<150) seen=true;
       // For a long time in one place, they are asleep in the sand, or at the water.
+      // Everybody sees the same flash, so it goes by the clock.
+      const rests=stood(c,there.phase);
       const long=rise(6,9,column.stands), wet=x>realm.camp.x-300, march=rise(.05,.4,pace);
       for (let i=0;i<MANY;i++, n++) {
         const {x: bx,z: bz,dx,dz}=behind(column,i*APART+.12*Math.sin(i*5)), drinks=wet ? long : 0, sleeps=wet ? 0 : long;
         // At the water they stand side by side.
         const side=(i%2 ? 1 : -1)*Math.ceil(i/2)*.48, px=bx+(x-dz*side-.2*Math.abs(side)*dx*.3-bx)*drinks, pz=bz+(z+dx*side-bz)*drinks;
-        const flash=now.still ? .35 : Math.max(0,1-Math.abs(column.stands-.35-DOWN*i)/.13)*(1-long);
+        const flash=now.still ? .35 : Math.max(0,1-Math.abs(rests-.35-DOWN*i)/.15)*(1-long);
         // It turns its back to the sun for that, and lifts itself behind.
-        const tips=rise(0,.3,column.stands)*(1-rise(2.6,3.2,column.stands))*(1-long);
+        const tips=rise(0,.3,rests)*(1-rise(2.6,3.2,rests))*(1-long);
         at.set(px,height(px,pz)-.085*sleeps+.006,pz);
         way.set(.32*tips+.16*drinks*(1+.3*Math.sin(time*2+i)),Math.atan2(dx,dz)+.12*Math.sin(i*3.3)*(1-march)+.2*Math.sin(i*9)*sleeps,.05*march*Math.sin(column.gone+i*2));
         crowd.setMatrixAt(n,matrix.compose(at,turn.setFromEuler(way),size.setScalar(near || away<150 ? .88+.24*speck(i,c+3) : 0)));
         mood.setXYZ(n,column.gone+i*2.1,march,0);
-        const much=lit ? flash*rise(150,90,away) : 0;
-        spots.setXYZ(n,px,at.y+.2,pz);
+        // From far off the glare is larger than the beetle, and stands above the grass.
+        const much=lit ? flash*rise(150,90,away) : 0, glare=at.y+.2+.9*rise(12,45,away);
+        spots.setXYZ(n,px,glare,pz);
         shades.setXYZ(n,much*1.4,much*1.1,much*.75);
-        rays.setMatrixAt(n,matrix.makeScale(much,1,1).setPosition(px,at.y+.2,pz));
+        rays.setMatrixAt(n,matrix.makeScale(much,1,1).setPosition(px,glare,pz));
       }
       // A small, dry clatter of feet, and a bright tick for each flash.
-      if (away<16 && !now.still && lit) for (let i=0;i<MANY;i++) if (Math.abs(column.stands-.35-DOWN*i)<=dt/2) sound.tone(2350+70*i,.09,.016*(1-away/16),"sine",2600+70*i);
+      if (away<16 && !now.still && lit) for (let i=0;i<MANY;i++) if (Math.abs(rests-.35-DOWN*i)<=dt/2) sound.tone(2350+70*i,.09,.016*(1-away/16),"sine",2600+70*i);
     });
     crowd.visible=rays.visible=seen;
     for (const flash of flashes) flash.visible=seen;

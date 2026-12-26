@@ -91,6 +91,19 @@ mod tests {
         }
     }
 
+    /// `test/beetles.test.mjs` has the same times: how many seconds a column
+    /// has stood by then, or has still to march, below zero.
+    #[test]
+    fn the_page_flashes_while_they_stand() {
+        let times = [(0, 0.5512, -3.78), (0, 0.6032, 2.22), (0, 0.6549, -1.23), (0, 0.6622, 0.72), (1, 0.1031, -0.93), (1, 0.1579, 0.27), (1, 0.2215, -3.33), (1, 0.3466, -4.68)];
+        for (which, phase, stood) in times {
+            let now = (3.0 + phase) * SWING;
+            let went = dist(way(which, now), way(which, now + 100.0));
+            // The first and the last steps of a march are small ones.
+            assert_eq!(went > 0.001, stood < 0.0, "{which} at {phase}: {went}");
+        }
+    }
+
     #[test]
     fn nothing_stands_in_their_way() {
         for spot in roads() {
