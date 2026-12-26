@@ -13,7 +13,7 @@ import { longestBoards, longestRules } from "./longest.ts";
 import { versions } from "./gear/shelf.ts";
 import type { createAudio } from "./audio.ts";
 import { api } from "./api.ts";
-import type { CampAct, Contract, Found, Legend, Packable, Renowned, ToPlayer, View, You } from "./api.ts";
+import type { CampAct, Contract, Found, Legend, Packable, Renowned, Standing, ToPlayer, View, You } from "./api.ts";
 import { $, button, make, setText } from "./dom.ts";
 import type { Book, Leaf, SectionId } from "./book/leaf.ts";
 import { curtainLeaves } from "./book/curtain.ts";
@@ -21,7 +21,7 @@ import { firstToFind, question } from "./book/firsts.ts";
 import { sections } from "./book/leaf.ts";
 import type { setupAtlas } from "./book/atlas.ts";
 import { RARITY, setupTreasures } from "./book/treasures.ts";
-import { share } from "./book/words.ts";
+import { plural, share } from "./book/words.ts";
 
 type Audio = ReturnType<typeof createAudio>;
 
@@ -272,6 +272,15 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
     } finally { busy=false; }
   }
 
+  /** What is in the pack at this moment, on the trail. The rest of that page is about the next one. */
+  function carried({pack,room,bank}: Standing,items: Packable[]): Node[] {
+    const finds=data.carried ?? [], many=finds.reduce((sum,find)=>sum+find.many,0);
+    const things=items.map(({id,name})=>({name,many: pack.filter(one=>one===id).length})).filter(({many})=>many);
+    return [make("p","",(things.length ? "On you now: "+things.map(({name,many})=>name.toLowerCase()+(many>1 ? " ×"+many : "")).join(", ")+". " : "")+(many ? `You have ${plural(many,"find")}, and room for ${count(Math.max(0,room-many))} more.` : `There is room for ${plural(room,"find")}, and you have none yet. Look for glints.`)),
+      ...(many ? [make("ul","carried","",...finds.map(({id,name,rarity,many})=>make("li","","",drawing("find-"+id,108,108),make("strong","",name),make("span","",RARITY[rarity]+(many>1 ? " · ×"+count(many) : ""))))),
+        make("p","",`None of this is yours for good yet. ${bank}.`)] : [])];
+  }
+
   const pages={
     /** On the left, what to do. On the right, what others are doing meanwhile, and what is in the book. */
     next() {
@@ -342,13 +351,8 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       };
       const spare=data.goods.sets.flatMap(set=>set.finds).find(({id,rarity})=>id && rarity<=1 && (data.profile.finds[id] ?? 0)>=4);
       const trails=data.goods.wares.filter(ware=>ware.kind!=="charm");
-      const held=data.carried ?? [], bank=run?.legend?.bank;
-      return [make("p","",used+" of "+slots+" slots packed. What is left holds what you find: three finds to a slot."),
-        ...(data.carried ? [make("h4","","Finds on you now")] : []),
-        ...(held.length ? [make("ul","carried","",...held.map(({id,name,rarity,many})=>make("li","","",drawing("find-"+id,108,108),
-          make("strong","",name),make("span","",RARITY[rarity]+(many>1 ? " · ×"+count(many) : ""))))),make("p","",`None of it is yours for good yet. ${bank ?? "Bank it"}.`)]
-          : data.carried ? [make("p","missing","None yet. Look for glints.")] : []),
-        ...(data.carried ? [make("h4","","What is packed")] : []),
+      const packs=make("p","",used+" of "+slots+" slots packed. What is left holds what you find: three finds to a slot.");
+      return [...(playing() && run?.legend ? [...carried(run.legend,items),make("h4","","For the next time that you set out")] : []),packs,
         ...items.map(packable),
         row("Antivenom from the Outfitter",spare ? "Three spares of one common find: "+spare.name!.toLowerCase()+". You keep the best one." : "Bring three spares of one common find. You always keep the best one.",
           button("Trade",()=>act("trade",spare?.id ?? ""),!spare)),
