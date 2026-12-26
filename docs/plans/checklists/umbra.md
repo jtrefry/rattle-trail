@@ -21,10 +21,10 @@ The plan is [Umbra](../umbra.md).
 | UM-11 | **Base Camp** | The only lamp for miles | todo | |
 | UM-12 | **The Organ** | A cliff of stone pipes that the vents play, each with its note | todo | |
 | UM-13 | **Whisper Bowl** | Two seats a hundred meters apart. What is said in one is heard in the other | todo | |
-| UM-14 | **The Quiet** | Soft moss that swallows sound. No ring leaves your feet | built | UM-14-steps-on-open-ground.png, UM-14-steps-on-moss.png, UM-14-jump-on-moss.png (in the game, in the dark), UM-14-moss-and-lamplighter.png, UM-14-from-below.png; test/umbra.test.mjs: in the Quiet no ring leaves anybody's feet  |
-| UM-15 | **Shard Field** | Clear crystals, with light in them, that keep a sound and give it back later | built | UM-15-day.png, UM-15-dark.png: clear crystals with a sound running in them as light; test/umbra.test.mjs  |
+| UM-14 | **The Quiet** | Soft moss that swallows sound. No ring leaves your feet | todo | The mossy trees with hanging moss are good, and steps in the dark leave no ring (UM-14-ru-steps.png). But the soft moss under your boots is not there to see: by day the floor of the Quiet is one flat dark blurred color with separate tufts of grass (UM-14-ru-day.png), and beside the valley, whose floor is litter and needles, that floor gives it away at once. Close to the camera the hanging moss breaks up into dots (ru-tr1.png). Seen by walking in from the trail to 15196,85 and to 15189,114  |
+| UM-15 | **Shard Field** | Clear crystals, with light in them, that keep a sound and give it back later | pass | UM-15-ru-day.png, UM-15-ru-dark.png, UM-15-ru-echo.png (I say Hello, light runs up and down in the crystals, and at 5 to 6 seconds they send the rings back)  |
 | UM-16 | **The Long Echo** | A canyon with walls, deep enough that a shout takes seconds | todo | |
-| UM-17 | **The Concert Ground** | Worn hollows with the shine of a thousand years, facing one bare rock | built | UM-17-day-phone.png, UM-17-dark.png: four rows of polished hollows round the bare rock, with a shell of stone behind them  |
+| UM-17 | **The Concert Ground** | Worn hollows with the shine of a thousand years, facing one bare rock | todo | The hollows shine and all face the one bare rock, by day and in the dark, and that part is ready. But the west end of the cliff behind them, which is what you see first from the way in, is a thin flap whose tip hangs in the air over the ground with a gap under it, and the foot of the cliff meets the floor in one hard line (UM-17-ru-cliff-end.png, UM-17-ru-cliff-end2.png). Stand at 15289,47 and look west  |
 | UM-18 | **Steam Steps** | Vents in order, up a slope, for whoever has the beat | todo | |
 | UM-19 | **The Deaf Pool** | Water so still that a sound draws the whole ceiling in it | todo | |
 | UM-20 | **The Overlook** | The highest point, with a view over the whole world, and Hither's ring | todo | |
@@ -33,10 +33,10 @@ The plan is [Umbra](../umbra.md).
 
 | | What | It passes when | State | Proof |
 |---|---|---|---|---|
-| UM-31 | **Tappers** | Walk with a herd, and their taps light the way | built | UM-31-dark.png: rides (S-3) made the walk; each tap lights the way  |
+| UM-31 | **Tappers** | Walk with a herd, and their taps light the way | pass | UM-31-ru-dark.png, UM-31-ru-walk.png (Walk with the herd: 20 pictures in 15 seconds, every foot that comes down sends a ring that lights stones and plants ahead of the hiker)  |
 | UM-32 | **Hushes** | A hole in the picture that moves. Soft, slow, and a true danger | todo | |
 | UM-33 | **Mocks** | Teach one a sound. Far away and later, it makes it, a little wrong | todo | |
-| UM-34 | **Lamplighters** | Glow only when it is loud. Singing lights a whole tree of them | built | UM-34-song-phone.png (played by touch), UM-34-song-stage.png, UM-34-clap.png, UM-34-song.wav (the tune is in key); UM-14-moss-and-lamplighter.png from two meters  |
+| UM-34 | **Lamplighters** | Glow only when it is loud. Singing lights a whole tree of them | todo | Singing sends rings, and they are fine to look at (UM-34-ru-high.png). But no lamplighter is seen to light up in any of three songs, and there is no whole tree of them: it is one plant as high as a knee with a few orange lanterns that are orange when it is quiet too (UM-34-ru-plant.png). At 15060,38 the button Sing to it came and I could not find the plant on the screen from three sides or from above  |
 | UM-35 | **Chorus stones** | Open on the beat, just before a vent blows | todo | |
 | UM-36 | **How they fit** | The web on the plan's page can be watched happening | todo | |
 
@@ -47,26 +47,26 @@ The plan is [Umbra](../umbra.md).
 | UM-41 | **Listeners** | Feel footsteps. Standing still, moss, or a thrown stone saves you, by rule and not by luck | todo | |
 | UM-42 | **The constellation** | Many glowing rattles in the dark, on one beat, with every segment countable | todo | |
 | UM-43 | **The giant** | The lowest rattle on Umbra: the picture shakes before anything is heard | todo | |
-| UM-44 | **The Regular** | With a program, following along | built | UM-44-regular.png: it sits there in the evening with a program and follows along  |
+| UM-44 | **The Regular** | With a program, following along | todo | By day there is a snake with a leaning slate that has rows of note marks (UM-44-ru-day.png). In the dark, when the concert plays, the slate is a black square that nobody can read, and in 14 seconds of the piece neither the head nor the slate moves (UM-44-ru-dark.png), so it does not follow along. The words tell of a pencil note, Still waiting for somebody, that cannot be seen on it  |
 
 ## Story: The Critics
 
 | | What | It passes when | State | Proof |
 |---|---|---|---|---|
-| UM-51 | **The five pieces** | Hollows, notices, program, practice, and the stop, each there to see and hear | built | UM-51-label.png, UM-51-notices-phone.png, UM-51-practice.png, UM-51-piece.wav, UM-52-still-gray.png; concert.rt: everybody_in_the_bowl_hears_where_they_stop, a_few_steps_are_heard_whenever_they_come  |
-| UM-52 | **The ending** | All five steps in [the finish line](../finish-line.md#the-endings-on-screen) | built | UM-52-sit.png, UM-52-encore.png, UM-52-encore.wav, UM-52-end-phone.png, UM-52-still-gray.png; concert.rt: the_sun_waits_for_the_last_note_and_then_comes_back; test/umbra.test.mjs  |
+| UM-51 | **The five pieces** | Hollows, notices, program, practice, and the stop, each there to see and hear | todo | With keys all five pieces are there (UM-51-ru-pupil.png, UM-51-ru-practice.png, UM-51-ru-stop.png). On a phone the practice cannot be found: its button comes only to a hiker who is crouched, and a phone has no way to crouch. I stood 1 to 3 meters from the young snake by touch with no button (ru-p7.png), and it came at once when I sent the key C to the same page (ru-UM-51-practice-phone-crouched-by-key.png)  |
+| UM-52 | **The ending** | All five steps in [the finish line](../finish-line.md#the-endings-on-screen) | todo | Beautiful with keys, but a phone player cannot start it: with all five pieces, on the rock, in the dark, there is no button (UM-52-ru-phone-no-button.png), since it asks for a crouch that a phone does not have. Then what is wrong on the screen: the end text and the big title of the jar stand over the middle of the view just while the last ring runs out and the whole world is shown (UM-52-ru-words-over-the-end.png); the moons that brighten are behind the air gauge and the buttons from the rock (UM-52-ru-rock-moons-behind-panels.png) and I counted two and not three; I could not tell the heads turning to me at the stop; whoever loses the connection in the middle comes back to the empty rock without the ending and waits for the next eclipse (UM-52-ru-lose-after.png)  |
 
 ## Secrets, by their names on the secrets page
 
 | | What | It passes when | State | Proof |
 |---|---|---|---|---|
-| UM-61 | **U1** | Players sing the third note together. Everything turns to look, and the galaxy seems to come closer | built | UM-61-chord.png and UM-61-chord-phone.png: two players at once  |
-| UM-62 | **U2** | Faces on every trunk for half a second. Then knots | built | UM-62-faces.png: every trunk near the face tree, for half a second, and then knots  |
+| UM-61 | **U1** | Players sing the third note together. Everything turns to look, and the galaxy seems to come closer | todo | Not seen by me. Hum the missing note is offered only at the Overlook, 509 meters out, and in seven runs from camp on this loaded machine my two pilots ran out of air before it (best: 15467,-41). The picture of the builder also shows one snake that rises, not everything that turns, and the galaxy is cut off below by a straight line across the sky  |
+| UM-62 | **U2** | Faces on every trunk for half a second. Then knots | todo | No faces. In the dark in the Quiet, about one meter from three different trunks (near 15197,85 and 15209,62 and twice near 15210,72), I said Hello three times and jumped once: the ring lights the bark, and no face is drawn (UM-62-ru-hello-one-tree.png, UM-62-ru-second-tree.png, UM-62-ru-third-tree.png, UM-62-ru-jump-by-tree.png). Pictures came about three times a second, so a face of half a second should be in one. The secret asks for a clap, and no player can clap  |
 | UM-63 | **U3** | The echo comes back late, with a question mark | todo | |
-| UM-64 | **U4** | The oldest shard holds rain, and rain is drawn round you | built | UM-64-rain.png, by day, in the game  |
-| UM-65 | **U5** | You sit by a hush, and it takes its fur off your side | built | UM-65-hush.png, on the stage: it lays its fur aside on the side of whoever sits there  |
+| UM-64 | **U4** | The oldest shard holds rain, and rain is drawn round you | pass | UM-64-ru-rain.png (Put your ear to it at the greatest crystal, 15119,-117: streaks of rain fall round the hiker and drops ring on the ground as far as you see), by day, in real play  |
+| UM-65 | **U5** | You sit by a hush, and it takes its fur off your side | todo | It fires for somebody who does not sit. I crouched and crept in the dark in the Quiet, the hush only walked past me, the words said that I sat down beside it and that after a while it folds its fur away, and by the first picture the fur was open already. The hiker stands, the hush walks on and is out of the picture after 3 seconds (UM-65-ru-walks-past.png). What is good: the black shape with the orange spotted skin under the fur  |
 | UM-66 | **U6** | A mock says something in your voice that you say later | todo | |
-| UM-67 | **U7** | You play the Organ in the order of the moons, and the last pipe opens | built | UM-67-first-moon.png, UM-67-organ-plays.png, UM-67-friend-phone.png, UM-67-opens.png, UM-67-room.png, UM-67-organ.wav; organ.rt: both tests, on the beat of the server  |
+| UM-67 | **U7** | You play the Organ in the order of the moons, and the last pipe opens | pass | UM-67-ru-moons.png, UM-67-ru-strip.png (small, middle, great: each stone moon lights, then the last pipe opens), UM-67-ru-room-friend.png (the screen of a friend beside it: a small room with a stool and a quilt), UM-67-ru-organ.wav (the Organ is about 5 dB over the music for 4 seconds from second 26)  |
 | UM-68 | **U8** | The journal says only that it believes you | todo | |
 | UM-69 | **U9** | A kind phrase waits in the seat for the next person | todo | |
 | UM-70 | **U10** | A full minute of silence by everybody there, and then a hum and a fan | todo | |
@@ -75,10 +75,10 @@ The plan is [Umbra](../umbra.md).
 
 | | What | It passes when | State | Proof |
 |---|---|---|---|---|
-| UM-81 | **A spark, and Umbra venom** | Two shards struck on the beat, and one second to catch it in a jar | built | UM-81-spark-cup.png, on the stage: the shards, the spark, the jar, and the cup that is tuned before the drop  |
+| UM-81 | **A spark, and Umbra venom** | Two shards struck on the beat, and one second to catch it in a jar | todo | Nothing happens at the two loose shards. In the dark, with a jar in the pack, I stood 1.5 meters from them for 27 seconds, which is more than one beat, from this side and earlier from three sides, and said Hello and jumped: no button came (UM-81-ru-no-button.png, at 15094,-97). No strike, no spark, no second to catch it in. The two shards are also plain blue cones beside crystals that have facets  |
 | UM-82 | **Six finds** and Nearly the Mock | Some can be found only by sound | todo | |
 | UM-83 | **The Eclipse Tonic** | Black until shaken. Side effect: you hear your own knees, and see the rings from them | todo | |
-| UM-84 | **Somebody with a wrench** | Drawn by your clap for half a second. Clap again, and nobody | built | UM-84-wrench.png: drawn by the first clap, and not there at the second  |
+| UM-84 | **Somebody with a wrench** | Drawn by your clap for half a second. Clap again, and nobody | todo | Never seen. In the dark I said Hello in open ground at four places with a strip of pictures (15015,-1, twice in a row at 15059,14, then 15060,38, and in the Shard Field), and the ring drew grass and stones and nobody (UM-84-ru-hello-1.png, UM-84-ru-hello-2.png). No player can clap, and nothing on Umbra tells where to try  |
 | UM-85 | **Echo cave in the valley** | For anybody who has been here, a clap draws it, and it is much bigger than it was | todo | |
 | UM-86 | **As a snake: keep time** | Rattling on the beat hides you, and off the beat does not | todo | |
 
