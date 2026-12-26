@@ -152,8 +152,8 @@ export function referee(stage: Stage) {
   const front=around([[-1.15,1,1],[-1.15,1,-1]]), behind=around([[1.75,1.45,.16],[1.75,1.45,-.16]]), head=new THREE.Vector3(CHAIR.x,floor+.78,CHAIR.z), sunset=new THREE.Vector3(CHAIR.x-3,floor+.85,CHAIR.z), from=new THREE.Vector3(), at=new THREE.Vector3();
   const way: Way={...LIES,steps:LIES.steps.map(step=>[...step])}, cue=cues(), seen=new THREE.Frustum(), view=new THREE.Matrix4(), ball=new THREE.Sphere(middle,1.9);
   let who: Star | null=null, eye: THREE.Vector3 | null=null, aside: THREE.Vector3 | null=null, turn=0, back=true, extra=false;
-  /** Nobody ever sees a chair move by itself. */
-  const watched=({camera,focus}: Now)=>Math.hypot(focus.x-CHAIR.x,focus.z-CHAIR.z)<45 && seen.setFromProjectionMatrix(view.multiplyMatrices((camera as THREE.PerspectiveCamera).projectionMatrix,camera.matrixWorldInverse)).intersectsSphere(ball);
+  /** Nobody ever sees a chair move by itself. Farther away than this, nobody can be sure. */
+  const watched=({camera,focus}: Now)=>Math.hypot(focus.x-CHAIR.x,focus.z-CHAIR.z)<24 && seen.setFromProjectionMatrix(view.multiplyMatrices((camera as THREE.PerspectiveCamera).projectionMatrix,camera.matrixWorldInverse)).intersectsSphere(ball);
   return (now: Now,away=false)=>{
     const {focus,time,you}=now, far=Math.hypot(focus.x-CHAIR.x,focus.z-CHAIR.z);
     const turned=playing(now,"second-chair"), reading=playing(now,"deckchair"), peeking=playing(now,"sunglasses");
