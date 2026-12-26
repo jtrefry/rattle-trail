@@ -31,11 +31,14 @@ const REACH=138;
 const HAZE: [number, number]=[14,104];
 const WHITE=0xe6ecee;
 
+/** What the haze looks like when this much of the light is on. */
+const haze=(lit: number)=>new THREE.Color(WHITE).multiplyScalar(.12+.88*lit);
+
 export const hall: Painter={
   height:()=>0,
   trail:0xc9cfd1,
   light:now=>{
-    const lit=lamps(now), gray=new THREE.Color(WHITE).multiplyScalar(.12+.88*lit);
+    const lit=lamps(now), gray=haze(lit);
     return {
       sun:0xffffff,strength:1.5*lit,from:[5,30,4],
       sky:gray,horizon:gray,fill:.35+1.75*lit,bounce:0xb9c2c6,
@@ -169,7 +172,12 @@ function build(stage: Stage) {
   strip(room,2*WALL,swept(new THREE.MeshBasicMaterial({map:over,toneMapped:false})),0,CEILING,0,Math.PI/2);
   // What runs along the whole hall is drawn all at once.
   const long=2*REACH*WIDE, pipes=new THREE.Group(), run=(shape: THREE.BufferGeometry,color: number,y: number,z: number)=>{ put(pipes,shape,matte(color,{roughness:.45}),0,y,z).castShadow=false; };
+  // Everything goes over into this. It is drawn first, and is larger than the hall.
+  const beyond=new THREE.MeshBasicMaterial({toneMapped:false,fog:false});
   for (const side of [-1,1]) {
+    const light=put(room,new THREE.PlaneGeometry(8*WALL,8*CEILING).rotateY(-side*Math.PI/2),beyond,side*REACH*WIDE,CEILING/2,0);
+    light.renderOrder=-12;
+    light.castShadow=false;
     // Where the drawing stops there is only haze, and more hall behind it.
     const end=put(room,new THREE.PlaneGeometry(2*WALL,CEILING),swept(new THREE.MeshBasicMaterial({color:WHITE,toneMapped:false})),side*(REACH*WIDE-1),CEILING/2,0);
     end.rotation.y=-side*Math.PI/2;
@@ -322,6 +330,7 @@ function build(stage: Stage) {
 
   let bay=NaN, bedNear=0, seconds=0, hummed=0, pushed=0;
   return (now: Now)=>{
+    beyond.color.copy(haze(lamps(now)));
     const {focus,dt,there,time}=now;
     const next=Math.round((focus.x-middle)/BAY);
     if (next!==bay) {

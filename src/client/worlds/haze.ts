@@ -57,6 +57,15 @@ export const HEAVEN=`
     return blazing(way,color+airGlow*(.42*pow(near,5.)+.58*pow(near,28.))*(1.-.6*smoothstep(.1,.7,way.y)));
   }`;
 
+/** `veiled(way)` is how much of the bright air lies along a line from the camera, from 0 to 1. Whoever looks back out of it sees the land again. */
+export const VEILED=`
+  uniform vec2 airVeil;
+  float veiled(vec3 way){
+    if (airVeil.y<=0.) return 0.;
+    float here=max(0.,airVeil.x-cameraPosition.x),there=max(0.,airVeil.x-cameraPosition.x-way.x),run=abs(way.x);
+    return 1.-exp(-airVeil.y*length(way)*(run>.02 ? .5*abs(there*there-here*here)/run : here));
+  }`;
+
 // Every material with haze reads it from here. In the valley nothing changes.
 const {ShaderChunk,ShaderLib,UniformsLib}=THREE;
 ShaderChunk.fog_pars_vertex=ShaderChunk.fog_pars_vertex.replace("varying float vFogDepth;","varying float vFogDepth;varying vec3 vFogWay;uniform vec2 airHeat;");
@@ -67,7 +76,7 @@ ShaderChunk.fog_vertex=ShaderChunk.fog_vertex.replace("vFogDepth = - mvPosition.
     gl_Position.xy+=airHeat.x*far_*gl_Position.w*vec2(.0032,.0014)*(1.-.75*smoothstep(1.,16.,high_))
       *vec2(sin(high_*2.3-airHeat.y*5.1+vFogWay.x*.19)+.6*sin(high_*5.1-airHeat.y*8.3),sin(vFogWay.x*.41+vFogWay.z*.33+airHeat.y*4.3));
   }`);
-ShaderChunk.fog_pars_fragment=ShaderChunk.fog_pars_fragment.replace("varying float vFogDepth;","varying float vFogDepth;varying vec3 vFogWay;uniform vec2 airMist,airHeat,airVeil;uniform sampler2D airBehind;"+HEAVEN);
+ShaderChunk.fog_pars_fragment=ShaderChunk.fog_pars_fragment.replace("varying float vFogDepth;","varying float vFogDepth;varying vec3 vFogWay;uniform vec2 airMist,airHeat;uniform sampler2D airBehind;"+HEAVEN+VEILED);
 ShaderChunk.fog_fragment=ShaderChunk.fog_fragment.replace("gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );",`
   if (airMist.x>0.) {
     float away=length(vFogWay);
@@ -75,12 +84,6 @@ ShaderChunk.fog_fragment=ShaderChunk.fog_fragment.replace("gl_FragColor.rgb = mi
     float high=cameraPosition.y+vFogWay.y;
     fogFactor=smoothstep(fogNear,fogFar,away*mix(1.,1.45-.75*smoothstep(-1.,13.,high),airMist.y));
     fogFactor=1.-(1.-fogFactor)*(1.-.10*smoothstep(4.,fogNear,away));
-    float veil_=0.;
-    if (airVeil.y>0.) {
-      // How much of the light lies along the line of sight. Whoever looks back out of it sees the land again.
-      float here_=max(0.,airVeil.x-cameraPosition.x),there_=max(0.,airVeil.x-cameraPosition.x-vFogWay.x),run_=abs(vFogWay.x);
-      veil_=1.-exp(-airVeil.y*away*(run_>.02 ? .5*abs(there_*there_-here_*here_)/run_ : here_));
-    }
     vec3 way_=vFogWay/max(.001,away),air_=heaven(way_),bright_=mix(air_,airBlaze.xyz,.8),behind_=texelFetch(airBehind,ivec2(gl_FragCoord.xy),0).rgb;
     // Along the ground the light is bent back up. It looks like water, it is a piece of the sky, and it is always a little farther on.
     vec3 lake_=vec3(0.);
@@ -100,7 +103,7 @@ ShaderChunk.fog_fragment=ShaderChunk.fog_fragment.replace("gl_FragColor.rgb = mi
     // There is never more haze on a thing than on the hill behind it. What is brighter than the air, as the sun is, shows only where a thing is nearly lost.
     gl_FragColor.rgb=gl_FragColor.rgb*(1.-fogFactor)+min(air_*fogFactor,behind_)+max(behind_-air_,0.)*smoothstep(.6,1.,fogFactor);
     // The bright air lies in front of all that.
-    gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(bright_,1.)).rgb,veil_);
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(bright_,1.)).rgb,veiled(vFogWay));
   } else gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogFactor);`);
 for (const one of Object.values(ShaderLib) as { uniforms: Record<string, THREE.IUniform> }[]) if (one.uniforms.fogColor) Object.assign(one.uniforms,shared);
 Object.assign(UniformsLib.fog,shared);

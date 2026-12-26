@@ -7,6 +7,7 @@
 // between the leaves that the sail trees have let go of.
 import * as THREE from "three";
 import { rework } from "../../rework.ts";
+import { AIR, VEILED } from "../haze.ts";
 import { phone, rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { grain } from "../props.ts";
@@ -52,8 +53,8 @@ export function windblown({group,height}: Stage) {
   const from=new THREE.InstancedBufferAttribute(new Float32Array(4*RIBBONS),4), high=new THREE.InstancedBufferAttribute(new Float32Array(4*RIBBONS),4), when=new THREE.InstancedBufferAttribute(new Float32Array(4*RIBBONS),4);
   shape.setAttribute("from",from); shape.setAttribute("high",high); shape.setAttribute("when",when);
   shape.instanceCount=RIBBONS;
-  const uniforms={time:{value:0},tint:{value:new THREE.Color()},much:{value:0},grain:{value:grain()},...WIND}, ribbons=new THREE.Mesh(shape,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms,
-    vertexShader:`attribute vec4 from,high,when;uniform float time;uniform vec2 blows;varying float seen;varying vec2 at;varying vec3 grains;
+  const uniforms={time:{value:0},tint:{value:new THREE.Color()},much:{value:0},grain:{value:grain()},airVeil:AIR.airVeil!,...WIND}, ribbons=new THREE.Mesh(shape,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms,
+    vertexShader:`${VEILED}attribute vec4 from,high,when;uniform float time;uniform vec2 blows;varying float seen;varying vec2 at;varying vec3 grains;
       float lies(float t){ float s=clamp(t,0.,1.)*3.; return s<1. ? mix(high.x,high.y,s) : s<2. ? mix(high.y,high.z,s-1.) : mix(high.z,high.w,s-2.); }
       void main(){
         float age=(time-when.x)/when.y,head=age*1.45,t=head-position.x*.5;
@@ -70,7 +71,7 @@ export function windblown({group,height}: Stage) {
         grains=vec3(position.x*.5*from.z*.06+age*.05,position.y*wide*1.5+when.w*7.,when.w);
         seen=when.z*step(0.,age)*step(age,1.)*smoothstep(0.,.18,age)*(1.-smoothstep(.62,1.,age))*smoothstep(-.02,.06,t);
         vec4 view=viewMatrix*vec4(p,1.);
-        seen*=smoothstep(1.2,3.5,-view.z);
+        seen*=smoothstep(1.2,3.5,-view.z)*(1.-veiled(p-cameraPosition));
         gl_Position=projectionMatrix*view;
       }`,
     fragmentShader:`uniform vec3 tint;uniform float much;uniform sampler2D grain;varying float seen;varying vec2 at;varying vec3 grains;

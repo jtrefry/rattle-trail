@@ -65,6 +65,7 @@ import { createForest, groundHeight, inTheDark, nearestTrunk } from "./forest.ts
 import type { Marked } from "./worlds/valley/sights.ts";
 import { valleySights } from "./worlds/valley/sights.ts";
 import { makeUnder, shadowGap } from "./shadow.ts";
+import { AIR, VEILED } from "./worlds/haze.ts";
 import { sightAt } from "./sights.ts";
 import type { Sight } from "./sights.ts";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
@@ -268,9 +269,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   chips.stamp = 0;
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.15,1.15),
     new THREE.ShaderMaterial({
-      transparent:true, depthWrite:false, uniforms:{dark:{value:.54}},
-      vertexShader:"varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader:"uniform float dark;varying vec2 v; void main(){gl_FragColor=vec4(.03,.015,.01,dark*(1.-smoothstep(.0,.48,length(v-.5))));}",
+      transparent:true, depthWrite:false, uniforms:{dark:{value:.54},airVeil:AIR.airVeil!},
+      vertexShader:"varying vec2 v;varying vec3 way; void main(){v=uv;way=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader:`uniform float dark;varying vec2 v;varying vec3 way;${VEILED} void main(){gl_FragColor=vec4(.03,.015,.01,dark*(1.-smoothstep(.0,.48,length(v-.5)))*(1.-veiled(way)));}`,
     }));
   const lies = new THREE.Vector3(0,0,1), slope = new THREE.Vector3();
   /** How much the ground climbs over a meter. The edge of a porch or of a shelf is no slope. */

@@ -4,6 +4,7 @@
 // How close a shadow comes to whoever throws it, and the dark under a snake.
 import * as THREE from "three";
 import type { TrailAnimal } from "./animal.ts";
+import { AIR, VEILED } from "./worlds/haze.ts";
 
 // The map of shadows reaches 22 meters to each side, and beyond it nothing has any. Where everything lies in the shade, such as in
 // a wood, one saw a straight line of light over the ground there. So shadows grow faint over the last meters of the map.
@@ -38,9 +39,9 @@ const PATCHES=600, SEEN=30;
  */
 export function makeUnder(scene: THREE.Scene) {
   const patches=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.ShaderMaterial({
-    transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4,
-    vertexShader:"varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}",
-    fragmentShader:"varying vec2 v; void main(){gl_FragColor=vec4(.012,.008,.006,.6*(1.-smoothstep(.1,.5,length(v-.5))));}",
+    transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4, uniforms:{airVeil:AIR.airVeil!},
+    vertexShader:"varying vec2 v;varying vec3 way; void main(){v=uv;way=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz-cameraPosition;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}",
+    fragmentShader:`varying vec2 v;varying vec3 way;${VEILED} void main(){gl_FragColor=vec4(.012,.008,.006,.6*(1.-smoothstep(.1,.5,length(v-.5)))*(1.-veiled(way)));}`,
   }),PATCHES), at=new THREE.Matrix4(), size=new THREE.Vector3(), spot=new THREE.Vector3(), flat=new THREE.Quaternion();
   patches.frustumCulled=false;
   scene.add(patches);
