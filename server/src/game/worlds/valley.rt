@@ -535,7 +535,8 @@ fn forest() -> &'static Forest {
             } else {
                 (if kind > 0.72 { 0.32 } else { 0.28 }) * scale
             };
-            if !clumps.plant(at, size) {
+            // Nothing grows in a cave.
+            if !clumps.plant(at, size) || CAVES.iter().any(|cave| within(cave.x, cave.z, 2.0)) {
                 continue;
             }
             let (column, row) = square(x, z);

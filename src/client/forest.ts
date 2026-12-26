@@ -11,6 +11,7 @@ import {
   HOLLOW_LOGS,
   LOGS,
   CABINS,
+  CAVES,
   MINE,
   RIVER_LOGS,
   RIVER_ROCKS,
@@ -20,6 +21,7 @@ import {
   waterSurface,
   inRiver,
   inPond,
+  inCave,
   onTrail,
 } from "../layout.ts";
 import { makeWorldMaps, mulberry32, skyLight, standardSurface } from "./maps.ts";
@@ -31,6 +33,7 @@ import { buildMine, torchModel } from "./underground.ts";
 import { MINES, mineAt, mineFloor, veinAt } from "../mines.ts";
 import { underfoot } from "./worlds/painter.ts";
 import { partLeaves } from "./part.ts";
+import { cave, rockGeometry } from "./rocks.ts";
 import { bank, groundBeyond, growBeyond } from "./edge.ts";
 import { diggable, pitHeight } from "./worlds/valley/pit.ts";
 import type { Mine } from "../mines.ts";
@@ -107,10 +110,6 @@ function valleyHeight(x: number, z: number) {
     height = THREE.MathUtils.lerp(shore,height,THREE.MathUtils.smoothstep(bank,0,2));
   }
   return height;
-}
-
-export function inCave(x: number, z: number) {
-  return Math.hypot(x - 14, z - 28) < 3.2 || Math.hypot(x - 48, z - 8) < 3.2 || Math.hypot(x - 70, z - 54) < 3.2;
 }
 
 function nearCave(x: number, z: number) {
@@ -522,22 +521,6 @@ function plantLayers(scene: THREE.Object3D, stands: THREE.InstancedMesh[], plant
   addSections(scene,stands,mesh);
 }
 
-function rockGeometry(seed: number) {
-  const geometry = new THREE.IcosahedronGeometry(0.72, 2);
-  const phase = seed * 2.718;
-  const pos = geometry.attributes.position;
-  for (let i = 0; i < pos.count; i += 1) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    // A nonindexed icosahedron repeats each corner. Keep all copies together.
-    const n = 0.98 + 0.14 * Math.sin(x * 6 + z * 4 + phase) + 0.08 * Math.cos(y * 8 - phase);
-    pos.setXYZ(i, x * n + y * 0.16, Math.min(y * n, 0.54 + x * 0.16) * 0.82, z * n);
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
 function logGeometry(hollow: boolean,inner=false) {
   const radius=inner ? .223 : .365;
   const geometry = new THREE.CylinderGeometry(radius,radius+.025,2.6,18,6,hollow);
@@ -715,7 +698,7 @@ function addForest(scene: THREE.Object3D, maps: WorldMaps) {
   // By the ring, where people stand and look about, the edge of the valley grows over. A bush is in nobody's way.
   const hedge = mulberry32(1187);
   const edge = Array.from({length:34},(_,i)=>({x:MIN_X+.35+1.1*hedge()*hedge(),z:RING.z-19+38*(i+hedge())/34,kind:hedge(),scale:1.5+1.1*hedge()}));
-  const shrubs = [...beyond.bushes, ...brush.filter(p => !inPond(p.x,p.z) && clearOfCabins(p)),...edge.filter(p => Math.abs(p.z-STALL.z)>1.9)];
+  const shrubs = [...beyond.bushes, ...brush.filter(p => !inPond(p.x,p.z) && !inCave(p.x,p.z) && clearOfCabins(p)),...edge.filter(p => Math.abs(p.z-STALL.z)>1.9)];
   plantLayers(scene,stands,shrubs.filter(p => p.kind < 0.6),maps.understory,0,1.35,0.86,-0.07,false);
   plantLayers(scene,stands,shrubs.filter(p => p.kind >= 0.6),maps.understory,2,1.24,0.97,-0.05,false);
   const brushMaterial = partLeaves(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
@@ -746,7 +729,7 @@ function addForest(scene: THREE.Object3D, maps: WorldMaps) {
     });
   }
   const blades = grass.concat(extraGrass, beyond.grass).filter((spot) => (
-    clearOfCabins(spot) && !inRiver(spot.x, spot.z) && !inPond(spot.x, spot.z)
+    clearOfCabins(spot) && !inCave(spot.x, spot.z) && !inRiver(spot.x, spot.z) && !inPond(spot.x, spot.z)
     && !onTrail(spot.x, spot.z)
     && Math.hypot(spot.x - MINE.x, spot.z - MINE.z) > 6.4
     && !(Math.abs(spot.x - MINE.x) < 3.4 && spot.z > MINE.z - 3.4 && spot.z < MINE.z + 4.2)
@@ -871,9 +854,7 @@ function addCliffDressing(scene: THREE.Object3D, maps: WorldMaps) {
 
 function addBuildings(scene: THREE.Object3D, maps: WorldMaps) {
 
-  cave(scene, maps, 14, 28);
-  cave(scene, maps, 48, 8);
-  cave(scene, maps, 70, 54);
+  for (const { x, z } of CAVES) cave(scene, maps, naturalHeight, x, z);
   for (const mine of MINES) mineshaft(scene,maps,mine.x,mine.z);
   return CABINS.map(({x,z})=>cabin(scene,maps,x,z));
 }
@@ -960,80 +941,6 @@ function cabin(scene: THREE.Object3D, maps: WorldMaps, x: number, z: number) {
   group.userData.cabin = true;
   scene.add(group);
   return {x,y,z,sections,range:cookstove(group)};
-}
-
-function cave(scene: THREE.Object3D, maps: WorldMaps, x: number, z: number) {
-  const y = groundHeight(x, z);
-  const rock = standardSurface(maps.rock, { bumpScale: 0.24, color: 0xb4aea4 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x14110e, roughness: 1, metalness: 0 });
-  const group = new THREE.Group();
-  const chunks = [
-    [0.05, 1.85, -1.45, 2.15, 1.65, 1.8, 11],
-    [-1.85, 1.45, -0.8, 1.55, 1.45, 1.4, 17],
-    [1.9, 1.48, -0.75, 1.58, 1.48, 1.42, 19],
-    [-1.15, 2.35, -0.55, 1.28, 1.05, 1.15, 23],
-    [1.2, 2.4, -0.5, 1.3, 1.08, 1.18, 29],
-    [0.0, 2.85, -0.95, 1.55, 0.92, 1.3, 31],
-    [-2.25, 1.05, -0.25, 1.25, 1.15, 1.2, 37],
-    [2.3, 1.08, -0.2, 1.28, 1.18, 1.22, 41],
-    [-1.55, 0.72, 0.55, 0.95, 0.7, 0.85, 43],
-    [1.6, 0.74, 0.52, 0.98, 0.72, 0.88, 47],
-    [0.1, 0.55, -2.05, 1.7, 0.85, 1.15, 53],
-  ];
-  for (const [dx, dy, dz, sx, sy, sz, seed] of chunks) {
-    const chunk = new THREE.Mesh(rockGeometry(Math.round(x * seed + z)), rock);
-    chunk.position.set(dx, dy, dz);
-    chunk.scale.set(sx, sy, sz);
-    chunk.rotation.set(seed * 0.07, seed * 0.11, seed * 0.03);
-    chunk.castShadow = true;
-    chunk.receiveShadow = true;
-    group.add(chunk);
-  }
-  for (const [dx, dz, s] of [
-    [-1.8, -0.2, 1.8],
-    [1.8, -0.1, 1.9],
-    [0.1, -1.6, 1.7],
-  ]) {
-    const wall = new THREE.Mesh(rockGeometry(Math.round((x + z + s) * 10)), rock);
-    wall.position.set(dx, s * 0.48, dz);
-    wall.scale.set(s * 0.95, s * 0.88, s * 0.92);
-    wall.castShadow = true;
-    wall.receiveShadow = true;
-    wall.userData.solid = true;
-    group.add(wall);
-  }
-  const leftJamb = new THREE.Mesh(rockGeometry(Math.round(x * 5 + z)), rock);
-  leftJamb.position.set(-0.95, 0.82, 1.08);
-  leftJamb.scale.set(0.68, 1.12, 0.58);
-  leftJamb.castShadow = true;
-  group.add(leftJamb);
-  const rightJamb = new THREE.Mesh(rockGeometry(Math.round(x * 7 + z * 2)), rock);
-  rightJamb.position.set(0.96, 0.8, 1.05);
-  rightJamb.scale.set(0.66, 1.1, 0.56);
-  rightJamb.castShadow = true;
-  group.add(rightJamb);
-  const brow = new THREE.Mesh(rockGeometry(Math.round(x * 9 + z)), rock);
-  brow.position.set(0, 1.82, 0.92);
-  brow.scale.set(1.45, 0.46, 0.68);
-  brow.castShadow = true;
-  group.add(brow);
-  const chamber = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.95, 2.9), dark);
-  chamber.position.set(0, 0.95, -0.4);
-  chamber.name = "dark";
-  chamber.receiveShadow = true;
-  group.add(chamber);
-  const mouth = new THREE.Mesh(new THREE.CircleGeometry(0.78, 20), dark);
-  mouth.position.set(0, 0.9, 1.32);
-  mouth.name = "dark";
-  group.add(mouth);
-  const recess = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.9, 1.1, 12, 1, true), dark);
-  recess.rotation.x = Math.PI / 2;
-  recess.position.set(0, 0.9, 0.85);
-  recess.name = "dark";
-  group.name = "cave";
-  group.add(recess);
-  group.position.set(x, y, z);
-  scene.add(group);
 }
 
 function mineshaft(scene: THREE.Object3D, maps: WorldMaps, x: number, z: number) {
@@ -1277,10 +1184,9 @@ function moveAmbiance(state: ForestState,frame: number) {
 export const inTheDark = (you: You) => Boolean(mineAt(you.x)) && you.role !== "snake" && !you.lit;
 
 function paintInterior(scene: THREE.Scene,you: You,view: View,active: BuiltMine | undefined) {
-  const inside = active || inCave(you.x,you.z);
-  (scene.fog as THREE.Fog).near = inside ? 5 : 7;
-  (scene.fog as THREE.Fog).far = active ? 38 : inside ? 16 : 69;
-  (scene.fog as THREE.Fog).color.set(inside ? 0x211d19 : SPRING_SKY);
+  (scene.fog as THREE.Fog).near = active ? 5 : 7;
+  (scene.fog as THREE.Fog).far = active ? 38 : 69;
+  (scene.fog as THREE.Fog).color.set(active ? 0x211d19 : SPRING_SKY);
   if(active && you.z<0) {
     const blend=THREE.MathUtils.smoothstep(-you.z,0,18);
     (scene.fog as THREE.Fog).color.lerp(new THREE.Color(0x102735),blend);

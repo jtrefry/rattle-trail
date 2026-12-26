@@ -44,7 +44,7 @@ flowchart LR
 - **Only what can be done is offered.** `src/client/legs.ts` knows what the legs of a hiker can do at this moment, for the buttons and for the line of keys. The server says when they have nothing to do up there (`aloft`).
 - **Nobody is told of what is not there.** A snake hears of the practice hiker only while they are near, with the way to them (`src/client/ambush.ts`).
 - **Who has no name is called by where they are.** "Give the hiker beside you some air" says who, and "Give hiker some air" does not (`called` in `server/src/game/names.rt`).
-- **Nothing hides the hiker.** Leaves and trunks between the camera and them open, no wider than they are, and with an edge like that of a bush (`partLeaves` in `src/client/part.ts`). Only a wall or a rock brings the camera closer.
+- **Nothing hides the hiker.** Leaves and trunks between the camera and them open, no wider than they are, and with an edge like that of a bush (`partLeaves` in `src/client/part.ts`). Only a wall or a rock brings the camera closer. A cave is too small for a camera, so its rock opens as well (`src/client/rocks.ts`).
 - **Whoever arrives can see.** The camera turns to where there is room behind them, and no trunk before either shoulder (`roomy` in `src/client/world.ts`).
 - **At a ring on a phone, messages wait too.** The choices need the room. With one choice there is room for both.
 - **How to make a find safe is said in one place.** `how_to_bank` in `server/src/game/legend.rt` says it, for a hiker or a snake, at home or away. The panel, the journal, and a full pack all repeat its words.

@@ -214,6 +214,9 @@ class Clumps {
 
 let forestCache: Forest | null = null;
 
+/** Nothing grows in a cave. */
+export const inCave = (x: number, z: number) => CAVES.some((cave) => Math.hypot(x - cave.x, z - cave.z) < 2);
+
 export function forestLayout(): Forest {
   if (forestCache) return forestCache;
   const rand = mulberry32(2026);
@@ -235,7 +238,7 @@ export function forestLayout(): Forest {
     if (Math.hypot(x - MINE.x, z - MINE.z) < 6.2) continue;
     if (Math.abs(x - MINE.x) < 4.2 && z > MINE.z && z < MINE.z + 8) continue;
     const spot = { x, z, kind: rand(), scale: 0.85 + rand() * 0.7 };
-    if (!clumps.plant(x, z, stoutness(spot))) continue;
+    if (!clumps.plant(x, z, stoutness(spot)) || inCave(x, z)) continue;
     if (spot.kind > 0.9) rocks.push(spot);
     else if (spot.kind > 0.72) oaks.push(spot);
     else pines.push(spot);
