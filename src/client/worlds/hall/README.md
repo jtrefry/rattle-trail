@@ -20,7 +20,7 @@ The hall is 3,264 meters round: ten minutes at a walk, or a little less for some
 
 | What | Where, in meters east of the camp |
 |---|---|
-| The ring home | -8, in the middle of the floor. You walk through it when you come round |
+| The ring home. Within 30 meters of it the screen says whether it is ahead of you or behind you, and further off it says nothing | -8, in the middle of the floor. You walk through it when you come round |
 | A window, eleven racks wide. Some of the lights below it belong to one snake, and the decimal point was right | -8 |
 | The robot, with a new line for each of four rounds | 10 |
 | The empty slot, for the server it hands you. Your name lights up in it | 14 |
