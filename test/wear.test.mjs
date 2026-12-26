@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { learn, relax } from "../src/client/limbs.ts";
+import { skinMarks } from "../src/client/marks.ts";
 import { makeSpare } from "../src/client/spare.ts";
 
 // Pictures are not looked at here, so nothing has to come.
@@ -31,7 +32,7 @@ async function hiker(name) {
   group.add(model);
   group.updateMatrixWorld(true);
   learn(actor,model);
-  actor.worn=fit(actor,model,name,"blue");
+  actor.worn=fit(actor,model,name,"blue",skinMarks());
   assert.ok(actor.worn,"no body was found");
   return actor;
 }
