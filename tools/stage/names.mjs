@@ -54,9 +54,9 @@ export async function kindsAt(stage,world,phase,full=true) {
   });
 }
 
-/** Where to stand to see the whole of it, and most of what is round it. */
+/** Where to stand to see the whole of it, and most of what is round it. Nothing has a name from farther away than 40 meters. */
 export function facing({x,z,tall,wide},yaw=150) {
-  const away=Math.min(60,Math.max(2.2,1.25*Math.max(tall,wide)+wide/2)), turn=yaw*Math.PI/180, up=1.62;
+  const away=Math.min(36,Math.max(2.2,1.25*Math.max(tall,wide)+wide/2)), turn=yaw*Math.PI/180, up=1.62;
   return {x:x-away*Math.sin(turn),z:z+away*Math.cos(turn),yaw,pitch:Math.atan2(tall/2-up,away)*180/Math.PI,up};
 }
 

@@ -105,7 +105,7 @@ const LIVES: &[Life] = &[
         model: "source",
         needs: &[("came here as seed with", "post")],
         steps: &[
-            seen("garden-1", "Gardens from Hither", "source", "Blue flowers in a gold place, planted in rows, by somebody who had to guess where you would walk."),
+            seen("garden-1", "Gardens from Hither", "source", "Blue flowers in a gold place, with stones laid round them, by somebody who had to guess where you would walk."),
             Moment {
                 when: &[When::Full],
                 says: "It is still on Hither's time. When it is day up there, it breathes out down here, and it has not noticed that it moved.",
