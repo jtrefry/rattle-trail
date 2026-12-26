@@ -41,6 +41,11 @@ const HAND: f64 = 3.0;
 const SEEN: f64 = 46.0;
 /// Two hikers stand this far from each other at the end of a rope.
 const ROOM: f64 = 1.0;
+/// Nobody stands under a rope while a climber is this close above, in meters,
+/// or will be down within this long. How far they step aside in a tenth of a second.
+const HEADROOM: f64 = 2.1;
+const COMING_MS: f64 = 1_200.0;
+const SIDLES: f64 = 0.16;
 /// Over this much of the way to the edge, a body comes in over it.
 const OVER: f64 = 0.95;
 /// How far behind each other two people use one rope, in time.
@@ -217,6 +222,13 @@ impl Ledge {
         let gone = (straight + along) * part.max(0.0).min(1.0);
         let (near, round) = ((gone / straight.max(0.01)).min(1.0), ((gone - straight) / along.max(0.01)).max(0.0).min(1.0));
         self.spot(out + (end - out) * near, turn + shorter(goal - turn) * round)
+    }
+
+    /// Which way somebody steps aside who stands this far along the rock or the
+    /// edge from the rope at `middle`: the nearer way, if it is open.
+    fn open_side(&self, out: f64, middle: f64, along: f64) -> f64 {
+        let near = if along < 0.0 { -1.0 } else { 1.0 };
+        if out <= self.wide || !blocked(self.spot(out, middle + near * ROOM / out.max(ROOM)), Role::Hiker) { near } else { -near }
     }
 
     /// The same place, or the nearest that a body beside the rock can be in.
@@ -471,6 +483,7 @@ impl Game {
     pub fn tend_ropes(&mut self) -> bool {
         let now = self.now;
         let (mut busy, mut helped, mut off) = (false, Vec::new(), Vec::new());
+        self.make_way();
         self.step_aside();
         for player in self.players.iter_mut() {
             let Hold::Going(way) = player.hold else { continue };
@@ -506,6 +519,57 @@ impl Game {
             self.mark_stale();
         }
         busy
+    }
+
+    /// Whoever stands where a climber needs to be steps softly aside, along the
+    /// rock, so that nobody climbs through anybody.
+    fn make_way(&mut self) {
+        let now = self.now;
+        let mut spots: Vec<(Key, &'static Ledge, Pt, f64)> = Vec::new();
+        for player in &self.players {
+            let Hold::Going(way) = player.hold else { continue };
+            if way.how == How::Float {
+                continue;
+            }
+            let (low, high, up) = (way.ledge.high.min(0.0), way.ledge.high.max(0.0), player.b.up(now));
+            let rising = (way.ledge.high > 0.0) == way.to_shelf;
+            // Under the rope, and where somebody turns round to go down it.
+            if up - low < HEADROOM || !rising && way.until - now < COMING_MS {
+                spots.push((player.key, way.ledge, way.ledge.wall(), low));
+            }
+            if !rising && high - up < OVER {
+                spots.push((player.key, way.ledge, way.begins, high));
+            }
+        }
+        for (climber, ledge, spot, level) in spots {
+            let (gap, middle) = ledge.polar(spot);
+            let mut near: Vec<(Key, f64, f64, f64)> = Vec::new();
+            for other in &self.players {
+                let (out, turn) = ledge.polar(other.b.at);
+                let free = other.climbs().is_none() && other.along.is_none() && !other.airborne();
+                let there = (out - gap).abs() < ROOM * 0.9 && (other.b.up(now) - level).abs() < 1.0;
+                if other.key != climber && other.hiker() && other.about() && free && there {
+                    let along = shorter(turn - middle) * out.max(ROOM);
+                    let side = ledge.open_side(out, middle, along);
+                    near.push((other.key, out, side, along * side));
+                }
+            }
+            near.sort_by(|a, b| a.3.total_cmp(&b.3));
+            // On each side, the first makes room for the climber, and the next one for the first.
+            for side in [-1.0, 1.0] {
+                let mut edge = 0.0;
+                for (key, out, _, away) in near.iter().filter(|one| one.2 == side) {
+                    let needs = edge + ROOM * 0.95;
+                    edge = away.max(needs);
+                    if *away < needs {
+                        let to = ledge.spot(*out, middle + side * (away + SIDLES).min(needs) / out.max(ROOM));
+                        if let Some(other) = self.player_mut(*key) {
+                            other.b.at = to;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Whoever comes over an edge, or down to the ground, takes a step to the
@@ -822,6 +886,39 @@ mod tests {
                     arrive(&mut game, key);
                 }
                 apart(&game);
+            }
+        }
+    }
+
+    /// A friend who stands under the rope is not climbed through, on the way up
+    /// or down, and nobody is pushed any faster than they would step.
+    #[test]
+    fn whoever_stands_under_a_rope_steps_aside_for_the_climber() {
+        // On the block, and in the hole, with the friend on either side of the rope or right under it.
+        for x in [30.0, 60.0] {
+            for off in [-0.4, 0.0, 0.4] {
+                let mut game = gray(&["Ann", "Bee"]);
+                pack(&mut game, 1, &["rope"]);
+                put(&mut game, 1, x, -24.0);
+                let ledge = of(game.player(1).unwrap().b.at).outdoors().ledges.iter().find(|ledge| ledge.near(game.player(1).unwrap().b.at)).unwrap();
+                // Whoever is on the ground beside a hole is where a climber goes over the edge.
+                let ground = if ledge.high > 0.0 { ledge.clear_of(ledge.wall()) } else { ledge.rim() };
+                for _ in [true, false] {
+                    game.player_mut(2).unwrap().b.at = pt(ground.x + off, ground.z);
+                    act(&mut game, 1, "ledge-rope");
+                    let (mut time, mut last) = (0.0, game.player(2).unwrap().b.at);
+                    while game.player(1).unwrap().climbs().is_some() {
+                        wait(&mut game, 0.1);
+                        time += 0.1;
+                        let (one, two) = (game.player(1).unwrap(), game.player(2).unwrap());
+                        // `wait` looks after the ropes twice each time.
+                        assert!(dist(two.b.at, last) < 2.0 * SIDLES + 0.01, "{}: not softly, {last:?} to {:?}", ledge.id, two.b.at);
+                        assert!(!blocked(two.b.at, Role::Hiker), "{}: into something at {:?}", ledge.id, two.b.at);
+                        last = two.b.at;
+                        let level = (one.b.up(game.now) - two.b.up(game.now)).abs() < 1.7;
+                        assert!(time < 0.8 || !level || dist(one.b.at, two.b.at) > 0.75, "{}: through a friend after {time} s, {} m apart", ledge.id, dist(one.b.at, two.b.at));
+                    }
+                }
             }
         }
     }
