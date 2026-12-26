@@ -60,7 +60,7 @@ flowchart LR
 - **The sprint bar is there only while it fills,** in the valley and away.
 - **The name of an event is over what to do in it,** and beside it only where there is room for the longest of them. `screen.mjs` tries the name of every event on every width.
 - **What somebody carries has names.** The panel shows how rare each find is, and the bag and the page about the pack say what it is (`src/client/found.ts`).
-- **On a far world the panel has three things:** the place, the bites, and the pack, slot by slot. The first page of the journal has the rest: what the finds are worth, points, rank, amber, and the time out.
+- **On a far world the panel has three things:** the place, the bites, and the pack, slot by slot. The first page of the journal has the rest: what the finds are worth, points, rank, amber, and the time out. The way to a friend takes the place of the watch.
 - **On a far world all of it together covers less than a sixth of a screen of 1000 by 625.**
 
 ## A first walk

@@ -317,7 +317,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing}: Tools) {
       if (!playing() || !run?.there || !mine) return [];
       const held=mine.satchel.length, gauge=run.there.gauge;
       const lines=[["Finds carried",held ? count(held)+", worth ×"+mine.nerve.toFixed(2) : "None yet"],["This run",count(run.score)+" pts"],["Rank",mine.rank+" · "+mine.title],["Amber",count(mine.amber)],
-        ...(gauge && !run.there.haven && sayOut(gauge) ? [["On the move",sayOut(gauge,true)]] : [])];
+        ...(gauge && !run.there.haven && gauge.out!=null ? [["Out for",sayOut(gauge,true)]] : [])];
       return [make("dl","facts","",...lines.map(([name,value])=>make("div","","",make("dt","",name),make("dd","",value))))];
     },
     today() {

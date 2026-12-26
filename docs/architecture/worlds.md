@@ -218,6 +218,14 @@ The page is told once when somebody arrives, and with each change. A world's pai
 
 To see something old, stop the practice server, make its `since` smaller in `lasting.json`, and start it again.
 
+### Great events
+
+`omens.rt` says when, and `wonders.rt` has the rules of the ones away from the valley. One runs at a time in the whole game, but each world waits for its own: the first comes 100 seconds after somebody arrives, and the next one 4.5 to 6.5 minutes after the last. Whoever goes out and in again brings none sooner.
+
+- **It is something one does.** `nobody_wins_an_event_by_standing_still` plays every event with somebody who never moves. A new event has to pass it.
+- **It can be seen at every time of the year, and heard.** Look at it at four times of the year, `clock:vesper,0.05` with the pilot, and by lamplight. Color is never the only sign.
+- **Its name fits.** `server/tests/screen.mjs` tries every name on every width.
+
 ### When the server stops
 
 Everybody who is playing is written down once a second, in `paused.rt`, and goes on from there after a stop or a crash. So whatever a rule puts on a player that they would miss belongs in `Paused`: a find, a thing from the pack, how much air is left, a bite. A new field has to be an `Option`, or the next deploy ends every trip: a test reads a row of the first release.

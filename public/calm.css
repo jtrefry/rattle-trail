@@ -225,6 +225,8 @@
   #doors.many button { padding:4px 7px; font-size:.8rem } #doors.many small { font-size:.62rem }
   #play #guide { left:165px; right:213px } #play.right-pad #guide { left:213px; right:165px }
   #play #care-acts,#play.careful #care-now { left:-152px; right:auto; bottom:152px; width:204px } #play #care-acts { justify-content:flex-start } #care:has(#care-acts button) #ails { display:none }
+  /* Two of them stand side by side, or the second would reach up to the panel. */
+  #play:not(.careful) #care-acts:has(button:nth-child(2)) button { flex:0 1 97px; padding:4px 6px; font-size:.78rem; line-height:1.2; white-space:normal }
   #play.careful :is(#care-acts,#care-now) { width:150px } .careful #care-acts button { font-size:.8rem; line-height:1.25 }
   /* With the ring for walking on the right, that is still on the left, over Say: there is no room beside the news. */
   #play.right-pad #care-acts,#play.right-pad.careful #care-now { left:-200px; bottom:115px }

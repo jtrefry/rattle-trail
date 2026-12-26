@@ -94,7 +94,8 @@ const BUSY=`const you=view.you, at=you.legend;
 const SNAKE=`view.snakes.push({id:"near",x:you.x+3,z:you.z-3,facingX:-1,facingZ:1,stance:"coil",jumping:false,jumpUntil:0,hidden:false,rattled:true,eating:false,palette:"brown",pattern:"diamond",stage:"adult",rattleCount:7});
   view.canFork=true;`;
 // The longest lines there are: the way to camp, how long they have been out, where their friend is, and whose shade they are in.
-const FAR=`you.x+=27; you.company={id:"friend",name:"Juniper Wells",part:"guide",tied:false,at:{x:you.x-60,z:you.z+40}}; Object.assign(you.there.gauge,{ails:[],over:null,relief:"friend"});`;
+// With the longest name there can be.
+const FAR=`you.x+=27; you.company={id:"friend",name:"Maximiliana Featherstone",part:"guide",tied:false,at:{x:you.x-60,z:you.z+40}}; Object.assign(you.there.gauge,{ails:[],over:null,relief:"friend"});`;
 const LOW=`you.there.gauge.air=70;`;
 /** At a ring that leads to many worlds, beside a friend who has been to all of them. */
 const RING=`you.ring=["Vesper","Plume","Thaw","Umbra","Hither","Yon"].map((name,i)=>({to:name.toLowerCase(),name,open:i<5,here:i%3,kit:true}));
@@ -230,7 +231,7 @@ try {
         await page.run("window.ahead+=20000");
         await until("nothing more",async()=>messages(await see()).length===0);
         await change(BUSY+FAR);
-        await until("the way to a friend",()=>page.run(`document.getElementById("meters").textContent.includes("Juniper")`));
+        await until("the way to a friend",()=>page.run(`document.getElementById("meters").textContent.includes("Maximiliana")`));
         apart(await see(),width,height,name+", far from a friend");
       }
       await change(BUSY+RING);
