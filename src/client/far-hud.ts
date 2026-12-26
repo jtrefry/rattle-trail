@@ -161,7 +161,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
     }
     if (you.legend?.bundle.length) {
       const note=document.createElement("p");
-      note.textContent="Gathered for the pot: "+you.legend.bundle.length+". Bring it to a cabin stove.";
+      note.textContent="For the pot: "+you.legend.bundle.join(", ")+". Bring "+(you.legend.bundle.length>1 ? "them" : "it")+" to a cabin stove.";
       more.unshift(note);
     }
     if (!rows.length && !more.length) more.push(Object.assign(document.createElement("p"),{textContent:"Nothing packed. Fill your pack from the journal, at camp."}));

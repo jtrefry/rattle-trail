@@ -192,12 +192,18 @@ pub fn pressure(claimed: f64) -> f64 {
     (1.0 + claimed / 3.0).log2().floor().min(3.0)
 }
 
+/// Whether nothing but what a snake goes under lies between two places.
 pub fn clear_path(a: Pt, b: Pt) -> bool {
-    let steps = (dist(a, b) / 0.4).ceil();
+    clear_for(a, b, Role::Snake)
+}
+
+/// Whether somebody can go straight from one place to the other.
+pub fn clear_for(a: Pt, b: Pt, who: Role) -> bool {
+    let steps = (dist(a, b) / if matches!(who, Role::Snake) { 0.4 } else { 0.2 }).ceil();
     let mut i = 1.0;
     while i < steps {
         let at = pt(a.x + (b.x - a.x) * i / steps, a.z + (b.z - a.z) * i / steps);
-        if blocked(at, Role::Snake) {
+        if blocked(at, who) {
             return false;
         }
         i += 1.0;

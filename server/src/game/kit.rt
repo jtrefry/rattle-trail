@@ -45,6 +45,8 @@ const SPARE: [&str; 6] = ["rope", "lamp", "sunshade", "case", "canteen", "coat"]
 const OFFERED: usize = 3;
 /// The page is told no more often than this that a jar is missing.
 const REMIND_MS: f64 = 9_000.0;
+/// How long everybody can see something go out in a hand.
+const SLIPS_MS: f64 = 4_500.0;
 /// How long until something alive that comes by itself comes to them again.
 const AGAIN_MS: f64 = 60_000.0;
 
@@ -63,6 +65,8 @@ pub struct Gear {
     reminded_at: f64,
     /// When they last pulled somebody up on a rope.
     pub heaved_at: f64,
+    /// What went out in their hand last, and when.
+    slipped: Option<(&'static str, f64)>,
 }
 
 /// A sunshade that the wind took. It is worth nothing, and hard to do without.
@@ -127,6 +131,11 @@ impl Player {
     fn jars(&self) -> (usize, Vec<&'static str>) {
         let all = self.run.pack.iter().filter(|id| *id == "jar").count();
         (all, self.run.bundle.iter().copied().filter(|id| lives(id)).collect())
+    }
+
+    /// Whether there is a jar in the pack, full or not.
+    pub fn owns_jar(&self) -> bool {
+        self.jars().0 > 0
     }
 
     /// Whether nothing alive could be brought home in this pack.
@@ -339,7 +348,9 @@ impl Game {
         let Some(player) = self.player_mut(key).filter(|player| lives(id) && player.lacks_jar()) else { return false };
         if now - player.gear.reminded_at > REMIND_MS {
             player.gear.reminded_at = now;
-            let none = player.jars().0 == 0;
+            player.gear.slipped = ingredient_by(id).map(|thing| (thing.id, now));
+            player.seeking.hush(now);
+            let none = !player.owns_jar();
             self.notice(key, if none {
                 "It fades in your hand. A jar would keep it: there is one by every stove, and in every camp."
             } else {
@@ -558,6 +569,12 @@ impl Game {
         out.flag("carved", self.rings_open && player.knows("valley/knitter"));
         if self.now - player.gear.heaved_at < 1500.0 {
             out.num("heavedAt", player.gear.heaved_at);
+        }
+        if let Some((id, at)) = player.gear.slipped.filter(|(_, at)| self.now - at < SLIPS_MS) {
+            let mut slipped = Out::new();
+            slipped.str("id", id);
+            slipped.num("at", at);
+            out.raw("slipped", &slipped.finish());
         }
     }
 
@@ -1004,6 +1021,15 @@ mod tests {
                 let mut game = gray(&["Ann"]);
                 pack(&mut game, 1, &[]);
                 assert!(game.slips_away(1, moment) && told(&game, 1, "A jar would keep it"), "{id}");
+                // Whoever is near sees it go out, and for no longer than that.
+                let seen = |game: &Game| {
+                    let mut out = Out::new();
+                    game.gear_fields(&mut out, game.player(1).unwrap());
+                    out.finish().contains(&format!("\"slipped\":{{\"id\":\"{id}\""))
+                };
+                assert!(seen(&game), "{id}");
+                game.now += SLIPS_MS;
+                assert!(!seen(&game), "{id}");
                 pack(&mut game, 1, &["jar"]);
                 assert!(!game.slips_away(1, moment), "{id}");
                 game.take_home(1, id);

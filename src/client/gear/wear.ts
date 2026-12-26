@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Actor } from "../actor.ts";
-import type { Adrift, Carried, Climb, Ledge, There } from "../api.ts";
+import type { Adrift, Carried, Climb, Ledge, Slipped, There } from "../api.ts";
 import { gripAt } from "../bushcraft.ts";
 import { hang, lean, reach } from "../limbs.ts";
 import type { Limbs } from "../limbs.ts";
@@ -18,6 +18,8 @@ import { frighten } from "../worlds/shy.ts";
 import { coat, cutOf, follows, measure, tied } from "./coat.ts";
 import type { Body, Pull } from "./coat.ts";
 import { alone } from "./alone.ts";
+import { cupped, fades, fading } from "./fading.ts";
+import type { Fading } from "./fading.ts";
 import { backpack } from "./pack.ts";
 import { at, glass, LEATHER, made, METAL, RUBBER, stuff } from "./stuff.ts";
 import type { Piece } from "./stuff.ts";
@@ -53,9 +55,11 @@ export interface Worn {
   /** How much their hands are on a rope that they pull, and how far they lean back with it, from 0 to 1. */
   grip: number;
   heave: number;
+  /** What goes out in their hand. */
+  fade: Fading | null;
 }
 /** Whom it draws, whether that is the player or somebody else. */
-export interface Wearer { gear?: Carried[] | null; climb?: Climb | null; heavedAt?: number | null; self?: boolean; stance?: string }
+export interface Wearer { gear?: Carried[] | null; climb?: Climb | null; heavedAt?: number | null; slipped?: Slipped | null; self?: boolean; stance?: string }
 /** Either may be nothing: a lamp in a hand is not on the body, and neither is an empty bag. */
 interface Shapes { solid: THREE.BufferGeometry | null; panes: THREE.BufferGeometry | null; used: number }
 
@@ -77,7 +81,7 @@ export function fit(limbs: Limbs,model: THREE.Object3D,name: string,color: strin
   const skeleton=new THREE.Skeleton(body.names.map(one=>limbs.bones!.get(one) as THREE.Bone),body.names.map(one=>limbs.pins!.get(one)!.clone().invert()));
   const pack=backpack(color,body.female);
   hang(limbs,"Spine2",pack);
-  return {body,skeleton,model,color,pack,packed:"",key:"",parts:[],shade:null,lamp:null,wick:null,afar:false,hung:0,swing:0,grip:0,heave:0};
+  return {body,skeleton,model,color,pack,packed:"",key:"",parts:[],shade:null,lamp:null,wick:null,afar:false,hung:0,swing:0,grip:0,heave:0,fade:null};
 }
 
 /** Take everything off again but the pack, so that somebody can still be seen. The next `wear` begins anew. */
@@ -206,6 +210,15 @@ function glow() {
   one.scale.setScalar(.7);
   return one;
 }
+/** What goes out for somebody now, if anything does: the one from before, or a new one. */
+function goingOut(old: Fading | null,slipped: Slipped | null | undefined,time: number,still: boolean): Fading | null {
+  const part=fades(slipped);
+  if (old && (part===null || old.id!==slipped!.id)) { old.free(); old=null; }
+  if (part===null) return null;
+  const one=old ?? fading(slipped!.id);
+  one.show(part,time,still);
+  return one;
+}
 /** How long hands stay on a rope after a pull, in milliseconds. Another one comes before that. */
 const HANGS_ON=1100;
 /** How far past the edge a rope hangs. */
@@ -325,7 +338,7 @@ export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
   // Everybody's lamps, the nearest first. How many there are never changes on one trip, because each change makes every material new.
   const lights=Array.from({length:phone ? 1 : 3},()=>{ const one=new THREE.PointLight(0xffbe74,0,12,1.5); one.visible=false; scene.add(one); return one; });
   const near=new THREE.Group(), loose=new Map<number, { object: THREE.Object3D; began: number; spin: number }>();
-  let inEyes={key:"",shade:null as THREE.Object3D | null,lamp:null as THREE.Object3D | null}, wind=new V(), eye=new V(), lagged=0;
+  let inEyes={key:"",shade:null as THREE.Object3D | null,lamp:null as THREE.Object3D | null}, fadesNear: Fading | null=null, wind=new V(), eye=new V(), lagged=0;
   scene.add(near);
   /** Lamps that burn in this picture. */
   const burning: { at: THREE.Vector3; look: string; self: boolean }[]=[];
@@ -423,6 +436,15 @@ export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
         worn.swing+=(drive-worn.swing)*Math.min(1,dt*7);
         lantern.rotation.set(still ? 0 : .3*(worn.swing-drive*.4),.4,still ? 0 : .02*Math.sin(time*2.3));
       }
+      // What goes out in the palm of a free hand, far enough to the side that they see it past their own back. If there is none, it is over in the air before them.
+      worn.fade=goingOut(worn.fade,person.slipped,time,still);
+      if (worn.fade) {
+        const {object}=worn.fade, tall=worn.model.scale.x, palm=new V(.5*tall,(1.4-low)*tall,.36*tall), much=hands && !canopy && !lantern ? cupped(fades(person.slipped)!) : 0;
+        reach(actor,"L",palm.clone().add(new V(-.02,-.045,-.1)),{along:[.25,.05,.95],palm:[0,1,.1],curl:.28,elbow:[.5,-1,-.2]},much);
+        lean(actor,"Head",.2*much);
+        object.position.copy(palm);
+        if (object.parent!==group) group.add(object);
+      }
       // Where the flame is, wherever the lamp hangs.
       const lit=light?.on ? light.look ?? "" : null, place=lit===null ? "" : where.lamp;
       if ((worn.wick?.name ?? "")!==place) {
@@ -486,6 +508,13 @@ export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
         near.updateMatrixWorld(true);
         const own=burning.find(one=>one.self);
         if (own) own.at.setFromMatrixPosition(inEyes.lamp.matrixWorld).add(new V(0,-.1,0));
+      }
+
+      // With their own eyes they see it go out below the middle of the picture.
+      fadesNear=goingOut(fadesNear,eyes ? you.slipped : null,time,still);
+      if (fadesNear) {
+        fadesNear.object.position.set(.02,-.2+.55*Math.min(0,heading.x),-.6);
+        if (fadesNear.object.parent!==near) near.add(fadesNear.object);
       }
 
       burning.sort((a,b)=>a.at.distanceToSquared(camera.position)-b.at.distanceToSquared(camera.position));

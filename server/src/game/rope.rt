@@ -12,7 +12,7 @@ use super::book::place_name;
 use super::directions::way;
 use super::ground::{blocked, Role};
 use super::height::Lift;
-use super::names::{called, NEIGHBOR};
+use super::names::{called, FRIEND};
 use super::out::{array, Out};
 use super::outdoors::Ledge;
 use super::state::{Game, Key, Player, Stance};
@@ -287,7 +287,7 @@ impl Game {
         let mut acts = Vec::new();
         let up = ledge.high > 0.0;
         if let Some(climber) = self.climber_for(player, ledge) {
-            acts.push(act("ledge-pull", &format!("Pull {} up", climber.name)));
+            acts.push(act("ledge-pull", &format!("Pull {} up", called(&climber.name, FRIEND))));
         }
         // Whoever still has the rope in their hands does not go anywhere.
         if self.now - player.gear.heaved_at < STAYS_MS {
@@ -300,7 +300,7 @@ impl Game {
             match rope {
                 _ if !free => {}
                 Some(rope) if rope.owner == key => acts.push(act("ledge-rope", &format!("Climb {way} your rope"))),
-                Some(rope) => acts.push(act("ledge-rope", &format!("Climb {way} {}'s rope", rope.name))),
+                Some(rope) => acts.push(act("ledge-rope", &format!("Climb {way} {}'s rope", called(&rope.name, FRIEND)))),
                 _ if own => acts.push(act("ledge-rope", if up { "Climb up with the rope" } else { "Climb down with the rope" })),
                 _ => acts.push(act("ledge-look", if up { "Look up" } else { "Look down" })),
             }
@@ -454,7 +454,7 @@ impl Game {
             }
         }
         for (helper, helped) in helped {
-            if let Some(name) = self.player(helped).map(|player| called(&player.name, NEIGHBOR)) {
+            if let Some(name) = self.player(helped).map(|player| called(&player.name, FRIEND)) {
                 self.thank(helper, helped, &format!("You pulled {name} up"));
             }
         }
@@ -734,7 +734,7 @@ mod tests {
             act(&mut game, 1, "ledge-rope");
             arrive(&mut game, 1);
             let words = |game: &Game, key: Key| game.ledge_acts(key).into_iter().map(|act| act.words).collect::<Vec<String>>().join(", ");
-            let owner = game.player(1).unwrap().name.clone();
+            let owner = called(&game.player(1).unwrap().name, FRIEND);
             assert_eq!(words(&game, 2), format!("Climb {} {owner}'s rope", if up { "up" } else { "down" }));
             act(&mut game, 2, "ledge-rope");
             arrive(&mut game, 2);

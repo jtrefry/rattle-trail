@@ -1148,6 +1148,7 @@ function applyView(data: View) {
   if (you.kit?.busy && you.kit.busy!==previous?.kit?.busy) audio.gear(you.kit.job!);
   if (you.line?.age!>=CAST_MS && previous?.line?.age!<CAST_MS) audio.gear("splash");
   if (you.line?.tug && !previous?.line?.tug) audio.gear("tug");
+  if (you.slipped && you.slipped.at!==previous?.slipped?.at) audio.gear("fade");
   recordSurvey(surveyed,you);
   staminaAt = performance.now();
   view = data;

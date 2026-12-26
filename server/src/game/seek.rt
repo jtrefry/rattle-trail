@@ -17,7 +17,7 @@ use super::legend::Glint;
 use super::moments::{between, Gives, Moment, When};
 use super::pack::{ingredient_by, Ingredient, TONICS};
 use super::state::{Game, Key, Player};
-use super::tracking::clear_path;
+use super::tracking::clear_for;
 use super::util::{dist, pt, Pt};
 use super::worlds::valley::CAVES;
 use super::worlds::{of, World};
@@ -28,6 +28,7 @@ const CLOSE: f64 = 60.0;
 const LOOKS_MS: f64 = 1_000.0;
 const AGAIN_MS: f64 = 20_000.0;
 const REMINDS_MS: f64 = 300_000.0;
+const HUSH_MS: f64 = 9_000.0;
 /// A thing beside a cave shows itself this close, and lies this near to it.
 const BY_A_CAVE: f64 = 14.0;
 const DEEP: f64 = 7.0;
@@ -42,6 +43,8 @@ pub struct Seeking {
     said: String,
     said_at: f64,
     looked_at: f64,
+    /// Something more important has been said, so this is not the time.
+    hushed_until: f64,
     /// New ground since a flower last opened for them.
     dark: f64,
 }
@@ -81,6 +84,13 @@ fn soon(wait: f64) -> String {
     }
 }
 
+impl Seeking {
+    /// Say nothing for a while.
+    pub fn hush(&mut self, now: f64) {
+        self.hushed_until = now + HUSH_MS;
+    }
+}
+
 impl Player {
     /// Whether the pot could use this, and nothing in their collection already
     /// stands for it.
@@ -95,7 +105,7 @@ impl Game {
     pub fn seek(&mut self, key: Key) {
         let now = self.now;
         let open = self.rings_open && self.legends;
-        let Some(player) = self.player_mut(key).filter(|player| open && player.hiker() && player.about() && now - player.seeking.looked_at >= LOOKS_MS) else { return };
+        let Some(player) = self.player_mut(key).filter(|player| open && player.hiker() && player.about() && now - player.seeking.looked_at >= LOOKS_MS && now >= player.seeking.hushed_until) else { return };
         player.seeking.looked_at = now;
         player.seeking.near.retain(|(_, since)| now - since < REMINDS_MS);
         let Some((id, words, there)) = self.player(key).and_then(|player| self.warmer(player)) else { return };
@@ -131,7 +141,11 @@ impl Game {
         if let Some(moment) = moment.filter(|moment| dist(spot, at) <= moment.range.max(4.0)) {
             return Some((id, self.waits_for(player, world, moment, thing, spot)?, true));
         }
-        let jar = if thing.lives && player.lacks_jar() { ". Bring a jar for it" } else { "" };
+        let jar = match (thing.lives && player.lacks_jar(), player.owns_jar()) {
+            (false, _) => "",
+            (true, false) => ". Bring a jar for it",
+            (true, true) => ". Your jar is taken, so bring another",
+        };
         Some((id, format!("{} is close: {} you{jar}", thing.name, way(at, spot)), false))
     }
 
@@ -147,7 +161,7 @@ impl Game {
             return Some("It is shy of the light. Put the lamp out, and wait a little".to_owned());
         }
         if thing.lives && player.lacks_jar() {
-            return Some(format!("{} is here, and you have no jar for it", thing.name));
+            return Some(format!("{} is here, and {}", thing.name, if player.owns_jar() { "your jar is taken" } else { "you have no jar for it" }));
         }
         if left.iter().any(|when| matches!(when, When::Crouched)) {
             return Some("Get down low, and keep quite still".to_owned());
@@ -217,7 +231,7 @@ impl Game {
 
 /// Whether something can lie here, where somebody at `at` can walk to it.
 fn lies_open(spot: Pt, at: Pt) -> bool {
-    of(at).holds(spot) && !blocked(spot, Role::Hiker) && !in_water(spot) && clear_path(at, spot)
+    of(at).holds(spot) && !blocked(spot, Role::Hiker) && !in_water(spot) && clear_for(at, spot, Role::Hiker)
 }
 
 /// A place some steps ahead of somebody who goes that way.
@@ -243,10 +257,13 @@ mod tests {
     /// One hiker who needs `id` for the pot and nothing else, and has a jar.
     fn seeker(id: &str) -> Game {
         let mut game = gray(&["Ann"]);
-        let player = game.player_mut(1).unwrap();
+        let account = game.player(1).unwrap().account.clone();
+        let mut profile = game.profile(&account);
         for thing in TONICS.iter().flat_map(|tonic| tonic.needs).filter(|thing| thing.id != id) {
-            player.run.steeped.push(thing.id.to_owned());
+            profile.steeped.push(thing.id.to_owned());
         }
+        game.keep_profile(&account, &profile);
+        let player = game.player_mut(1).unwrap();
         player.trip = None;
         pack(&mut game, 1, &["jar"]);
         game
@@ -349,7 +366,9 @@ mod tests {
             let mut game = seeker("ember-glow");
             game.now += world.year * f64::from(share) / 40.0;
             let at = game.spot_of(world, moment);
-            stand(&mut game, at);
+            // Nobody can crouch right under them: some meters away, on any side.
+            let (z, x) = (f64::from(share) * 1.7).sin_cos();
+            stand(&mut game, pt(at.x + 6.0 * x, at.z + 6.0 * z));
             game.player_mut(1).unwrap().run.known = world.moments.iter().map(|moment| moment.name_in(world)).collect();
             ask(&mut game, 1, "{\"type\":\"crouch\"}");
             for _ in 0..18 {
@@ -357,6 +376,22 @@ mod tests {
                 game.tend_moments();
             }
             assert!(has(&game, "ember-glow"), "{share}");
+        }
+    }
+
+    /// Somebody whose only jar is taken is not told to bring one.
+    #[test]
+    fn the_hint_knows_what_is_in_the_jar() {
+        let mut game = seeker("foxfire");
+        let near = pt(CAVES[0].x + 30.0, CAVES[0].z);
+        for (carried, bundle, words) in [(&["jar"][..], &[][..], "of you"), (&[][..], &[][..], "Bring a jar for it"), (&["jar"][..], &["first-flower"][..], "Your jar is taken, so bring another")] {
+            pack(&mut game, 1, carried);
+            stand(&mut game, near);
+            let player = game.player_mut(1).unwrap();
+            player.run.bundle = bundle.to_vec();
+            player.seeking.near.clear();
+            let heard = hears(&mut game);
+            assert!(heard.starts_with("Living foxfire is close") && heard.ends_with(words), "{heard}");
         }
     }
 

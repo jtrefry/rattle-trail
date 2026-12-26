@@ -62,6 +62,12 @@ fn spare(player: &Player) -> f64 {
     air(player).map_or(0.0, |air| (air - player.way_home(player.b.at) - SPARE).max(0.0))
 }
 
+/// How far apart two hikers are. Whoever is up on a ledge is not beside
+/// somebody at the foot of it.
+fn apart(one: &Player, other: &Player, now: f64) -> f64 {
+    dist(one.b.at, other.b.at).hypot(one.b.up(now) - other.b.up(now))
+}
+
 /// How much air would go from one to the other.
 fn worth(giver: &Player, taker: &Player) -> f64 {
     let (Some(full), Some(low), Some(trip)) = (air(giver), air(taker), taker.trip.as_ref()) else { return 0.0 };
@@ -83,7 +89,7 @@ impl Game {
         // them went along, the hose would come off at once.
         let with = |one: &Player| one.ride().map(|ride| ride.which);
         let beside = |other: &&Player| {
-            other.key != player.key && dist(other.b.at, player.b.at) <= JOIN && with(other) == with(player) && self.hose_of(other.key).is_none()
+            other.key != player.key && apart(other, player, self.now) <= JOIN && with(other) == with(player) && self.hose_of(other.key).is_none()
         };
         let mut best = None;
         let mut most = WORTH / 2.0;
@@ -135,7 +141,7 @@ impl Game {
                 self.take_off(hose.giver);
                 continue;
             };
-            let together = air(giver).is_some() && air(taker).is_some() && dist(giver.b.at, taker.b.at) <= LONG;
+            let together = air(giver).is_some() && air(taker).is_some() && apart(giver, taker, now) <= LONG;
             let left = worth(giver, taker);
             let low = air(taker).unwrap_or(0.0);
             let level = air(giver).unwrap_or(0.0) - low < 1.0 || taker.trip.as_ref().map_or(true, |trip| trip.most - low < 1.0);
@@ -200,6 +206,7 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::height::Lift;
     use crate::game::state::Stance;
     use crate::game::store::Store;
     use crate::game::trail::Known;
@@ -255,6 +262,15 @@ mod tests {
             assert!((giver - taker).abs() < 1.0 && game.hoses.is_empty());
             assert_eq!(helped(&mut game), 1.0);
         }
+    }
+
+    #[test]
+    fn nobody_shares_air_from_the_top_of_a_ledge() {
+        let (mut game, _) = pair(280.0, 100.0);
+        game.player_mut(1).unwrap().b.lift = Lift::Held(5.0);
+        assert!(game.hose_act(game.player(1).unwrap()).is_none() && game.hose_act(game.player(2).unwrap()).is_none());
+        game.player_mut(1).unwrap().b.lift = Lift::Ground;
+        assert!(game.hose_act(game.player(1).unwrap()).is_some());
     }
 
     #[test]

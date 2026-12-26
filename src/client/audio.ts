@@ -295,6 +295,9 @@ export function createAudio() {
       } else if (job==="splash" || job==="tug") {
         tone(270,.093,.042,"sine",570);
         rustle(.3,.071,1050);
+      } else if (job==="fade") {
+        // Three small notes, each lower and softer than the one before.
+        for (const [i,hz] of [1318,988,740].entries()) tone(hz,.9,.03/(1+i),"sine",hz*.94,.25+i*.42);
       } else rustle(.38,.057,1850);
     },
     bell() {

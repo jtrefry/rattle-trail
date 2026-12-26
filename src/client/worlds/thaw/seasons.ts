@@ -188,7 +188,9 @@ export function snowfield({group,height,realm}: Stage) {
     float carved(vec2 p) { vec2 q=vec2(p.x*.5+p.y*.86,p.x*.86-p.y*.5); float s=soft(q*vec2(.35,1.3)+soft(q*.4)*2.); return abs(fract(s*3.)-.35)*.5+.5*soft(q*vec2(1.1,3.2)); }\n`;
   const material=located(new THREE.MeshStandardMaterial({roughness:.82,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),{snow:season.snow,early,toll,trails:{value:trails},grain:{value:grain()}},head,`
     float ragged=late+.05*sin(spot.x*1.9+2.*sin(spot.z*1.3))*sin(spot.z*2.3);
-    float left=min(snow,1.03-1.1*sprung(spot.xz,0.))-ragged*(1.-sprung(spot.xz,0.));
+    float green=sprung(spot.xz,0.);
+    // Never more than the season has left, or a green place turns white for the moment in which spring comes to it.
+    float left=min(snow-ragged,1.03-1.1*green-ragged*(1.-green));
     if (left<=0.) discard;
     float path=beaten(spot.xz);
     // The wind cuts it into long low steps, steep on the side it comes from. They catch the sun, or stand in their own shadow.

@@ -289,7 +289,8 @@ function hanging(ledge: Ledge) {
   // Tied to one side of where people step off it.
   const {aside}=TIED, over=[v(tied,top+.13,aside),v((tied+edge)/2,top+.09,aside*.55),v(edge,top+.075),v(hangs-(up ? .06 : -.08),top-.06),v(hangs,top-.4)];
   const down=Array.from({length:Math.ceil(long/1.4)},(_,i)=>v(hangs+(up ? .03 : -.03)*Math.sin(i*2.1),top-.4-(long-.55)*(i+1)/Math.ceil(long/1.4),.05*Math.sin(i*1.7)));
-  const low=top-long, spare=Array.from({length:22},(_,i)=>{ const a=i*.62, r=.2+.07*Math.sin(i*1.9); return v(hangs+(up ? .34 : -.36)+r*Math.sin(a),low+.03+.008*i,.1+r*Math.cos(a)); });
+  // The rest lies in a heap by the wall, beside whoever steps off.
+  const low=top-long, spare=Array.from({length:22},(_,i)=>{ const a=i*.62, r=.2+.07*Math.sin(i*1.9); return v(hangs+(up ? .16 : -.18)+r*Math.sin(a),low+.03+.008*i,.56-r*Math.cos(a)); });
   const rope=new THREE.Mesh(ropeShape([...over,...down,...spare]),ropeStuff());
   rope.castShadow=true;
   group.add(rope);

@@ -825,6 +825,8 @@ struct You {
     sprout: Option<Sprout>,
     climb: Option<Climb>,
     heavedAt: Option<f64>,
+    /// What goes out in their hand now, for want of a jar.
+    slipped: Option<Slipped>,
     /// Their staff has a snake carved round it.
     carved: Option<bool>,
     there: Option<There>,
@@ -938,6 +940,12 @@ struct Carried {
     pull: Option<f64>,
     /// What lives or glows in the jars, or which tonics are on the belt.
     holds: Option<Vec<String>>,
+}
+
+#[derive(Schema)]
+struct Slipped {
+    id: String,
+    at: f64,
 }
 
 #[derive(Schema)]
@@ -1520,6 +1528,8 @@ struct Hiker {
     sprout: Option<Sprout>,
     climb: Option<Climb>,
     heavedAt: Option<f64>,
+    /// What goes out in their hand now, for want of a jar.
+    slipped: Option<Slipped>,
     /// Their staff has a snake carved round it.
     carved: Option<bool>,
     /// Only hikers are told.

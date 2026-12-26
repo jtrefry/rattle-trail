@@ -23,8 +23,8 @@ export const trailTime=() => Date.now()+ahead;
  */
 export function catchUp(view: Pick<View, "you" | "hikers">,jumps: number) {
   for (const one of [view.you,...view.hikers]) {
-    const {says,rolledAt,morphedAt,heavedAt,health}=one, hops=one.jumping && !("role" in one && one.role==="snake");
-    for (const at of [says?.at,rolledAt,morphedAt,heavedAt,health?.sip?.at,health?.care?.since,health?.coughedAt,hops && one.jumpUntil-jumps])
+    const {says,rolledAt,morphedAt,heavedAt,slipped,health}=one, hops=one.jumping && !("role" in one && one.role==="snake");
+    for (const at of [says?.at,rolledAt,morphedAt,heavedAt,slipped?.at,health?.sip?.at,health?.care?.since,health?.coughedAt,hops && one.jumpUntil-jumps])
       if (at) ahead=Math.max(ahead,at-Date.now());
   }
 }

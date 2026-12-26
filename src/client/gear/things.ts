@@ -374,6 +374,15 @@ function bit({cap,petals}: Alive) {
   if (!petals) return new THREE.IcosahedronGeometry(1,1);
   return cut(Array.from({length:petals*6},(_,i)=>{ const a=2*PI*i/(petals*6), out=1.5*(.55+.45*abs(cos(a*petals/2))); return [out*cos(a),out*sin(a)]; }),.25);
 }
+/** The bits by themselves, in a small heap round 0, for a hand. */
+export function bitsOf(id: string) {
+  const living=LIVING[id] ?? UNKNOWN, {bits,colors,petals}=living, many=petals ? 1 : bits;
+  const shapes=Array.from({length:many},(_,i)=>{
+    const a=i*2.4, out=many>1 ? .012+.02*((i*.37)%1) : 0;
+    return at(bit(living),out*cos(a),.008+.02*((i*.53)%1),out*sin(a),petals ? [-PI/2+.35,0,0] : [.3*sin(i),a,.3*cos(i)],petals ? .026 : .009+.006*((i*.61)%1));
+  });
+  return {shapes,color:colors[0]!};
+}
 /** A jar that hangs from 0 by a cord. `holds` is what is in it. */
 export function jar(look="",holds=""): Thing {
   const yon=look==="jar-yon", r=.032, high=.082, low=-.122, pieces: Piece[]=[], glass: Piece[]=[];
