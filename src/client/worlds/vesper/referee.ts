@@ -13,6 +13,7 @@ import type { Now, Stage } from "../painter.ts";
 import { overland } from "../parade.ts";
 import type { Way } from "../parade.ts";
 import { matte, painted, put, weld } from "../props.ts";
+import { clearest } from "../inview.ts";
 import { cues, playing } from "../scene.ts";
 import { star } from "../star.ts";
 import type { Star } from "../star.ts";
@@ -142,9 +143,14 @@ export function referee(stage: Stage) {
   pipe.rotation.set(0,2.2,.0);
   under.add(book,pipe);
   put(under,cord([[.36,.05,.24],[.44,.036,.33],[.36,.034,.44],[.2,.034,.42],[.16,.036,.36],[.27,.042,.31],[.42,.036,.4],[.52,.034,.33],[.47,.036,.2]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),.006,{steps:phone ? 30 : 60,around:5}),matte(0xb5372c,{roughness:.9}));
-  const middle=new THREE.Vector3(CHAIR.x,floor+.5,CHAIR.z), looks=new THREE.Vector3(), goal=new THREE.Vector3(), page=new THREE.Vector3(CHAIR.x+.12,floor+.05,CHAIR.z+.18), eye=new THREE.Vector3(CHAIR.x+.42,floor+.62,CHAIR.z+1.12);
+  const middle=new THREE.Vector3(CHAIR.x,floor+.5,CHAIR.z), looks=new THREE.Vector3(), goal=new THREE.Vector3(), page=new THREE.Vector3(CHAIR.x+.12,floor+.05,CHAIR.z+.18);
+  // The page can be read from the south. These are from there, from between somebody's boots and the chair, and past them on either side.
+  const around=(all: readonly (readonly [number, number, number])[])=>all.map(([x,y,z])=>new THREE.Vector3(CHAIR.x+x,floor+y,CHAIR.z+z));
+  const eyes=around([[.42,.62,1.12],[.2,.5,.76],[-.75,.5,.86]]);
+  // It turns to the sunset, which can be seen over its back, and then to you, which can be seen from in front.
+  const front=around([[-1.15,1,1],[-1.15,1,-1]]), behind=around([[1.75,1.45,.16],[1.75,1.45,-.16]]), head=new THREE.Vector3(CHAIR.x,floor+.78,CHAIR.z), sunset=new THREE.Vector3(CHAIR.x-3,floor+.85,CHAIR.z), from=new THREE.Vector3(), at=new THREE.Vector3();
   const way: Way={...LIES,steps:LIES.steps.map(step=>[...step])}, cue=cues(), seen=new THREE.Frustum(), view=new THREE.Matrix4(), ball=new THREE.Sphere(middle,1.9);
-  let who: Star | null=null, turn=0, back=true, extra=false;
+  let who: Star | null=null, eye: THREE.Vector3 | null=null, aside: THREE.Vector3 | null=null, turn=0, back=true, extra=false;
   /** Nobody ever sees a chair move by itself. */
   const watched=({camera,focus}: Now)=>Math.hypot(focus.x-CHAIR.x,focus.z-CHAIR.z)<45 && seen.setFromProjectionMatrix(view.multiplyMatrices((camera as THREE.PerspectiveCamera).projectionMatrix,camera.matrixWorldInverse)).intersectsSphere(ball);
   return (now: Now,away=false)=>{
@@ -169,10 +175,12 @@ export function referee(stage: Stage) {
       const sunset=turned.since("sunset");
       goal.set(CHAIR.x+20*Math.cos(turn),floor+4,CHAIR.z-20*Math.sin(turn));
       if (sunset>0) goal.set(CHAIR.x-20,floor+1.6,CHAIR.z-2);
-      if (turned.since("you")>0) goal.set(you.x,floor+1.5,you.z);
+      if (turned.since("you")>0) turned.mine && aside ? goal.copy(aside) : goal.set(you.x,floor+1.5,you.z);
     } else if (reading && reading.since("read")>2.4) goal.set(you.x,floor+1.4,you.z);
     // It has nothing on its nose, and does not know what anybody means.
     else if (peeking && peeking.since("turns")>.2) goal.set(peeking.x,floor+1,peeking.z);
+    // None of them farther away than this, or it would turn from them much more slowly.
+    goal.sub(head).clampLength(0,4).add(head);
     if (looks.lengthSq()) looks.lerp(goal,1-Math.exp(-now.dt*3.2)); else looks.copy(goal);
     who.play({way:seated(way,CHAIR.x,floor+.03,CHAIR.z,turn),at:way.rests[0]!,neck:.36,tail:.2,looks,winds:.6,rattles:now.still ? 0 : .5*rise(.985,1,Math.sin(time*.37))},now);
     if (turned) {
@@ -180,6 +188,16 @@ export function referee(stage: Stage) {
       cue(turned,"turn",()=>sound.rustle(1.1,.05,360),1.6);
       cue(turned,"you",()=>sound.shake(.05,0,.7),1.4);
     }
-    if (reading?.mine) close(page,eye,rise(0,1.1,reading.age)*reading.ending(1.4));
+    if (!reading) eye=null;
+    if (!turned) aside=null;
+    if (turned?.mine && turned.since("back")<-.2) {
+      aside??=clearest(now,head,front);
+      const round=now.still ? Number(turned.since("you")>.4) : turned.through("you",1.8);
+      from.lerpVectors(behind[front.indexOf(aside)]!,aside,round);
+      // Round it, and not through it.
+      from.z+=Math.sign(aside.z-CHAIR.z)*.7*Math.sin(Math.PI*round);
+      close(at.lerpVectors(sunset,head,Math.min(1,2*round)),from,turned.through("turn",1.6)*(1-rise(-1.8,-.2,turned.since("back"))));
+    }
+    if (reading?.mine) close(page,eye??=clearest(now,page,eyes),rise(0,1.1,reading.age)*reading.ending(1.4));
   };
 }

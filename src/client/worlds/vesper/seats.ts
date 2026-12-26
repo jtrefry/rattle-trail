@@ -6,10 +6,11 @@
 // are in the shape of the ground itself, so feet go down into them too.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { stony } from "../clad.ts";
-import { noise, phone, rise, speck } from "../painter.ts";
+import { clearest } from "../inview.ts";
+import { noise, phone, rise, speck, type Now, type Stage } from "../painter.ts";
 import type { Fine } from "../ground.ts";
-import { put, rock } from "../props.ts";
+import { matte, put, rock } from "../props.ts";
+import { playing } from "../scene.ts";
 import { cleared } from "./clearings.ts";
 import { fallen, faded } from "./litter.ts";
 
@@ -29,6 +30,10 @@ function seat(row: number,k: number) {
   };
 }
 const SEATS=Array.from({length:ROWS*WIDE},(_,i)=>seat(Math.floor(i/WIDE),i%WIDE)).filter(one=>one.worn>.08);
+/** The place at the front that somebody has saved. */
+const SAVED=SEATS.find((one,i)=>i>=4 && one.worn>.9)!;
+/** Whoever saved it also keeps it tidy: nothing at all grows round it, or it would hide the pebble. */
+export const tidy=(x: number,z: number)=>Math.hypot(x-SAVED.x,z-SAVED.z)<1.3;
 const near=(x: number,z: number)=>Math.abs(x-MIDDLE.x)<ROWS*DEEP/2+.6 && Math.abs(z-MIDDLE.z)<WIDE*ASIDE/2+.6;
 
 /** The hollow that a point is in, or beside: how far from its middle, where 1 is the top of the rim, and how far toward the back. */
@@ -56,6 +61,7 @@ export function polish(x: number,z: number,color: THREE.Color) {
 export const seated=(x: number,z: number)=>Math.max(sat(x,z),cleared(x,z));
 function sat(x: number,z: number) {
   const dx=(x-MIDDLE.x)/(ROWS*DEEP/2), dz=(z-MIDDLE.z)/(WIDE*ASIDE/2), out=(dx**4+dz**4)**.25;
+  if (tidy(x,z)) return 1;
   return out>1.7 ? 0 : 1-rise(.72,1.25,out+.42*noise(x*.55,z*.55)+.16*noise(x*1.9,z*1.9));
 }
 export const FINE: Fine={west:MIDDLE.x-ROWS*DEEP/2-.3,east:MIDDLE.x+ROWS*DEEP/2+.3,north:MIDDLE.z-WIDE*ASIDE/2-.3,south:MIDDLE.z+WIDE*ASIDE/2+.3,apart:phone ? .2 : .1};
@@ -65,14 +71,31 @@ export function seats() {
   const all=new THREE.Group(), bits: THREE.BufferGeometry[]=[];
   SEATS.forEach(({x,z,dusty},i)=>{
     // More in those that nobody has used for long.
-    for (let k=0;k<Math.floor(dusty*(3+8*speck(i,4)));k++) {
+    for (let k=0;k<(tidy(x,z) ? 0 : Math.floor(dusty*(3+8*speck(i,4))));k++) {
       const turn=6.28*speck(i,k+5), out=.23*Math.sqrt(speck(i,k+9)), px=x-MIDDLE.x+out*Math.sin(turn), pz=z-MIDDLE.z+out*Math.cos(turn);
       bits.push(fallen(i*3+k,.08+.17*speck(i,k+13)**2,2).translate(px,dent(px+MIDDLE.x,pz+MIDDLE.z)+.012,pz));
     }
   });
   // What casts a shadow also darkens the ground all round it, and that would be all of the rows.
   put(all,mergeGeometries(bits),faded()).castShadow=false;
-  const front=SEATS.find((one,i)=>i>=4 && one.worn>.9)!;
-  put(all,rock(.075,7,{color:0xfff2dc,top:0xffffff,cut:.2,detail:2}),stony("vesper-rock",{size:.5,color:0xf4e6d2,deep:.4}),front.x-MIDDLE.x,dent(front.x,front.z)+.04,front.z-MIDDLE.z).scale.y=.7;
+  put(all,rock(.075,7,{color:0xfff2dc,top:0xffffff,cut:.2,detail:2}),matte(0xfff4e2,{roughness:.6}),SAVED.x-MIDDLE.x,dent(SAVED.x,SAVED.z)+.04,SAVED.z-MIDDLE.z).scale.y=.7;
   return all;
+}
+
+/** Whoever looks at them sees the rows from the back, as somebody who comes late does, and then the one place that is taken. */
+export function savedPlace({height,close}: Pick<Stage, "height" | "close">) {
+  const ground=height(MIDDLE.x,MIDDLE.z), over=(x: number,up: number,z: number)=>new THREE.Vector3(x,ground+up,z);
+  const rows=over(MIDDLE.x-1.6,.35,MIDDLE.z), pebble=over(SAVED.x,-.1,SAVED.z);
+  const behind=[0,3,-3].map(aside=>over(MIDDLE.x+ROWS*DEEP/2+1.7,2.5,MIDDLE.z+aside));
+  const beside=[[1.15,.35],[1.15,-.45],[.35,1.15],[.35,-1.15]].map(([x,z])=>over(SAVED.x+x!,1.15,SAVED.z+z!));
+  const at=new THREE.Vector3(), from=new THREE.Vector3();
+  let first: THREE.Vector3 | null=null, then: THREE.Vector3 | null=null;
+  return (now: Now)=>{
+    const play=playing(now,"seats");
+    if (!play?.mine) { first=null; then=null; return; }
+    first??=clearest(now,rows,behind);
+    then??=clearest(now,pebble,beside);
+    const down=now.still ? Number(play.since("pebble")>-.6) : rise(-1.8,0,play.since("pebble"));
+    close(at.lerpVectors(rows,pebble,down),from.lerpVectors(first,then,down),rise(0,1.2,play.age)*play.ending(1.4));
+  };
 }

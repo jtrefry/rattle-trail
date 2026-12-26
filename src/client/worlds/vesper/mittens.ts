@@ -37,7 +37,7 @@ export function trodden(x: number,z: number) {
 
 /** Wool that keeps a little light, as whoever wore it was warm. */
 const warm=new Map<number,THREE.MeshStandardMaterial>();
-function lit(one: THREE.Object3D,much=.34) {
+export function lit(one: THREE.Object3D,much=.34) {
   one.traverse(node=>{
     const mesh=node as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
     if (!mesh.isMesh) return;

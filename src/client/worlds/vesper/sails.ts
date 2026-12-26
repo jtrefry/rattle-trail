@@ -85,23 +85,27 @@ const opening=(shader: Parameters<THREE.Material["onBeforeCompile"]>[0])=>{
 };
 
 /** What a sail is made of. It drinks light, except near its edges, where it is thin. */
-function drinking(map: THREE.Texture) {
+function drinking(map: THREE.Texture,parts=true) {
   const leaf=cutOut(new THREE.MeshStandardMaterial({map,normalMap:surface("vesper-sail-bump"),normalScale:new THREE.Vector2(1.1,1.1),color:0xa8a4ac,roughness:.66,...EDGES}));
   // The back never sees the sun, so it never had a reason to be quite so black. All its veins show.
   rework(leaf,"back",shader=>{ shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb*=vec3(3.4,3.1,3.8);"); });
   letThrough(leaf,{color:0xff4a18,much:1.2,both:.015,round:.5,narrow:5,share:"vesper-sail-share"});
-  return partLeaves(starlit(leaf,1,"vesper-sail-share"));
+  starlit(leaf,1,"vesper-sail-share");
+  return parts ? partLeaves(leaf) : leaf;
 }
 /** Runs along the torn edge of a loose sail, in seconds. */
 export const smolder={value:0};
 /** For one that the wind has torn off. What light it drank runs out along the tear, so it can be seen against a black sky. */
-export const loose=()=>clad("vesper-sail-cut","loose",map=>rework(drinking(map),"loose",shader=>{
+const torn=(leaf: THREE.MeshStandardMaterial)=>rework(leaf,"loose",shader=>{
   shader.uniforms.smolder=smolder;
   shader.vertexShader="attribute float rim;varying vec3 vTear;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvTear=vec3(position.yz,rim);");
   shader.fragmentShader="uniform float smolder;varying vec3 vTear;\n"+shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
     float ragged=.5+.25*sin(vTear.x*9.+smolder*1.7)+.25*sin(vTear.y*13.-vTear.x*5.-smolder*2.3),tear=smoothstep(.72-.16*ragged,1.,vTear.z);
     totalEmissiveRadiance+=vec3(1.,.27+.3*tear*tear,.05+.12*tear*tear)*tear*(1.4+2.2*tear*ragged);`);
-}));
+});
+export const loose=()=>clad("vesper-sail-cut","loose",map=>torn(drinking(map)));
+/** The same for one that somebody has picked. Whoever bends over it wants to see it, so it makes no room for them. */
+export const picked=()=>clad("vesper-sail-cut","picked",map=>torn(drinking(map,false)));
 const canvas=()=>clad("vesper-sail-cut","sail",map=>{
   const leaf=rework(drinking(map),"sail",sailing);
   // It is drawn as one shape, and the camera goes through it.

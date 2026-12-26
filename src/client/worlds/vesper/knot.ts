@@ -3,22 +3,25 @@
 
 // A leaf from the bright side and a mitten from the dark one, tied to a stone
 // where they meet. Whoever tied them had no hands, and took all evening over it.
-// The harder somebody pulls, the closer the two of them get.
+// The harder somebody pulls, the closer the two of them get. Both keep a little
+// light of their own, so they can be found in the dark.
 import * as THREE from "three";
 import { cord } from "../loft.ts";
 import { phone, rise } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { matte, put, rock } from "../props.ts";
+import { clearest } from "../inview.ts";
 import { cues, playing } from "../scene.ts";
 import { stony } from "../clad.ts";
 import { mitten, yarn } from "../valley/wool.ts";
-import { loose, looseSail } from "./sails.ts";
+import { lit } from "./mittens.ts";
+import { looseSail, picked } from "./sails.ts";
 
 /** Where the stone stands, as on the server. Its flat side looks south, to whoever comes from the trail. */
 const X=6196, Z=-15;
 /** The middle of the knot: how high, and how far in front of the middle of the stone. */
 const HIGH=.92, FRONT=.3;
-const RED=0xb0322b, STEM=0x3a2f3c;
+const RED=0xb0322b, STEM=0x5c4a5e;
 
 /** One of the two threads of the knot. Each goes five times over and under the other, so neither can leave first. */
 function thread(which: 0 | 1) {
@@ -59,7 +62,7 @@ export function stake() {
 }
 
 export function knot({group,height,close,sound}: Stage) {
-  const all=new THREE.Group(), wool=matte(RED,{roughness:1}), stem=matte(STEM,{roughness:.7}), tied=new THREE.Group();
+  const all=new THREE.Group(), wool=matte(RED,{roughness:1,emissive:RED,emissiveIntensity:.2}), stem=matte(STEM,{roughness:.7,emissive:STEM,emissiveIntensity:.2}), tied=new THREE.Group();
   all.position.set(X,height(X,Z)+HIGH,Z+FRONT);
   group.add(all);
   all.add(tied);
@@ -75,19 +78,19 @@ export function knot({group,height,close,sound}: Stage) {
   leaf.position.set(-.085,-.06,.03);
   glove.position.set(.085,-.06,.03);
   all.add(leaf,glove);
-  const sail=put(leaf,looseSail(.56,1),loose(),0,-.36,.02);
+  const sail=put(leaf,looseSail(.56,1),picked(),0,-.36,.02);
   // It hangs by its stalk, tip down, with its black side to whoever looks.
   sail.rotation.set(Math.PI,-Math.PI/2,0,"YXZ");
   leaf.add(yarn([new THREE.Vector3(.03,.03,-.01),new THREE.Vector3(0,-.02,0),new THREE.Vector3(0,-.1,.01)],STEM,.011));
-  const hand=mitten(RED,{left:true});
+  const hand=lit(mitten(RED,{left:true}));
   hand.scale.setScalar(1.7);
   // Its cuff is up, and its thumb is toward the leaf.
   hand.rotation.set(Math.PI/2,0,0);
   hand.position.set(0,-.22,-.02);
   glove.add(hand);
   glove.add(yarn([new THREE.Vector3(-.03,.03,-.01),new THREE.Vector3(0,-.02,.01),new THREE.Vector3(.0,-.12,.015)],RED,.009));
-  const at=new THREE.Vector3(X,all.position.y-.1,Z+FRONT), from=new THREE.Vector3(X+.12,all.position.y+.16,Z+FRONT+1.12), cue=cues();
-  let tight=0;
+  const at=new THREE.Vector3(X,all.position.y-.2,Z+FRONT), ways=[[.12,1.12],[.1,.74],[.95,.8],[-.95,.8]].map(([x,z])=>new THREE.Vector3(X+x!,all.position.y+.16,Z+FRONT+z!)), cue=cues();
+  let tight=0, from: THREE.Vector3 | null=null;
   return (now: Now)=>{
     all.visible=Math.hypot(now.focus.x-X,now.focus.z-Z)<70;
     if (!all.visible) return;
@@ -103,9 +106,10 @@ export function knot({group,height,close,sound}: Stage) {
     leaf.rotation.z=-.3+.34*tight+.35*pulls+breeze;
     glove.rotation.z=.34-.4*tight-.35*pulls+.8*breeze;
     leaf.rotation.y=.25*breeze;
-    if (!play) return;
+    if (!play) { from=null; return; }
     [0,.95,1.9].forEach((begin,i)=>cue(play,"pull",()=>{ sound.rustle(.3,.05+.02*i,900+300*i); sound.tone(120+50*i,.28,.05,"triangle",150+90*i); },begin));
     cue(play,"tighter",()=>sound.tone(392,.5,.05,"sine",370));
-    if (play.mine) close(at,from,rise(0,1,play.age)*play.ending(1.6));
+    // On a phone held upright they need more room, and the buttons lie over what is below.
+    if (play.mine) close(at,from??=clearest(now,at,ways).clone().sub(at).multiplyScalar(THREE.MathUtils.clamp(.75/(now.camera as THREE.PerspectiveCamera).aspect,1,1.6)).add(at),rise(0,1,play.age)*play.ending(1.6));
   };
 }

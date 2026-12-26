@@ -86,6 +86,8 @@ const stage={
       sun.target.updateMatrixWorld();
       far.draw(you(now,x,z),{snakes,hikers:[],newborns:[],gems:[],food:[],fish:[],tracks:[],dust:[],playing:{hikers:1,snakes:0}} as unknown as View,focus,camera,1/60,time+i/60);
     }
+    // A scene of whoever is asked for may bring the view close, as in the game.
+    far.comeClose(camera);
     under(lying,camera.position);
     take();
   },

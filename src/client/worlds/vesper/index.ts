@@ -10,7 +10,6 @@ import { hills, noise, phone, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage, Stand } from "../painter.ts";
 import { lump, matte, put, venomCup } from "../props.ts";
 import { AIR, HEAVEN } from "../haze.ts";
-import { lookPast } from "../still.ts";
 import { clouds, pool, ranges, SHEER } from "../vista.ts";
 import { beetles } from "./beetles.ts";
 import { breathBell, hour, wildBell } from "./bells.ts";
@@ -45,7 +44,7 @@ import { scoreboard } from "./score.ts";
 import { shadelings } from "./shadelings.ts";
 import { sounds } from "./sounds.ts";
 import { bleached, brinks, ends, landLeft, landLost } from "./ends.ts";
-import { dent, FINE, polish, seats } from "./seats.ts";
+import { dent, FINE, polish, savedPlace, seats } from "./seats.ts";
 import { stairs, toRock } from "./stair.ts";
 import { sunstair } from "./stair-rock.ts";
 import { waters } from "./water.ts";
@@ -264,7 +263,7 @@ function build(stage: Stage) {
   makeSpace(stage.realm.things.filter(one=>one.kind==="sail-tree").flatMap(one=>one.at),WOOD);
   const small=drift(stage,wood), drifting=clouds(sky,air,.34);
   // Everybody here who does something of their own.
-  const alive=[chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),shadelings(stage),coats(stage),beetles(stage),kites(stage),dance(stage),referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),lookPast(stage,{seats:"seats"})];
+  const alive=[chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),shadelings(stage),coats(stage),beetles(stage),kites(stage),dance(stage),referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),savedPlace(stage)];
   const tower=sunstair(stage), flashes=flash(stage);
   return (now: Now)=>{
     for (const one of alive) one(now);

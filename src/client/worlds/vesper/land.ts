@@ -12,6 +12,7 @@ import type { Cover, Model } from "../painter.ts";
 import { FADED, FAINT, fallen } from "./litter.ts";
 import { trodden } from "./camp.ts";
 import { crystal, foliage, limb, matte, painted, put, rock } from "../props.ts";
+import { tidy } from "./seats.ts";
 import type { Cut, Through } from "../thin.ts";
 
 const model=(fill: (group: THREE.Group)=>void): Model=>()=>{ const group=new THREE.Group(); fill(group); return group; };
@@ -130,7 +131,7 @@ export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cove
   const under=(x: number,z: number)=>.35+.65*wood(x,z);
   return [
     // Straw, which is all that is left of the last time the line stood still.
-    {is:"straw",picture:PICTURE,through:{color:0xffa060,much:.5},models:[plant("straw",.74,{sheets:3}),plant("straw",.5,{sheets:3})],apart:.42,reach:36,sway:.3,sizes:[.55,1.5],where:(x,z,trail)=>(1-trodden(x,z))*.9*mild(x,z)*(1-rise(.25,.5,wet(x,z)))*(1-.9*trodden(x,z))*walked(trail)*Math.max(.12,patch(x,z,7,1))},
+    {is:"straw",picture:PICTURE,through:{color:0xffa060,much:.5},models:[plant("straw",.74,{sheets:3}),plant("straw",.5,{sheets:3})],apart:.42,reach:36,sway:.3,sizes:[.55,1.5],where:(x,z,trail)=>(tidy(x,z) ? 0 : 1-trodden(x,z))*.9*mild(x,z)*(1-rise(.25,.5,wet(x,z)))*(1-.9*trodden(x,z))*walked(trail)*Math.max(.12,patch(x,z,7,1))},
     {is:"fern",picture:PICTURE,through:EMBER,black:.5,models:[plant("fern",.5),plant("frond",.46)],apart:.95,reach:30,sway:.16,shade:.55,sizes:[.6,1.7],where:(x,z,trail)=>.85*mild(x,z)*dry(x,z)*walked(trail)*Math.max(.09,patch(x,z,9,2))*under(x,z)},
     {is:"hood",picture:PICTURE,through:EMBER,black:.5,models:[plant("paddle",.6),plant("hood",.85)],apart:1.7,reach:34,sway:.1,shade:.6,sizes:[.55,1.5],where:(x,z,trail)=>.75*mild(x,z)*dry(x,z)*rise(1.2,2.8,trail)*patch(x,z,8,3)*under(x,z)},
     {is:"bush",picture:PICTURE,through:{color:0xd06a40,much:.3},black:.25,models:[plant("bush",.95,{sheets:3})],apart:2.2,reach:52,sway:.05,shade:.75,sizes:[.6,1.6],where:(x,z,trail)=>.6*mild(x,z)*dry(x,z)*rise(1.6,3.4,trail)*patch(x,z,12,4)},

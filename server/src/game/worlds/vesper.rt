@@ -272,9 +272,10 @@ static MOMENTS: [Moment; 37] = [
     Moment {
         act: "Look at the hollows",
         when: &[When::Hiker],
-        says: "Hundreds of round hollows in the ground, in neat rows, all facing the sun. They are seats. Somebody saved a place at the front with a pebble.",
+        says: "Round hollows in the ground, in neat rows, all facing the sun. They are seats. Somebody saved a place at the front with a pebble.",
         hint: "On the edge of Sail Wood, the ground is dented in rows.",
-        shown: "seats",
+        scene: 9.5,
+        steps: &[tells("rows", 0.6), step("pebble", 4.8)],
         ..moment("seats", Kind::Story, at(-52.0, 32.0))
     },
     Moment {
