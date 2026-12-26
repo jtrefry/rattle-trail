@@ -58,8 +58,9 @@ export function makeStroll() {
       up=approach(up,to.up,dt,.5);
       pace=approach(pace,dt ? went/dt : 0,dt,.33);
       object.position.set(x,height(x,z)+up,z);
-      if (went>.05*dt) {
-        const gap=Math.atan2(dx,dz)-object.rotation.y;
+      // It looks where it walks. When it stops, it comes back a little from where it was thought to go on to, and does not turn round for that.
+      if (Math.hypot(vx,vz)>.05) {
+        const gap=Math.atan2(vx,vz)-object.rotation.y;
         object.rotation.y+=approach(0,Math.atan2(Math.sin(gap),Math.cos(gap)),dt,.35);
       }
     },

@@ -67,6 +67,19 @@ test("a creature walks evenly, and is where it is as soon as somebody hears of i
   assert.equal(object.position.x,to.x);
 });
 
+test("a creature that stops goes on looking where it went",()=>{
+  for (const [every,slows] of [[.12,.01],[.25,.01],[.25,1],[.5,.01],[.5,3]]) {
+    const {step}=makeStroll(), object=new THREE.Group(), to={x:0,z:0,up:0};
+    for (let t=0,next=0,x=0;t<16;t+=DT) {
+      x+=1.3*Math.max(0,Math.min(1,1-(t-8)/slows))*DT;
+      if (t>=next) { next+=every; to.x=x; }
+      step(object,{...to},flat,DT);
+      if (t>4) assert.ok(Math.abs(object.rotation.y-Math.PI/2)<.01,`looks to ${object.rotation.y} at ${t} s`);
+    }
+    assert.ok(Math.abs(object.position.x-to.x)<.01);
+  }
+});
+
 test("whoever loads the page behind a creature has a place there before it takes a step",()=>{
   const object=new THREE.Group(), feet=[[.6,1,0],[-.6,1,.5],[.6,-1,.5],[-.6,-1,0]], way=[[-60,0],[60,0],[60,40],[-60,40],[-60,0]];
   object.position.set(20,0,0);
