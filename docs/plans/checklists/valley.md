@@ -33,7 +33,7 @@ Home must be worth coming back to, and it starts every story. The plan is [phase
 | VA-32 | **V2** | The leaflet can be read, with the player's own username | built | proof/VA-32-home-leaflet.png: Dear Scout, which was the name of the player; the date is a coming Tuesday  |
 | VA-33 | **V3** | The frog follows, and hops when you do | todo | |
 | VA-34 | **V4** | Thirty fireflies circle until the run ends | todo | |
-| VA-35 | **V5** | The loop is a real place that looks the same, and the arrows glow only in the dark | built | proof/S-9-home-arrows-in-the-dark.png (torch in the hand, no arrows; torch out, they glow and point on), S-9-home-loop.png; the loop is real passages of the Juniper mine, 141 m round, walked with the torch out from arrow to arrow until it was back at the first  |
+| VA-35 | **V5** | The loop is a real place that looks the same, and the arrows glow only in the dark | built | proof/S-9-home-arrows-in-the-dark.png (torch in the hand, no arrows; torch out, they glow and point on), S-9-home-loop.png; the loop is real passages of the Juniper mine, 141 m round by the map. Walked with the torch out in two halves, from the first arrow to the eighth and from the seventh to the last, 7 m from the first; not in one go  |
 | VA-36 | **V6** | The speck, the gray brick, and the white room with one light | todo | |
 | VA-37 | **V7** | The crate moves with the snake, and hikers get a startled mark | todo | |
 | VA-38 | **V8** | Animals pass in single file, and lead to a concert | built | proof/VA-38-home-concert.png: march out of the burrow, toad nods, five seats, drum, bow, home; seen by standing still for a minute on the log  |
@@ -55,7 +55,7 @@ Home must be worth coming back to, and it starts every story. The plan is [phase
 
 | | What | It passes when | State | Proof |
 |---|---|---|---|---|
-| VA-61 | **The five clues from the first day** | The hum and the breath of cool air, the serial number under a stone, the deer that always takes the same walk, "Have a nice session", and the sign | built | proof/VA-61-home-hum-and-sign.png (the seam that hums in the dark, and Back in five minutes), S-9-home-numbered-stone.png, VA-61-home-deer.png (the same walk each time); the Outfitter says Have a nice session, season, on the page of the stall  |
+| VA-61 | **The five clues from the first day** | The hum and the breath of cool air, the serial number under a stone, the deer that always takes the same walk, "Have a nice session", and the sign | built | proof/VA-61-home-hum-and-sign.png (the seam that hums in the dark, and Back in five minutes), S-9-home-numbered-stone.png, VA-61-home-deer.png (the same walk each time). The Outfitter's line is in src/client/legend.ts; read there, and no picture taken  |
 | VA-62 | **The Regular in the valley** | Always somewhere, dressed for it, with a crooked rattle | todo | |
 | VA-63 | **A gift from each world** stands or happens in the valley | Vesper's green ripple and sail tree, Plume's drifting seed, Thaw's patch with its own year and the clink on the shelf, Umbra's bigger Echo cave, and the lamp of the twins | todo | |
 | VA-64 | **Beside the old valley** | Pictures from 20 spots, before and after. Nothing is worse, and anything new matches | todo | |

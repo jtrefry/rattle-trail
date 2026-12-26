@@ -71,7 +71,7 @@ The plan is [Thaw](../thaw.md).
 | TH-67 | **T7** | The clink wakes in the kettle, and everybody knows | built | proof/TH-67-kettle.png, played in winter  |
 | TH-68 | **T8** | You bury, and draw a map that a stranger can use. Another waits next year | todo | |
 | TH-69 | **T9** | Ten hold hands, and the hunting stops | todo | |
-| TH-70 | **T10** | It is nearer each year, by a measured amount, up to the fifth | todo | |
+| TH-70 | **T10** | It is nearer each year, by a measured amount, up to the fifth | built | proof/TH-70-stakes.png (a stake for each year, and the mound about 3 m nearer each year), proof/TH-70-secret.txt (all distances, and the words on the fifth visit, on foot)  |
 
 ## To carry home, and what it sends home
 

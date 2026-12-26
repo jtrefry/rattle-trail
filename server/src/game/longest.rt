@@ -85,8 +85,8 @@ impl Watch {
         let mut ground = self.ground.take().unwrap_or_default();
         let new = ground.iter().filter(|square| **square == here).count() < 2 && !ground.iter().rev().take(SINCE).any(|square| *square == here);
         if new {
-            if ground.len() >= REMEMBERED {
-                ground = ground.split_off(1.min(ground.len()));
+            if 0 < ground.len() && REMEMBERED <= ground.len() {
+                ground.remove(0);
             }
             ground.push(here);
         }
