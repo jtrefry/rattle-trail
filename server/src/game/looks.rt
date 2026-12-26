@@ -122,7 +122,7 @@ static MINES: [Other; 33] = [
     ("star-grotto", "The star grotto", "The stars are crystals. There are more of them than you would think, and nobody has named one."),
 ];
 
-static VESPER: [Other; 43] = [
+static VESPER: [Other; 50] = [
     ("carvings", "A flat rock", "There is frost all over it, and something under the frost. It is not in the mood to be read."),
     ("lake", "A lake, half frozen", "Half of it is always thawing, and the other half is always freezing. Neither has ever won."),
     ("lake-ice", "A lake, for walking on", "It was water a minute ago, and it will be again. In between, there is a bell out there."),
@@ -144,7 +144,14 @@ static VESPER: [Other; 43] = [
     ("blank-stone", "A blank stone", "All the others have scratches on them. Nobody has written on this one. Not on the sunny side."),
     ("lost-mitten", "One mitten", "Just the one, and nobody near it. The fingers are pointing at something."),
     ("mitten-nest", "A nest", "Round, warm, and made of something that you have at home."),
-    ("tracks", "Tracks", "Two lines in the sand, side by side."),
+    ("tracks", "Tracks", "Two lines in the sand, side by side, and as straight as if somebody had used a ruler."),
+    ("glass-wave", "A wave, standing still", "It was sand, and then it was in a hurry. Light goes straight through it, and so does a flare."),
+    ("glass-foot", "The foot of a wave", "As thick as a wall, and as green as a bottle."),
+    ("glass-fin", "Green glass", "A splash that never came down. It is no shade at all."),
+    ("glass-kettle", "A kettle, and no fire", "It is on, all the same. You only have to wait."),
+    ("gate-rock", "A red pillar", "One of two. They have been letting the sun go first for a very long time."),
+    ("gate-prints", "Footprints", "They all go the same way: out."),
+    ("flare-flower", "Flare flowers", "They are not waiting for the sun. They have that. They are waiting for what comes after it."),
     ("straw", "Evening straw", "It has grown sideways in the same wind for a million years. It calls this standing up."),
     ("fern", "Red ferns", "In a red light a green leaf is a black one. So these did not bother."),
     ("hood", "Hoodleaf", "Broad, dark leaves, held out to the sun like hands to a stove."),

@@ -5,12 +5,15 @@
 // evening. There has only been one evening, and they have argued about that
 // too. Somebody with no hands and a great deal of time cut them.
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { drawOn } from "../../draw-on.ts";
 import { rise, speck } from "../painter.ts";
 import type { Model } from "../painter.ts";
 import { clad } from "../surfaces.ts";
-import { climb, FOOT, HALF, MIDDLE, RISE, spot, SUMMIT, TREAD } from "./stair.ts";
+import { BROAD, climb, DEEP, FLIGHT, FOOT, HALF, MIDDLE, RISE, spot, STARTS, SUMMIT, TREAD, WAY } from "./stair.ts";
 
+/** The middle of the scoreboard, as the stair counts. */
+const BOARD=STARTS[6]!+FLIGHT+DEEP[6]!/2;
 /** One picture of marks is this large on the wall, in meters. */
 const WIDE=4.2, HIGH=2.1, DOTS=1024;
 
@@ -39,6 +42,22 @@ function canvas(wide: number,high: number) {
   sheet.width=wide; sheet.height=high;
   pen.lineCap="round";
   return {sheet,pen};
+}
+/** Grit and old scratches on whatever is drawn already, so that it is a part of the rock. */
+function weathered(pen: CanvasRenderingContext2D,wide: number,high: number,seed: number) {
+  pen.save();
+  pen.globalCompositeOperation="source-atop";
+  for (let i=0,many=wide*high/52;i<many;i++) {
+    const dark=speck(i,seed)<.62;
+    pen.fillStyle=dark ? `rgba(66,20,8,${.1+.36*speck(i,seed+1)**2})` : `rgba(255,214,170,${.08+.3*speck(i,seed+1)**2})`;
+    pen.beginPath(); pen.arc(wide*speck(i,seed+2),high*speck(i,seed+3),.7+2.6*speck(i,seed+4)**3,0,7); pen.fill();
+  }
+  for (let i=0;i<wide/22;i++) {
+    const x=wide*speck(i,seed+5), y=high*speck(i,seed+6), long=20+70*speck(i,seed+7);
+    pen.strokeStyle=`rgba(70,24,10,${.1+.2*speck(i,seed+8)})`; pen.lineWidth=1.2;
+    pen.beginPath(); pen.moveTo(x,y); pen.lineTo(x+long,y+long*(speck(i,seed+9)-.5)); pen.stroke();
+  }
+  pen.restore();
 }
 function carved(sheet: HTMLCanvasElement,around: boolean) {
   const map=new THREE.CanvasTexture(sheet);
@@ -70,7 +89,8 @@ export function tallies(phone: boolean): THREE.Mesh {
       const y=low+RISE*1.5+(1.72+.3*speck(Math.floor(i/3),43))*t;
       spots.push(x-MIDDLE.x,y,z-MIDDLE.z);
       ways.push(up/WIDE,y/HIGH);
-      shades.push(1,1,1,row===0 || row===3 ? 0 : .82*rise(0,1,end));
+      // There are none across the scoreboard.
+      shades.push(1,1,1,row===0 || row===3 ? 0 : .82*rise(0,1,end)*rise(1.1,1.6,Math.abs(up-BOARD)));
       if (i && row) { const a=spots.length/3-1; faces.push(a-1,a-5,a-4, a-1,a-4,a); }
     });
   }
@@ -83,6 +103,59 @@ export function tallies(phone: boolean): THREE.Mesh {
   return new THREE.Mesh(shape,look);
 }
 
+/**
+ * A sun beside each great step, and the edge of the rock across it: that is how
+ * much of it one can see from there. On the first there is none, and at the top
+ * there is all of it. Whoever cut them was patient, and wanted others to climb on.
+ */
+export function suns(): THREE.Mesh {
+  const CELL=256, look=clad("vesper-rock","suns",()=>{
+    const {sheet,pen}=canvas(3*CELL,3*CELL);
+    for (let i=0;i<9;i++) {
+      const x=(i%3+.5)*CELL, y=(Math.floor(i/3)+.5)*CELL, wide=CELL*.27, line=y+wide-2*wide*(1-i/8);
+      pen.save();
+      // The rock was rubbed smooth first.
+      const smooth=pen.createRadialGradient(x,y,wide,x,y,CELL*.46);
+      smooth.addColorStop(0,"rgba(188,108,72,.92)"); smooth.addColorStop(.6,"rgba(184,102,66,.75)"); smooth.addColorStop(1,"rgba(184,102,66,0)");
+      pen.fillStyle=smooth;
+      pen.fillRect(x-CELL/2,y-CELL/2,CELL,CELL);
+      // What one sees of it is as bright as sand, and the rest is dug out.
+      pen.beginPath(); pen.arc(x,y,wide,0,2*Math.PI); pen.clip();
+      pen.fillStyle="rgba(58,24,16,.94)"; pen.fillRect(x-wide,y-wide,2*wide,2*wide);
+      const shine=pen.createLinearGradient(0,y-wide,0,y+wide);
+      shine.addColorStop(0,"#f7cf96"); shine.addColorStop(1,"#e0935a");
+      if (i) {
+        pen.fillStyle=shine;
+        pen.beginPath(); pen.moveTo(x-wide,y-wide); pen.lineTo(x+wide,y-wide);
+        for (let k=0;k<=8;k++) pen.lineTo(x+wide-wide*k/4,(i===8 ? y+wide : line)+(i===8 ? 4 : 7*(speck(k,i+300)-.5)));
+        pen.fill();
+      }
+      pen.restore();
+      cut(pen,()=>{ pen.arc(x,y,wide,0,2*Math.PI); },CELL*.026);
+      for (let k=0;k<14;k++) {
+        const turn=2*Math.PI*(k+.2*speck(k,i+310))/14, from=wide*1.16, to=wide*(1.34+.12*speck(k,i+320));
+        // Only the rays that one would see.
+        if (y-from*Math.cos(turn)<(i===8 ? Infinity : line)) cut(pen,()=>{ pen.moveTo(x+from*Math.sin(turn),y-from*Math.cos(turn)); pen.lineTo(x+to*Math.sin(turn),y-to*Math.cos(turn)); },CELL*.02);
+      }
+      if (i<8) cut(pen,()=>{ pen.moveTo(x-wide*1.35,line+5); pen.quadraticCurveTo(x-wide*.3,line-6,x,line+2); pen.quadraticCurveTo(x+wide*.5,line+8,x+wide*1.35,line-3); },CELL*.024);
+    }
+    weathered(pen,3*CELL,3*CELL,500);
+    return carved(sheet,true);
+  });
+  const parts=STARTS.map((from,i)=>{
+    const size=i===8 ? 1.5 : 1.05, up=from+FLIGHT+(i===8 ? 1.7 : Math.min(DEEP[i]!/2,.9)), {x,z}=spot(up,-(i===8 ? BROAD : HALF)+.02);
+    // Over the scoreboard there is more room than beside it.
+    const one=new THREE.PlaneGeometry(size,size), ways=one.attributes.uv!, high=RISE*10*(i+1)+(i===6 ? 2.95 : i===8 ? 1.75 : 1.5);
+    for (let k=0;k<4;k++) ways.setXY(k,(i%3+ways.getX(k))/3,(2-Math.floor(i/3)+ways.getY(k))/3);
+    one.setAttribute("color",new THREE.Float32BufferAttribute(new Float32Array(16).fill(1),4));
+    // It looks across the steps to the open side.
+    return one.rotateY(Math.atan2(WAY.z,-WAY.x)).translate(x-MIDDLE.x,high,z-MIDDLE.z);
+  });
+  const mesh=new THREE.Mesh(mergeGeometries(parts),look);
+  mesh.renderOrder=1;
+  return mesh;
+}
+
 /** SET, and NOT YET. It looks at +z, and its middle is over the step in front of it. */
 export const scoreboard: Model=()=>{
   const one=new THREE.Group(), wide=2.5, high=1.56, dots=1024;
@@ -90,7 +163,7 @@ export const scoreboard: Model=()=>{
     const {sheet,pen}=canvas(dots,dots*high/wide), down=sheet.height, seed=7;
     // Somebody has rubbed the rock smooth first, and drawn a line round it and down the middle.
     const smooth=pen.createLinearGradient(0,0,0,down);
-    smooth.addColorStop(0,"rgba(214,158,118,.9)"); smooth.addColorStop(1,"rgba(190,130,96,.9)");
+    smooth.addColorStop(0,"rgba(198,122,82,.92)"); smooth.addColorStop(1,"rgba(172,94,60,.9)");
     pen.fillStyle=smooth;
     pen.beginPath(); pen.roundRect(18,18,dots-36,down-36,34); pen.fill();
     cut(pen,()=>{ pen.roundRect(30,30,dots-60,down-60,26); },9);
@@ -114,6 +187,7 @@ export const scoreboard: Model=()=>{
     // Nobody has won so far.
     for (const [x,lean] of [[.25,-.06],[.73,.05]] as const) cut(pen,()=>{ pen.ellipse(dots*x,down*.43,down*.082,down*.118,lean,0.2,6.42); },down*.032);
     for (let row=0;row<5;row++) for (let i=0,x=dots*.07;x<dots*.9;i++) { const tall=down*.058*(1+.2*speck(i,row+50)); five(pen,x,down*(.665+.066*row),tall,row*77+i+900); x+=tall*(1.45+.25*speck(i,row+60)); }
+    weathered(pen,dots,down,520);
     return carved(sheet,false);
   }));
   mesh.material.userData.alone=true;

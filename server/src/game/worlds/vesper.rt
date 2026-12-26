@@ -11,7 +11,9 @@
 pub mod beetles;
 pub mod caches;
 pub mod flare;
+pub mod flats;
 pub mod friends;
+pub mod gate;
 mod hollow;
 mod homeward;
 pub mod ice;
@@ -57,8 +59,9 @@ const fn at(x: f64, z: f64) -> Pt {
     Pt { x: X + x, z }
 }
 
-const FLATS: Pt = at(-470.0, 110.0);
-const GATE: Pt = at(-590.0, 0.0);
+/// Where the two tracks end, in the middle of a dune, and where they come from.
+const TRACKS: Pt = at(-258.0, 66.0);
+const TRACKS_FROM: Pt = at(-292.0, 118.0);
 const HOLLOW: Pt = at(70.0, -110.0);
 const ICE: Pt = at(420.0, 60.0);
 const ORCHARD: Pt = at(190.0, -80.0);
@@ -117,8 +120,8 @@ pub static WORLD: World = World {
             Place { id: "bell-hollow", name: "Bell Hollow", at: HOLLOW, range: 26.0 },
             Place { id: "rivers-end", name: "Where the River Ends", at: at(river::END, river::POOL_SOUTH), range: 25.0 },
             Place { id: "sunstair", name: "The Sunstair", at: stair::MIDDLE, range: 30.0 },
-            Place { id: "glass-flats", name: "The Glass Flats", at: FLATS, range: 45.0 },
-            Place { id: "furnace-gate", name: "The Furnace Gate", at: GATE, range: 25.0 },
+            Place { id: "glass-flats", name: "The Glass Flats", at: flats::MIDDLE, range: 45.0 },
+            Place { id: "furnace-gate", name: "The Furnace Gate", at: gate::MIDDLE, range: 25.0 },
             Place { id: "frost-orchard", name: "The Frost Orchard", at: ORCHARD, range: 34.0 },
             Place { id: "listening-ice", name: "The Listening Ice", at: ICE, range: 44.0 },
             Place { id: "long-dark", name: "The Long Dark", at: at(540.0, 60.0), range: 44.0 },
@@ -163,7 +166,7 @@ pub static WORLD: World = World {
             (1, at(270.0, -18.0)),
             (2, at(-128.0, 78.0)),
             (2, at(104.0, -130.0)),
-            (3, at(-470.0, 20.0)),
+            (3, at(-484.0, 120.0)),
             (3, at(-446.0, -90.0)),
             (4, at(400.0, 92.0)),
             (4, at(300.0, 100.0)),
@@ -273,7 +276,7 @@ static LEDGES: [Ledge; 1] = [Ledge {
     high: 7.0,
 }];
 
-static MOMENTS: [Moment; 38] = [
+static MOMENTS: [Moment; 40] = [
     // What somebody left on the ledge. Only a rope gets there.
     Moment {
         act: "Unfold it",
@@ -517,8 +520,30 @@ static MOMENTS: [Moment; 38] = [
     },
     Moment {
         act: "Look along the tracks",
-        says: "Two straight tracks, as if from small wheels, come out of the desert side by side. They go up to the foot of a dune, and stop. There are no tracks going back.",
-        ..moment("tracks", Kind::Trace, at(-258.0, 52.0))
+        shown: "tracks",
+        range: 5.0,
+        says: "Two straight tracks, quite fresh, as if from small wheels. They come out of the desert side by side, go up a dune, and stop in the middle of it. There are no tracks going back. There are no wheels, either.",
+        wobble: "it said beep. i said nothing",
+        hint: "In the west, somebody has drawn two straight lines on a dune. They are easier to see from above.",
+        ..moment("tracks", Kind::Trace, TRACKS)
+    },
+    Moment {
+        act: "Look at the kettle",
+        shown: "glass-kettle",
+        range: 3.0,
+        says: "A kettle, on bare glass, with no fire anywhere. Every minute or so a bright spot creeps over it, and it boils. There are two cups. One has been used, and the other has been waiting for some time.",
+        wobble: "mind the spot. it is not looking where it goes",
+        hint: "On the Glass Flats somebody makes tea without a fire.",
+        ..moment("kettle", Kind::Trace, flats::KETTLE)
+    },
+    Moment {
+        act: "Look at the footprints",
+        shown: "gate-prints",
+        range: 6.0,
+        says: "A great many footprints go out between the pillars, into the light, and not one comes back. Then you see that every second track is deeper at the toes. Everybody came back. They walked backward, to worry you.",
+        wobble: "works every time",
+        hint: "People go out through the Furnace Gate. Look at the ground, and count who comes back.",
+        ..moment("gate", Kind::Trace, gate::MIDDLE)
     },
     // The living things.
     Moment {
@@ -664,7 +689,7 @@ pub fn things() -> Vec<Thing> {
         Thing { turn: 2.4, ..thing("board", BOARD, 0.5) },
         thing("blank-stone", SHADOW_STONE, 0.7),
         thing("mitten-nest", mittens::NEST, 0.0),
-        thing("tracks", at(-258.0, 52.0), 0.0),
+        thing("tracks", TRACKS, 0.0),
         thing("cup", at(-240.0, -20.0), 0.0),
         thing("cup", at(252.0, 20.0), 0.0),
         thing("kite", at(-160.0, -40.0), 0.5),
@@ -681,6 +706,8 @@ pub fn things() -> Vec<Thing> {
         Thing { size: 2.2, ..thing("sail-tree", at(-66.0, -29.0), 1.0) },
         Thing { size: 3.0, ..thing("sail-tree", at(-79.0, -5.0), 1.3) },
     ];
+    out.extend(flats::things());
+    out.extend(gate::things());
     out.extend(nine::places().map(|at| thing("old-bell", at, 0.0)));
     out.extend(caches::CACHES.iter().map(|at| Thing { turn: caches::faces(*at), ..thing("cache", *at, 0.5) }));
     out.extend(mittens::things());
@@ -703,8 +730,11 @@ pub fn things() -> Vec<Thing> {
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
         let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 4.0);
         for thing in grown {
+            let far = dist(thing.at, flats::MIDDLE);
+            let fits = if thing.kind == "glass-fin" { far > flats::OPEN + 3.0 && far < flats::REACH } else { far > flats::REACH + 3.0 };
             // Inside the stones there is only frost, and on the lake only ice.
-            let bare = !hollow::near(thing.at)
+            let bare = fits
+                && !hollow::near(thing.at)
                 && queue::line(thing.at) > 5.0
                 && !river::near(thing.at, thing.wide + river::BANK)
                 && dist(thing.at, at(540.0, 60.0)) > ROUND + 3.0
@@ -720,6 +750,8 @@ pub fn things() -> Vec<Thing> {
     grow(15, "kite", 14, Area::around(at(-130.0, -90.0), 100.0, 70.0), 0.5, (0.8, 1.3));
     grow(16, "stone", 150, Area::around(CAMP, 300.0, 210.0), 0.8, (0.5, 1.6));
     grow(17, "red-rock", 170, Area::around(at(-450.0, 0.0), 165.0, 215.0), 1.1, (0.6, 2.4));
+    // Splashes, round the edge of the glass. The middle stays open.
+    grow(21, "glass-fin", 90, Area::around(flats::MIDDLE, 40.0, 40.0), 0.45, (0.8, 2.6));
     grow(20, "ice-tree", 60, Area::around(at(400.0, 0.0), 200.0, 200.0), 0.4, (0.7, 1.6));
     grow(19, "ice", 230, Area::around(at(450.0, 0.0), 165.0, 215.0), 0.9, (0.6, 2.2));
     grow(21, "lantern", 58, Area::around(at(545.0, 48.0), 72.0, 88.0), 0.3, (0.65, 1.55));
@@ -798,6 +830,10 @@ fn wall(keep: &[Pt]) -> Vec<Thing> {
 fn keep() -> Vec<Pt> {
     let mut out = vec![CAMP, at(0.0, -6.0), at(540.0, 60.0), at(-95.5, 52.0)];
     out.extend(stair::clear());
+    // All along the tracks, and out through the gate into the light.
+    let along = |from: Pt, to: Pt, part: f64| pt(from.x + (to.x - from.x) * part, from.z + (to.z - from.z) * part);
+    out.extend((-1..=16).map(|i| along(TRACKS, TRACKS_FROM, f64::from(i) / 16.0)));
+    out.extend((-2..=6).map(|i| pt(gate::MIDDLE.x - 5.0 * f64::from(i), gate::MIDDLE.z)));
     out.extend(BELLS);
     out.extend(mittens::way());
     out.extend(pacers::meals());
@@ -824,8 +860,7 @@ pub struct Kept {
     pub shadow: shadow::Kept,
     pub caches: caches::Kept,
     pub kites: kites::Dance,
-    /// When the sun last flashed, for those who had to be told.
-    pub flashed: f64,
+    pub flare: flare::Told,
 }
 
 pub fn tend(game: &mut Game) -> bool {

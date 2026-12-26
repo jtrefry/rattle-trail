@@ -7,10 +7,19 @@
 // than it is, and as much smaller: that looks the same, to the last dot, and
 // the haze only gets as much of it as there is of it over that distance.
 import * as THREE from "three";
+import type { Compiled } from "../../rework.ts";
 
 const from=new THREE.Vector3(), move=new THREE.Matrix4(), size=new THREE.Matrix4();
 
-/** Have `object` loom from `far` meters on. Call what this returns for each frame, with where the camera is. */
+/** Have what looms be lit, and have its grain lie, as it is where it stands, and not where it is drawn. `share` is what `looming` says. */
+export function truly(shader: Compiled,share: { value: number }) {
+  shader.uniforms.loomed=share;
+  shader.vertexShader="uniform float loomed;\n"+shader.vertexShader.replace("stoneAt=(modelMatrix*stands).xyz;","stoneAt=cameraPosition+((modelMatrix*stands).xyz-cameraPosition)/loomed;");
+  shader.fragmentShader="uniform float loomed;\n"+shader.fragmentShader.replace("#include <lights_fragment_begin>",THREE.ShaderChunk.lights_fragment_begin)
+    .replace("vec3 stands=cameraPosition-vViewPosition*mat3(viewMatrix);","vec3 stands=cameraPosition-vViewPosition*mat3(viewMatrix)/loomed;");
+}
+
+/** Have `object` loom from `far` meters on. Call what this returns for each frame, with where the camera is: it says how much nearer it is drawn, as a share. */
 export function looming(object: THREE.Object3D,far=104) {
   object.updateMatrix();
   const stands=object.matrix.clone();
@@ -20,5 +29,6 @@ export function looming(object: THREE.Object3D,far=104) {
     object.matrix.copy(stands);
     if (share<1) object.matrix.premultiply(move.makeTranslation(from.copy(camera).negate())).premultiply(size.makeScale(share,share,share)).premultiply(move.makeTranslation(camera));
     object.matrixWorldNeedsUpdate=true;
+    return share;
   };
 }

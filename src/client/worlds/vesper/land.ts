@@ -11,6 +11,7 @@ import { noise, phone, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
 import { FADED, FAINT, fallen } from "./litter.ts";
 import { trodden } from "./camp.ts";
+import { bloom } from "./flare.ts";
 import { glass } from "./orchard.ts";
 import { crystal, foliage, limb, matte, painted, put, rock } from "../props.ts";
 import { tidy } from "./seats.ts";
@@ -71,6 +72,17 @@ export const EMBER: Through={color:0xff5a30,much:.35};
 const PALE=new THREE.Color(2.9,2.6,2.5), COLD=new THREE.Color(2.2,2.7,3.5);
 const leaf=(seed: number,long: number): Model=>()=>new THREE.Group().add(new THREE.Mesh(fallen(seed,long),new THREE.MeshBasicMaterial()));
 
+/** Flowers that open while the sky is full of color, each in its own time, and shine a little. */
+const opens: NonNullable<Cover["also"]>=shader=>{
+  shader.uniforms.bloom=bloom;
+  shader.vertexShader="uniform float bloom;varying float open_;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+    open_=smoothstep(0.,1.,1.6*bloom-.6*fract(instanceMatrix[3].x*.37+instanceMatrix[3].z*.53));
+    transformed.xz*=mix(.17,1.,open_);
+    transformed.y*=mix(1.12,1.,open_);`);
+  shader.fragmentShader="varying float open_;\n"+shader.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=mix(vec3(.42,.3,.26),vec3(1.),open_);")
+    .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*open_*.55;");
+};
+
 type Share=(x: number,z: number)=>number;
 export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cover[] {
   /** Neither in the water, nor on the ice, nor where somebody sits. */
@@ -96,6 +108,14 @@ export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cove
   const succulent=(seed: number,flower: boolean): Model=>model(one=>{
     one.add(new THREE.Mesh(leaves({count:9,long:.17,wide:.07,rise:.5,belly:.6,root:0x5a2f2a,tip:0xf08a58,seed}),painted()),new THREE.Mesh(leaves({count:5,long:.12,wide:.06,rise:.8,belly:.6,root:0x7a3a30,tip:0xffb884,seed:seed+4}),painted()));
     if (flower) one.add(new THREE.Mesh(leaves({count:6,long:.07,wide:.035,rise:.3,from:.2,root:0xfff0c0,tip:0xffd05a}),painted()));
+  });
+  // A bud like the point of a spear, shut for as long as anybody waits for it. See `opens`.
+  const bud=(seed: number): Model=>model(one=>{
+    const tall=.07+.05*speck(seed,2);
+    one.add(new THREE.Mesh(leaves({count:5,long:.13,wide:.035,rise:.25,root:0x4a2c26,tip:0x8a5a44,seed}),painted()),
+      new THREE.Mesh(limb([[0,-.02,0],[.01,tall*.6,0],[0,tall,0]],.009,.006,4,3),matte(0x5a3a30)),
+      new THREE.Mesh(leaves({count:phone ? 6 : 9,long:.17,wide:.07,rise:.42,belly:.4,root:0xb8ffd0,tip:0x12b46a,seed:seed+2}).translate(0,tall,0),painted()),
+      new THREE.Mesh(leaves({count:phone ? 4 : 7,long:.1,wide:.045,rise:.95,belly:.5,root:0xffe9a0,tip:0x7a34e8,seed:seed+5}).translate(0,tall+.005,0),painted()));
   });
   // Frost grows into the wind, a feather at a time.
   const feather=(seed: number): Model=>small(blades({count:12,tall:.32,wide:.06,spread:.12,lean:.4,droop:.2,root:0x6f8fc0,tip:0xf4fbff,seed}));
@@ -124,6 +144,7 @@ export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cove
     {is:"fallen",picture:"vesper-sail-cut",tint:FADED,through:FAINT,black:.75,models:[leaf(1,.42),leaf(5,.3),leaf(9,.6)],apart:.62,reach:26,shade:.3,sizes:[.5,1.5],where:(x,z,trail)=>.55*wood(x,z)*rise(.5,1.6,trail)*dry(x,z)**4},
     {is:"lamp",models:[lamp(1),lamp(5)],apart:1.5,reach:36,glow:.55,sizes:[.7,1.7],where:(x,z,trail)=>.45*mild(x,z)*dry(x,z)*rise(1,2,trail)*rise(.2,.55,noise(x/8-30,z/8)+.5*noise(x/2.2,z/2.2))},
     {is:"succulent",models:[succulent(1,false),succulent(3,true),succulent(6,false)],apart:1.2,reach:28,sizes:[.6,1.7],where:(x,z,trail)=>.7*hot(x,z)*walked(trail)*rise(-.1,.45,noise(x/9,z/9))},
+    {is:"flare-flower",models:[bud(3),bud(8)],apart:1.15,reach:34,sway:.12,sizes:[.8,2.1],also:opens,where:(x,z,trail)=>.75*Math.max(hot(x,z),.3*mild(x,z))*dry(x,z)*walked(trail)*patch(x,z,10,8,-.25,.35)},
     {is:"straw",picture:PICTURE,tint:0xffe0b0,through:{color:0xffd090,much:.8},models:[plant("straw",.5),plant("bush",.5)],apart:.8,reach:28,sway:.3,sizes:[.6,1.4],where:(x,z,trail)=>.9*hot(x,z)*walked(trail)*patch(x,z,8,6)},
     {is:"frost",models:[feather(1),feather(4),feather(8)],apart:.72,reach:28,sizes:[.6,1.8],where:(x,z,trail)=>cold(x,z)*dry(x,z)*walked(trail)*rise(-.4,.4,noise(x/8,z/8))},
     {is:"rime",models:[moss(12,0x7f97bf,0xf4f9ff,.35)],apart:1.6,reach:32,sizes:[.8,3],where:(x,z,trail)=>.6*cold(x,z)*dry(x,z)*rise(1.2,3,trail)},

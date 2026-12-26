@@ -28,6 +28,7 @@ import { DARK } from "./worlds/thin.ts";
 import { buildLedges, dipping, holes, ledgePictures, levelled, nearLedge } from "./worlds/ledge.ts";
 import { growCover } from "./worlds/cover.ts";
 import { makePrints } from "./worlds/prints.ts";
+import { roofing } from "./worlds/roof.ts";
 import { followed, makeWalk, treadOf, wornBy } from "./worlds/tread.ts";
 import { herd, makeSight } from "./worlds/herd.ts";
 import type { Herd } from "./worlds/herd.ts";
@@ -289,7 +290,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   const cast: Cue[]=[], solid: THREE.Object3D[]=[things,ledges.solid], rooms: Room[]=[], dip=dipping(realm.ledges);
   const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,solid,rooms,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },stroll:(x,z,fast=false)=>{ world.stroll={x,z,fast}; },roll:turn=>{ world.rolled=turn; },
     close(at,from,share) { world.close={at,from,share}; }};
-  const live=painter.build?.(stage), events=makeEvents(stage);
+  const live=painter.build?.(stage), events=makeEvents(stage), roof=roofing(group,floor,sound);
 
   // ---- The ground, a square at a time ----
 
@@ -598,6 +599,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
         if (object.visible) move?.(now,stroll.pace);
       });
       prints?.follow();
+      roof(now,[you,...view.hikers].filter(one=>!one.climb?.how && one.gear?.some(({id,on})=>id==="sunshade" && on)).map(({x,z})=>({x:nearest(x,focus.x),z})));
       const goers=[you,...view.hikers].flatMap(({along})=>along ? [along] : []);
       company.stream((ride,place)=>goers.some(one=>one.ride===ride && one.place===place),now.time,which=>creatures[which]?.stroll.pace ?? 0);
       bag.visible=Boolean(there.fallen);

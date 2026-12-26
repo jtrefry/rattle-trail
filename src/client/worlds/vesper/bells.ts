@@ -15,6 +15,7 @@ import { clad } from "../surfaces.ts";
 import { cutOut, EDGES, letThrough, sheets } from "../thin.ts";
 import { WIND, WINDY } from "../wind.ts";
 import { COLORS } from "./chimes.ts";
+import { bloom } from "./flare.ts";
 import { EMBER, PLANTS } from "./land.ts";
 
 /** What time it is on Vesper, from 0 to 1, for all the bells that nobody has drunk from. */
@@ -42,8 +43,8 @@ export function glassy(own?: { value: number }) {
   // Its shape is worked out from where its own middle is.
   look.userData.alone=true;
   return rework(look,"bell"+(own ? "-own" : ""),shader=>{
-    Object.assign(shader.uniforms,WIND,own ? {own} : {hour,song});
-    shader.vertexShader=`uniform float ${own ? "own" : "hour,song"};varying float full,size,sighs,hue;varying vec3 core;varying vec2 seam;${WINDY}
+    Object.assign(shader.uniforms,WIND,{bloom},own ? {own} : {hour,song});
+    shader.vertexShader=`uniform float bloom,${own ? "own" : "hour,song"};varying float full,size,sighs,hue;varying vec3 core;varying vec2 seam;${WINDY}
       vec3 folded(vec3 p,float air,float mood){
         float turn=atan(p.x,p.z),up=clamp(p.y/.95,0.,1.),slack=1.-air;
         // Slack, it is a bag with nothing in it: narrow at the top, deep folds, and it leans on itself.
@@ -53,6 +54,10 @@ export function glassy(own?: { value: number }) {
         p.xz+=slack*up*up*vec2(sin(mood*6.28),cos(mood*6.28))*.42;
         // The top hangs over.
         p.y-=slack*.3*up*up*up;
+        // Under a sky full of color its mouth opens, as wide as a cup.
+        float mouth=bloom*air*smoothstep(.72,1.,up);
+        p.xz+=.17*mouth*normalize(p.xz+vec2(1e-4));
+        p.y-=.07*mouth;
         return p;
       }
       `+shader.vertexShader.replace("#include <uv_vertex>",`#include <uv_vertex>
@@ -69,6 +74,7 @@ export function glassy(own?: { value: number }) {
         full*=(.82+.18*fract(mood*5.7))*(1.+.03*sin(breeze*1.6+mood*20.));
         hue=fract(mood*7.3);
         sighs=pow(.5+.5*sin(dot(root.xz,vec2(.23,.17))-breeze*.55+2.4*sin(root.z*.09+breeze*.06)),9.);
+        full=max(full,smoothstep(0.,1.,1.5*bloom-.5*mood));
         vec3 shape=folded(position,full,mood),side=folded(position+vec3(normal.z,0.,-normal.x)*.03,full,mood),over=folded(position+cross(normal,vec3(normal.z,0.,-normal.x))*.03,full,mood);
         vec2 nods=push(root.xz)*.05*shape.y;
         seam=vec2(uv.x*${RIBS}.+mood,position.y);
@@ -79,7 +85,7 @@ export function glassy(own?: { value: number }) {
         core=(modelViewMatrix*center).xyz;size=length((modelViewMatrix*across).xyz);`)
       .replace("#include <beginnormal_vertex>","vec3 objectNormal=normalize(cross(side-shape,over-shape)+normal*1e-4);\nif (dot(objectNormal,normal)<0.) objectNormal=-objectNormal;")
       .replace("#include <begin_vertex>","vec3 transformed=shape+vec3(nods.x,0.,nods.y);");
-    shader.fragmentShader=`varying float full,size,sighs,hue;varying vec3 core;varying vec2 seam;vec3 burning;\n`+shader.fragmentShader
+    shader.fragmentShader=`uniform float bloom;varying float full,size,sighs,hue;varying vec3 core;varying vec2 seam;vec3 burning;\n`+shader.fragmentShader
       .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
         {
           vec3 toward=normalize(vViewPosition);
@@ -92,6 +98,7 @@ export function glassy(own?: { value: number }) {
           float past=length(cross(way,core))/size;
           burning=mix(vec3(1.,.60,.22),vec3(1.,.40,.30),hue)*(.02+1.02*full*full+.16*sighs)*exp(-past*past*mix(7.,11.,full));
           burning+=mix(vec3(.13,.62,.52),vec3(.30,.40,.72),smoothstep(.3,1.,hue))*(.05+.5*full+.30*sighs)*(pow(edge,1.7)*.7+.6*rib+.12);
+          burning+=bloom*full*(vec3(.12,.95,.5)*(.25+edge)+vec3(.5,.2,.95)*rib*.8)*exp(-past*past*2.);
         }`)
       .replace("#include <premultiplied_alpha_fragment>",`#include <premultiplied_alpha_fragment>
         #ifdef USE_FOG

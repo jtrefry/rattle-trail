@@ -124,7 +124,8 @@ impl Player {
         self.lit || (self.hiker() && self.gear.lamp && self.run.packed("lamp"))
     }
 
-    fn shaded_by(&self) -> bool {
+    /// Whether they hold an open sunshade.
+    pub fn shades(&self) -> bool {
         self.hiker() && self.gear.open && self.run.packed("sunshade")
     }
 
@@ -169,16 +170,19 @@ impl Game {
     /// answer to that question: heat asks it, and so should any flare.
     pub fn shade_over(&self, key: Key) -> Option<Shade> {
         let player = self.player(key)?;
-        if player.shaded_by() {
+        if player.shades() {
             return Some(Shade::Own);
         }
         if player.given(Gift::Shade) {
             return Some(Shade::Stands("company"));
         }
         let (at, now) = (player.b.at, self.now);
-        let friend = |other: &&Player| other.shaded_by() && dist(other.b.at, at) <= COVER && other.b.level_with(&player.b, now);
+        let friend = |other: &&Player| other.shades() && dist(other.b.at, at) <= COVER && other.b.level_with(&player.b, now);
         if self.players.iter().any(|other| friend(&other)) {
             return Some(Shade::Friend);
+        }
+        if let Some(roof) = self.roofed(player) {
+            return Some(roof);
         }
         // Up on a ledge, only the night is tall enough.
         of(at).shade_at(at, now).filter(|what| *what == "dark" || player.b.up(now) < 0.5).map(Shade::Stands)
@@ -367,7 +371,7 @@ impl Game {
     /// How much farther a step goes with an open sunshade: it is a sail too.
     pub fn sails(&self, player: &Player, from: Pt, to: Pt) -> f64 {
         let gap = dist(from, to);
-        if !player.shaded_by() || gap < 0.001 {
+        if !player.shades() || gap < 0.001 {
             return 1.0;
         }
         let wind = of(from).outdoors().wind_at(self.now);
@@ -379,14 +383,16 @@ impl Game {
     pub fn tend_gear(&mut self) -> bool {
         let now = self.now;
         let (mut busy, mut gone) = (false, Vec::new());
-        for player in self.players.iter_mut().filter(|player| player.shaded_by()) {
+        // Four that hold each other up have nothing to fear from any wind.
+        let roofed: Vec<Key> = self.roofs().iter().flat_map(|roof| roof.poles.iter().map(|(key, _)| *key)).collect();
+        for player in self.players.iter_mut().filter(|player| player.shades()) {
             let world = of(player.b.at);
             let outdoors = world.outdoors();
             if outdoors.wind == pt(0.0, 0.0) || player.given(Gift::Warmth) {
                 continue;
             }
             // Whoever hangs from it with both hands does not let go of it.
-            if player.climbs().is_some() {
+            if player.climbs().is_some() || roofed.contains(&player.key) {
                 player.gear.pull = 0.0;
                 player.gear.was = None;
                 continue;

@@ -10,6 +10,7 @@ import { over } from "../../brink.ts";
 import { rise } from "../painter.ts";
 import type { Light, Now } from "../painter.ts";
 import { flared } from "./flash.ts";
+import { above } from "./outlook.ts";
 
 /** The sun stands a little north of west. */
 const WEST=new THREE.Vector3(-138,0,-14).normalize();
@@ -125,11 +126,13 @@ export function light(now: Now,middle: number): Light {
     sky:LOOK.sky(meters),horizon:LOOK.horizon(meters),lee:LOOK.lee(meters),glow:LOOK.glow(meters),bounce:LOOK.bounce(meters),
     disc:sunWay(high,at).toArray(),
     fill:LOOK.fill(meters),fillColor:LOOK.west(meters),fillFrom:[-1.1*rise(-120,40,meters)*THREE.MathUtils.clamp(2*way.x/WEST.x,-1,1),1,0],
-    haze:[34,142],mist:.6,
+    haze:[34+42*above(now.focus.y ?? 0),142+16*above(now.focus.y ?? 0)],mist:.6*(1-above(now.focus.y ?? 0)),
     gloom:1-rise(-130,-15,meters),
     edge:{x:now.focus.x+meters,high:now.focus.y-1.6,share:edge*rise(-150,-125,meters),sun:SUNLIT,sky:SKYLIT,given:[lit.r,lit.g,lit.b],fills:LOOK.fill(meters)},
   },meters,now.still);
 }
+/** What the sun sends to whatever stands this far on its sunny side. */
+export const sunColor=(meters: number)=>LOOK.sun(meters);
 /** The colors of the sun's own face, and how many stars can be seen. */
 export const faceOf=(meters: number)=>LOOK.face(meters);
 export const starry=(meters: number)=>1-rise(-190,-10,meters);

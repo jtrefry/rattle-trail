@@ -68,7 +68,14 @@ export function ranges(sky: THREE.Object3D,air: Air,all: Range[],lost={value:0})
     shape.setIndex(faces);
     const mesh=new THREE.Mesh(shape,new THREE.ShaderMaterial({
       side:THREE.DoubleSide,depthWrite:false,depthTest:false,uniforms:{...AIR,top:air.top,shade:{value:shade},lost,snow,high:{value:high},rugged:{value:kind==="peaks" ? 1 : 0}},
-      vertexShader:"attribute float tall;varying float up,crest;varying vec3 at;void main(){up=position.y;crest=tall;at=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      vertexShader:`attribute float tall;uniform vec2 airHeat;varying float up,crest;varying vec3 at;
+        void main(){
+          up=position.y;crest=tall;at=position;
+          // The horizon trembles where the ground is hot.
+          float turn=atan(position.x,position.z);
+          vec3 seen=position+vec3(0.,airHeat.x*tall*(.55*sin(turn*61.+airHeat.y*3.1)+.4*sin(turn*149.-airHeat.y*4.7)),0.);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(seen,1.);
+        }`,
       fragmentShader:`${HEAVEN}uniform vec3 top;uniform float shade,lost,snow,high,rugged;varying float up,crest;varying vec3 at;
         float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5);}
         float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
@@ -83,7 +90,7 @@ export function ranges(sky: THREE.Object3D,air: Air,all: Range[],lost={value:0})
           float lit=smoothstep(-.12,.16,soft(face)-soft(face+vec2(.7,.25))+.4*(soft(face*3.1)-soft(face*3.1+vec2(.7,.25))));
           color*=mix(1.,.78+.4*lit,rugged);
           color=mix(color,mix(mix(top,low,.55)*.92,mix(low,vec3(1.),.7),mix(.6,lit,rugged)),cap*.94);
-          gl_FragColor=vec4(mix(mix(color,low,foot*.93),heaven(normalize(at)),lost),1.);
+          gl_FragColor=vec4(blazing(normalize(at),mix(mix(color,low,foot*.93),heaven(normalize(at)),lost)),1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

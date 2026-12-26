@@ -17,28 +17,53 @@ const shared={
   airTop:{value:new Shade()}, airLow:{value:new Shade()}, airLee:{value:new Shade()}, airGlow:{value:new Shade()}, airSun:{value:new Way()},
   /** `x` is 1 in a far world, and 0 in the valley, which keeps a haze of its own. `y` is how low it lies, from 0 to 1. */
   airMist:{value:{x:0,y:0}},
+  /** Over ground that is too hot everything far away trembles, and the sky lies on the ground like water. `x` is how much, from 0 to 1, and `y` is seconds. */
+  airHeat:{value:{x:0,y:0}},
+  /** Low down toward the sun the sky is nothing but light of this color, and `w` is how much of it: at 1 it has all of that side, and at 2 it comes from everywhere. */
+  airBlaze:{value:{x:0,y:0,z:0,w:0}},
+  /** West of `x` the air itself is bright, and more so with every meter. `y` is how thick it is. */
+  airVeil:{value:{x:0,y:0}},
 };
+/** How hot the ground is now, for whoever looks over it. A world says so for each frame. */
+export const swelter=(much: number,time: number)=>{ Object.assign(shared.airHeat.value,{x:much,y:time}); };
+/** Have the sky round the foot of the sun be only light. A world says so for each frame. */
+export const blaze=({r,g,b}: THREE.Color,much: number)=>{ Object.assign(shared.airBlaze.value,{x:r,y:g,z:b,w:much}); };
+/** Have everything west of `x` go into the light, and whatever is seen through it. */
+export const veil=(x: number,thick: number)=>{ Object.assign(shared.airVeil.value,{x,y:thick}); };
 export const AIR: Record<string, THREE.IUniform>=shared;
 
 /** `heaven(way)` is the color of the sky along a line of sight, and `horizon(way)` its color where it meets the ground. */
 export const HEAVEN=`
   uniform vec3 airTop,airLow,airLee,airGlow,airSun;
+  uniform vec4 airBlaze;
   vec3 horizon(vec3 way){
     vec2 flat_=way.xz/max(.001,length(way.xz)),sun=airSun.xz/max(.001,length(airSun.xz));
     return mix(airLee,airLow,smoothstep(-.75,.8,dot(flat_,sun)));
+  }
+  vec3 blazing(vec3 way,vec3 color){
+    if (airBlaze.w<=0.) return color;
+    float toward=dot(way.xz/max(.001,length(way.xz)),airSun.xz/max(.001,length(airSun.xz)));
+    float most=min(1.,airBlaze.w),all_=max(0.,airBlaze.w-1.);
+    return mix(color,airBlaze.xyz,most*smoothstep(mix(.97,-.55,most)-3.*all_,1.,toward)*exp(-1.5*(1.-.6*all_)*max(0.,way.y)));
   }
   vec3 heaven(vec3 way){
     vec3 color=mix(horizon(way),airTop,smoothstep(.02,.62,way.y));
     // The air round the sun is bright, and more so low down, where there is more of it.
     float near=max(0.,dot(way,normalize(airSun)));
-    return color+airGlow*(.42*pow(near,5.)+.58*pow(near,28.))*(1.-.6*smoothstep(.1,.7,way.y));
+    return blazing(way,color+airGlow*(.42*pow(near,5.)+.58*pow(near,28.))*(1.-.6*smoothstep(.1,.7,way.y)));
   }`;
 
 // Every material with haze reads it from here. In the valley nothing changes.
 const {ShaderChunk,ShaderLib,UniformsLib}=THREE;
-ShaderChunk.fog_pars_vertex=ShaderChunk.fog_pars_vertex.replace("varying float vFogDepth;","varying float vFogDepth;varying vec3 vFogWay;");
-ShaderChunk.fog_vertex=ShaderChunk.fog_vertex.replace("vFogDepth = - mvPosition.z;","vFogDepth = - mvPosition.z;vFogWay=mvPosition.xyz*mat3(viewMatrix);");
-ShaderChunk.fog_pars_fragment=ShaderChunk.fog_pars_fragment.replace("varying float vFogDepth;","varying float vFogDepth;varying vec3 vFogWay;uniform vec2 airMist;"+HEAVEN);
+ShaderChunk.fog_pars_vertex=ShaderChunk.fog_pars_vertex.replace("varying float vFogDepth;","varying float vFogDepth;varying vec3 vFogWay;uniform vec2 airHeat;");
+ShaderChunk.fog_vertex=ShaderChunk.fog_vertex.replace("vFogDepth = - mvPosition.z;",`vFogDepth = - mvPosition.z;vFogWay=mvPosition.xyz*mat3(viewMatrix);
+  if (airHeat.x>0.) {
+    // Hot air rises in strings, so what one sees through it goes from side to side, and more so low down.
+    float high_=cameraPosition.y+vFogWay.y,far_=smoothstep(14.,75.,vFogDepth);
+    gl_Position.xy+=airHeat.x*far_*gl_Position.w*vec2(.0032,.0014)*(1.-.75*smoothstep(1.,16.,high_))
+      *vec2(sin(high_*2.3-airHeat.y*5.1+vFogWay.x*.19)+.6*sin(high_*5.1-airHeat.y*8.3),sin(vFogWay.x*.41+vFogWay.z*.33+airHeat.y*4.3));
+  }`);
+ShaderChunk.fog_pars_fragment=ShaderChunk.fog_pars_fragment.replace("varying float vFogDepth;","varying float vFogDepth;varying vec3 vFogWay;uniform vec2 airMist,airHeat,airVeil;"+HEAVEN);
 ShaderChunk.fog_fragment=ShaderChunk.fog_fragment.replace("gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );",`
   vec3 far_=fogColor;
   if (airMist.x>0.) {
@@ -47,11 +72,33 @@ ShaderChunk.fog_fragment=ShaderChunk.fog_fragment.replace("gl_FragColor.rgb = mi
     float high=cameraPosition.y+vFogWay.y;
     fogFactor=smoothstep(fogNear,fogFar,away*mix(1.,1.45-.75*smoothstep(-1.,13.,high),airMist.y));
     fogFactor=1.-(1.-fogFactor)*(1.-.10*smoothstep(4.,fogNear,away));
-    far_=heaven(vFogWay/max(.001,away));
+    float veil_=0.;
+    if (airVeil.y>0.) {
+      // How much of the light lies along the line of sight. Whoever looks back out of it sees the land again.
+      float here_=max(0.,airVeil.x-cameraPosition.x),there_=max(0.,airVeil.x-cameraPosition.x-vFogWay.x),run_=abs(vFogWay.x);
+      veil_=1.-exp(-airVeil.y*away*(run_>.02 ? .5*abs(there_*there_-here_*here_)/run_ : here_));
+    }
+    vec3 way_=vFogWay/max(.001,away);
+    far_=heaven(way_);
+    vec3 bright_=mix(far_,airBlaze.xyz,.8);
+    // Along the ground the light is bent back up. It looks like water, it is a piece of the sky, and it is always a little farther on.
+    vec3 lake_=vec3(0.);
+    float wet_=0.;
+    if (airHeat.x>0. && high<1.1) {
+      float turn_=atan(way_.x,way_.z),shore_=25.+7.*sin(turn_*5.)+4.*sin(turn_*13.+1.),line_=away+1.4*sin(turn_*47.+airHeat.y*1.7)+.8*sin(turn_*131.-airHeat.y*2.9);
+      wet_=airHeat.x*smoothstep(shore_,shore_+5.,line_)*smoothstep(1.1,.35,high)*(.72+.2*sin(line_*1.9+turn_*9.-airHeat.y*2.2));
+      lake_=heaven(normalize(vec3(way_.x,abs(way_.y)*3.+.05,way_.z)))*1.06;
+    }
     #ifdef TONE_MAPPING
       far_=toneMapping(far_);
+      lake_=toneMapping(lake_);
+      bright_=toneMapping(bright_);
     #endif
     far_=linearToOutputTexel(vec4(far_,1.)).rgb;
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(lake_,1.)).rgb,wet_);
+    // The bright air and the haze lie in each other.
+    far_=mix(far_,linearToOutputTexel(vec4(bright_,1.)).rgb,veil_/max(.001,1.-(1.-veil_)*(1.-fogFactor)));
+    fogFactor=1.-(1.-veil_)*(1.-fogFactor);
   }
   gl_FragColor.rgb=mix(gl_FragColor.rgb,far_,fogFactor);`);
 for (const one of Object.values(ShaderLib) as { uniforms: Record<string, THREE.IUniform> }[]) if (one.uniforms.fogColor) Object.assign(one.uniforms,shared);
@@ -72,4 +119,4 @@ export function breathe({sky,horizon,lee=horizon,glow=0,from,disc=from,mist=0,ha
 /** This many meters away the haze has taken everything that is no higher than `high`, counted as `position.y` is. It is the same sum as in the shader. */
 export const lostAt=({haze: [,far],mist=0}: Light,high: number)=>far/(1+mist*(.45-.75*rise(-1,13,high)));
 /** Home again, where the haze is the valley's own. */
-export const breatheHome=()=>{ shared.airMist.value.x=0; dawns(undefined); };
+export const breatheHome=()=>{ shared.airMist.value.x=shared.airHeat.value.x=shared.airBlaze.value.w=shared.airVeil.value.y=0; dawns(undefined); };

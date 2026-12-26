@@ -48,6 +48,7 @@ static CASTS: &[(&str, &[Part])] = &[
     // Only its trunk. Its leaf is one of [`LEAVES`].
     ("sail-tree", &[round(0.0, 1.5, 0.25)]),
     ("red-rock", &[round(0.0, 1.9, 0.8)]),
+    ("gate-rock", &[round(0.0, 25.0, 2.7)]),
     ("blank-stone", &[round(0.0, 2.7, 0.8)]),
     ("board", &[round(0.0, 2.6, 0.9)]),
     ("tied", &[round(0.0, 1.1, 0.5)]),

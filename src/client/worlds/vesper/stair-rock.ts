@@ -17,9 +17,9 @@ import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { clad } from "../surfaces.ts";
 import { over } from "../../brink.ts";
-import { HALF as END_OF_WORLD, lightHigh, sunHigh, sunny } from "./light.ts";
-import { looming } from "./looming.ts";
-import { tallies } from "./score.ts";
+import { HALF as END_OF_WORLD, lightHigh, sunColor, sunHigh, sunny } from "./light.ts";
+import { looming, truly } from "./looming.ts";
+import { suns, tallies } from "./score.ts";
 import { BACK, BROAD, climb, DEEP, END, FOOT, HALF, hidden, MIDDLE, RISE, rock, SMALL, spot, STARTS, SUMMIT, toRock, TOP, TREAD, wallTop } from "./stair.ts";
 
 /** The way to the sun, as the stair counts: ahead, and to the left. It is the same as in `light.ts`. */
@@ -36,9 +36,27 @@ function sunlit<T extends THREE.Material>(look: T): T {
       THREE.ShaderChunk.lights_fragment_begin.replace("getDirectionalLightInfo( directionalLight, directLight );","getDirectionalLightInfo( directionalLight, directLight );directLight.color*=smoothstep(-.03,.03,steep-hidden_);"));
   });
 }
-const skin=()=>clad("vesper-rock","sunstair",()=>sunlit(stony("vesper-rock",{size:3.1,color:0xffc09a,deep:1.25,black:.301})));
+/** The light that lies on the tower itself, and how far the sun rises there in one meter. */
+const crown={value:new THREE.Color()}, shaded={value:.5}, share={value:1}, thin={value:1};
+/**
+ * It stands so far west that it is never out of the sun. So when it is night
+ * for whoever looks, its edges still burn, and the light that comes over the
+ * top runs down the stair. That is how one steers by it in the dark.
+ */
+const crowned=<T extends THREE.Material>(look: T)=>rework(look,"crowned",shader=>{
+  Object.assign(shader.uniforms,{crown,over:shaded,thin});
+  truly(shader,share);
+  shader.fragmentShader="uniform vec3 crown;uniform float over,thin;\n"+shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+    {
+      float edge=1.-abs(dot(normal,normalize(vViewPosition)));
+      totalEmissiveRadiance+=crown*(pow(edge,3.)+.55*smoothstep(-.05,.03,over-hidden_)*smoothstep(.02,.3,edge));
+    }`)
+    // One steers by it, so the haze takes less of it than of anything else.
+    .replace("#include <fog_fragment>",THREE.ShaderChunk.fog_fragment.replace("float veil_=0.;","fogFactor*=thin;float veil_=0.;"));
+});
+const skin=()=>clad("vesper-rock","sunstair",()=>crowned(sunlit(stony("vesper-rock",{size:3.1,color:0xffc09a,deep:1.25,black:.301}))));
 /** Where it was cut, it is as smooth as a table. */
-const smooth=()=>clad("vesper-sand","sunstair",()=>sunlit(stony("vesper-sand",{size:1.9,color:0xffd2b4,deep:.45,black:.302})));
+const smooth=()=>clad("vesper-sand","sunstair",()=>crowned(sunlit(stony("vesper-sand",{size:1.9,color:0xffd2b4,deep:.45,black:.302}))));
 
 /** Corners, their colors, and how high the sun must be to reach each. */
 class Shape {
@@ -204,15 +222,15 @@ function fallen(count: number) {
 // ---- From near and from far ----
 
 /** From here on, a simpler one does. */
-const PLAIN=88;
+const PLAIN=240, PHONE=125;
 
 export function sunstair({group,phone,solid}: Stage) {
   const near=new THREE.Group(), all=new THREE.Group(), look=skin();
   const [wild,cut]=tower(phone ? .75 : 1.25,phone ? 2 : 4), walls=new THREE.Mesh(mergeGeometries([wild,fallen(phone ? 40 : 90)]),look);
   const tread=new THREE.Mesh(mergeGeometries([cut,steps(phone ? 4 : 8)]),smooth());
   tread.receiveShadow=true;
-  near.add(walls,tread,tallies(phone));
-  const plain=mergeGeometries([...tower(.22,1,true)]), far=new THREE.Mesh(mergeGeometries([plain,steps(1)]),clad("vesper-rock","sunstair-far",()=>sunlit(new THREE.MeshStandardMaterial({color:0x7a4a36,roughness:.95,vertexColors:true}))));
+  near.add(walls,tread,tallies(phone),suns());
+  const plain=mergeGeometries([...tower(.22,1,true)]), far=new THREE.Mesh(mergeGeometries([plain,steps(1)]),look);
   // What throws the shadow is simple, and lies a little inside of what is seen.
   const caster=new THREE.Mesh(mergeGeometries([plain,steps(1,.3)]),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
   caster.castShadow=true;
@@ -225,15 +243,20 @@ export function sunstair({group,phone,solid}: Stage) {
   solid.push(far);
   const loom=looming(all);
   return (now: Now,middle: number)=>{
-    steep.value=Math.tan(lightHigh(sunHigh(sunny(now,middle))));
     // It comes up behind the rise with every step, as anything does behind a horizon.
-    const left=END_OF_WORLD-(now.focus.x-now.realm.camp.x), ahead=left<44 && Boolean(over(now.there.marks)?.open);
+    const left=END_OF_WORLD-(now.focus.x-middle), ahead=left<44 && Boolean(over(now.there.marks)?.open);
     place.position.set(ahead ? 2*END_OF_WORLD : 0,ahead ? -34*rise(14,44,left) : 0,0);
     beside.copy(now.camera.position).sub(place.position);
-    const away=toRock(beside.x,beside.z);
-    near.visible=away<PLAIN;
+    // How far the rock is on the sunny side, for the sun that this hiker sees. For whoever comes over the end of the world it is not up yet.
+    const meters=sunny(now,middle), own=meters+beside.x-MIDDLE.x, away=toRock(beside.x,beside.z);
+    steep.value=Math.tan(lightHigh(sunHigh(meters)));
+    shaded.value=Math.tan(lightHigh(sunHigh(own)));
+    // By day the sky behind it is brighter than any edge.
+    crown.value.copy(sunColor(own)).multiplyScalar((2.2-2.1*rise(-60,60,meters))*rise(60,140,away));
+    near.visible=away<(phone ? PHONE : PLAIN);
+    thin.value=1-.6*rise(40,100,away);
     far.visible=!near.visible;
     caster.visible=away<130;
-    loom(beside);
+    share.value=loom(beside);
   };
 }

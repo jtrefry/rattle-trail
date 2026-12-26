@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { board, chalk } from "../board.ts";
 import { hills, noise, phone, rise } from "../painter.ts";
 import type { Now, Painter, Stage, Stand } from "../painter.ts";
-import { lump, matte, put, venomCup } from "../props.ts";
+import { grain, matte, put, venomCup } from "../props.ts";
 import { AIR, HEAVEN } from "../haze.ts";
 import { clouds, ranges, SHEER } from "../vista.ts";
 import { beetles } from "./beetles.ts";
@@ -24,6 +24,7 @@ import { drift } from "./drift.ts";
 import { dusk } from "./dusk.ts";
 import { coats, embers } from "./embers.ts";
 import { finds } from "./finds.ts";
+import { temper, white } from "./flare.ts";
 import { flash } from "./flash.ts";
 import { blooms } from "./flowers.ts";
 import { kite, kites } from "./kites.ts";
@@ -31,6 +32,9 @@ import { listeningIce } from "./ice.ts";
 import { knot, stake } from "./knot.ts";
 import { BOWL, bowl, hollow, inBowl, petal } from "./hollow.ts";
 import { cover, ice, redRock, stone } from "./land.ts";
+import { flats, FLATS, fused, glassFin, glassKettle, glassWave } from "./flats.ts";
+import { furnaceGate } from "./gate.ts";
+import { heat } from "./heat.ts";
 import { daylight, faceOf, HALF, light, lightHigh, starry, sunHigh, sunWay } from "./light.ts";
 import { shadeling } from "./life.ts";
 import { makeMeals } from "./meals.ts";
@@ -45,11 +49,14 @@ import { blankStone, shadowDoor } from "./shadow-door.ts";
 import { lamplight } from "./shadow-room.ts";
 import { beside, makeSpace, pose, sailTree } from "./sails.ts";
 import { scoreboard } from "./score.ts";
+import { outlook } from "./outlook.ts";
+import { refuge } from "./refuge.ts";
 import { shadelings } from "./shadelings.ts";
 import { sounds } from "./sounds.ts";
 import { bleached, brinks, ends, landLeft, landLost } from "./ends.ts";
 import { dent, FINE, polish, savedPlace, seats } from "./seats.ts";
 import { stairs, toRock } from "./stair.ts";
+import { dune, trampled, imprints } from "./trodden.ts";
 import { sunstair } from "./stair-rock.ts";
 import { makeNight } from "./stars.ts";
 import { under } from "./under.ts";
@@ -86,8 +93,8 @@ function plains(x: number,z: number) {
   const dunes=1.7*Math.pow(.5+.5*Math.sin(east/17+1.8*noise(east/60,z/45)),2)*rise(150,330,-east);
   const roll=1.7*hills(east/46,z/46)*(1-.6*rise(200,400,Math.abs(east)));
   const tarn=inTarn(x,z);
-  const calm=rolls(x,z)*rise(5,16,Math.hypot(east,z))*rise(3,20,toRock(x,z))*(1-rise(30,40,46-Math.hypot(x-ICE.x,z-ICE.z)))*rise(1.1,2,Math.hypot((x-TARN.x)/TARN.long,(z-TARN.z)/TARN.wide));
-  return carve(x,z,(dunes+roll)*calm*(1-tarn)*(1-inBowl(x,z))+bowl(x,z)-1.05*tarn+1.2*onStone(x,z)+stairs(x,z)-.2*glassy(x,z)+dent(x,z));
+  const calm=rolls(x,z)*rise(5,16,Math.hypot(east,z))*rise(3,20,toRock(x,z))*(1-rise(30,40,46-Math.hypot(x-ICE.x,z-ICE.z)))*rise(1.1,2,Math.hypot((x-TARN.x)/TARN.long,(z-TARN.z)/TARN.wide))*rise(41,62,Math.hypot(x-FLATS.x,z-FLATS.z));
+  return carve(x,z,(dunes+roll)*calm*(1-tarn)*(1-inBowl(x,z))+bowl(x,z)-1.05*tarn+1.2*onStone(x,z)+stairs(x,z)-.2*glassy(x,z)+dent(x,z)+dune(x,z));
 }
 
 /** The river, a stretch at a time, for whoever looks at it. */
@@ -186,22 +193,22 @@ export const vesper: Painter={
     board,
     "blank-stone":blankStone,
     "mitten-nest":mittenNest,
-    tracks() {
-      const one=new THREE.Group(), dark=matte(0x6d3c28);
-      for (const z of [-.35,.35]) for (let i=0;i<34;i++) {
-        const mark=put(one,new THREE.BoxGeometry(.3,.02,.13),dark,-13+.4*i,.05,z);
-        mark.castShadow=false;
-      }
-      put(one,lump(2.4,41,.12),matte(0xb8734a),2.6,-.2,0).scale.set(1.3,.75,1.9);
-      return one;
-    },
+    // `trodden.ts` draws both, on the ground wherever it goes.
+    tracks:null,
+    "gate-prints":null,
+    "gate-rock":null,
+    "glass-wave":glassWave,
+    // It is part of a wave, and only the server needs it.
+    "glass-foot":null,
+    "glass-fin":[glassFin(1),glassFin(2),glassFin(3)],
+    "glass-kettle":glassKettle,
     cup:venomCup,
     "old-bell":footStone,
     cache,
     "lost-mitten":lostMitten,
   },
-  // Nothing has ever grown on the Sunstair, and nothing grows through the mat under the chair, nor where one end of the world comes to the other.
-  cover:[...cover(X,wet,glassy,wood),...blooms((x,z)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)))*(1-trodden(x,z)))].map(one=>({...one,where:(x,z,trail)=>toRock(x,z)<.3 || Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)*rise(18,36,brink(x))})),
+  // Nothing has ever grown on the Sunstair or on glass, and nothing grows through the mat under the chair, nor where one end of the world comes to the other.
+  cover:[...cover(X,wet,glassy,wood),...blooms((x,z)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)))*(1-trodden(x,z)))].map(one=>({...one,where:(x,z,trail)=>toRock(x,z)<.3 || fused(x,z)>=.1 || Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)*rise(18,36,brink(x))*(1-trampled(x,z))})),
   source:breathBell,
   camp:campOf,
   fire:FIRE,
@@ -209,14 +216,14 @@ export const vesper: Painter={
   gaze:phone ? [.68,.02] : [.12,.02],
   // Nobody has ever seen a singer. What there is of one is in `under.ts`.
   creatures:{pacer,embers,singer:()=>({object:new THREE.Group()})},
-  // Dust is as good as snow. It is frost in the east, and the lake keeps nothing.
+  // Dust is as good as snow. It is frost in the east, and the lake and the glass keep nothing.
   over:(x,z)=>iceAt(x,z,hour.value) ?? -Infinity,
   marks(x,z,mark) {
     const cold=rise(110,240,x-X);
     mark.floor.setHex(0x2f1c17).lerp(FROZEN,.8*cold);
     mark.rim.setHex(0x6d4a3a).lerp(FROSTED,cold);
     mark.deep=.08;
-    mark.show=wet(x,z)>.1 ? 0 : .8*rise(4,20,brink(x));
+    mark.show=wet(x,z)>.1 || fused(x,z)>.2 ? 0 : .8*rise(4,20,brink(x));
   },
   companions:{shadeling},
   finds,
@@ -231,14 +238,20 @@ export const vesper: Painter={
 function build(stage: Stage) {
   const {sky,group,air}=stage;
   // The sun, more than four times as wide as ours. Its foot is lost in the haze.
-  const disc=new THREE.Mesh(new THREE.CircleGeometry(12,64),new THREE.ShaderMaterial({
-    ...SHEER,uniforms:{...AIR,tint:{value:new THREE.Color(0xff8a4a)}},
-    vertexShader:"varying vec2 v;varying vec3 at;void main(){v=(uv-.5)*2.;vec4 w=modelMatrix*vec4(position,1.);at=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}",
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(15,64),new THREE.ShaderMaterial({
+    ...SHEER,uniforms:{...AIR,tint:{value:new THREE.Color(0xff8a4a)},boils:{value:0},time:{value:0},grain:{value:grain()}},
+    vertexShader:"varying vec2 v;varying vec3 at;void main(){v=(uv-.5)*2.5;vec4 w=modelMatrix*vec4(position,1.);at=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}",
     // Darker at its edge, as every star is, with a few spots as wide as a planet.
-    fragmentShader:`uniform vec3 tint;varying vec2 v;varying vec3 at;${HEAVEN}
+    fragmentShader:`uniform vec3 tint;uniform float boils,time;uniform sampler2D grain;varying vec2 v;varying vec3 at;${HEAVEN}
       float spot(vec2 at,float wide){return smoothstep(wide*.6,wide,length((v-at)*vec2(1.,1.5)));}
-      void main(){float edge=length(v),deep=sqrt(max(0.,1.-edge*edge));vec3 way=normalize(at);
+      void main(){float edge=length(v),turn=atan(v.y,v.x);
+        // Before it flashes it boils: its edge heaves, and tongues of fire stand up from it.
+        float heave=boils*(texture2D(grain,vec2(cos(turn),sin(turn))*.31+time*.021).r-.42);
+        edge-=.22*max(0.,heave)*smoothstep(.55,1.,edge);
+        float cells=boils*(texture2D(grain,v*.45+time*vec2(.013,-.017)).r-.5);
+        float deep=sqrt(max(0.,1.-edge*edge));vec3 way=normalize(at);
         vec3 color=tint*(.8+.45*deep)*(.7+.3*spot(vec2(.3,.22),.13)*spot(vec2(.46,.3),.07)*spot(vec2(-.42,-.12),.1));
+        color*=1.+1.5*cells+.5*boils;
         color=mix(heaven(way),color,smoothstep(-.02,.11,way.y));
         gl_FragColor=vec4(color,smoothstep(1.,.985,edge));
         #include <tonemapping_fragment>
@@ -260,17 +273,28 @@ function build(stage: Stage) {
   const small=drift(stage,wood), drifting=clouds(sky,air,.34);
   // Everybody here who does something of their own.
   const alive=[below,dark,cold,chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),shadelings(stage),coats(stage),beetles(stage),kites(stage),dance(stage),referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),savedPlace(stage)];
-  const tower=sunstair(stage), flashes=flash(stage);
+  const tower=sunstair(stage), pressed=imprints(stage), flashes=flash(stage);
+  const shows=refuge(stage), swelters=heat(stage,X), glass=flats(stage), gate=furnaceGate(stage), view=outlook(stage,X,(x,z)=>Math.max(wet(x,z),glassy(x,z)),wood);
   return (now: Now)=>{
     for (const one of alive) one(now);
+    pressed(now.camera.position);
     tower(now,X);
     hour.value=now.there.phase;
     const {meters,high}=daylight(now,X);
     flashes(now,meters);
+    shows(now);
+    swelters(now,meters,high);
+    glass(now);
+    gate(now,X,meters);
+    view(now);
     // It is 12 meters from edge to middle and 140 away: about as wide as five of ours. It looks back at the middle, wherever the sky is.
     sunWay(high,disc.position).multiplyScalar(139);
     disc.lookAt(sky.position);
-    disc.material.uniforms.tint!.value.copy(faceOf(meters)).multiplyScalar(2.4);
+    const {tint,boils,time}=disc.material.uniforms, glare=white(now.still);
+    tint!.value.copy(faceOf(meters)).multiplyScalar(2.4*(1+6*glare));
+    boils!.value=temper()*(now.still ? .5 : 1);
+    time!.value=now.time;
+    disc.scale.setScalar(1+.35*glare);
     lakeLight.sunAt.value.copy(disc.position).normalize();
     lakeLight.strength.value=rise(-130,-20,meters);
     pose.value.set(.9*lightHigh(sunHigh(meters)),1-rise(-120,-25,meters));

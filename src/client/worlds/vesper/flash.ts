@@ -19,20 +19,23 @@ import { bloom, colors, flare, SIGNS, temper, white, WHITE } from "./flare.ts";
 const time={value:0};
 /** The lines along which the curtains hang, as GLSL. `at` is a place on the sky seen from below, a few units from edge to edge. */
 const CURTAINS=`uniform sampler2D grain;uniform float drifts,bloom;
-  float curtain(vec2 at,float fine){
-    vec2 bend=texture2D(grain,at*.031+drifts*vec2(.0011,.0007)).rg-.5;
-    at+=3.4*vec2(bend.r,texture2D(grain,at*.023-drifts*vec2(.0009,.0013)+.37).r-.5);
-    float along=texture2D(grain,at*vec2(.052,.017)+drifts*.0006).r,line=1.-abs(2.*along-1.);
+  // They wave, all in the same way at one place, from their lower edge to the top.
+  vec2 waved(vec2 at){return 2.2*vec2(texture2D(grain,at*.031+drifts*vec2(.0011,.0007)).r-.5,texture2D(grain,at*.023-drifts*vec2(.0009,.0013)+.37).r-.5);}
+  // How far the next look at it has gone is said, so that nothing finer than that is seen: it would only be dots.
+  float curtain(vec2 at,float fine,vec2 gone){
+    vec2 side=.25*vec2(-gone.y,gone.x);
+    float along=textureGrad(grain,at*vec2(.052,.017)+drifts*.0006,gone*vec2(.052,.017),side*vec2(.052,.017)).r,line=1.-abs(2.*along-1.);
     // Folds: a curtain that is seen along its edge is brighter, and has thin rays in it.
-    float rays=texture2D(grain,vec2(at.x*.71+at.y*.13,at.y*.03+drifts*.004)).r;
-    return pow(smoothstep(.62,1.,line),2.2)*mix(1.,.25+1.5*rays*rays,fine);
+    float rays=textureGrad(grain,vec2(at.x*.71+at.y*.13,at.y*.03+drifts*.004),vec2(gone.x*.71+gone.y*.13,gone.y*.03),vec2(side.x*.71+side.y*.13,side.y*.03)).r;
+    return pow(smoothstep(.7,1.,line),3.)*mix(1.,.1+2.9*rays*rays*rays,fine);
   }`;
 /** The same for water and ice, which show only the large shapes of it. */
 export const AURORA_BELOW=`${CURTAINS}
   vec3 aurora(vec3 way){
     if(bloom<=0.)return vec3(0.);
     vec2 at=way.xz/(max(0.,way.y)+.13)*2.1;
-    return bloom*(vec3(.10,.95,.46)*curtain(at,0.)+vec3(.50,.16,.92)*curtain(at*1.24+.6,0.))*smoothstep(.02,.2,way.y);
+    at+=waved(at);
+    return bloom*(vec3(.10,.95,.46)*curtain(at,0.,vec2(.02))+vec3(.50,.16,.92)*curtain(at*1.24+.6,0.,vec2(.02)))*smoothstep(.02,.2,way.y);
   }`;
 export const AURORA={grain:{value:null as THREE.Texture | null},drifts:time,bloom};
 
@@ -44,7 +47,7 @@ export function flared(light: Light,meters: number,still: boolean): Light {
   // Beyond the line nobody sees the sun, only that the whole west goes off like a lamp.
   const day=much*(.16+.84*seen), glare=much*(.35+.65*rise(-260,-20,meters));
   // Eyes that have just been dazzled see everything else darker, so the colors show by day as well.
-  const dim=1-.62*color*rise(-120,60,meters), shift=.5+.5*Math.sin(since*.13), night=1-rise(-90,120,meters);
+  const dim=1-.8*color*rise(-140,40,meters), shift=.5+.5*Math.sin(since*.13), night=1-rise(-90,120,meters);
   const glow=tone(tone(0x2fdc86,0x8a4cf0,.25+.5*shift),0xffffff,.12);
   return {
     ...light,
@@ -64,7 +67,7 @@ export function flared(light: Light,meters: number,still: boolean): Light {
 
 export function flash({sky,sound}: Stage) {
   AURORA.grain.value=grain();
-  const strength={value:0}, steps=phone ? 9 : 15;
+  const strength={value:0}, steps=phone ? 16 : 24, tall=phone ? 1 : 1.5;
   const dome=new THREE.Mesh(new THREE.SphereGeometry(146,40,14,0,2*Math.PI,0,Math.PI/2),new THREE.ShaderMaterial({
     ...SHEER,side:THREE.BackSide,blending:THREE.AdditiveBlending,uniforms:{...AURORA,strength},
     vertexShader:"varying vec3 at;void main(){at=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
@@ -73,15 +76,16 @@ export function flash({sky,sound}: Stage) {
         vec3 way=normalize(at);
         float up=max(way.y,.004),dots=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
         vec2 under=way.xz/(up+.11);
+        vec2 wave=waved(under*2.4);
         vec3 color=vec3(0.);
         for(int i=0;i<${steps};i++){
-          float high=(float(i)+dots)/${steps}.;
+          float high=(float(i)+${phone ? ".5+.3*(dots-.5)" : "dots"})/${steps}.;
           // From its lower edge up, a curtain thins out.
-          float there=curtain(under*(1.7+1.5*high),1.);
-          vec3 tone=mix(mix(vec3(.05,1.,.42),vec3(.12,.72,.72),smoothstep(.08,.4,high)),vec3(.62,.13,.95),smoothstep(.3,.95,high));
+          float there=curtain(under*(1.7+${tall.toFixed(1)}*high)+wave,1.,under*${((phone ? 1.6 : 1)*tall/steps).toFixed(4)}*(1.+.3*length(under)));
+          vec3 tone=mix(mix(vec3(.05,1.,.42),vec3(.12,.72,.72),smoothstep(.08,.4,high)),vec3(.62,.08,.95),smoothstep(.22,.8,high));
           color+=tone*there*(1.25*exp(-3.1*high)+.16);
         }
-        color*=${(5.4/steps).toFixed(3)}*strength;
+        color*=${(4.4/steps).toFixed(3)}*strength;
         // A veil of the same light between them, so that no part of the sky is empty.
         color+=strength*.13*mix(vec3(.05,.85,.45),vec3(.5,.14,.85),texture2D(grain,under*.02+drifts*.0009).r);
         gl_FragColor=vec4(color*smoothstep(.0,.16,way.y),1.);
@@ -98,7 +102,8 @@ export function flash({sky,sound}: Stage) {
   return (now: Now,meters: number)=>{
     const since=flare(), much=colors(since), crossed=(when: number)=>was<when && since>=when && since<when+1.5;
     bloom.value=much;
-    strength.value=much*(now.still ? .8 : 1);
+    // By day there is less of it to see, and what there is would only burn out.
+    strength.value=much*(now.still ? .8 : 1)*(1-.45*rise(-60,200,meters));
     dome.visible=much>.004;
     time.value=now.still ? 400 : now.time;
     // The wind holds its breath. No words: whoever listens will know the next time.
