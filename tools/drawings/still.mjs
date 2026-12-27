@@ -7,6 +7,7 @@ import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {build} from "esbuild";
 import {ourSnake} from "../../build.mjs";
+import "../quiet.mjs";
 
 // Bundled like the page, so that a snake is our snake.
 const {outputFiles:[code]}=await build({stdin:{resolveDir:fileURLToPath(new URL(".",import.meta.url)),contents:`

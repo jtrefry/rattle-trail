@@ -16,6 +16,7 @@ import {fileURLToPath} from "node:url";
 import {build} from "esbuild";
 import {ourSnake} from "../../build.mjs";
 import {from,openPage,serve} from "../chrome.mjs";
+import {QUIET} from "../quiet.mjs";
 import {BREWS,COVERS,FORMS,GEAR,LIVES} from "./names.mjs";
 
 const here=path=>fileURLToPath(new URL(path,import.meta.url));
@@ -29,7 +30,7 @@ const files=name=>LIVES.includes(name)
 
 const drawn=existsSync(BOOK) ? JSON.parse(readFileSync(BOOK,"utf8")) : {}, wanted=process.argv.slice(2);
 const {outputFiles:[code]}=await build({entryPoints:[here("studio.ts")],bundle:true,write:false,format:"iife",logLevel:"warning",plugins:[ourSnake]});
-const site=await serve(path=>path==="/" ? '<!DOCTYPE html><title>Studio</title><body><script src="/studio.js"></script>' : path==="/studio.js" ? code.text : from(here("../../public"),path));
+const site=await serve(path=>path==="/" ? '<!DOCTYPE html><title>Studio</title><body>'+QUIET+'<script src="/studio.js"></script>' : path==="/studio.js" ? code.text : from(here("../../public"),path));
 const page=await openPage(site.url);
 while (!await page.run("Boolean(globalThis.studio)")) await new Promise(done=>setTimeout(done,100));
 

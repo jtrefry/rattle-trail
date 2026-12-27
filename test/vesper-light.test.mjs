@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import * as THREE from "three";
 import { from, missing as skip, openPage, patience, serve } from "../tools/chrome.mjs";
 import { DIALS, openStage } from "../tools/stage/stage.mjs";
+import "../tools/quiet.mjs";
 import { lookAt } from "../src/client/worlds/painter.ts";
 import { TREES } from "../src/client/worlds/vesper/sails.ts";
 import { light, starry, sunHigh } from "../src/client/worlds/vesper/light.ts";
