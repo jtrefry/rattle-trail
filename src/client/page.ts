@@ -193,6 +193,10 @@ export interface Ids {
   "how-practice": HTMLElement;
   "tips-again": HTMLButtonElement;
   "how-done": HTMLButtonElement;
+  "early": HTMLDialogElement;
+  "early-title": HTMLElement;
+  "early-says": HTMLDivElement;
+  "early-ok": HTMLButtonElement;
   "journal-book": HTMLDialogElement;
   "journal-title": HTMLElement;
   "journal-tabs": HTMLDivElement;

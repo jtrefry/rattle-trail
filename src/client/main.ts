@@ -20,6 +20,7 @@ import { createAudio } from "./audio.ts";
 import { isNight } from "./music.ts";
 import { setupMusic, showPlace } from "./music-controls.ts";
 import { setupPanels } from "./panels.ts";
+import { tellEarly } from "./early.ts";
 import { BANKS, CAST_MS, castPoint, gathering, nearFishing } from "../fishing.ts";
 import { fissureAt } from "../passages.ts";
 import { tools, cabinName, nearHatch } from "../pack.ts";
@@ -166,6 +167,7 @@ $("signin").onsubmit = async event => {
     $("signin").hidden = true;
     $("outfit").hidden = false;
     $("hiker").click();
+    tellEarly();
     preview ||= await createPreview($("preview"));
     preview(readLookForm());
   } catch (error) {

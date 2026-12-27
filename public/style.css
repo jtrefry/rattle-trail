@@ -36,6 +36,10 @@ h1 { font-size:clamp(6rem,min(12vw,17vh),10rem); line-height:.86; letter-spacing
 h1 span { color:var(--gold) }
 h2 { font-size:3rem; line-height:1.2; letter-spacing:.025em; overflow-wrap:anywhere; margin:.25em 0 }
 .intro { font:italic 1.25rem/1.45 Georgia,serif; color:var(--cream); margin:1.25em 0 1.8em }
+p.early { max-width:28em; margin:.9em 0; font-size:.86rem; line-height:1.4; color:var(--gold) }
+#early h2 { font-size:clamp(1.5rem,5.5vw,2rem) }
+#early p { line-height:1.5; margin:.6em 0 }
+#early-ok { width:100%; margin-top:.6em }
 #signin input { background:#0c2422d9; height:50px }
 .primary,#actions button { color:#19221c; background:var(--gold); border:0; font-weight:800 }
 .primary { display:flex; justify-content:space-between; align-items:center; width:100%; padding:.85rem 1.35rem; margin-top:1.5rem; font-size:1.05rem; min-height:52px }
