@@ -27,9 +27,11 @@ export function versions({versions,rank,profile}: Legend,act: (what: string,id: 
   if (!versions?.length) return [];
   const card=(name: string,text: string,item: string,look: string,worn: boolean,press: HTMLElement)=>
     make("div","version"+(worn ? " worn" : ""),"",picture(item,look),make("strong","",name),make("span","",text),press);
+  // Whoever saves for one should know all that it takes, and not hear of the amber when the rank is there.
+  const cost=(price: number,from: number)=>(rank<from ? "Rank "+from+" · " : "")+price.toLocaleString()+" amber";
   const offer=({id,item,name,text,have,worn,price,rank: from}: Version)=>card(name,text,item,id,worn,
     have ? button(worn ? "Using" : "Use",()=>act("wear",id),false,worn)
-      : button(rank<(from ?? 0) ? "Rank "+from : (price ?? 0).toLocaleString()+" amber",()=>act("buy",id),rank<(from ?? 0) || profile.amber<(price ?? 0)));
+      : button(cost(price ?? 0,from ?? 0),()=>act("buy",id),rank<(from ?? 0) || profile.amber<(price ?? 0)));
   return [
     make("p","","You have "+profile.amber.toLocaleString()+" amber."),
     make("p","","These do what the plain ones do, and look better at it. The air inside is the same air. Some are not for sale: somebody left them out there."),

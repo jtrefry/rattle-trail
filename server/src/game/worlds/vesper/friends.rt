@@ -14,6 +14,7 @@
 
 use super::flare::{flare, SIGNS, WHITE};
 use super::{beetles, line, pacers, BELLS, X};
+use crate::game::balance::running;
 use crate::game::moments::{At, Gives, Kind};
 use crate::game::state::{Game, Key, Player};
 use crate::game::util::{dist, Pt};
@@ -117,7 +118,7 @@ pub fn tend(game: &mut Game) -> bool {
         let (at, was) = (player.b.at, player.friends.by(now));
         let known = player.knows("vesper/carvings");
         let still = player.along.is_some() || player.b.moved_at.map_or(true, |moved| now - moved > STILL_MS);
-        let runs = player.trip.as_ref().map_or(false, |trip| trip.running);
+        let runs = running(player.stride, now);
         let hot = Site::Vesper.air(at, Some(now)) == Air::Hot;
         let (friends, asked) = company(was, at, now);
         let (friends, moved) = shadow(friends, at, now, still);
@@ -287,6 +288,7 @@ pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::balance::stride;
     use crate::game::glide::tests::{self, pass};
     use crate::game::trip::Trip;
     use crate::game::worlds::vesper::{at, creature, full, SWING};
@@ -364,7 +366,8 @@ mod tests {
         // Far out in the cold, with nothing else that is warm.
         me(&mut game).b.at = at(430.0, -60.0);
         assert!(game.warmed(1, at(430.0, -60.0)));
-        me(&mut game).trip.as_mut().unwrap().running = true;
+        let now = game.now;
+        me(&mut game).stride = Some(stride(None, now, true, false));
         tend(&mut game);
         assert!(!me(&mut game).friends.coated());
         assert!(!game.warmed(1, at(430.0, -60.0)));

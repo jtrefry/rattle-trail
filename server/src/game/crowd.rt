@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: MIT
+
+//! Two hikers on foot in one place: whoever walks goes round the other, and
+//! nobody can keep anybody out of anywhere.
+
+use super::ground::{blocked, Role};
+use super::state::{Game, Key, Player};
+use super::util::{dist, pt, Pt};
+use super::worlds::of;
+
+/// Whoever has not got past somebody after so long squeezes past, and has this
+/// long for it, in milliseconds.
+const PATIENCE_MS: f64 = 700.0;
+const SQUEEZE_MS: f64 = 2_000.0;
+/// It is still the same place this near to it, in meters.
+const SAME_PLACE: f64 = 1.5;
+
+/// A place where somebody is in the way of a walker, and since when.
+#[derive(Clone, Copy)]
+pub struct Squeeze {
+    at: Pt,
+    since: f64,
+}
+
+impl Squeeze {
+    fn goes_on(&self, at: Pt, now: f64) -> bool {
+        now - self.since < PATIENCE_MS + SQUEEZE_MS && dist(self.at, at) < SAME_PLACE
+    }
+}
+
+/// Two hikers stand at least this far apart, in meters.
+const ABREAST: f64 = 0.8;
+
+/// A step that would end inside `other` goes round them instead, on the side
+/// that it leans to, or else to the right. Whoever walks right up to somebody
+/// stops in front of them.
+fn go_round(from: Pt, to: Pt, end: Pt, other: Pt) -> Pt {
+    let (step, away, then) = (dist(from, end), dist(from, other), dist(end, other));
+    if then >= ABREAST || step < 0.0001 || away < 0.05 || then > away {
+        return end;
+    }
+    let out = pt((from.x - other.x) / away, (from.z - other.z) / away);
+    let far = ABREAST.min(away + step);
+    if dist(to, other) < ABREAST {
+        return pt(other.x + out.x * far, other.z + out.z * far);
+    }
+    let lean = (out.x * (end.z - from.z) - out.z * (end.x - from.x)) / step;
+    let side = if lean > 0.02 { step } else { -step };
+    let way = pt(out.x * far - out.z * side, out.z * far + out.x * side);
+    let long = way.x.hypot(way.z).max(0.05);
+    pt(other.x + way.x / long * far, other.z + way.z / long * far)
+}
+
+impl Player {
+    /// Whether others have to walk round them.
+    fn on_foot(&self) -> bool {
+        self.hiker() && self.about() && self.along.is_none() && !self.airborne() && self.shelf().is_none()
+    }
+}
+
+impl Game {
+    /// Where a step from `from` to `end` ends when others are about. The walker
+    /// wants to get to `to`.
+    pub fn give_way(&mut self, key: Key, from: Pt, to: Pt, end: Pt) -> Pt {
+        let now = self.now;
+        let Some(player) = self.player(key).filter(|player| player.on_foot()) else { return end };
+        let Some(other) = self.players.iter().find(|other| other.key != key && other.on_foot() && dist(other.b.at, end) < ABREAST).map(|other| other.b.at) else { return end };
+        let squeeze = player.squeeze.filter(|one| one.goes_on(from, now)).unwrap_or(Squeeze { at: from, since: now });
+        // Between two stones there can be no room on either side. Then they
+        // squeeze past, but nobody walks into somebody whom they came to.
+        let squeezes = now - squeeze.since > PATIENCE_MS && dist(to, other) >= ABREAST;
+        if let Some(player) = self.player_mut(key) {
+            player.squeeze = Some(squeeze);
+        }
+        if squeezes {
+            return end;
+        }
+        let world = of(from);
+        let round = go_round(from, to, end, other);
+        if blocked(round, Role::Hiker) || !world.holds(round) || world.shut_now(round, now) { end } else { round }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+    use crate::game::worlds::{named, WORLDS};
+
+    const FRIEND: Key = 1;
+    const WALKER: Key = 2;
+
+    fn two_hikers() -> Game {
+        let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
+        for (key, account) in [(FRIEND, "aa"), (WALKER, "bb")] {
+            let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+            game.join(key, account, &data, Known { name: Some(account.to_uppercase()), ..Known::default() });
+            game.player_mut(key).unwrap().spawn_until = 0.0;
+        }
+        game
+    }
+
+    fn put(game: &mut Game, key: Key, at: Pt) {
+        let player = game.player_mut(key).unwrap();
+        player.b.at = at;
+        player.squeeze = None;
+    }
+
+    fn at(game: &Game, key: Key) -> Pt {
+        game.player(key).unwrap().b.at
+    }
+
+    #[test]
+    fn two_hikers_go_round_each_other_and_never_stand_on_one_spot() {
+        let mut game = two_hikers();
+        let camp = named("vesper").unwrap().far.unwrap().camp;
+        let friend = pt(camp.x + 30.0, camp.z);
+        put(&mut game, FRIEND, friend);
+        for (from, to) in [(-6.0, 6.0_f64), (6.0, -6.0)] {
+            for aside in [-0.5, 0.0, 0.01, 0.4] {
+                put(&mut game, WALKER, pt(friend.x + from, friend.z + aside));
+                let mut steps = 0;
+                while (at(&game, WALKER).x - friend.x - to) * to < 0.0 {
+                    let here = at(&game, WALKER);
+                    game.now += 120.0;
+                    game.move_player(WALKER, pt(here.x + to.signum() * 1.85, here.z), false);
+                    let here = at(&game, WALKER);
+                    assert!(dist(here, friend) > ABREAST - 0.001 && (here.z - friend.z).abs() < 1.0, "{here:?}");
+                    steps += 1;
+                    assert!(steps < 60, "stuck at {here:?}");
+                }
+            }
+        }
+        // Whoever walks right up to somebody stops in front of them.
+        for _ in 0..60 {
+            game.now += 120.0;
+            game.move_player(WALKER, friend, false);
+        }
+        assert!((dist(at(&game, WALKER), friend) - ABREAST).abs() < 0.05);
+    }
+
+    /// The gaps between the stones are narrow, and the ring is not wide.
+    /// Whoever stands there must not keep the next one out.
+    #[test]
+    fn nobody_keeps_the_next_hiker_out_of_a_ring() {
+        let mut game = two_hikers();
+        for ring in WORLDS.iter().filter(|world| world.open).filter_map(|world| world.rings.first()) {
+            for turn in 0..32 {
+                let (z, x) = (f64::from(turn) * std::f64::consts::TAU / 32.0).sin_cos();
+                let from = pt(ring.at.x + 7.0 * x, ring.at.z + 7.0 * z);
+                if blocked(from, Role::Hiker) {
+                    continue;
+                }
+                // With a key held, and with a tap on the middle.
+                for tap in [false, true] {
+                    let mut nearest = |friend: Pt| {
+                        put(&mut game, FRIEND, friend);
+                        put(&mut game, WALKER, from);
+                        let mut near = f64::INFINITY;
+                        for _ in 0..45 {
+                            let here = at(&game, WALKER);
+                            near = near.min(dist(here, ring.at));
+                            game.now += 120.0;
+                            game.move_player(WALKER, if tap { ring.at } else { pt(here.x - 1.85 * x, here.z - 1.85 * z) }, false);
+                        }
+                        near
+                    };
+                    let alone = nearest(pt(ring.at.x + 40.0, ring.at.z));
+                    for step in 0..42 {
+                        let (out, aside) = (f64::from(step / 3) * 0.5, f64::from(step % 3 - 1) * 0.4);
+                        let friend = pt(ring.at.x + out * x - aside * z, ring.at.z + out * z + aside * x);
+                        if blocked(friend, Role::Hiker) {
+                            continue;
+                        }
+                        let near = nearest(friend);
+                        // Right beside whoever has the middle is close enough. Whoever
+                        // holds a key goes round them and out on the other side.
+                        assert!(near < alone.max(if tap { 2.0 } else { 3.0 } * ABREAST) + 0.1, "in from {from:?}, tap {tap}, past {friend:?}: {near} m from the middle, and {alone} m alone");
+                    }
+                }
+            }
+        }
+    }
+}

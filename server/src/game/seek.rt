@@ -29,6 +29,7 @@ const LOOKS_MS: f64 = 1_000.0;
 const AGAIN_MS: f64 = 20_000.0;
 const REMINDS_MS: f64 = 300_000.0;
 const HUSH_MS: f64 = 9_000.0;
+const TAKEN: &str = "your jar is taken";
 /// A thing beside a cave shows itself this close, and lies this near to it.
 const BY_A_CAVE: f64 = 14.0;
 const DEEP: f64 = 7.0;
@@ -115,7 +116,8 @@ impl Game {
         let Some((id, words, there)) = self.player(key).and_then(|player| self.warmer(player, told)) else { return };
         let Some(player) = self.player_mut(key) else { return };
         let again = if there { player.seeking.said == words && now - player.seeking.said_at < AGAIN_MS } else { player.seeking.near.iter().any(|(other, _)| *other == id) };
-        if again {
+        // How to come by a jar is for whoever has none, and they hear that too.
+        if again || there && player.owns_jar() && words.contains(TAKEN) && player.heard_of_jar(now) {
             return;
         }
         if !there {
@@ -173,7 +175,7 @@ impl Game {
             return Some("It is shy of the light. Put the lamp out, and wait a little".to_owned());
         }
         if thing.lives && player.lacks_jar() {
-            return Some(format!("{} is here, and {}", thing.name, if player.owns_jar() { "your jar is taken" } else { "you have no jar for it" }));
+            return Some(format!("{} is here, and {}", thing.name, if player.owns_jar() { TAKEN } else { "you have no jar for it" }));
         }
         if left.iter().any(|when| matches!(when, When::Crouched)) {
             return Some("Get down low, and keep quite still".to_owned());

@@ -372,9 +372,6 @@ impl Game {
         if matches!(player.b.stance, Stance::Coil) {
             player.b.stance = Stance::Crawl;
         }
-        if let Some(trip) = player.trip.as_mut() {
-            trip.running = false;
-        }
         if nearer {
             self.notice(key, "It goes your way. Hold on, and it lets you down where you can walk home.");
         }

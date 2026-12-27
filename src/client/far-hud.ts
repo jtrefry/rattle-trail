@@ -85,8 +85,8 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
   function drawActs(you: You) {
     // Where a voice carries, the button only opens the phrases: nobody can say anything else.
     const speak=()=>$("talk-toggle").click();
-    const plays=(type: "play" | "gear",list: Doable[] = [])=>list.map(({what,value,words})=>({words,kind:what==="air" ? value ? "shares urgent" : "shares" : what==="along" ? "passes" : "",press:what==="speak" ? speak : ()=>send({type,what,value:what==="beat" ? tap() : value})}));
-    const chat=atCounter(you), acts: { words: string; press(): void; kind?: string }[]=[...plays("play",you.there?.acts),...plays("gear",you.handy ?? []),...offers(you)];
+    const plays=(type: "play" | "gear",list: Doable[] = [])=>list.map(({what,value,words},i)=>({words,does:what+" "+list.slice(0,i).filter(one=>one.what===what).length,kind:what==="air" ? value ? "shares urgent" : "shares" : what==="along" ? "passes" : "",press:what==="speak" ? speak : ()=>send({type,what,value:what==="beat" ? tap() : value})}));
+    const chat=atCounter(you), acts: { words: string; press(): void; kind?: string; does?: string }[]=[...plays("play",you.there?.acts),...plays("gear",you.handy ?? []),...offers(you)];
     if (!chat) { const words=farewell(); if (words) say(words); }
     if (chat) acts.push({words:"Talk to the Outfitter",press:()=>{ if (now) say(smallTalk(now)); }});
     const key=JSON.stringify([you.there?.acts,you.handy,you.leaves,choosing,chat]);
@@ -95,12 +95,13 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
     $("acts").dataset.key=key;
     // A button keeps its place while its words change, so a finger that is on its way still finds it.
     const old=[...$("acts").children] as HTMLButtonElement[];
-    $("acts").replaceChildren(...acts.map(({words,press,kind},i)=>{
+    $("acts").replaceChildren(...acts.map(({words,press,kind,does},i)=>{
       const button=old[i] ?? document.createElement("button");
       button.type="button";
       button.textContent=words+" ";
       button.append(make("kbd"));
       button.className=kind ?? "";
+      button.dataset.what=does ?? words;
       button.onclick=press;
       return button;
     }));
@@ -109,7 +110,7 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
 
   /** What can be out of the pack: a lamp, and a sunshade. */
   const TAKEN_OUT=[
-    ["lamp","lamp-btn","Light the lamp","Put out the lamp","T"],
+    ["lamp","lamp-btn","Light the lamp","Put out the lamp","L"],
     ["sunshade","sunshade-btn","Open the sunshade","Close the sunshade","U"],
   ] as const;
   for (const [what,id] of TAKEN_OUT) $(id).onclick=()=>send({type:"gear",what,value:$(id).getAttribute("aria-pressed")==="true" ? 0 : 1});

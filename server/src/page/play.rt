@@ -250,7 +250,7 @@ fn guide(page: &mut Html) {
             keyed(part, &[("id", "sweep"), ("hidden", "")], "Fling snakes", "R");
             keyed(part, &[("id", "hatch"), ("hidden", "")], "Descend to basement", "H");
             keyed(part, &[("id", "kin"), ("hidden", "")], "Call kin", "B");
-            keyed(part, &[("type", "button"), ("id", "lamp-btn"), ("hidden", ""), ("aria-pressed", "false")], "Light the lamp", "T");
+            keyed(part, &[("type", "button"), ("id", "lamp-btn"), ("hidden", ""), ("aria-pressed", "false")], "Light the lamp", "L");
             keyed(part, &[("type", "button"), ("id", "sunshade-btn"), ("hidden", ""), ("aria-pressed", "false")], "Open the sunshade", "U");
         });
         part.element("div", &[("id", "fangs"), ("hidden", "")], |part| {

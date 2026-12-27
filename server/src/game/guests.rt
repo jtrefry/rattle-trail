@@ -572,7 +572,7 @@ impl Game {
 mod tests {
     use super::*;
     use crate::game::goods::find_by;
-    use crate::game::ground::{blocked, Role, ABREAST};
+    use crate::game::ground::{blocked, Role};
     use crate::game::state::Effect;
     use crate::game::store::Store;
     use crate::game::trail::Known;
@@ -983,36 +983,6 @@ mod tests {
             go(&mut game, GUEST, "valley");
             assert_eq!(paid(&mut game), (together, together), "{count} {beside}");
         }
-    }
-
-    #[test]
-    fn two_hikers_go_round_each_other_and_never_stand_on_one_spot() {
-        let mut game = ring();
-        let camp = named("vesper").unwrap().far.unwrap().camp;
-        for (from, to) in [(-6.0, 6.0), (6.0, -6.0)] {
-            for aside in [-0.5, 0.0, 0.01, 0.4] {
-                let friend = pt(camp.x + 30.0, camp.z);
-                game.player_mut(GUIDE).unwrap().b.at = friend;
-                game.player_mut(GUEST).unwrap().b.at = pt(friend.x + from, friend.z + aside);
-                let mut steps = 0;
-                while (game.player(GUEST).unwrap().b.at.x - friend.x - to) * to < 0.0 {
-                    let at = game.player(GUEST).unwrap().b.at;
-                    game.now += 120.0;
-                    say(&mut game, GUEST, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", at.x + to.signum() * 1.85, at.z));
-                    let at = game.player(GUEST).unwrap().b.at;
-                    assert!(dist(at, friend) > ABREAST - 0.001 && (at.z - friend.z).abs() < 1.0, "{at:?}");
-                    steps += 1;
-                    assert!(steps < 60, "stuck at {at:?}");
-                }
-            }
-        }
-        // Whoever walks right up to somebody stops in front of them.
-        let friend = game.player(GUIDE).unwrap().b.at;
-        for _ in 0..60 {
-            game.now += 120.0;
-            say(&mut game, GUEST, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", friend.x, friend.z));
-        }
-        assert!((dist(game.player(GUEST).unwrap().b.at, friend) - ABREAST).abs() < 0.05);
     }
 
     #[test]

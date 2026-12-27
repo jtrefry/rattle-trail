@@ -6,12 +6,30 @@ import { setText } from "./dom.ts";
 
 const HAND=["f","z"];
 
-/** Somebody who is short of air comes before everything. Next is a creature
- *  that passes, because it does not wait, and during a walk with it this button
- *  is gone. Then what there is to do right here, then a friend's air, and last
- *  what only lies here: a tank or a jar is still there in a minute. */
-const ORDER=["#acts .urgent","#acts .passes","#fish:not([hidden]), #chance:not([hidden])","#acts .shares","#actions button:not([hidden]), #acts button, #doors .along"];
-const atHand=()=>[...new Set(ORDER.flatMap(what=>[...document.querySelectorAll<HTMLElement>(what)]))];
+/** What does not wait: somebody who is short of air, and next a creature that
+ *  passes. During a walk with it this button is gone. */
+const NOW=["#acts .urgent","#acts .passes"];
+/** Then what there is to do right here. Air for a friend who has enough comes
+ *  last: they are beside a player for hours, and the next jar is not. */
+const ORDER=[...NOW,"#fish:not([hidden]), #chance:not([hidden])","#actions button:not([hidden]), #acts button:not(.shares), #doors .along","#acts .shares"];
+const shown=(order: string[])=>[...new Set(order.flatMap(what=>[...document.querySelectorAll<HTMLElement>(what)]))];
+
+/** What a button does. The same button can stand for another thing in a moment. */
+const does=(button: HTMLElement)=>button.dataset.what ?? button.id+" "+(button.firstElementChild?.textContent || button.textContent);
+const waits=(button: HTMLElement)=>button.matches(".shares:not(.urgent)");
+
+/** What F and Z did when somebody last looked. */
+let held: (string | undefined)[]=[];
+
+/** The buttons for F and Z. A key goes on doing what it did for as long as that
+ *  is there, whoever comes near, and Z moves up when F has nothing to do. */
+function atHand() {
+  const all=shown(ORDER), kept=held.map(what=>all.find(one=>does(one)===what && !waits(one))).filter(one=>one!==undefined);
+  const [now]=shown(NOW), hand=[...kept,...all.filter(one=>!kept.includes(one))].slice(0,HAND.length);
+  if (now && !hand.includes(now)) hand[HAND.length-1]=now;
+  held=hand.map(does);
+  return hand;
+}
 
 /** Do the first or the second thing at hand, if this is its key. */
 export function useHand(key: string): boolean {

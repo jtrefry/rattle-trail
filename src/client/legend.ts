@@ -36,6 +36,9 @@ interface Earned {
   ranks: number;
 }
 
+/** News of a rank, and of those before it that nobody has been told of. */
+interface Risen { rank: number; title: string | undefined; amber: number; points: number; told: boolean }
+
 const count=(value: number)=>Math.floor(value).toLocaleString("en-US");
 
 interface Tools { audio: Audio; book: Book; atlas: ReturnType<typeof setupAtlas>; turns: Turns; first: Pick<FirstWalk, "keeps" | "early" | "has">; playing: () => boolean; waits(runs: Legend["waits"]): void; /** They have packed something, or taken it out. */ packed(): void }
@@ -45,6 +48,8 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
   let data: Legend=null!, busy=false, tasks: Contract[]=[], here="valley";
   let earned: Earned={xp:0,amber:0,finds:0,best:null,ranks:0};
   let lastTell=0, event=0, told=0;
+  /** The last rank that was reached, and all that came with it since one was told. */
+  let risen: Risen | null=null;
   const refused=createRefused();
   /** The run as it was last seen, for the journal. */
   let run: You | null=null;
@@ -194,14 +199,17 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
       if (first.keeps(message)) return true;
       moment("feat","Snake mastery","Level "+message.level,"This snake knows you better");
       return true;
-    case "rank":
+    case "rank": {
       earned.ranks++;
       if (first.keeps(message)) return true;
       audio.fanfare();
-      moment("rank",message.newTitle ? "New title" : "Rank up",message.newTitle ? message.title : "Rank "+message.rank,
-        "Rank "+message.rank+" · +"+message.amber+" amber · A craft point to spend at camp");
+      // Several at once are one piece of news: the highest, with all that came with the others.
+      const last=risen?.told ? null : risen, now: Risen=risen={rank:message.rank,title:message.newTitle ? message.title : last?.title,amber:(last?.amber ?? 0)+message.amber,points:(last?.points ?? 0)+1,told:false};
+      moment("rank",now.title ? "New title" : "Rank up",now.title ?? "Rank "+now.rank,
+        "Rank "+now.rank+" · +"+count(now.amber)+" amber · "+(now.points>1 ? now.points+" craft points" : "A craft point")+" to spend at camp",{still:()=>risen===now,told:()=>{ now.told=true; },soon:false});
       learn();
       return true;
+    }
     case "set":
       audio.fanfare();
       moment("rarity-4","Collection complete · "+message.name,message.petName,"A new companion walks with you");
@@ -424,6 +432,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
     pack() {
       const {wares,trail,amber}=data.profile, {slots,used,items}=data.pack;
       const row=(name: string,text: string,...buttons: Node[])=>make("section","row","",make("div","","",make("strong","",name),make("span","",text)),...buttons);
+      const cost=(ware: { rank: number; price: number })=>(data.rank<ware.rank ? "Rank "+ware.rank+" · " : "")+count(ware.price)+" amber";
       const packable=(one: Packable)=>{
         const ware=data.goods.wares.find(ware=>ware.id===one.id), buttons: Node[]=[];
         // The mask is always on, and gear is free: there is nothing to count.
@@ -433,8 +442,10 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
         // The case comes and goes with its medicines, so there is nothing to choose.
         if (one.id==="case") return row(one.name,(one.packed ? "Packed. " : "")+one.text+(one.packed ? "" : " It comes along with the first one."));
         if (one.have>one.packed) buttons.push(button(one.fits ? "Pack" : "No room",()=>act("pack",one.id),!one.fits));
-        else if (ware && !one.have) buttons.push(button(data.rank<ware.rank ? "Rank "+ware.rank : count(ware.price)+" amber",()=>act("buy",ware.id),data.rank<ware.rank || amber<ware.price));
-        const kept=(one.packed ? "Packed"+(one.packed>1 ? " ×"+one.packed : "")+". " : "")+(one.have>one.packed && !free ? "At camp: "+(one.have-one.packed)+". " : "");
+        else if (ware && !one.have) buttons.push(button(cost(ware),()=>act("buy",ware.id),data.rank<ware.rank || amber<ware.price));
+        // What is on their back now is not at camp, whatever they choose for the next trip.
+        const out=free || !playing() ? 0 : run?.legend?.pack.filter(id=>id===one.id).length ?? 0, home=free ? 0 : one.have-Math.max(one.packed,out);
+        const kept=(one.packed ? "Packed"+(one.packed>1 ? " ×"+one.packed : "")+". " : "")+(out>one.packed ? "On your back: "+out+". " : "")+(home>0 ? "At camp: "+home+". " : "");
         return row(one.name,kept+one.text+(one.have ? "" : one.kind==="medicine" ? " Brewed at a cabin stove." : ""),...buttons);
       };
       const spare=data.goods.sets.flatMap(set=>set.finds).find(({id,rarity})=>id && rarity<=1 && (data.profile.finds[id] ?? 0)>=4);
@@ -449,7 +460,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
         make("p","","You have "+count(amber)+" amber. Amber is only ever earned on the trail."),
         ...trails.map(ware=>{
           const owned=wares.includes(ware.id);
-          return row(ware.name,ware.text,button(owned ? (trail===ware.id ? "Wearing" : "Wear") : data.rank<ware.rank ? "Rank "+ware.rank : count(ware.price)+" amber",
+          return row(ware.name,ware.text,button(owned ? (trail===ware.id ? "Wearing" : "Wear") : cost(ware),
             ()=>owned ? act("trail",trail===ware.id ? "" : ware.id) : act("buy",ware.id),!owned && (data.rank<ware.rank || amber<ware.price),owned ? trail===ware.id : undefined));
         }),
         make("p","","\u201cHave a nice session,\u201d says the Outfitter. Then: \u201cSeason. Have a nice season.\u201d")];
@@ -528,7 +539,8 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
       const cells=[[count(earned.xp),"XP"],[count(earned.amber),"amber"],[count(earned.finds),"finds"]];
       if (earned.ranks) cells.push(["+"+earned.ranks,earned.ranks===1 ? "rank" : "ranks"]);
       $("spoils-list").replaceChildren(...cells.map(([value,name])=>make("div","","",make("strong","",value),make("span","",name))));
-      setText($("spoils-best"),earned.best ? "Best find · "+earned.best.name+" ("+RARITY[earned.best.rarity].toLowerCase()+")" : "");
+      const pot=run?.legend?.bundle ?? [];
+      setText($("spoils-best"),[earned.best && "Best find · "+earned.best.name+" ("+RARITY[earned.best.rarity].toLowerCase()+")",pot.length && "For the pot, and still in your pocket · "+pot.join(", ")].filter(Boolean).join(". "));
       $("spoils").hidden=false;
       setText($("spoils-goal"),"");
       try { await ask(); } catch { return; }

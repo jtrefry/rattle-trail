@@ -624,7 +624,7 @@ To try it, make somebody who has been to the end: `node server/tests/finished.mj
 
 **Where people come out:** `room_for` in `trip.rt` gives everybody who comes through a ring, or who is brought to a camp or home to the valley, a place of their own on the free side of the ring. What stands on the other side is solid: `camps.rt` has the tent, the crate, the lamp and the fire of every camp, and its tests walk from there to the ring. The snow house on Thaw stands only as long as the snow. Whoever moves a tent in a painter moves it in that file too.
 
-**Two hikers never stand on one spot.** Whoever walks goes round the other, and whoever walks right up to somebody stops in front of them: `go_round` in `ground.rt`. Where there is no room for that, as in a mine, they squeeze past.
+**Two hikers never stand on one spot.** Whoever walks goes round the other, and whoever walks right up to somebody stops in front of them: `crowd.rt`. Where there is no room for that, as in a mine or between the stones of a ring, they squeeze past after a moment.
 
 **How many are there:** each stone shows how many people are on its world. Nothing says who.
 

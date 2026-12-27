@@ -771,7 +771,8 @@ window.addEventListener("keydown", (event) => {
   }
   if (key==="i" && !event.repeat && !$("bag-btn").hidden) return $("bag-btn").click();
   if (key==="h" && !event.repeat && !$("hatch").hidden) return $("hatch").click();
-  if (key === "t" && !event.repeat) return ($("torch").hidden ? $("lamp-btn") : $("torch")).click();
+  if (key === "t" && !event.repeat) return $("torch").click();
+  if (key === "l" && !event.repeat) return $("lamp-btn").click();
   if (key === "k" && !event.repeat && !$("cook").hidden) return $("cook").click();
   if (key === "u" && !event.repeat) return $("sunshade-btn").click();
   if (key === "g" && !event.repeat) return document.querySelector<HTMLElement>("#care-acts button")?.click();

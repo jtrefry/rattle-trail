@@ -58,7 +58,8 @@ export function drawGauge(gauge: Gauge | null | undefined,beyond?: { open: boole
   if ($("gauge-words").textContent!==words) $("gauge-words").textContent=words;
   const over=gauge.over ? "Bad air · Good air "+Math.max(1,Math.ceil(gauge.over))+" m up" : null;
   const relief=RELIEF[gauge.relief ?? ""], trouble=[...gauge.ails.map(ail=>AILS[ail]),over,gauge.harsh && (relief ?? HARSH[gauge.harsh])].find(Boolean);
-  const numbers=trouble || (relief ? relief+" · " : "")+"Air "+clock(air)+" · "+(gauge.to?.replace(/^The /,"") ?? "Home")+" "+clock(home)+(gauge.ice==null ? "" : gauge.ice<600 ? " over ice, for "+clock(gauge.ice) : " over ice");
+  // Air that runs faster is the best reason of all to see how much there is, so the reason has a line of its own.
+  const why=trouble || relief, numbers="Air "+clock(air)+" · "+(gauge.to?.replace(/^The /,"") ?? "Home")+" "+clock(home)+(gauge.ice==null ? "" : gauge.ice<600 ? " over ice, for "+clock(gauge.ice) : " over ice")+(why ? "\n"+why : "");
   if ($("gauge-numbers").textContent!==numbers) $("gauge-numbers").textContent=numbers;
   const bar=$("gauge-bar");
   bar.setAttribute("aria-valuemax",String(Math.round(most)));
