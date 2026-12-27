@@ -3,7 +3,7 @@
 // Who sits for the drawings in the journal. Each is the game's own model.
 // Somebody who lives on a world is called `WORLD-MODEL`, by the name that
 // `Life::model` uses in the server's `book.rt`. The others are `find-ID`,
-// `gear-ITEM-LOOK`, `pet-ID`, `vial-TONIC`, `medicine-ID`, `cover-SECTION`,
+// `story-WORLD-MOMENT`, `gear-ITEM-LOOK`, `pet-ID`, `vial-TONIC`, `medicine-ID`, `cover-SECTION`,
 // and `form-STONE` for the six patterns of the valley.
 import * as THREE from "three";
 import type { Pose } from "../../src/client/book/ink.ts";
@@ -28,8 +28,9 @@ import { flyer, SPAN } from "../../src/client/worlds/vesper/kites.ts";
 import { iceTree } from "../../src/client/worlds/vesper/orchard.ts";
 import { deckchair } from "../../src/client/worlds/vesper/referee.ts";
 import { shape as shadelingShape } from "../../src/client/worlds/vesper/shadelings.ts";
+import { piece } from "./pieces.ts";
 import { pine } from "./pine.ts";
-import { giant, glider, made, snake } from "./snakes.ts";
+import { giant, glider, heater, made, oldOne, sidewinder, snake } from "./snakes.ts";
 import { findModel, FIND_IDS } from "../../src/client/finds.ts";
 import { inHand } from "../../src/client/dressings.ts";
 import { lying } from "../../src/client/gear/alone.ts";
@@ -154,6 +155,7 @@ function toned(shape: THREE.BufferGeometry,tone: (i: number) => THREE.Color,plac
 
 const POSED: Record<string, (painter: Painter) => Sitter | Promise<Sitter>>={
   // Somebody sits in this one, who is drawn on another page.
+  "vesper/giant":()=>oldOne("vesper-sun"),
   "vesper/deckchair":()=>({object:deckchair(),eye:FROM_ASIDE}),
   "plume/deckchair":chair,"yon/deckchair":chair,"hither/deckchair":chair,
   // The old one on Plume is mostly garden by now, and its head and its rattle are outside.
@@ -351,6 +353,8 @@ async function native(world: string,model: string): Promise<Sitter | null> {
   if (posed) return posed(painter);
   if (model==="giant") return giant(Object.keys(FINISHES).find(finish=>finish.startsWith(world)) ?? "");
   if (model==="plume-glider") return glider(model);
+  if (model==="vesper-sun") return sidewinder(model);
+  if (model==="vesper-dark") return heater(model);
   if (FINISHES[model]) return snake({finish:model});
   if (model==="source") return painter.source ? source(painter.source()) : null;
   if (painter.creatures?.[model]) return {object:busy(painter,model)};
@@ -394,7 +398,7 @@ const LIGHTS: Record<string, () => THREE.Object3D>={
 const NOWHERE: Grounds={dot:new THREE.Texture(),ground:()=>0,water:()=>null,free:()=>true,ready:async()=>{},hear() {}};
 /** In its coil like any of them, and with its kerchief on. */
 async function hatchling(): Promise<Sitter> {
-  const animal=await sit(NOODLE,made,true), cloth=kerchief();
+  const animal=await sit(NOODLE,made,{pet:true}), cloth=kerchief();
   cloth.follow(animal.motion);
   animal.object.add(cloth.object);
   return {...posed(animal,NOODLE,1.5),done:()=>animal.dispose()};
@@ -466,6 +470,7 @@ const THINGS: Record<string, (id: string) => Sitter | null | Promise<Sitter | nu
   pet,
   find:id=>FIND_IDS.includes(id) ? {object:findModel(id),eye:LYING} : null,
   cover:id=>COVERS[id] ? {object:COVERS[id](),eye:id==="beyond" || id==="finds" ? OVER : LYING} : null,
+  story:piece,
   form(id) {
     const {palette,pattern}=leadFor(id)!;
     return snake({palette,pattern,markSeed:7*Number(id.slice(-1))});

@@ -254,12 +254,12 @@ static KEEPSAKES: Set = Set {
     pet: "shadeling",
     pet_name: "Dot the Shadeling",
     finds: [
-        find("mirrorwing", "Mirror beetle's wing", 0, Where::Far),
-        find("frostfern", "Frost fern in glass", 0, Where::Far),
-        find("sailseed", "Sail tree seed", 1, Where::Far),
-        find("flareglass", "Flare glass", 2, Where::Far),
-        find("icelens", "Ice that never melts", 2, Where::Far),
-        find("firststar", "Jar of first starlight", 3, Where::Far),
+        find("mirrorwing", "Mirror beetle's wing", 0, Where::Far).lies("Toward the sun, near anything that shines back"),
+        find("frostfern", "Frost fern in glass", 0, Where::Far).lies("Toward the dark, where frost grows leaves"),
+        find("sailseed", "Sail tree seed", 1, Where::Far).lies("Under a tree with a sail"),
+        find("flareglass", "Flare glass", 2, Where::Far).lies("Far toward the sun, where the sand has melted"),
+        find("icelens", "Ice that never melts", 2, Where::Far).lies("Far out on the ice. Bring a light"),
+        find("firststar", "Jar of first starlight", 3, Where::Far).lies("As far into the dark as anybody goes"),
     ],
 };
 

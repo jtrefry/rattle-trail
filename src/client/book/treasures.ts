@@ -60,15 +60,15 @@ export function setupTreasures({book,data,notes,call}: Tools) {
 
   function collection(set: FindSet,{profile:{finds,pets,pet}}: Legend): Leaf {
     const have=set.finds.filter(find=>find.id), owned=pets.includes(set.pet), all=set.finds.length;
-    return {id:set.id,title:set.name,about:share(have.length,all)+(owned ? ", and "+set.petName : ""),
+    return {id:set.id,title:set.name,about:(set.more ? plural(have.length,"find")+" so far" : share(have.length,all))+(owned ? ", and "+set.petName : ""),
       stamp:()=>have[0] ? drawing("find-"+have[0].id,108,108) : unknown(),
-      plate:()=>[make("div","finds","",...set.finds.map(({id,name,rarity,hint})=>{
+      plate:()=>[make("div","finds","",...set.finds.map(({id,name,rarity,hint,tray})=>{
         const many=id ? finds[id] ?? 0 : 0;
-        return make("div","find rarity-"+rarity+(id ? "" : " unknown"),"",id ? drawing("find-"+id,108,108) : unknown(),
+        return make("div","find rarity-"+rarity+(id ? "" : " unknown"),"",drawing(id ? "find-"+id : `tray-${set.id}-${tray+1}`,108,108),
           make("strong","",name ?? "Not found yet"),make("span","",id ? RARITY[rarity]+(many ? " · ×"+count(many) : " · None left") : hint));
       }))],
       words:()=>[make("div","sitting small","",owned ? drawing("pet-"+set.pet,420,368) : unknown()),
-        make("p","lead",owned ? set.petName+" came with the last one, and stayed." : `Find all ${all}, and somebody comes to see who did.`),
+        make("p","lead",owned ? set.petName+" came with the last one, and stayed." : set.more ? "There is room in this tray for more, and more is on its way." : `Find all ${all}, and somebody comes to see who did.`),
         ...(owned ? [button(pet===set.pet ? "Send "+set.petName+" home" : "Ask "+set.petName+" along",()=>call(pet===set.pet ? "" : set.pet),false,pet===set.pet)] : [])]};
   }
   /** Collections with nothing in them yet, on one leaf: what they are called, and where to look. */

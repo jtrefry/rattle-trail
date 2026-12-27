@@ -8,8 +8,8 @@
 import * as THREE from "three";
 import { drawOn } from "../draw-on.ts";
 
-/** 1 for pencil, 2 for ink, 3 for watercolor. */
-export type Hand=1 | 2 | 3;
+/** 1 for pencil, 2 for ink, 3 for watercolor. 0 is nobody yet: only the place in a tray that is cut out for them. */
+export type Hand=0 | 1 | 2 | 3;
 
 /** Who is drawn. */
 export interface Pose {
@@ -58,8 +58,19 @@ const fragmentShader=`
     float breaks=smoothstep(.16,.3,soft(vec2(along*.021+floor(across/every)*7.3,floor(across/every))));
     return smoothstep(thick,thick*.35,line)*breaks;
   }
+  float there(vec2 p){return smoothstep(.12,.4,seen(p).a);}
   void main(){
     vec2 p=waver(at,3.);
+    if (hand<.5) {
+      vec2 near=1.5*pen/size;
+      float inside=there(p),edge=0.,shade=0.;
+      for (int i=0;i<8;i++) { float turn=float(i)*.785; edge=max(edge,1.-there(p+near*vec2(cos(turn),sin(turn)))); }
+      // The lamp stands to the left, so the edge on that side throws a shadow in.
+      for (int i=1;i<=8;i++) shade+=(1.-there(p+vec2(-.6,.8)*.007*float(i)))/8.;
+      float dark=inside*clamp(.13+.42*shade+.5*edge,0.,.8)*(.82+.36*cloud(at*size/3.));
+      gl_FragColor=vec4(mix(vec3(1.),vec3(.24,.18,.11),dark),1.);
+      return;
+    }
     float press=.65+.7*cloud(at*4.),mark=lines(p,pen*press,hand>1.5 ? .75 : .25);
     vec4 here=seen(at);
     float tone=light(here),solid=smoothstep(.2,.7,here.a),grain=cloud(at*size/2.2);

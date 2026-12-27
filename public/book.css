@@ -140,6 +140,10 @@
 #journal-page .question { font-size:1.2rem; font-style:italic } #journal-page blockquote { margin:.6rem 0 .8rem; padding-left:1rem; border-left:3px solid var(--red); font-size:1.06rem; line-height:1.5 }
 #journal-page .story li { position:relative; padding:0 0 1rem 1.7rem } .story li::before { content:""; position:absolute; left:.2rem; top:.55rem; width:.6rem; height:.6rem; border:1.5px solid var(--pen); border-radius:50%; background:var(--pen) } .story li::after { content:""; position:absolute; left:.55rem; top:1.5rem; bottom:-.3rem; border-left:1.4px dashed var(--soft) } .story li:last-child::after { display:none } .story .missing::before { background:none; border-style:dashed; border-color:var(--soft) } .story .ending::before { border-radius:0; transform:rotate(45deg) }
 .frontispiece .trail { width:min(380px,90%)!important; stroke-width:1.1!important; stroke-dasharray:2.5 2.5; color:var(--soft) } .trail .got { stroke-dasharray:none; stroke:var(--pen); stroke-width:1.5 }
+/* The picture of a story: white paper laid on ours, so that only the ink of it shows. */
+.growing { display:block; width:min(480px,100%); height:auto; fill:none; stroke:var(--pen); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; mix-blend-mode:multiply } .growing image { mix-blend-mode:multiply } .growing .wash { stroke-width:46; stroke-opacity:.3 }
+.growing .pencil,.growing .gap { stroke:var(--soft); stroke-width:1.2; stroke-dasharray:4 4 } .growing .yarn { stroke:#b0322b; stroke-width:3.4 } .growing .sun { stroke:#b4551c; stroke-width:2.6; fill:#f3b65a88 } .growing .star { stroke:#39436a }
+.contents .growing { width:108px; flex:none } .frontispiece:has(.growing) { grid-template-columns:100% }
 #journal-page .patterns+p { margin-top:1rem }
 
 /* One page at a time: the plate on top, and the words under it. `book.ts` asks for the same width. */

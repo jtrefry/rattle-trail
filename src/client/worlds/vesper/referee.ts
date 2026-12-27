@@ -99,7 +99,7 @@ export function whistle() {
 }
 
 /** Two pages, of which one has something on it. It lies open, and can be read from the south. */
-function rules() {
+export function rules() {
   const book=new THREE.Group(), cover=matte(0x7c2f28,{roughness:.6}), leaves=matte(0xe9dcbc), wide=.235, high=.31;
   for (const side of [-1,1]) {
     const half=new THREE.Group();

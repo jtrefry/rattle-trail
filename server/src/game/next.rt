@@ -18,6 +18,7 @@ use super::state::{Game, Player};
 use super::stove::could_brew;
 use super::telling::{could, hint, knows};
 use super::util::{dist, Pt};
+use super::wonders::ready;
 use super::worlds::valley::WORLD as VALLEY;
 use super::worlds::{named, of, together, Ring, World, WORLDS};
 
@@ -391,7 +392,7 @@ fn hinted(world: &'static World, profile: &Profile, can: impl Fn(&Moment) -> boo
 /// A find that is missing from a tray, and that somebody `wants` to send them for.
 fn collection(profile: &Profile, far: bool, wants: impl Fn(&Set, &Find) -> bool) -> Option<Next> {
     sets().filter(|set| set_is_open(set, profile, far)).find_map(|set| {
-        let missing = set.finds.iter().find(|find| !profile.finds.contains_key(find.id) && wants(set, find))?;
+        let missing = set.finds.iter().find(|find| !profile.finds.contains_key(find.id) && ready(find) && wants(set, find))?;
         Some(Next::Collect(set, missing))
     })
 }
@@ -493,12 +494,13 @@ impl Next {
             Next::Place(world, to, from) if world.far.is_none() => format!("There is a corner of the valley that you do not know: {}. It is {}.", place_called(to.name), lies(&to, &from)),
             Next::Place(world, to, from) => format!("There is a place {} where you have not stood. It is {}.", on(world), lies(&to, &from)),
             Next::Collect(set, find) => {
-                let missing = set.finds.iter().filter(|find| !profile.finds.contains_key(find.id)).count();
+                let missing = set.finds.iter().filter(|find| ready(find) && !profile.finds.contains_key(find.id)).count();
                 let from: Vec<String> = homes(set).filter(|world| been(world, profile)).map(on).collect();
                 if from.is_empty() {
-                    format!("{}: {missing} still to find. {}.", set.name, find.place.hint())
+                    format!("{}: {missing} still to find. {}.", set.name, find.hint())
                 } else {
-                    format!("{}: {missing} still to find, {}.", set.name, from.join(" and "))
+                    let clue = if find.clue.is_empty() { String::new() } else { format!(" {}.", find.clue) };
+                    format!("{}: {missing} still to find, {}.{clue}", set.name, from.join(" and "))
                 }
             }
             Next::Breathe { from, tanks, spare } => {

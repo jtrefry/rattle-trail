@@ -17,16 +17,17 @@ import {build} from "esbuild";
 import {ourSnake} from "../../build.mjs";
 import {from,openPage,serve} from "../chrome.mjs";
 import {QUIET} from "../quiet.mjs";
-import {BREWS,COVERS,FORMS,GEAR,LIVES} from "./names.mjs";
+import {BREWS,COVERS,FORMS,GEAR,LIVES,PIECES,TRAYS} from "./names.mjs";
 
 const here=path=>fileURLToPath(new URL(path,import.meta.url));
 const OUT=here("../../public/drawings"), BOOK=here("drawn.json");
 /** A leaf of the book, and a small one beside a name. */
-const LARGE=[640,560,.62], SMALL=[240,204,.7], THING=[216,216,.72];
+const LARGE=[640,560,.62], SMALL=[240,204,.7], THING=[216,216,.72], PIECE=[320,280,.7], WIDE=[640,240,.7];
 const files=name=>LIVES.includes(name)
   ? [1,2,3].flatMap(hand=>[[`${name}-${hand}`,hand,LARGE],[`${name}-${hand}-small`,hand,SMALL]])
-  // Glass with nothing in it yet is a sketch.
-  : [[name,name==="vial-empty" ? 1 : 3,/^(pet|vial|medicine|cover)-/.test(name) ? LARGE : name.startsWith("form-") ? SMALL : THING]];
+  // What lies on the trail leaves an empty place in its tray, and glass with nothing in it yet is a sketch.
+  : TRAYS.has(name) ? [[name,3,THING],[TRAYS.get(name),0,THING]]
+  : [[name,name==="vial-empty" ? 1 : 3,/^(pet|vial|medicine|cover)-/.test(name) ? LARGE : name.startsWith("form-") ? SMALL : name==="story-vesper-sunrise" ? WIDE : name.startsWith("story-") ? PIECE : THING]];
 
 const drawn=existsSync(BOOK) ? JSON.parse(readFileSync(BOOK,"utf8")) : {}, wanted=process.argv.slice(2);
 const {outputFiles:[code]}=await build({entryPoints:[here("studio.ts")],bundle:true,write:false,format:"iife",logLevel:"warning",plugins:[ourSnake]});
@@ -35,7 +36,7 @@ const page=await openPage(site.url);
 while (!await page.run("Boolean(globalThis.studio)")) await new Promise(done=>setTimeout(done,100));
 
 mkdirSync(OUT,{recursive:true});
-const everybody=[...LIVES,...await page.run("studio.SMALL"),...GEAR,...BREWS,...COVERS,...FORMS];
+const everybody=[...LIVES,...await page.run("studio.SMALL"),...GEAR,...BREWS,...COVERS,...FORMS,...PIECES];
 let made=0, bytes=0;
 for (const name of everybody.filter(name=>!wanted.length || wanted.some(one=>one==="all" || name.startsWith(one)))) {
   const measured=await page.run(`studio.invite(${JSON.stringify(name)})`);

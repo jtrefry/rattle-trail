@@ -171,15 +171,12 @@ function oakLeaf() {
   return map;
 }
 
-/** The nest. Every mitten in it lies neatly, with its thumb tucked in. The last part of the story happens here. */
-export const nest: Build=(at,setting)=>{
-  openDen(setting.forest,setting.ground,at.x,at.z);
-  at.y=setting.ground(at.x,at.z);
+/** What somebody sleeps in: a deep ring of dry leaves, and in it a lining of mittens. */
+export function bed() {
   const object=new THREE.Group(), leaves=new THREE.ShapeGeometry(LEAF).rotateX(-Math.PI/2);
   const bend=leaves.attributes.position!;
   for (let i=0;i<bend.count;i++) bend.setY(i,.16*Math.abs(bend.getX(i))+.1*bend.getZ(i)**2);
   leaves.computeVertexNormals();
-  rest(object,1.5,1.35,.02);
   const litter=new THREE.InstancedMesh(leaves,new THREE.MeshStandardMaterial({map:oakLeaf(),roughness:.86,side:THREE.DoubleSide,envMapIntensity:.3}),260);
   const place=new THREE.Object3D(), shade=new THREE.Color();
   for (let i=0;i<litter.count;i++) {
@@ -204,6 +201,16 @@ export const nest: Build=(at,setting)=>{
     lining.add(one);
   }
   object.add(together(lining));
+  return object;
+}
+
+/** The nest. Every mitten in it lies neatly, with its thumb tucked in. The last part of the story happens here. */
+export const nest: Build=(at,setting)=>{
+  openDen(setting.forest,setting.ground,at.x,at.z);
+  at.y=setting.ground(at.x,at.z);
+  const object=new THREE.Group();
+  rest(object,1.5,1.35,.02);
+  object.add(bed());
 
   // Two that were left on purpose, at the edge.
   const pair=[mitten(RED),mitten(RED,{left:true})], places=[new THREE.Vector3(-.2,.042,.84),new THREE.Vector3(.14,.042,.76)], OPENS=2.3;
@@ -258,7 +265,7 @@ export const nest: Build=(at,setting)=>{
 };
 
 /** Seven rings, shed and polished. It lies along z with its small end first, and each ring sits loosely in the next. */
-function rattle() {
+export function rattle() {
   const object=new THREE.Group(), horn=new THREE.MeshStandardMaterial({color:0x9c6f3a,roughness:.3,envMapIntensity:.4}), dark=new THREE.MeshStandardMaterial({color:0x3a2412,roughness:.7,envMapIntensity:.2});
   for (let i=0;i<7;i++) {
     const wide=.0165+.0021*i, z=-.0128*i;

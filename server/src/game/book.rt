@@ -9,7 +9,7 @@
 //!
 //! `docs/architecture/journal.md` says how to add to it.
 
-use super::goods::{Set, LANDMARKS};
+use super::goods::{Place, Set, LANDMARKS};
 use super::legend::{pay, Profile};
 use super::moments::{moment, At, Gives, Kind, Moment, When};
 use super::names::{someone, within};
@@ -372,8 +372,12 @@ pub fn homes(set: &Set) -> impl Iterator<Item = &'static World> + '_ {
     WORLDS.iter().copied().filter(|world| world.far.and_then(|far| far.set).map_or(false, |other| other.id == set.id))
 }
 
-/// Whether a player has been anywhere that this set lies.
+/// Whether a player has been anywhere that this set lies. A tray for what the
+/// great events of many worlds give comes out with the first of them.
 pub fn set_is_open(set: &Set, profile: &Profile, far: bool) -> bool {
+    if set.finds.iter().any(|find| find.place == Place::Wonder) {
+        return far && set.finds.iter().any(|find| profile.finds.contains_key(find.id));
+    }
     homes(set).next().is_none() || (far && homes(set).any(|world| profile.has_seen(world.id)))
 }
 
@@ -461,6 +465,9 @@ fn life_json(world: &World, life: &Life, lives: &[Life], profile: &Profile) -> S
 fn entry(moment: &Moment, known: bool, hint: Option<&str>) -> String {
     let mut out = Out::new();
     out.bool("known", known);
+    if known {
+        out.str("id", moment.id);
+    }
     if let Some(text) = if known { Some(moment.says) } else { hint } {
         out.str("text", text);
     }
@@ -682,6 +689,25 @@ mod tests {
 
     fn all() -> Vec<(&'static World, &'static Pages)> {
         PATH.iter().filter_map(|id| named(id)).filter_map(|world| world.pages.map(|pages| (world, pages))).collect()
+    }
+
+    #[test]
+    fn a_tray_has_room_only_for_what_somebody_can_have_and_says_where_it_lies() {
+        let mut profile = Profile::default();
+        let souvenirs = &crate::game::wonders::SOUVENIRS;
+        assert!(!set_is_open(souvenirs, &profile, true), "nobody has heard of it yet");
+        profile.finds.insert("sailscrap".to_owned(), 1.0);
+        assert!(set_is_open(souvenirs, &profile, true));
+        let there: Vec<&str> = souvenirs.finds.iter().filter(|find| crate::game::wonders::ready(find)).map(|find| find.id).collect();
+        assert_eq!(there, ["sailscrap"], "the others are given on worlds that are not ready");
+        // On a far world everything lies in a place of its own, and has a hint of its own.
+        for world in WORLDS.iter().filter(|world| world.is_open()) {
+            let Some(set) = world.far.and_then(|far| far.set) else { continue };
+            let mut clues: Vec<&str> = set.finds.iter().map(|find| find.clue).collect();
+            clues.sort();
+            clues.dedup();
+            assert!(clues.len() == set.finds.len() && !clues.contains(&""), "{}", world.id);
+        }
     }
 
     fn camp() -> Game {

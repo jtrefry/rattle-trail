@@ -8,7 +8,7 @@
 
 use super::out::{array, Out};
 use super::util::{dist, pt, Pt};
-use super::wonders::SOUVENIRS;
+use super::wonders::{ready, SOUVENIRS};
 use super::worlds::WORLDS;
 
 /// Where a find lies.
@@ -53,6 +53,20 @@ pub struct Find {
     /// 0 common, 1 uncommon, 2 rare, 3 epic, 4 legendary.
     pub rarity: usize,
     pub place: Place,
+    /// Where to look, if somebody can say it better than the kind of place does.
+    pub clue: &'static str,
+}
+
+impl Find {
+    /// The same find, with a hint of its own.
+    pub const fn lies(self, clue: &'static str) -> Find {
+        Find { clue, ..self }
+    }
+
+    /// What a player reads before they have it.
+    pub fn hint(&self) -> &'static str {
+        if self.clue.is_empty() { self.place.hint() } else { self.clue }
+    }
 }
 
 pub struct Set {
@@ -72,7 +86,7 @@ pub const FIND_AMBER: [f64; 5] = [6.0, 12.0, 30.0, 75.0, 240.0];
 pub const ODDS: [f64; 5] = [58.0, 27.0, 11.0, 3.4, 0.6];
 
 pub const fn find(id: &'static str, name: &'static str, rarity: usize, place: Place) -> Find {
-    Find { id, name, rarity, place }
+    Find { id, name, rarity, place, clue: "" }
 }
 
 pub const SETS: [Set; 10] = [
@@ -502,14 +516,17 @@ pub fn catalogue(open: impl Fn(&Set) -> bool, found: impl Fn(&str) -> bool, pric
             let finds: Vec<String> = set
                 .finds
                 .iter()
-                .map(|find| {
+                .enumerate()
+                .filter(|(_, find)| found(find.id) || ready(find))
+                .map(|(i, find)| {
                     let mut out = Out::new();
+                    out.num("tray", i as f64);
                     if found(find.id) {
                         out.str("id", find.id);
                         out.str("name", find.name);
                     }
                     out.num("rarity", find.rarity as f64);
-                    out.str("hint", find.place.hint());
+                    out.str("hint", find.hint());
                     out.finish()
                 })
                 .collect();
@@ -519,6 +536,9 @@ pub fn catalogue(open: impl Fn(&Set) -> bool, found: impl Fn(&str) -> bool, pric
             out.str("pet", set.pet);
             out.str("petName", set.pet_name);
             out.raw("finds", &array(&finds));
+            if finds.len() < set.finds.len() {
+                out.bool("more", true);
+            }
             out.finish()
         })
         .collect();

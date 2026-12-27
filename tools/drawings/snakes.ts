@@ -3,7 +3,8 @@
 // How rattlesnakes sit for their portraits. Whoever draws one here never leaves
 // out its rattle, its head, or its eyes.
 import * as THREE from "three";
-import { posed, sit } from "../../src/client/book/sit.ts";
+import { posed, seenFrom, sit } from "../../src/client/book/sit.ts";
+import type { TrailAnimal } from "../../src/client/animal.ts";
 import type { Traits } from "../../src/client/snake-skin.ts";
 import { createTrailSnake, poseTrailSnake } from "../../src/client/snake.ts";
 import type { SnakeActor, SnakePose } from "../../src/client/snake.ts";
@@ -26,16 +27,78 @@ export async function snake(own: Traits): Promise<Sitter> {
 /** How the air holds one up: more in the middle than at its ends. */
 const AIR=(z: number)=>.16*(z-1.1)**2;
 
-/** In the air, from above: long, wide, and flat, with its rattle out behind. */
-export async function glider(finish: string): Promise<Sitter> {
-  const animal=await createTrailSnake({...LOOK,finish,stance:"stand"},{quality:made,onTrail:true,ground:(_,z)=>AIR(z),water:()=>null,position:new THREE.Vector3(),heading:0});
-  const actor={animal,targetX:0,targetZ:0} as unknown as SnakeActor;
+/** One that has come some way, and swings this far to each side, this often. `from` is where it set out, and `turn` is the way it went. */
+async function going(own: Traits,ground: (x: number,z: number) => number,swing: number,often: number,from=new THREE.Vector3(),turn=0) {
+  const animal=await createTrailSnake({...LOOK,...own,stance:"stand"},{quality:made,onTrail:true,ground,water:()=>null,position:from,heading:turn});
+  const actor={animal,targetX:from.x,targetZ:from.z} as unknown as SnakeActor;
   for (let i=0;i<160;i++) {
-    const way=1.9*Math.sin(i*.1);
+    const way=turn+swing*Math.sin(i*often);
     actor.targetX!+=Math.sin(way)*.06; actor.targetZ!+=Math.cos(way)*.06;
     poseTrailSnake(actor,{facingX:Math.sin(way),facingZ:Math.cos(way),jumping:false,jumpUntil:0,stance:"crawl"} as SnakePose,.05);
   }
+  return animal;
+}
+
+/** In the air, from above: long, wide, and flat, with its rattle out behind. */
+export async function glider(finish: string): Promise<Sitter> {
+  const animal=await going({finish},(_,z)=>AIR(z),1.9,.1);
   return {...posed(animal,LOOK,2.7),done:()=>animal.dispose(),eye:new THREE.Vector3(-1,.4,.15).normalize()};
+}
+
+/** Slim and pale, on its way sideways, with its rattle up out of the hot sand. Behind it is what it writes there: one long J after another. */
+export async function sidewinder(finish: string): Promise<Sitter> {
+  const animal=await going({finish,build:"slender",contrast:"low",pattern:"speckled"},()=>0,1.85,.16), it=posed(animal,LOOK,3.2), object=new THREE.Group(), sand=matte(0xc59a68);
+  const {min,max}=new THREE.Box3().setFromPoints(it.spine!), long=max.z-min.z, spine=[...it.spine!];
+  object.add(it.object);
+  for (let i=1;i<=3;i++) {
+    const x=min.x-i*.15*long, z=min.z-.1*i*long, J=[[x+.09*long,0,z+.93*long],[x+.03*long,0,z+.99*long],[x-.01*long,0,z+.9*long],[x+.01*long,0,z+.5*long],[x-.01*long,0,z+.04*long]] as [number, number, number][];
+    put(object,limb(J,.009*long,.004*long,5),sand);
+    spine.push(new THREE.Vector3(...J[1]!),new THREE.Vector3(...J[4]!));
+  }
+  return {...it,object,spine,done:()=>animal.dispose(),eye:new THREE.Vector3(1,1.05,.3).normalize()};
+}
+
+/** Thick and dark, wound up tight on ground that it has thawed for itself. All round that is frost, and nobody else. */
+export async function heater(finish: string): Promise<Sitter> {
+  const animal=await sit({...LOOK,finish,palette:"slate",build:"stout",pattern:"banded",headMark:"crown",eye:"copper"},made,{up:5}), it=posed(animal,LOOK,2.3), object=new THREE.Group(), spine=[...it.spine!];
+  const {min,max}=new THREE.Box3().setFromPoints(spine.slice(Math.floor(spine.length*.3),Math.floor(spine.length*.85))), x=(min.x+max.x)/2, z=(min.z+max.z)/2, wide=Math.max(max.x-min.x,max.z-min.z)/2, ice=matte(0xcfe4f2,{roughness:.4}), wet=matte(0x4f5870);
+  object.add(it.object);
+  put(object,new THREE.CylinderGeometry(wide*1.28,wide*1.28,.004,60),wet,x,-.012,z);
+  // Needles of frost stand round it as far as its warmth does not reach, and lean away.
+  for (let i=0;i<76;i++) {
+    const a=i*2.39996, share=((i*37)%76)/76, out=wide*(1.36+.5*share), tall=wide*(.13+.2*((i*53)%17)/17)*(.7+.6*share);
+    const one=put(object,new THREE.ConeGeometry(wide*.034,tall,4),ice,x+out*Math.cos(a),tall/2-.01,z+out*Math.sin(a));
+    one.rotation.set(.45*Math.sin(a),0,-.45*Math.cos(a));
+  }
+  for (let i=0;i<4;i++) spine.push(new THREE.Vector3(x+wide*1.55*Math.cos(i*Math.PI/2),0,z+wide*1.55*Math.sin(i*Math.PI/2)));
+  return {...it,object,spine,done:()=>animal.dispose(),eye:seenFrom(it.spine!,{turn:.95,rise:.42})};
+}
+
+/** One from each side of Vesper, as they are where nobody sees them. */
+const PALE: Traits={finish:"vesper-sun",build:"slender",contrast:"low",pattern:"speckled"}, DARK: Traits={finish:"vesper-dark",palette:"slate",pattern:"banded",eye:"copper"};
+/** Both of them on one sheet. */
+function both(pair: readonly TrailAnimal[],grow: number,eye: THREE.Vector3): Sitter {
+  const all=pair.map(one=>posed(one,LOOK,grow)), object=new THREE.Group().add(...all.map(one=>one.object));
+  return {object,spine:all.flatMap(({spine})=>spine),done:()=>pair.forEach(one=>one.dispose()),eye:eye.normalize()};
+}
+
+/** Two of them, fast asleep back to back. Their rattles touch. */
+export async function asleep(): Promise<Sitter> {
+  const lie=async (own: Traits,x: number,heading: number)=>{
+    const animal=await createTrailSnake({...LOOK,...own},{quality:made,onTrail:true,ground:()=>0,water:()=>null,position:new THREE.Vector3(x,0,0),heading});
+    const actor={animal,targetX:x,targetZ:0} as unknown as SnakeActor;
+    for (let i=0;i<70;i++) poseTrailSnake(actor,{facingX:Math.sin(heading),facingZ:Math.cos(heading),jumping:false,jumpUntil:0,stance:"coil",rattled:false} as SnakePose,.05);
+    return animal;
+  };
+  const one=await lie(PALE,0,1.7), wide=Math.max(...one.motion.px)-Math.min(...one.motion.px);
+  return both([one,await lie(DARK,wide*1.02,-1.7)],1.6,new THREE.Vector3(.1,.75,1));
+}
+
+/** Two of them, who have come out to look at the same sun, and have met in the middle. */
+export async function noses(): Promise<Sitter> {
+  const SWING=1, OFTEN=.13, long=Array.from({length:160},(_,i)=>.06*Math.cos(SWING*Math.sin(i*OFTEN))).reduce((sum,step)=>sum+step), aside=Array.from({length:160},(_,i)=>.06*Math.sin(SWING*Math.sin(i*OFTEN))).reduce((sum,step)=>sum+step);
+  const pair=await Promise.all([PALE,DARK].map((own,i)=>{ const way=i ? -1 : 1; return going(own,()=>0,SWING,OFTEN,new THREE.Vector3(-way*(long-.03),0,way*aside),way*Math.PI/2); }));
+  return both(pair,3,new THREE.Vector3(0,.7,1));
 }
 
 /** Somebody of an ordinary height, to stand beside whoever is not. */
@@ -61,6 +124,21 @@ function beside(beast: Sitter,tall: number,around: THREE.Vector3[]): Sitter {
   person.rotation.y=.9;
   object.add(beast.object,person);
   return {...beast,object,spine:beast.spine && [...beast.spine,person.position.clone(),person.position.clone().setY(tall*1.1)]};
+}
+
+/** The old one on its slab beside the Glass: fifteen meters, all the way up, with somebody who has only noticed the rattle so far. */
+export async function oldOne(finish: string): Promise<Sitter> {
+  const animal=await sit({...LOOK,finish,palette:"rust",rattleCount:13,build:"heavy",headMark:"crown"},made,{up:34}), it=posed(animal,LOOK,1.9), spine=[...it.spine!], object=new THREE.Group(), rock=matte(0x8a4a35,{flatShading:true});
+  const low=new THREE.Box3().setFromPoints(spine.slice(Math.floor(spine.length*.3),Math.floor(spine.length*.85))), {min,max}=low, x=(min.x+max.x)/2, z=(min.z+max.z)/2, wide=Math.max(max.x-min.x,max.z-min.z)/2;
+  const slab=new THREE.CylinderGeometry(wide*1.3,wide*1.5,wide*.3,13,1), at=slab.attributes.position!;
+  for (let i=0;i<at.count;i++) { const a=Math.atan2(at.getZ(i),at.getX(i)), r=1+.1*Math.sin(a*3+1)+.05*Math.sin(a*7); at.setXYZ(i,at.getX(i)*r,at.getY(i),at.getZ(i)*r); }
+  put(object,slab,rock,x,-wide*.17,z);
+  const tip=spine.at(-1)!, away=new THREE.Vector3(tip.x-x,0,tip.z-z).normalize(), tall=wide*.62, person=hiker(tall);
+  person.position.copy(away).multiplyScalar(wide*1.75).add(new THREE.Vector3(x,-wide*.32,z));
+  person.rotation.y=Math.atan2(-away.x,-away.z);
+  object.add(it.object,person);
+  spine.push(person.position.clone(),person.position.clone().setY(tall),new THREE.Vector3(x-wide*1.3*away.x,-wide*.3,z-wide*1.3*away.z));
+  return {...it,object,spine,done:()=>animal.dispose(),eye:seenFrom(it.spine!,{turn:.35,rise:.16})};
 }
 
 /** The largest of them, and somebody who thought it was a hill. */

@@ -206,7 +206,7 @@ function cosyColor(s: number,turn: number,long: number) {
 }
 
 /** What she is knitting: it has two needles at one end, and has been going on for some time. */
-function cosy() {
+export function cosy() {
   // Off her lap, over her knees, twice round the floor, and up the side of the stair.
   const points=[[0,.64,.3],[.01,.625,.42],[.02,.55,.53],[.02,.34,.62],[.02,.12,.68],[-.04,.05,.83],[-.3,.045,.95],[-.7,.045,.86],[-1.0,.045,.56],[-1.05,.045,.16],[-.82,.045,-.1],[-.55,.045,.06],[-.46,.045,.4],[-.5,.075,.7],[-.52,.155,.92],[-.5,.075,1.1],[-.52,.1,1.24],[-.5,.27,1.4],[-.53,.5,1.7],[-.5,.73,1.97],[-.55,.94,2.25],[-.5,1.18,2.5],[-.35,1.23,2.7]];
   const path=new THREE.CatmullRomCurve3(points.map(p=>new V(...p as [number, number, number])),false,"centripetal"), long=path.getLength(), steps=230, around=16;

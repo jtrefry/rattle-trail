@@ -2249,10 +2249,14 @@ struct FindSet {
     pet: String,
     petName: String,
     finds: Vec<Find>,
+    /// Some of it is on worlds that are not ready yet.
+    more: Option<bool>,
 }
 
 #[derive(Schema)]
 struct Find {
+    /// Its place in the tray, from 0.
+    tray: f64,
     /// Neither, until this player has found one.
     id: Option<String>,
     name: Option<String>,
@@ -2467,6 +2471,8 @@ struct Need {
 #[derive(Schema)]
 struct Piece {
     known: bool,
+    /// Which one it is, for the drawing of it. Only once it is known.
+    id: Option<String>,
     /// What happened, or a hint of what could.
     text: Option<String>,
     wobble: Option<String>,

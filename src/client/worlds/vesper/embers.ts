@@ -30,8 +30,9 @@ export function moth(fine: boolean) {
   for (const side of [-1,1]) for (const [rim,far] of [[[[.012,.035],[.05,.085],[.105,.098],[.135,.07],[.118,.03],[.07,.004],[.012,-.004]],.14],[[[.012,.0],[.065,.004],[.1,-.024],[.09,-.068],[.058,-.094],[.03,-.06],[.012,-.03]],.11]] as const) {
     // From its root to its rim in three rows, so that the light can fade across it.
     const spots: number[]=[], faces: number[]=[], rows=fine ? 3 : 2, root=[.012,rim[0]![1]*.4+rim[6]![1]*.6] as const;
-    for (let r=0;r<=rows;r++) for (const [x,z] of rim) { const t=(r/rows)**.8; spots.push(side*(root[0]+(x-root[0])*t),.004*Math.sin(9*t),root[1]+(z-root[1])*t); }
-    for (let r=0;r<rows;r++) for (let i=0;i<rim.length-1;i++) { const a=r*rim.length+i, b=a+rim.length; faces.push(...(side>0 ? [a,b,a+1,a+1,b,b+1] : [a,a+1,b,a+1,b+1,b])); }
+    const round=new THREE.SplineCurve(rim.map(([x,z])=>new THREE.Vector2(x,z))).getPoints(fine ? 18 : 10);
+    for (let r=0;r<=rows;r++) for (const {x,y:z} of round) { const t=(r/rows)**.8; spots.push(side*(root[0]+(x-root[0])*t),.004*Math.sin(9*t),root[1]+(z-root[1])*t); }
+    for (let r=0;r<rows;r++) for (let i=0;i<round.length-1;i++) { const a=r*round.length+i, b=a+round.length; faces.push(...(side>0 ? [a,b,a+1,a+1,b,b+1] : [a,a+1,b,a+1,b+1,b])); }
     const wing=new THREE.BufferGeometry();
     wing.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
     wing.setIndex(faces);

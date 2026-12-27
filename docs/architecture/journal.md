@@ -21,14 +21,14 @@ flowchart LR
 | `server/src/game/worlds/NAME/pages.rt` | Every word that the journal says of a world: its page, who lives there, and its star system |
 | `server/src/game/book.rt` | What a world's pages are made of, how somebody gets to know a creature, and `GET /book` |
 | `server/src/game/telling.rt` | What a page may say of something that nobody has shown a player yet |
-| `server/src/game/next.rt`, `directions.rt` | The one next step on the first page, and the way there |
+| `server/src/game/next.rt`, `directions.rt`, `goal.rt` | The one next step on the first page, the way there, and where that is on the map |
 | `server/src/page/book.rt` | The dialog: its tabs, its page, and the corners that turn it |
 | `src/client/book/leaf.ts` | The sections, and how a leaf is described |
 | `src/client/book/book.ts` | The frame. It never knows what is written on a leaf |
 | `src/client/book/marks.ts` | Small marks drawn with one pen, such as the signs on the tabs |
 | `src/client/book/atlas.ts` | The star map and the worlds |
 | `src/client/book/lives.ts` | Those who live there, met and not met |
-| `src/client/book/stories.ts` | The stories, with gaps for the missing pieces |
+| `src/client/book/stories.ts`, `story-pictures.ts` | The stories, with gaps for the missing pieces, and the picture of each, which grows with it |
 | `src/client/book/sky.ts` | Where every sun, planet, and moon is at a moment, and what hour it is there |
 | `src/client/book/orrery.ts`, `stars.ts` | The star map: how it is drawn, and how it is held |
 | `src/client/book/planets.ts` | What every sun, planet, and moon looks like: its seas, its ice, its clouds |
@@ -152,6 +152,16 @@ It returns an image at once, and a pencil line looks for the drawing until it is
 - **Every snake shows its head, its eyes, and its rattle.** `sit.ts` sees to that.
 - **On white.** The page prints a drawing on its own paper, with `mix-blend-mode`.
 
+**A find** is made in `finds.ts`, from the shapes in `find-shapes.ts`. Its drawing comes with a second one, `tray-SET-NUMBER`: the empty place that waits for it in its collection. That one has only its outline, and is named after its place in the tray, so the page can show what shape is missing without saying what it is. A find on a far world says where it lies in a few words of its own, with `.lies("...")` beside its name on the server. If it can only be had on a world that is not open yet, the tray does not show a place for it.
+
+**A story** has one picture, and every piece that a player finds is drawn into it. To give one to a new story:
+
+1. Make a small drawing for each piece in `tools/drawings/pieces.ts`, under `WORLD-MOMENT`, from what the player finds there.
+2. Add the world to `PIECES` in `names.mjs`, and run the command.
+3. Say in `PICTURES`, in `story-pictures.ts`, where on the page each one goes, and what is on it before anybody has found anything.
+
+Until then the page shows a trail with a stone for each piece. A piece that is not known yet is a ring in pencil. The server sends the id of a piece only once the player knows it.
+
 A player's own snake has a face of its own, so nobody can draw it in advance. `easel.ts` does it in a worker, which takes a few seconds, and then draws it again as often as somebody turns it. The first one takes the longest, since the graphics card has to read how a snake is painted. So it sits down as soon as somebody opens the list that it is on. The worker runs the same `game.js` as the page: `start.ts` says which part of it.
 
 ## Paint a planet
@@ -180,7 +190,11 @@ Every open stone shows the star map first, with the way through in hand: on the 
 
 On a far world `around()` comes first: something to do there, with the air that the reader has. `Reader::reaches` counts the walk to it and the whole way home. When everything that is left is too far, the step is to go back to the camp for air. Only when nothing is left there does it say to go home first. What waits at home is said in one smaller line below, by `then()`.
 
-`Next::page()` is the leaf that says more about it, as `section/leaf`, or `map`, and becomes the button *Show me*. Tests play from a new player to a finished one, as a hiker and as a snake, and there is a next step at each point on the way.
+`Next::page()` is the leaf that says more about it, as `section/leaf`, or `map`, and becomes the button *Show me*. If the step leads to one place on this world, `goal.rt` says where that is, and the button opens the map, with a cross there. A phone scrolls to it.
+
+Short of air, or with a snake close by, nothing else matters. The first page then says only that, and a red slip across the top of the book says it on every other page, with a button that closes the book.
+
+Tests play from a new player to a finished one, as a hiker and as a snake, and there is a next step at each point on the way.
 
 ## Names, outside the book
 
