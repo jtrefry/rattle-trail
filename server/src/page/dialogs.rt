@@ -29,8 +29,8 @@ pub fn anywhere(page: &mut Html) {
     full(page);
 }
 
-/// What everybody is told once, before their first trail: nothing is for keeps
-/// yet. Take it out with the first version, and `early.ts` with it.
+/// What everybody is told once, before their first trail: most of it is not for
+/// keeps yet. Take it out with the first version, and `early.ts` with it.
 fn early(page: &mut Html) {
     page.element("dialog", &[("id", "early"), ("aria-labelledby", "early-title"), ("aria-describedby", "early-says")], |dialog| {
         dialog.element_text("h2", &[("id", "early-title")], "This is a preview");
@@ -39,7 +39,7 @@ fn early(page: &mut Html) {
             part.element_text(
                 "p",
                 &[],
-                "When the first version is released, all player history will be removed: snakes, finds, amber, ranks, records, and journals. Then everybody starts again.",
+                "When the first version is released, all player history will be removed: finds, amber, ranks, records, and journals. You keep the snakes you own.",
             );
         });
         dialog.element_text("button", &[("id", "early-ok"), ("class", "primary"), ("type", "button")], "I understand");

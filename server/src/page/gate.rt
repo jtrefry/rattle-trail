@@ -51,7 +51,7 @@ fn sign_in(page: &mut Html, journal: bool) {
             button.text(" ");
             button.element_text("span", &[], "→");
         });
-        form.element_text("p", &[("class", "early")], "Preview: player history will be removed when the first version is released.");
+        form.element_text("p", &[("class", "early")], "Preview: player history will be removed when the first version is released. You keep the snakes you own.");
         form.element("noscript", &[], |part| {
             let read = if journal { " The field journal needs nothing, and the snakes in it hold still." } else { "" };
             part.element_text("p", &[("class", "intro")], &format!("The trail needs JavaScript, and it is off in this browser.{read}"));

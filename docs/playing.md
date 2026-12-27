@@ -6,7 +6,7 @@ Some parts below are for the practice game on your own machine, and say so.
 
 ## This is a preview
 
-The game is not finished. **When the first version is released, all player history will be removed:** snakes, finds, amber, ranks, records, and journals. The game says so before the first trail, once in each browser, and always on its first page. Until then nothing is lost between updates.
+The game is not finished. **When the first version is released, all player history will be removed:** finds, amber, ranks, records, and journals. You keep the snakes you own, your username, and your passkeys. The game says so before the first trail, once in each browser, and always on its first page. Until then nothing is lost between updates.
 
 ## Music and sound
 
