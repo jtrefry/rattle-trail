@@ -4,11 +4,17 @@
 // a far world, in calm and in danger, on a wide screen and on phones.
 //   node tests/screen.mjs http://localhost:8787 [folder for pictures]
 //   node tests/screen.mjs path/to/trail_server
+// All of it takes long. A third argument does one share of the sizes, so that
+// four can run at once: 0/4, 1/4, 2/4 and 3/4.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {open,serve,stop,until} from "./browser.mjs";
 
-const [target,pictures]=process.argv.slice(2);
+const [target,pictures,part="0/1"]=process.argv.slice(2);
+const [which,of]=part.split("/").map(Number);
+let sizes=0;
+/** Whether this run looks at the next size. */
+const mine=()=>sizes++%of===which;
 
 /** Runs in the page: everything over the trail that somebody can see, one box each. */
 function boxes() {
@@ -182,6 +188,7 @@ try {
   /** The name of every great event, and what to do in it, on every width. All of them in one go, because there are many. */
   async function events(where) {
     for (const [width,height,touch] of [...SIZES,[1224,800],[1100,760],[900,700],[801,640],[500,400],[768,1024,true],[360,740,true]]) {
+      if (!mine()) continue;
       await page.resize(width,height,touch);
       for (const camp of where==="valley" ? [""] : ["",CAMP]) {
         const seen=await page.run(`(async()=>{
@@ -228,6 +235,7 @@ try {
   /** Look at one place on every screen, in calm and in each of its dangers. */
   async function measure(where,dangers,most=1) {
     for (const [width,height,touch] of SIZES) {
+      if (!mine()) continue;
       const name=`${where} at ${width} by ${height}`, middle={left:width/4,right:width*3/4,top:height/3,bottom:height*2/3};
       await page.resize(width,height,touch);
       await change(BUSY);
