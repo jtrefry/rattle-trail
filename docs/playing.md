@@ -4,6 +4,10 @@ Everything a hiker or a snake can do, in detail. **How to play**, at camp and in
 
 Some parts below are for the practice game on your own machine, and say so.
 
+## This is a preview
+
+The game is not finished. **When the first version is released, all player history will be removed:** finds, amber, ranks, records, and journals. You keep the snakes you own, your username, and your passkeys. The game says so before the first trail, once in each browser, and always on its first page. Until then nothing is lost between updates.
+
 ## Music and sound
 
 The music follows where you are: camp, the trail by day or night, and the mines. It gives way when a snake rattles, and drums join in when one is close. Or choose one song to hear everywhere, at camp or in the menu: only you hear your choice, and this browser remembers it. Turn the music down or off in the menu, or with **Mute music** at camp. Rattles are how you hear a snake before you see it, so think twice before you choose **Mute sounds**.

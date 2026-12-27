@@ -103,8 +103,16 @@ try {
   await page.shown("source");
   assert.equal(await page.run(`document.getElementById("source").href`),"https://github.com/jtrefry/rattle-trail");
   await page.picture("gate");
+  // Before the first trail everybody is told that this is a preview, once.
+  await page.click("sign");
+  await page.shown("early");
+  await page.picture("early");
+  await page.click("early-ok");
+  assert.equal(await page.run(`document.getElementById("early").open`),false);
+  await page.click("back");
   await page.click("sign");
   await page.shown("outfit");
+  assert.equal(await page.run(`document.getElementById("early").open`),false,"it is told once");
   await page.run(`document.getElementById("look-shirt").value="rust"`);
   await page.picture("outfit");
   // On a small screen the buttons are folded into one, and fold after a choice.

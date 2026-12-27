@@ -50,6 +50,7 @@ fn sign_in(page: &mut Html) {
             button.text(" ");
             button.element_text("span", &[], "→");
         });
+        form.element_text("p", &[("class", "early")], "Preview: player history will be removed when the first version is released. You keep the snakes you own.");
         form.element("div", &[("class", "bar")], |part| {
             part.element_text(
                 "button",
