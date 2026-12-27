@@ -157,7 +157,7 @@ pub fn rocks() -> Vec<Thing> {
             out.push(Thing { size: way, turn, ..thing("snake-way", pt((home.x + other.x) / 2.0, (home.z + other.z) / 2.0), 0.0) });
         }
         for (k, lies) in [home, Some(*other)].into_iter().flatten().enumerate() {
-            let turn = (i * 2 + k) as f64 * 1.7;
+            let turn = (i as f64 * 2.0 + k as f64) * 1.7;
             let rock = pt(lies.x - ROCK - BEHIND, lies.z - 0.1 * (ROCK + BEHIND));
             out.push(Thing { size: ROCK / 1.1, turn, ..thing("red-rock", rock, ROCK) });
         }
