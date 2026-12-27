@@ -5,6 +5,7 @@
 // pole for a lantern, and a line of smaller ones that swing in the wind.
 // `camps.rt` has the same places, and nobody walks through them.
 import * as THREE from "three";
+import { partLeaves } from "../../part.ts";
 import { rework } from "../../rework.ts";
 import { crate } from "../camp.ts";
 import { dots } from "../dots.ts";
@@ -57,7 +58,8 @@ function cloth(shadows: boolean) {
     starlit(look,.3,"vesper-sail-share");
     // It hangs by an attribute of its own, so nobody may sew it to anything else.
     look.userData.alone=true;
-    return rework(look,"lit"+(shadows ? "-play" : ""),shader=>{
+    // Whoever walks round it has the camera in it now and then, and wants to see where they go.
+    return partLeaves(rework(look,"lit"+(shadows ? "-play" : ""),shader=>{
       Object.assign(shader.uniforms,{inner:lit.inner,play:lit.play,share:{value:surface("vesper-sail-share")}});
       shader.vertexShader="attribute vec2 hangs;varying vec2 onCloth;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nonCloth=hangs;");
       shader.fragmentShader="uniform float inner;uniform sampler2D play,share;varying vec2 onCloth;\n"+shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
@@ -72,7 +74,7 @@ function cloth(shadows: boolean) {
           shade=mix(.07,1.,shade);` : ""}
           totalEmissiveRadiance+=inner*shade*(.18+.82*round)*(.45+.75*veins)*vec3(1.5,.47,.10);
         }`);
-    });
+    }),"built");
   });
 }
 

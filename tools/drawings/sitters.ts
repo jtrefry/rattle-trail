@@ -22,6 +22,7 @@ import { sleeper } from "../../src/client/worlds/hall/sleeper.ts";
 import { season } from "../../src/client/worlds/thaw/seasons.ts";
 import { limb, matte, painted, put, rock, stoneRing } from "../../src/client/worlds/props.ts";
 import { beetle } from "../../src/client/worlds/vesper/beetles.ts";
+import { family } from "../../src/client/worlds/vesper/burrows.ts";
 import { moth } from "../../src/client/worlds/vesper/embers.ts";
 import { flyer, SPAN } from "../../src/client/worlds/vesper/kites.ts";
 import { iceTree } from "../../src/client/worlds/vesper/orchard.ts";
@@ -187,6 +188,20 @@ const POSED: Record<string, (painter: Painter) => Sitter | Promise<Sitter>>={
       object.add(next);
     }
     return {object};
+  },
+  /** One is up, and one is on the way. */
+  "vesper/burrow"() {
+    const object=new THREE.Group(), {heap,one}=family(), fur=one.getAttribute("color");
+    heap.traverse(part=>{ if (part instanceof THREE.Mesh) part.material=matte(0x8a6a58); });
+    // What is still in the ground is not in the picture.
+    const at=one.getAttribute("position"), coat=(i: number)=>new THREE.Color(fur.getX(i),fur.getY(i),fur.getZ(i)).multiplyScalar(1.5), sunk=(low: number)=>toned(one,coat,i=>[at.getX(i),Math.max(low,at.getY(i)),at.getZ(i)]);
+    const up=sunk(.02), down=sunk(.27), next=heap.clone();
+    next.position.set(.62,0,-.5);
+    down.position.set(.62,-.27,-.5);
+    down.rotation.y=.7;
+    up.position.set(.02,-.03,0);
+    object.add(heap,next,up,down);
+    return {object,eye:new THREE.Vector3(.35,.22,1).normalize()};
   },
   /** It is mostly shadow. Here it runs, because then one can see how it is made. */
   "vesper/shadeling"() {

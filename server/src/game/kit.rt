@@ -201,7 +201,7 @@ impl Game {
         let aired = matches!(air, Air::Foul) && player.shelf().map_or(false, |ledge| ledge.high > 0.0);
         match air {
             _ if aired => Felt { air: Air::Fair, eased: false },
-            Air::Hot | Air::Cold if self.mild(at) => Felt { air: Air::Fair, eased: false },
+            Air::Hot | Air::Cold if self.mild(at) || of(at).site().map_or(false, |site| site.eased(self, at, air)) => Felt { air: Air::Fair, eased: false },
             Air::Foul if player.given(Gift::Air) => Felt { air: Air::Fair, eased: false },
             Air::Hot if player.friends.cool(self.now) || player.cups.thirst.cool(self.now) || self.shade_over(player.key).is_some() => Felt { air: Air::Fair, eased: false },
             Air::Cold if kettle::warm(player.cups.tea, self.now) => Felt { air: Air::Fair, eased: false },

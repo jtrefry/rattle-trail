@@ -111,6 +111,9 @@ export const burrow: Model=()=>{
   return all;
 };
 
+/** Two at home, for whoever draws them: the shapes only, with a color for each corner. */
+export const family=()=>({heap:burrow(),one:lookout()});
+
 // ---- What they do ----
 
 interface Lookout {

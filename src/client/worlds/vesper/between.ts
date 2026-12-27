@@ -11,6 +11,11 @@
 // - Farther on the ground freezes and heaves, year after year. That pushes
 //   stones out of the middle and into rings. Nobody has ever laid one.
 //
+// - Before the Sunstair the wind has blown sand at the same stones, from the
+//   same side, for longer than anybody has been counting. It has ground flat
+//   faces into them, with sharp edges between. Behind each lies a tail of sand,
+//   and all the tails point at the sun.
+//
 // Tiles and blades break under a boot, and stay broken for as long as anybody
 // can see them.
 import * as THREE from "three";
@@ -28,6 +33,9 @@ export const pan=(x: number,z: number)=>1-rise(.72,1.05,Math.hypot((x-X+296)/50,
 /** Where blades of snow stand, and where stones lie in rings. The first ends about where the light turns back. */
 export const blades=(x: number,z: number)=>{ const east=x-X+9*noise(x/16,z/16); return rise(204,216,east)*(1-rise(252,266,east)); };
 export const rings=(x: number,z: number)=>{ const east=x-X+9*noise(x/16,z/16); return rise(254,272,east)*(1-rise(330,350,east)); };
+
+/** Where the wind has ground the stones, on the way up to the Sunstair. */
+export const ground=(x: number,z: number)=>{ const east=x-X+9*noise(x/16,z/16); return rise(-420,-404,east)*(1-rise(-352,-336,east)); };
 
 /** How near a point is to the edge between two rings, from 0 in the middle of one to 1 on the edge. Each ring is three meters wide or so. */
 const RING=3.1;
@@ -145,16 +153,57 @@ const shard=(seed: number): Model=>()=>{
   return new THREE.Group().add(new THREE.Mesh(one,new THREE.MeshBasicMaterial()));
 };
 
+/** One stone with three faces, and its edge toward the wind. The tail of sand behind it is as long as it is high, four times over. */
+const faceted=(seed: number): Model=>()=>{
+  const detail=phone ? 1 : 2, one=rock(.2,seed,{color:0xffffff,top:0xffffff,cut:.3,detail}).scale(1.15,1,.95), at=one.attributes.position!, p=new THREE.Vector3(), uv: number[]=[], behind: number[]=[];
+  const faces=[[.66,.66,.36+.2*speck(seed,1),.088],[.62,.62,-.42-.15*speck(seed,2),.082],[-.75,.6,.05,.115]].map(([x,y,z,far])=>({way:new THREE.Vector3(x,y,z).normalize(),far:far!}));
+  for (let i=0;i<at.count;i++) {
+    p.fromBufferAttribute(at,i);
+    for (const {way,far} of faces) p.addScaledVector(way,-Math.max(0,p.dot(way)-far));
+    at.setXYZ(i,p.x,p.y+.03,p.z);
+    uv.push((p.x+.4*p.y)*1.1+.37*seed,(p.z-.4*p.y)*1.1+.61*seed);
+    behind.push(0);
+  }
+  one.deleteAttribute("color");
+  const spots=[...at.array], order=one.index ? [...one.index.array] : Array.from({length:at.count},(_,i)=>i), first=at.count, along=phone ? 3 : 5, across=4;
+  for (let i=0;i<=along;i++) for (let k=0;k<=across;k++) {
+    const t=i/along, s=2*k/across-1, wide=.15*(1-t)**.8+.004, x=-.02-.72*t, z=s*wide+.05*t*Math.sin(t*4+seed);
+    spots.push(x,.1*(1-t)**1.5*(1-s*s)-.012,z);
+    uv.push(x*1.5,z*1.5);
+    behind.push(1);
+    if (i<along && k<across) { const a=first+i*(across+1)+k, b=a+across+1; order.push(a,a+1,b, a+1,b+1,b); }
+  }
+  const shape=new THREE.BufferGeometry();
+  shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
+  shape.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+  shape.setAttribute("tail",new THREE.Float32BufferAttribute(behind,1));
+  shape.setIndex(order);
+  shape.computeVertexNormals();
+  return new THREE.Group().add(new THREE.Mesh(shape,new THREE.MeshBasicMaterial()));
+};
+/** All of it wears the picture of the sand that made it, but the faces of the stone are polished dark. */
+const drifted=(shader: Compiled)=>{
+  shader.vertexShader="attribute float tail;varying float sand;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nsand=tail;");
+  shader.fragmentShader="varying float sand;\n"+shader.fragmentShader.replace("#include <alphatest_fragment>",`{
+    float speckle=dot(diffuseColor.rgb,vec3(.33));
+    // Wind and sand have polished all of it to the same warm dark.
+    diffuseColor.rgb=mix(vec3(.21,.105,.072)*(.35+1.7*speckle),diffuseColor.rgb*.94,smoothstep(.35,.65,sand));
+  }
+  #include <alphatest_fragment>`);
+};
+
 type Share=(x: number,z: number)=>number;
 /** Whatever else grows there makes room. */
-const LEAVES: Record<string, Share>={frost:(x,z)=>1-.8*blades(x,z)-.88*rings(x,z),rime:(x,z)=>1-.75*blades(x,z)-.8*rings(x,z),pebbles:(x,z)=>1-pan(x,z)-.7*blades(x,z)-rings(x,z),succulent:(x,z)=>1-.96*pan(x,z),straw:(x,z)=>1-.93*pan(x,z),"night-flower":(x,z)=>1-.96*pan(x,z),"flare-flower":(x,z)=>1-.96*pan(x,z),"frost-flower":(x,z)=>1-.7*blades(x,z)-.85*rings(x,z)};
+const LEAVES: Record<string, Share>={frost:(x,z)=>1-.8*blades(x,z)-.88*rings(x,z),rime:(x,z)=>1-.75*blades(x,z)-.8*rings(x,z),pebbles:(x,z)=>1-pan(x,z)-.7*blades(x,z)-rings(x,z)-.8*ground(x,z),succulent:(x,z)=>1-.96*pan(x,z),straw:(x,z)=>1-.93*pan(x,z),"night-flower":(x,z)=>1-.96*pan(x,z),"flare-flower":(x,z)=>1-.96*pan(x,z),"frost-flower":(x,z)=>1-.7*blades(x,z)-.85*rings(x,z)};
 export const roomy=(all: Cover[])=>all.map(one=>{ const share=LEAVES[one.is]; return share ? {...one,where:(x: number,z: number,trail: number)=>one.where(x,z,trail)*share(x,z)} : one; });
 /** `dry` is 0 wherever there is water, ice, or a place to sit, and 1 elsewhere. */
 export function covering(dry: Share): Cover[] {
   const patch=(x: number,z: number,wide: number,which: number,from: number,to: number)=>rise(from,to,noise(x/wide+which*31,z/wide-which*17)+.4*noise(x/wide*3.1-which*7,z/wide*3.1));
+  // A phone draws less of everything that grows. Of these there is little else to see, so it gets nearly as many.
   return [
-    {is:"mud-tile",picture:"vesper-sand",tint:new THREE.Color(.92,.74,.6),models:[tile(1),tile(2),tile(4)],apart:.43,reach:24,shade:.22,sizes:[.85,1.3],also:breaks(.25),where:(x,z,trail)=>dry(x,z)*rise(.5,.9,pan(x,z))*rise(1.1,1.8,trail)*(.3+.7*patch(x,z,6,11,-.7,-.3))},
-    {is:"snow-blade",models:[blade(1),blade(2),blade(3)],apart:.62,reach:40,glow:.03,fixed:true,sizes:[.34,1.15],also:lit,where:(x,z,trail)=>dry(x,z)*blades(x,z)*rise(1.6,3.2,trail)*patch(x,z,7,13,-.25,.25)},
-    {is:"stone-ring",picture:"vesper-rock",tint:new THREE.Color(2.3,2.5,3),models:[shard(3),shard(8),shard(12)],apart:.44,reach:27,shade:.2,sizes:[.55,1.7],where:(x,z,trail)=>dry(x,z)*rings(x,z)*rise(.8,1.5,trail)*rise(.35,.8,edge(x,z))},
+    {is:"mud-tile",picture:"vesper-sand",tint:new THREE.Color(.92,.74,.6),models:[tile(1),tile(2),tile(4)],apart:phone ? .36 : .43,reach:phone ? 32 : 24,shade:.22,sizes:[.85,1.3],also:breaks(.25),where:(x,z,trail)=>dry(x,z)*rise(.5,.9,pan(x,z))*rise(1.1,1.8,trail)*(.3+.7*patch(x,z,6,11,-.7,-.3))},
+    {is:"snow-blade",models:[blade(1),blade(2),blade(3)],apart:phone ? .5 : .62,reach:phone ? 50 : 40,glow:.03,fixed:true,sizes:[.34,1.15],also:lit,where:(x,z,trail)=>dry(x,z)*blades(x,z)*rise(1.6,3.2,trail)*patch(x,z,7,13,-.25,.25)},
+    {is:"stone-ring",picture:"vesper-rock",tint:new THREE.Color(2.3,2.5,3),models:[shard(3),shard(8),shard(12)],apart:phone ? .36 : .44,reach:phone ? 36 : 27,shade:.2,sizes:[.55,1.7],where:(x,z,trail)=>dry(x,z)*rings(x,z)*rise(.8,1.5,trail)*rise(.35,.8,edge(x,z))},
+    {is:"wind-stone",picture:"vesper-sand",tint:new THREE.Color(1.02,.86,.74),models:[faceted(5),faceted(9),faceted(14)],apart:phone ? .8 : .9,reach:phone ? 44 : 38,shade:.16,fixed:true,sizes:[.28,2.1],also:drifted,where:(x,z,trail)=>dry(x,z)*ground(x,z)*rise(1.2,2,trail)*(.06+.5*patch(x,z,5,17,.05,.6))},
   ];
 }

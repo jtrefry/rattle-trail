@@ -6,7 +6,8 @@
 import { rise } from "../painter.ts";
 import type { Now, Stage, Stand } from "../painter.ts";
 import { tread } from "./between.ts";
-import { dippers, standing } from "./dippers.ts";
+import { carriedHere } from "./carried.ts";
+import { hotfoots, standing } from "./hotfoots.ts";
 import { falling } from "./falling.ts";
 import { starry } from "./light.ts";
 import { lookouts, watching } from "./burrows.ts";
@@ -14,7 +15,9 @@ import { makePassers } from "./passers.ts";
 import { clear, pillars } from "./pillars.ts";
 import { regatta } from "./regatta.ts";
 import { skips } from "./skips.ts";
+import { slate } from "./slate.ts";
 import { tumbling } from "./tumbling.ts";
+import { creaking } from "./wrecks.ts";
 
 type Share=(x: number,z: number)=>number;
 
@@ -31,8 +34,8 @@ export function goingsOn(stage: Stage,middle: number,dry: Share) {
     const x=middle+east, [a,b,c,d]=trails.find(one=>one[0]<=x && one[2]>=x) ?? [x,0,x+1,0];
     return b+(d-b)*(x-a)/(c-a);
   };
-  const passing=makePassers(), watch=lookouts(stage), sparks=skips(stage,middle), shine=pillars(stage), rolls=tumbling(stage,middle,dry), falls=falling(stage);
-  const stands=dippers(stage,(x,z)=>(1-rise(-245,-205,x-middle))*dry(x,z)), line=regatta(stage,middle,south,dry);
+  const passing=makePassers(), watch=lookouts(stage), sparks=skips(stage,middle), shine=pillars(stage), rolls=tumbling(stage,middle,dry), falls=falling(stage), lying=carriedHere(stage), writes=slate(stage), creaks=creaking(stage);
+  const stands=hotfoots(stage,(x,z)=>(1-rise(-245,-205,x-middle))*dry(x,z)), line=regatta(stage,middle,south,dry);
   sailing=()=>{ const at=line.where(); return at ? [["cutter",...at,.3,3]] : []; };
   /** `meters` is how far the player is on the sunny side of the line. */
   return (now: Now,meters: number)=>{
@@ -45,5 +48,10 @@ export function goingsOn(stage: Stage,middle: number,dry: Share) {
     rolls(now,passers);
     line.move(now,passers);
     falls(now,starry(meters));
+    // As `air` in `vesper.rt` has it, but without a step.
+    const [,hot=-220,cold=220]=now.there.dials;
+    lying(now,passers,x=>rise(0,14,hot+middle-x)-rise(0,14,x-cold-middle),night);
+    writes(now);
+    creaks(now);
   };
 }

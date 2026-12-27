@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-// Dippers, who live in the hot sand. In the Namib there is a lizard that lifts
+// Hotfoots, who live in the hot sand. In the Namib there is a lizard that lifts
 // two feet at a time, then the other two, because the ground is too hot for
 // four. When it is startled it dives, and swims away under the sand. So do
 // these. The furrow shows where one goes, and a head shows where it has got to.
@@ -25,7 +25,7 @@ const SEEN=30, SQUARE=9.5, MOST=phone ? 7 : 13;
 const SHADE={east:.995,south:.1}, ROOM=.42;
 const BODY=0, LEG=1, TAIL=2, HEAD=3, TALL=1.5;
 
-function dipper() {
+function hotfoot() {
   const shade=new THREE.Color(), sand=new THREE.Color(0xd99a66), pale=new THREE.Color(0xf6dcb8), rust=new THREE.Color(0x8c4630), ink=new THREE.Color(0x160b08), around=phone ? 7 : 11;
   const skin: Shades=(x,y,z)=>shade.copy(sand).lerp(pale,rise(.055,.03,y)).lerp(rust,.8*rise(.062,.078,y)*rise(.1,.5,noise(x*70+3,z*55)));
   const rings=(all: number[][])=>loft(all.map(([z,wide,high,y])=>({at:[0,y!,z!],wide:wide!,high:high!})),{around});
@@ -46,7 +46,7 @@ function dipper() {
 }
 
 /** `stance` is how high it holds its feet, how fast it runs, how deep it is in the sand, and its own time. `looks` is where its head is turned. */
-const skinned=()=>rework(rework(new THREE.MeshLambertMaterial({vertexColors:true}),"grain",grained),"dipper",shader=>{
+const skinned=()=>rework(rework(new THREE.MeshLambertMaterial({vertexColors:true}),"grain",grained),"hotfoot",shader=>{
   shader.vertexShader=`attribute vec4 joint,stance;attribute float looks;${TURNS}
 `+shader.vertexShader.replace("#include <beginnormal_vertex>",`#include <beginnormal_vertex>
     mat3 turns=mat3(1.);vec3 hinge=joint.xyz*${TALL.toFixed(1)};
@@ -66,7 +66,7 @@ const skinned=()=>rework(rework(new THREE.MeshLambertMaterial({vertexColors:true
     transformed.y-=stance.z*(.16+.5*smoothstep(-.35,.25,transformed.z));`);
 });
 
-interface Dipper {
+interface Hotfoot {
   key: string; seed: number;
   home: { x: number; z: number }; x: number; z: number; facing: number;
   /** Where it goes, if anywhere, and whether under the sand. */
@@ -81,15 +81,15 @@ let up: ReturnType<NonNullable<Painter["around"]>>=[];
 export const standing=()=>up;
 
 /** `hot(x, z)` is from 0 to 1, how likely one lives there. */
-export function dippers({group,height,sound}: Stage,hot: (x: number,z: number) => number) {
-  const shape=dipper(), stance=new THREE.InstancedBufferAttribute(new Float32Array(4*MOST),4), looks=new THREE.InstancedBufferAttribute(new Float32Array(MOST),1);
+export function hotfoots({group,height,sound}: Stage,hot: (x: number,z: number) => number) {
+  const shape=hotfoot(), stance=new THREE.InstancedBufferAttribute(new Float32Array(4*MOST),4), looks=new THREE.InstancedBufferAttribute(new Float32Array(MOST),1);
   shape.setAttribute("stance",stance);
   shape.setAttribute("looks",looks);
-  const all=flock(group,"dippers",shape,skinned(),MOST);
+  const all=flock(group,"hotfoots",shape,skinned(),MOST);
   // What the sand does over one that swims, and what it leaves for a moment.
   const RIDGES=phone ? 26 : 54, ridge=lump(.16,5,.2,phone ? 1 : 2).scale(1,.42,1.25), sand=new THREE.MeshLambertMaterial({color:0xc98d62}), furrow=flock(group,"furrow",ridge,rework(sand,"grain",grained),RIDGES);
   const trail=Array.from({length:RIDGES},()=>({x:0,z:0,way:0,age:99,size:1}));
-  const known=new Map<string, Dipper>();
+  const known=new Map<string, Hotfoot>();
   let next=0;
   /** Everybody whose home is near. */
   function near(x: number,z: number) {
@@ -104,13 +104,13 @@ export function dippers({group,height,sound}: Stage,hot: (x: number,z: number) =
     }
     for (const [key,one] of known) if (Math.hypot(one.x-x,one.z-z)>SEEN+9) known.delete(key);
   }
-  function dive(one: Dipper,x: number,z: number,away: number) {
+  function dive(one: Hotfoot,x: number,z: number,away: number) {
     one.to={x,z};
     one.under=true;
     one.shade=null;
     if (away<16) sound.rustle(.32,.05*(1-away/18),2300);
   }
-  function live(one: Dipper,passers: readonly Passer[],focus: { x: number; z: number },dt: number) {
+  function live(one: Hotfoot,passers: readonly Passer[],focus: { x: number; z: number },dt: number) {
     const away=Math.hypot(one.x-focus.x,one.z-focus.z);
     one.time+=dt;
     one.wait-=dt;
@@ -168,7 +168,7 @@ export function dippers({group,height,sound}: Stage,hot: (x: number,z: number) =
       stance.setXYZW(n,one.feet*(1-one.run),one.run,one.deep,still ? one.seed : one.time+one.seed);
       looks.setX(n,one.looks);
       all.place(n++,one.x,height(one.x,one.z)+.005,one.z,one.facing,size);
-      if (one.deep<.3 && away<14) up.push(["dipper",one.x,one.z,.2,.3]);
+      if (one.deep<.3 && away<14) up.push(["hotfoot",one.x,one.z,.2,.3]);
     }
     all.done(n);
     stance.needsUpdate=looks.needsUpdate=true;

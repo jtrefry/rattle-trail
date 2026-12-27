@@ -1,28 +1,39 @@
 // SPDX-License-Identifier: MIT
 
-// Something heavy, carried in both arms. There is one such thing in all the
-// worlds: a server, from the robot's hands to the only empty slot.
+// Something heavy, carried in both arms: a server, from the robot's hands to
+// the only empty slot, or a block of ice and a hot stone, from one side of
+// Vesper to the other.
 import * as THREE from "three";
 import type { Actor } from "./actor.ts";
 import { gripAt } from "./bushcraft.ts";
 import { trailTime } from "./clock.ts";
 import { rise } from "./worlds/painter.ts";
 import { rackServer, SIZE } from "./worlds/hall/server.ts";
+import { carriedThing, leftOf } from "./worlds/vesper/carried.ts";
 
-type Server=ReturnType<typeof rackServer> & { came?: number };
+/** One load: what is drawn, half its width where the hands go, what it does from one frame to the next, and since when it is there, if somebody has just been given it. */
+interface Load { what: string; object: THREE.Object3D; wide: number; go(load: string,time: number): void; came?: number }
+/** The same thing by another name, such as `ice-3` after `ice-4`, is still the same thing. */
+const kindOf=(load: string)=>load.split("-")[0]!;
+function make(load: string): Load {
+  const what=kindOf(load);
+  if (what==="server") { const {object,say}=rackServer(); return {what,object,wide:SIZE.wide+.012,go:(_,time)=>say("busy",time)}; }
+  const {object,wide,say}=carriedThing(load);
+  return {what,object,wide:wide+.012,go:(now,time)=>say(leftOf(now),time)};
+}
 /** Where this player's load is being pushed to, and how far along it is, from 0 to 1. */
 export const LOAD: { into: { at: THREE.Vector3; turn: THREE.Quaternion; share: number } | null }={into:null};
 
-/** Where the robot held it when somebody took it, and when that was, in milliseconds. */
+/** Where it was when somebody took it, such as in the robot's hands, and when that was, in milliseconds. */
 export const HANDED={at:new THREE.Vector3(),turn:new THREE.Quaternion(),since:-Infinity};
-/** It takes a moment to get from its hands into theirs: how much of the way is still to go, from 1 to 0. */
-function comes(one: Server) {
+/** It takes a moment to get from there into their arms: how much of the way is still to go, from 1 to 0. */
+function comes(one: Load) {
   const now=trailTime();
   if (!one.object.visible || !one.object.parent) one.came=now-HANDED.since<900 ? now : -Infinity;
   return 1-rise(0,.7,(now-one.came!)/1000);
 }
 
-const V=THREE.Vector3, hand=new V(), turn=new THREE.Quaternion(), carried=new WeakMap<Actor, Server>();
+const V=THREE.Vector3, hand=new V(), turn=new THREE.Quaternion(), carried=new WeakMap<Actor, Load>();
 
 /** Put it in a hiker's arms, or take it out of them. Call after everything else has moved their hands. */
 export function poseBurden(actor: Actor,load: string | null | undefined,time: number,mine: boolean) {
@@ -34,8 +45,8 @@ export function poseBurden(actor: Actor,load: string | null | undefined,time: nu
     }
     return;
   }
-  const one: Server=had ?? rackServer(), {object}=one, left=comes(one);
-  if (!had) { carried.set(actor,one); object.traverse(node=>{ node.castShadow=(node as THREE.Mesh).isMesh; }); }
+  const same=had?.what===kindOf(load), one=same ? had! : make(load), {object}=one, left=comes(one);
+  if (!same) { had?.object.removeFromParent(); carried.set(actor,one); object.traverse(node=>{ node.castShadow=(node as THREE.Mesh).isMesh; }); }
   if (object.parent!==actor.group) actor.group.add(object);
   object.visible=true;
   // The staff goes on the pack. There is no third hand.
@@ -55,19 +66,19 @@ export function poseBurden(actor: Actor,load: string | null | undefined,time: nu
     object.quaternion.slerp(turn.copy(actor.group.quaternion).invert().multiply(into.turn),into.share);
   }
   for (const [side,s] of [["R",-1],["L",1]] as const) {
-    hand.set(s*(SIZE.wide+.012),-.01,-.12-.13*(mine && into ? into.share : 0)).applyQuaternion(object.quaternion).add(object.position);
+    hand.set(s*one.wide,-.01,-.12-.13*(mine && into ? into.share : 0)).applyQuaternion(object.quaternion).add(object.position);
     gripAt(actor,side,hand,-s*.9);
   }
-  one.say("busy",time);
+  one.go(load,time);
 }
 
-let held: Server | null=null, sway=0;
+let held: Load | null=null, sway=0;
 const last=new V();
 /** The same, seen through the eyes of whoever carries it. */
 export function burdenInView(scene: THREE.Scene,load: string | null | undefined,eyes: boolean,camera: THREE.PerspectiveCamera,time: number,dt: number) {
   const show=Boolean(load) && eyes;
   if (!show) { if (held) held.object.visible=false; return; }
-  if (!held) held=rackServer();
+  if (held?.what!==kindOf(load!)) { held?.object.removeFromParent(); held=make(load!); }
   const left=comes(held);
   if (!held.object.parent) scene.add(held.object);
   held.object.visible=true;
@@ -81,5 +92,5 @@ export function burdenInView(scene: THREE.Scene,load: string | null | undefined,
   object.quaternion.copy(turn);
   if (left>0) { object.position.lerp(HANDED.at,left); object.quaternion.slerp(HANDED.turn,left); }
   if (into) { object.position.lerp(into.at,into.share); object.quaternion.slerp(into.turn,into.share); }
-  held.say("busy",time);
+  held.go(load!,time);
 }

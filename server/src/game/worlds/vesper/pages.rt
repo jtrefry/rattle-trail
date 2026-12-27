@@ -165,6 +165,36 @@ const LIVES: &[Life] = &[
         ],
     },
     Life {
+        id: "lookout",
+        name: "Lookouts",
+        kind: Being::Creature,
+        model: "burrow",
+        needs: &[("keep an eye on", "dark-side")],
+        steps: &[
+            Moment {
+                range: 13.0,
+                when: &[When::Here("lookouts")],
+                ..seen("lookout-1", "Lookouts", "burrow", "Two eyes over a heap of earth, and then a whole face, and then all the others. They have been talking about you.")
+            },
+            Moment {
+                range: 13.0,
+                hold: 10.0,
+                when: &[When::Here("lookouts")],
+                says: "They sleep while there is light, and dig while there is none. Somebody always stays up to see who comes. They take turns, and nobody wants to go first or last.",
+                hint: "Stay near a burrow in the dark, and walk softly.",
+                ..watched("lookout-2", "Lookouts", "burrow")
+            },
+            Moment {
+                range: 13.0,
+                hold: 12.0,
+                when: &[When::Still, When::Here("lookouts")],
+                says: "Keep quite still, and you are furniture. When they turn away from you, stand up on their toes, and wave their tails, look there too. A tail like that is hot, a rattlesnake sees heat, and the message is not for you.",
+                hint: "They only come close to somebody who does not move at all.",
+                ..understood("lookout-3", "Lookouts", "burrow")
+            },
+        ],
+    },
+    Life {
         id: "bell",
         name: "Breath-bells",
         kind: Being::Plant,

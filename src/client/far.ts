@@ -591,7 +591,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       // Whoever is in a room under the ground sees nothing of what stands on it.
       if (rooms.some(({shelf,wide,open})=>open && Math.hypot(shelf.x-x,shelf.z-z)<wide)) return [];
       const near=(sx: number,sz: number,most: number)=>Math.hypot(sx-x,sz-z)<most, all=cover?.sights(x,z,9) ?? [];
-      const add=(what: string,sx: number,sz: number,tall: number,wide: number,most=40,rank=0)=>{ const at=nearest(sx,x); if (near(at,sz,most)) all.push({what,x:at,y:height(at,sz),z:sz,tall,wide,rank}); };
+      const add=(what: string,sx: number,sz: number,tall: number,wide: number,most=40,rank=0)=>{ const at=seenAt(sx,x); if (at!==null && near(at,sz,most)) all.push({what,x:at,y:height(at,sz),z:sz,tall,wide,rank}); };
       // A bed with something in it is not left for anybody.
       const sown=(sx: number,sz: number)=>lasting.world===there.id && lasting.all.some(one=>Math.hypot(one.x-sx,one.z-sz)<.1);
       for (const {kind,at,tall,wide} of crowds) for (const [sx,sz,,size] of at) add(kind==="garden-bed" && sown(sx,sz) ? "garden-sown" : kind,sx,sz,tall*size,wide*size,Math.max(40,12*tall*size));

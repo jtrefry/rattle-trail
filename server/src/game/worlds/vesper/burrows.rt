@@ -25,6 +25,12 @@ static FAMILIES: [(Pt, u32); 10] = [
     (at(-176.0, 22.0), 4),
 ];
 
+/// Whether they are awake at this spot. They get up when the edge of the light
+/// has been gone for some sixty meters, which is when their eyes begin to be of use.
+pub fn awake(spot: Pt, now: f64) -> bool {
+    super::line(now) - (spot.x - super::X) < -62.0
+}
+
 /// Every burrow. They keep off the trail, off each other's heaps, and off
 /// every spot in `keep`, where somebody has to stand.
 pub fn burrows(keep: &[Pt]) -> Vec<Thing> {
@@ -63,6 +69,13 @@ mod tests {
             assert!(all.iter().skip(i + 1).all(|other| dist(one.at, other.at) > 1.6));
             assert!(keep().iter().all(|spot| dist(*spot, one.at) > 2.0), "{} {}", one.at.x, one.at.z);
         }
+    }
+
+    #[test]
+    fn they_get_up_after_dark_and_go_down_before_the_light() {
+        // The line stands in the middle, and then as far west as it goes.
+        let (middle, west) = (0.0, 0.75 * super::super::SWING);
+        assert!(!awake(CAMP, middle) && awake(at(100.0, 0.0), middle) && awake(CAMP, west) && awake(at(-150.0, 0.0), west));
     }
 
     #[test]

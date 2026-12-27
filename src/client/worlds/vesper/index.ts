@@ -17,6 +17,7 @@ import { bleach, covering, cracked, roomy } from "./between.ts";
 import { burrow } from "./burrows.ts";
 import { cache, caches } from "./caches.ts";
 import { carvings } from "./carvings.ts";
+import { iceStack, sunStones } from "./carried.ts";
 import { campLamp, campLife, campOf, FIRE, trodden } from "./camp.ts";
 import { rolls } from "./clearings.ts";
 import { besideOne, chimney, chimneys } from "./chimneys.ts";
@@ -75,10 +76,11 @@ import { waters } from "./water.ts";
 import { whole } from "./whole.ts";
 import { windblown } from "./windblown.ts";
 import { tracks as snakeTracks } from "./strokes.ts";
+import { sanded, wreck } from "./wrecks.ts";
 
 const ICE={x:X+420,z:60};
 const WOOD={x:X-95,z:45};
-const FROZEN=new THREE.Color(0x4d6484), FROSTED=new THREE.Color(0xc4d4e6);
+const SANK=new THREE.Color(0x8d5b3a), HEAPED=new THREE.Color(0xe2b083), BLANCHED=new THREE.Color(0xe8d8c4), FROZEN=new THREE.Color(0x4d6484), FROSTED=new THREE.Color(0xc4d4e6);
 const BLEACHED=new THREE.Color(2.5,2.3,2.05), WARM=new THREE.Color(1.35,1.02,.8), GLASS=new THREE.Color(0x3e6f86), MUD=new THREE.Color(0x4a3438), STONE=new THREE.Color(1.5,1.25,1.12);
 
 /** From 0 on dry land to 1 in the tarn or the river. */
@@ -142,6 +144,8 @@ export const vesper: Painter={
       share[2]=1.5*mild*(trees*rise(-.7,.35,rough)+.8*rise(.35,.8,noise(x/17-9,z/17)+.3*rough));
       share[3]=1.6*rise(90,240,east+38*rough)*inner+2*glassy(x,z);
       share[0]=.25+.75*(1-mild)*(1-rise(110,230,east)*inner);
+      const sand=sanded(x-X,z);
+      if (sand) { for (let i=1;i<4;i++) share[i]!*=1-sand; share[0]+=1.2*sand; }
       // Along the water there is only what it has brought.
       const shore=bank(x,z,1.9+rough);
       if (shore) for (let i=1;i<4;i++) share[i]!*=1-.9*shore;
@@ -195,6 +199,9 @@ export const vesper: Painter={
     seats,
     tied:stake,
     burrow,
+    "ice-stack":iceStack,
+    "sun-stones":sunStones,
+    wreck:[wreck(0),wreck(1),wreck(2)],
     scoreboard,
     // `stair-rock.ts` draws it, all in one.
     "stair-rock":null,
@@ -241,10 +248,11 @@ export const vesper: Painter={
   // The Listening Ice never melts.
   over:(x,z)=>glassy(x,z)>.1 ? -.015 : iceAt(x,z,hour.value) ?? -Infinity,
   marks(x,z,mark) {
-    const cold=rise(110,240,x-X);
-    mark.floor.setHex(0x2f1c17).lerp(FROZEN,.8*cold);
-    mark.rim.setHex(0x6d4a3a).lerp(FROSTED,cold);
-    mark.deep=.08;
+    // In sand a foot goes in deeper, and what it leaves has the color of the sand and not of the earth in the middle.
+    const cold=rise(110,240,x-X), sandy=Math.max(rise(110,290,X-x),sanded(x-X,z)), white=pale(x,z);
+    mark.floor.setHex(0x2f1c17).lerp(FROZEN,.8*cold).lerp(SANK,.9*sandy).lerp(BLANCHED,.7*white);
+    mark.rim.setHex(0x6d4a3a).lerp(FROSTED,cold).lerp(HEAPED,sandy).lerp(BLANCHED,.9*white);
+    mark.deep=.08+.05*sandy;
     mark.show=wet(x,z)>.1 || fused(x,z)>.2 ? 0 : .8*rise(4,20,brink(x));
   },
   companions:{shadeling},

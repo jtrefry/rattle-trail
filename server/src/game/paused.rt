@@ -26,6 +26,7 @@ use super::trip::{Kept, KeptWatch};
 use super::util::{dist, pt, Pt};
 use super::worlds::of;
 use super::worlds::vesper::friends::Friends;
+use super::worlds::vesper::carried;
 
 /// Seconds of air beyond the way home, for whoever a stop set down.
 const TO_LOOK_AROUND: f64 = 15.0;
@@ -110,6 +111,8 @@ pub struct Paused {
     /// The last release does not know of this trip, so it cannot have gone on
     /// with it.
     pub aside: Option<bool>,
+    /// What they had in both arms, on Vesper.
+    pub arms: Option<carried::Saved>,
     camping: Camping,
     furthest: f64,
     crawled: f64,
@@ -200,6 +203,7 @@ impl Player {
             aloft: Some(if now < self.b.jump_until { self.shelf().map_or(0.0, |ledge| ledge.high) } else { self.b.up(now) }),
             stopped: None,
             aside: None,
+            arms: None,
             carried: self.airborne() || self.along.is_some() || self.held_up.is_some() || self.contact.let_down,
             camping: Camping {
                 cuts: self.kit.cuts,
@@ -299,6 +303,7 @@ impl Game {
         let mut rows = self.paused.clone();
         for player in self.players.iter().filter(|player| !player.drill && !player.finished) {
             let mut row = player.paused(now);
+            row.arms = carried::save(self, player.key);
             // The wind has it, and gives it back.
             if self.lost_to_wind(player.key) {
                 stow(&mut row.trip.pack, "sunshade");
@@ -338,7 +343,11 @@ impl Game {
             player.take_back(&row, now);
             return self.notice(key, "The trail stopped while you were out. What you carried is still yours");
         }
+        let arms = row.arms.clone();
         let words = self.go_on_with(key, row, None);
+        if let Some(arms) = arms {
+            carried::give_back(self, key, &arms);
+        }
         self.notice(key, &format!("The trail stopped for a moment. {words}"));
     }
 

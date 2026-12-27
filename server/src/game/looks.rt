@@ -127,7 +127,7 @@ static MINES: [Other; 35] = [
     ("star-grotto", "The star grotto", "The stars are crystals. There are more of them than you would think, and nobody has named one."),
 ];
 
-static VESPER: [Other; 63] = [
+static VESPER: [Other; 69] = [
     ("empty-source", "A slack bell", "It has breathed out, and hangs in folds. Give it time. The light is on its way round."),
     ("carvings", "A flat rock", "There is frost all over it, and something under the frost. It is not in the mood to be read."),
     ("lake", "A lake, half frozen", "Half of it is always thawing, and the other half is always freezing. Neither has ever won."),
@@ -182,7 +182,7 @@ static VESPER: [Other; 63] = [
     ("burrow", "A burrow", "There is a heap of earth on one side of it, and somebody on the other."),
     ("lookout", "A lookout", "Somebody has to stay up and see who comes. It is their turn. It is always their turn."),
     ("cutter", "Leaf cutters", "Each has a piece of a sail, and opinions about the wind. They are taking all of it home."),
-    ("dipper", "A dipper", "The sand is too hot for four feet at once. It has worked out a system."),
+    ("hotfoot", "A hotfoot", "The sand is too hot for four feet at once. It has worked out a system."),
     ("mud-tile", "Dry mud", "There was a lake here. The mud remembers, and curls up at the edges."),
     ("snow-blade", "Snow blades", "The sun has nibbled at them from the side for a very long time. They all bow to it, so there are no hard feelings."),
     ("stone-ring", "Stones in a ring", "Nobody laid them. The ground freezes, and pushes, and is very patient."),
@@ -191,6 +191,12 @@ static VESPER: [Other; 63] = [
     ("shadeling", "A shadow", "It moved. You are nearly sure."),
     ("old-bell", "Nine old bells", "Three rows of three, each on a stone of its own with its number on it. When one breathes in, the ones beside it breathe out."),
     ("cache", "A small camp", "A flag, a lamp, and a ring of stones with room for one tank. Whoever was here has only just gone."),
+    ("ice-stack", "A stack of ice", "Somebody has sawn it into blocks that fit under two arms, and gone to look for somebody who is thirsty."),
+    ("ice-block", "A block of ice", "It is a long way from home, and rather less than it was."),
+    ("sun-stones", "Stones in the sun", "They have been warming up since before there were kettles. They would like to be asked."),
+    ("hot-stone", "A hot stone", "Somebody carried this all the way from the other side. Hold your hands out."),
+    ("wreck", "An old sail", "The wind carried it this far, and no farther. The sand leans on it. It has been told that this is only until evening."),
+    ("wind-stone", "Stones with three faces", "The wind has been grinding them since the beginning. It says that they are nearly done."),
 ];
 
 static PLUME: [Other; 27] = [

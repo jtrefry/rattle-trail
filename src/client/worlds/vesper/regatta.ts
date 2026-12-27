@@ -80,6 +80,7 @@ function sailing() {
 
 /** Where they cross the trail this evening, in meters east of the middle. It is always where the ground is mild. */
 const CROSSINGS=[-172,-118,28,84,126,158];
+export const crossing=()=>CROSSINGS[Math.floor(lot(3)*CROSSINGS.length)]!;
 
 export function regatta({group,height,sound}: Stage,middle: number,trail: (x: number) => number,clear: (x: number,z: number) => number) {
   const shape=cutter(), gait=new THREE.InstancedBufferAttribute(new Float32Array(2*MOST),2);
@@ -90,7 +91,7 @@ export function regatta({group,height,sound}: Stage,middle: number,trail: (x: nu
   let ticks=0;
   /** Where the line runs, `s` meters from its start. The wind is behind them for most of it. */
   function along(s: number): [x: number, z: number] {
-    const cross=CROSSINGS[Math.floor(lot(3)*CROSSINGS.length)]!, side=lot(4)<.5 ? 1 : -1, t=s-LONG/2;
+    const cross=crossing(), side=lot(4)<.5 ? 1 : -1, t=s-LONG/2;
     return [middle+cross-.62*t+1.5*Math.sin(s*.21+9*lot(5)),trail(cross)+side*(.78*t+.9*Math.sin(s*.33))];
   }
   return {

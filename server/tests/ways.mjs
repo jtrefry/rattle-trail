@@ -35,7 +35,7 @@ const BODIES={
 };
 const HIKER=[.3,.5,1.8,-.3,.3];
 /** Grass bends, moths, Embers, and small animals get out of the way, leaves and balls of straw blow past, and the tails that stream out behind a Drifter are its own. Shadelings live under a Pacer, and the bells of its supper are what it came for. */
-const SOFT=/^(cover|moths|embers|skitters|lookouts|dippers|furrow|skips|cutters|tumbleweed|blown-leaves|tail|shadeling|supper)$/;
+const SOFT=/^(cover|moths|embers|skitters|lookouts|hotfoots|furrow|skips|cutters|tumbleweed|blown-leaves|tail|shadeling|supper)$/;
 
 // ---- The way through ----
 

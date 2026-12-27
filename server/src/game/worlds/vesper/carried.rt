@@ -1,0 +1,434 @@
+// SPDX-License-Identifier: MIT
+
+//! Carry one side to the other. A block of ice from the dark side is water in
+//! the desert, for everybody who stands near it, and it melts all the way
+//! there. A stone from the desert is a fire in the ice, until it has cooled.
+//! Either takes both arms, so whoever carries one is slow, and does it mostly
+//! for the others.
+
+use json::{FromJson, ToJson};
+
+use super::{at, thing, Pt, Thing};
+use crate::game::state::{Game, Key, Player};
+use crate::game::util::dist;
+use crate::game::worlds::{of, Act, Air, Mark, Site};
+
+/// Where somebody cuts the ice, and where the stones lie in the sun.
+static ICE: [Pt; 2] = [at(229.0, -4.5), at(384.0, 23.0)];
+static STONES: [Pt; 2] = [at(-233.0, 9.0), at(-330.0, -17.5)];
+/// How near to be to take one, in meters.
+const REACH: f64 = 2.6;
+/// How far one is of use to anybody.
+pub const NEAR: f64 = 4.5;
+/// Seconds that a whole one lasts where the air is mild.
+const LASTS: f64 = 420.0;
+/// How much faster ice melts in the heat, and how much faster a stone cools in
+/// the cold. On its own side neither changes at all.
+const HARD: f64 = 1.6;
+/// How many can lie about. The one that is nearly gone makes room.
+const MOST: usize = 14;
+/// How often somebody is thanked for the same one by the same person: once.
+const THANKED: usize = 24;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum What {
+    Ice,
+    Stone,
+}
+
+impl What {
+    fn eases(self) -> Air {
+        match self {
+            What::Ice => Air::Hot,
+            What::Stone => Air::Cold,
+        }
+    }
+    fn stacks(self) -> &'static [Pt] {
+        match self {
+            What::Ice => &ICE,
+            What::Stone => &STONES,
+        }
+    }
+    fn kind(self) -> &'static str {
+        match self {
+            What::Ice => "ice-block",
+            What::Stone => "hot-stone",
+        }
+    }
+    /// How large it is by now, for whoever sees it in somebody's arms.
+    fn load(self, left: f64) -> &'static str {
+        let part = left / LASTS;
+        match self {
+            What::Ice if part > 0.75 => "ice-4",
+            What::Ice if part > 0.5 => "ice-3",
+            What::Ice if part > 0.25 => "ice-2",
+            What::Ice => "ice-1",
+            What::Stone if part > 0.75 => "stone-4",
+            What::Stone if part > 0.5 => "stone-3",
+            What::Stone if part > 0.25 => "stone-2",
+            What::Stone => "stone-1",
+        }
+    }
+    /// What a second takes from it, in this air.
+    fn fades(self, air: Air) -> f64 {
+        match (self, air) {
+            (What::Ice, Air::Cold) | (What::Stone, Air::Hot) => 0.0,
+            (What::Ice, Air::Hot) | (What::Stone, Air::Cold) => HARD,
+            _ => 1.0,
+        }
+    }
+}
+
+struct Block {
+    id: usize,
+    what: What,
+    at: Pt,
+    /// Whose arms it is in, or nobody's.
+    held: Option<Key>,
+    /// Who brought it here.
+    by: Key,
+    /// Seconds.
+    left: f64,
+    /// Who it has been good for.
+    thanked: Vec<Key>,
+}
+
+#[derive(Default)]
+pub struct Kept {
+    blocks: Vec<Block>,
+    made: usize,
+    /// When they were last looked at.
+    seen: f64,
+}
+
+/// What a player had in their arms when the server stopped.
+#[derive(Clone, Debug, PartialEq, FromJson, ToJson)]
+pub struct Saved {
+    ice: bool,
+    left: f64,
+}
+
+fn arms_free(player: &Player) -> bool {
+    player.hiker() && player.about() && player.carry.is_none() && player.line.is_none() && player.along.is_none()
+}
+
+fn in_arms<'a>(game: &'a Game, key: Key) -> Option<&'a Block> {
+    game.kept.vesper.carried.blocks.iter().find(|block| block.held == Some(key))
+}
+
+/// What somebody has in both arms, and how much is left of it.
+pub fn load(game: &Game, player: &Player) -> Option<&'static str> {
+    in_arms(game, player.key).map(|block| block.what.load(block.left))
+}
+
+/// The stack that somebody stands at.
+fn stack(spot: Pt) -> Option<What> {
+    [What::Ice, What::Stone].into_iter().find(|what| what.stacks().iter().any(|stack| dist(*stack, spot) < REACH))
+}
+
+pub fn acts(game: &Game, key: Key) -> Option<Act> {
+    let player = game.player(key).filter(|player| player.hiker() && player.about())?;
+    let act = |what: &'static str, value: f64, words: &str| Some(Act { what, value, words: words.to_owned() });
+    if in_arms(game, key).is_some() {
+        return act("set-down", 0.0, "Put it down");
+    }
+    if !arms_free(player) {
+        return None;
+    }
+    let spot = player.b.at;
+    let near = |block: &&Block| block.held.is_none() && dist(block.at, spot) < REACH;
+    if let Some(block) = game.kept.vesper.carried.blocks.iter().find(near) {
+        return act("lift", block.id as f64, if block.what == What::Ice { "Lift the ice" } else { "Lift the hot stone" });
+    }
+    match stack(spot)? {
+        What::Ice => act("lift", 0.0, "Lift a block of ice"),
+        What::Stone => act("lift", 0.0, "Lift a stone out of the sun"),
+    }
+}
+
+/// Take one, or put it down.
+pub fn play(game: &mut Game, key: Key, what: &str, value: f64) {
+    let offered = acts(game, key).map_or(false, |act| act.what == what && act.value == value);
+    let Some(spot) = game.player(key).filter(|_| offered).map(|player| player.b.at) else { return };
+    let now = game.now;
+    let kept = &mut game.kept.vesper.carried;
+    if what == "set-down" {
+        for block in kept.blocks.iter_mut().filter(|block| block.held == Some(key)) {
+            block.held = None;
+            block.at = spot;
+        }
+    } else if value > 0.0 {
+        if let Some(block) = kept.blocks.iter_mut().find(|block| block.id as f64 == value) {
+            block.held = Some(key);
+        }
+    } else if let Some(what) = stack(spot) {
+        put_in(kept, now, key, spot, what, LASTS);
+        let words = match what {
+            What::Ice => "It is heavy, and cold, and the sun will want it back. Whoever walks beside it in the heat has water",
+            What::Stone => "It has lain in the sun since before there were ovens. Whoever walks beside it in the cold has a fire",
+        };
+        game.notice(key, words);
+    }
+    game.clock = true;
+    game.mark_stale();
+}
+
+fn put_in(kept: &mut Kept, now: f64, key: Key, at: Pt, what: What, left: f64) {
+    // While there were none, nobody looked at the time.
+    if kept.blocks.is_empty() {
+        kept.seen = now;
+    }
+    if kept.blocks.len() >= MOST {
+        let least = kept.blocks.iter().filter(|block| block.held.is_none()).map(|block| block.left).fold(f64::INFINITY, f64::min);
+        kept.blocks.retain(|block| block.held.is_some() || block.left > least);
+    }
+    kept.made = kept.made.saturating_add(1);
+    kept.blocks.push(Block { id: kept.made, what, at, held: Some(key), by: key, left, thanked: Vec::new() });
+}
+
+/// Whether something that was carried here makes this air mild.
+pub fn eases(game: &Game, spot: Pt, air: Air) -> bool {
+    game.kept.vesper.carried.blocks.iter().any(|block| block.what.eases() == air && dist(block.at, spot) <= NEAR)
+}
+
+/// Let all of them melt and cool, and go where their carriers go. True while there are any.
+pub fn tend(game: &mut Game) -> bool {
+    let now = game.now;
+    let kept = &mut game.kept.vesper.carried;
+    let seconds = ((now - kept.seen) / 1000.0).max(0.0);
+    kept.seen = now;
+    if kept.blocks.is_empty() {
+        return false;
+    }
+    let mut blocks = std::mem::take(&mut kept.blocks);
+    for block in blocks.iter_mut() {
+        if let Some(key) = block.held {
+            // Whoever is bitten to a standstill, or leaves, has let go of it.
+            match game.player(key).filter(|player| player.hiker() && player.about() && of(player.b.at).site() == Some(Site::Vesper)) {
+                Some(player) => block.at = player.b.at,
+                None => block.held = None,
+            }
+        }
+        block.left -= seconds * block.what.fades(super::air(block.at, Some(now)));
+    }
+    let mut gone = Vec::new();
+    let mut thanks = Vec::new();
+    for block in blocks.iter_mut() {
+        if block.left <= 0.0 {
+            gone.extend(block.held.map(|key| (key, block.what)));
+            continue;
+        }
+        let harsh = |player: &&Player| {
+            player.key != block.by && player.hiker() && player.about() && dist(player.b.at, block.at) <= NEAR && super::air(player.b.at, Some(now)) == block.what.eases()
+        };
+        for player in game.players.iter().filter(harsh) {
+            if block.thanked.len() < THANKED && !block.thanked.contains(&player.key) {
+                block.thanked.push(player.key);
+                thanks.push((block.by, player.key, block.what));
+            }
+        }
+    }
+    let before = blocks.len();
+    blocks.retain(|block| block.left > 0.0);
+    let fewer = blocks.len() != before;
+    let any = !blocks.is_empty();
+    game.kept.vesper.carried.blocks = blocks;
+    for (key, what) in gone {
+        game.notice(key, match what {
+            What::Ice => "That was the last of the ice. Most of it is in your boots",
+            What::Stone => "The stone has cooled. It is only a stone now, and you let it be one",
+        });
+    }
+    for (by, helped, what) in thanks {
+        game.notice(helped, match what {
+            What::Ice => "Meltwater, and cold. Somebody has carried it here in their arms",
+            What::Stone => "A stone that is still warm from the other side of the world. Hold your hands out",
+        });
+        game.thank(by, helped, if what == What::Ice { "You brought ice to the desert" } else { "You brought a fire to the ice" });
+    }
+    if fewer {
+        game.mark_stale();
+    }
+    any
+}
+
+/// Those on the ground, and how much is left of each, from 0 to 1.
+pub fn marks(game: &Game) -> Vec<Mark> {
+    let blocks = game.kept.vesper.carried.blocks.iter().filter(|block| block.held.is_none());
+    blocks.map(|block| Mark { kind: block.what.kind(), which: block.id, at: block.at, value: (block.left / LASTS * 50.0).ceil() / 50.0 }).collect()
+}
+
+/// What to write down for this player when the server stops, and how they get it back.
+pub fn save(game: &Game, key: Key) -> Option<Saved> {
+    in_arms(game, key).map(|block| Saved { ice: block.what == What::Ice, left: block.left })
+}
+pub fn give_back(game: &mut Game, key: Key, saved: &Saved) {
+    let Some(spot) = game.player(key).filter(|player| arms_free(player) && of(player.b.at).site() == Some(Site::Vesper)).map(|player| player.b.at) else { return };
+    let left = saved.left.max(0.0).min(LASTS);
+    let now = game.now;
+    put_in(&mut game.kept.vesper.carried, now, key, spot, if saved.ice { What::Ice } else { What::Stone }, left);
+}
+
+/// The stacks, for whoever walks by.
+pub fn things() -> Vec<Thing> {
+    let ice = ICE.iter().map(|spot| thing("ice-stack", *spot, 0.9));
+    ice.chain(STONES.iter().map(|spot| thing("sun-stones", *spot, 0.9))).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::trail::Known;
+    use crate::game::trip::Trip;
+    use crate::game::util::pt;
+    use crate::game::worlds::vesper::tests::{pass, visitor};
+    use crate::game::worlds::vesper::X;
+
+    /// Time goes by, and everybody still holds their controls.
+    fn wait(game: &mut Game, seconds: f64) {
+        for _ in 0..(seconds / 4.0).ceil() as u32 {
+            pass(game, 4.0);
+            let now = game.now;
+            game.players.iter_mut().for_each(|player| player.seen_at = now);
+        }
+    }
+    /// The act that is offered now, done.
+    fn press(game: &mut Game, key: Key, starts: &str) {
+        let act = acts(game, key).unwrap_or_else(|| panic!("nothing to do, and not {starts}"));
+        assert!(act.words.starts_with(starts), "{}", act.words);
+        play(game, key, act.what, act.value);
+    }
+    fn stand(game: &mut Game, key: Key, spot: Pt) {
+        game.player_mut(key).unwrap().b.at = spot;
+        pass(game, 0.2);
+    }
+    /// Somebody else, at the same place, with nothing in their pack.
+    fn friend(game: &mut Game) {
+        let (at, now) = (game.player(1).unwrap().b.at, game.now);
+        game.join(2, "bb", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        let player = game.player_mut(2).unwrap();
+        player.trip = Some(Trip::new(0.0, now));
+        player.b.at = pt(at.x + 2.0, at.z);
+    }
+    fn left(game: &Game) -> f64 {
+        game.kept.vesper.carried.blocks.first().map_or(0.0, |block| block.left)
+    }
+    fn feels(game: &Game, key: Key) -> Air {
+        game.felt(game.player(key).unwrap()).air
+    }
+
+    #[test]
+    fn ice_that_is_taken_west_melts_on_the_way_and_is_water_for_everybody() {
+        let mut game = visitor(ICE[0]);
+        assert!(load(&game, game.player(1).unwrap()).is_none());
+        press(&mut game, 1, "Lift a block of ice");
+        assert_eq!(load(&game, game.player(1).unwrap()), Some("ice-4"));
+        // Where it was cut it does not melt.
+        let hot = pt(X - 400.0, 0.0);
+        stand(&mut game, 1, pt(X + 400.0, 0.0));
+        let before = left(&game);
+        wait(&mut game, 20.0);
+        assert_eq!(left(&game), before);
+        // Where it is mild it does, and in the heat it goes faster.
+        stand(&mut game, 1, pt(X, 20.0));
+        let at_first = left(&game);
+        wait(&mut game, 20.0);
+        let mild = at_first - left(&game);
+        assert!((mild - 20.0).abs() < 0.5, "{mild}");
+        stand(&mut game, 1, hot);
+        let at_first = left(&game);
+        wait(&mut game, 20.0);
+        assert!((at_first - left(&game) - 20.0 * HARD).abs() < 0.8);
+        // Whoever stands beside it has water, and whoever does not is hot.
+        friend(&mut game);
+        pass(&mut game, 0.5);
+        assert_eq!((feels(&game, 1), feels(&game, 2)), (Air::Fair, Air::Fair));
+        stand(&mut game, 2, pt(X - 390.0, 0.0));
+        assert_eq!(feels(&game, 2), Air::Hot);
+        // On the ground it is as good as in somebody's arms.
+        press(&mut game, 1, "Put it down");
+        assert_eq!(marks(&game).len(), 1);
+        assert!(load(&game, game.player(1).unwrap()).is_none());
+        stand(&mut game, 2, pt(X - 397.0, 0.0));
+        assert_eq!(feels(&game, 2), Air::Fair);
+        stand(&mut game, 1, pt(X - 410.0, 0.0));
+        assert_eq!(feels(&game, 1), Air::Hot);
+        // Somebody else may carry it on.
+        stand(&mut game, 2, hot);
+        press(&mut game, 2, "Lift the ice");
+        assert!(load(&game, game.player(2).unwrap()).is_some() && marks(&game).is_empty());
+    }
+
+    #[test]
+    fn a_stone_from_the_sun_is_a_fire_in_the_cold_until_it_has_cooled() {
+        let mut game = visitor(STONES[0]);
+        press(&mut game, 1, "Lift a stone");
+        let cold = pt(X + 420.0, 10.0);
+        stand(&mut game, 1, cold);
+        friend(&mut game);
+        stand(&mut game, 2, pt(cold.x + 4.0, cold.z));
+        assert_eq!((feels(&game, 1), feels(&game, 2)), (Air::Fair, Air::Fair));
+        let blocks = &mut game.kept.vesper.carried.blocks;
+        blocks[0].left = LASTS * 0.3;
+        assert_eq!(load(&game, game.player(1).unwrap()), Some("stone-2"));
+        wait(&mut game, LASTS * 0.3 / HARD + 1.0);
+        // Two who stand close keep each other warm, so now they do not.
+        stand(&mut game, 2, pt(cold.x + 12.0, cold.z));
+        assert_eq!((feels(&game, 1), feels(&game, 2)), (Air::Cold, Air::Cold));
+        assert!(load(&game, game.player(1).unwrap()).is_none() && !tend(&mut game));
+        // A stone is no use against the heat, and ice is none against the cold.
+        assert!(!eases(&game, cold, Air::Hot));
+    }
+
+    #[test]
+    fn nobody_takes_two_and_whoever_leaves_lets_go() {
+        let mut game = visitor(ICE[0]);
+        press(&mut game, 1, "Lift a block of ice");
+        play(&mut game, 1, "lift", 0.0);
+        assert_eq!(game.kept.vesper.carried.blocks.len(), 1);
+        // Nothing is on offer for somebody who only says so.
+        stand(&mut game, 1, pt(X, 30.0));
+        press(&mut game, 1, "Put it down");
+        stand(&mut game, 1, pt(X, 40.0));
+        for (what, value) in [("lift", 0.0), ("lift", 1.0), ("lift", f64::NAN), ("set-down", 0.0)] {
+            play(&mut game, 1, what, value);
+        }
+        assert!(load(&game, game.player(1).unwrap()).is_none());
+        stand(&mut game, 1, pt(X, 30.0));
+        press(&mut game, 1, "Lift the ice");
+        friend(&mut game);
+        game.leave(1);
+        pass(&mut game, 5.5);
+        assert_eq!(marks(&game).len(), 1);
+    }
+
+    #[test]
+    fn however_many_are_carried_out_only_so_many_lie_about() {
+        let mut game = visitor(ICE[0]);
+        for step in 0..MOST as u32 + 6 {
+            stand(&mut game, 1, ICE[0]);
+            press(&mut game, 1, "Lift a block of ice");
+            stand(&mut game, 1, pt(X + 60.0 + 7.0 * f64::from(step), 60.0));
+            press(&mut game, 1, "Put it down");
+        }
+        assert!(marks(&game).len() <= MOST);
+    }
+
+    #[test]
+    fn it_is_still_in_their_arms_when_the_server_comes_back() {
+        let mut game = visitor(STONES[1]);
+        press(&mut game, 1, "Lift a stone");
+        stand(&mut game, 1, pt(X - 60.0, 0.0));
+        wait(&mut game, 32.0);
+        let saved = save(&game, 1).unwrap();
+        let mut later = visitor(pt(X - 60.0, 0.0));
+        give_back(&mut later, 1, &saved);
+        assert!(load(&later, later.player(1).unwrap()).is_some() && (left(&later) - left(&game)).abs() < 0.2);
+        // Nobody has looked at any of them yet on this server, and that costs it nothing.
+        later.kept.vesper.carried.seen = 0.0;
+        later.kept.vesper.carried.blocks.clear();
+        give_back(&mut later, 1, &saved);
+        pass(&mut later, 0.2);
+        assert!((left(&later) - left(&game)).abs() < 0.5);
+    }
+}

@@ -14,6 +14,8 @@ export interface Passer {
   /** Down on their heels, which frightens nobody. */
   low: boolean;
   snake: boolean;
+  /** What is in both their arms, by the server's word for it. */
+  load?: string | null;
   /** The player who looks at this page. */
   me: boolean;
 }
@@ -26,7 +28,7 @@ const LEAP=30;
 export function makePassers() {
   const known=new Map<string, Passer & { seen: number }>();
   let round=0;
-  const follow=(id: string,x: number,z: number,dt: number,more: Pick<Passer, "low" | "snake" | "me">)=>{
+  const follow=(id: string,x: number,z: number,dt: number,more: Pick<Passer, "low" | "snake" | "load" | "me">)=>{
     const old=known.get(id), one=old ?? {x,z,pace:0,east:0,south:0,still:0,seen:0,...more}, share=Math.min(1,dt*6);
     if (old && dt>0) {
       const east=(x-one.x)/dt, south=(z-one.z)/dt, leapt=Math.hypot(east,south)>LEAP;
@@ -41,8 +43,8 @@ export function makePassers() {
   /** Everybody near, the player first. */
   return ({you,view,focus,dt}: Now): Passer[]=>{
     round++;
-    follow("me",focus.x,focus.z,dt,{low:you.stance==="crouch",snake:you.role==="snake",me:true});
-    for (const {id,x,z,stance} of view.hikers) follow(id,x,z,dt,{low:stance==="crouch",snake:false,me:false});
+    follow("me",focus.x,focus.z,dt,{low:you.stance==="crouch",snake:you.role==="snake",load:you.load,me:true});
+    for (const {id,x,z,stance,load} of view.hikers) follow(id,x,z,dt,{low:stance==="crouch",snake:false,load,me:false});
     for (const {id,x,z} of view.snakes) follow(id,x,z,dt,{low:true,snake:true,me:false});
     for (const [id,{seen}] of known) if (seen!==round) known.delete(id);
     return [...known.values()];

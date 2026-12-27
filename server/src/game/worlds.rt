@@ -389,7 +389,16 @@ impl Site {
     pub fn load(self, game: &Game, player: &Player) -> Option<&'static str> {
         match self {
             Site::Hall => hall::load(game, player),
+            Site::Vesper => vesper::carried::load(game, player),
             _ => None,
+        }
+    }
+
+    /// Whether something that players brought to this spot makes `air` mild.
+    pub fn eased(self, game: &Game, at: Pt, air: Air) -> bool {
+        match self {
+            Site::Vesper => vesper::carried::eases(game, at, air),
+            _ => false,
         }
     }
 

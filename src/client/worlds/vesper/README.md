@@ -21,7 +21,7 @@ At this place it is always sunset. Walk west and it is noon. Walk east and it is
 - `clearings.ts`: where the ground is level and bare.
 - `river.ts` and `water.ts`: where the river and the tarn are and when they are ice, and what that looks like.
 - `between.ts`: the ground between the places: a dry lake, blades of old snow, and stones in rings.
-- `burrows.ts`, `dippers.ts`, `skips.ts`, `regatta.ts`: small lives that mind who goes by. `passers.ts` tells them who does.
+- `burrows.ts`, `hotfoots.ts`, `skips.ts`, `regatta.ts`: small lives that mind who goes by. `passers.ts` tells them who does.
 - `evenings.ts`: what one swing of the light brings that the last one did not.
 - `finds.ts`: six small things to bring home.
 - `gather.ts`: what can be brought to the stove, and the trouble that each of them is. The rules are in `vesper/gather.rt`.
