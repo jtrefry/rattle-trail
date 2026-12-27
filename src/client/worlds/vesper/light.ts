@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The light of Vesper. The sun never moves for anybody who stands still, so

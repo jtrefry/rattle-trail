@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The graphics card can stop at any moment and start again: a laptop wakes up,

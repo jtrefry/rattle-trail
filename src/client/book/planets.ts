@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What each sun, planet and moon looks like: its seas and ice, its clouds, and

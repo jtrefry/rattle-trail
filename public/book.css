@@ -1,4 +1,4 @@
-/* Copyright 2026 James Trefry • SPDX-License-Identifier: MIT */
+/* SPDX-License-Identifier: MIT */
 /* The journal. The page keeps its own colors, whatever the game round it wears. */
 #journal-book {
   --paper:#f1e7cd; --shade:#e2d3b0; --pen:#2b2317; --soft:#5d4e36; --red:#96351d; --green:#2f5a44; --blue:#2c4f72;

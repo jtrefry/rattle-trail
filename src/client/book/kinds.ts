@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The rattlesnakes that live on other worlds. Snakes went there long ago, and

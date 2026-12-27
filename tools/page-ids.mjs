@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Reads the page, and writes src/client/page.ts: every id in it, and what kind
@@ -17,8 +16,7 @@ export function pageIds(html) {
     if (ids.has(id)) throw new Error("Two elements have the id "+id);
     ids.set(id,KINDS[tag] || "HTMLElement");
   }
-  return `// Copyright 2026 James Trefry
-// SPDX-License-Identifier: MIT
+  return `// SPDX-License-Identifier: MIT
 
 // Written by tools/page-ids.mjs from the page in server/src/page/. Do not edit
 // it: run \`npm run api\`.

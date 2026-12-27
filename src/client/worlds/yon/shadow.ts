@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The third shadow. For a minute, twice a day, everybody here has only one. It

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // One shape, in dots: the bright salt on Yon's Mirror, the stones of one bed

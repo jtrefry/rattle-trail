@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Where every sun, planet and moon is, and what hour that makes it. All of it

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How Umbra looks: pale stone under a striped giant, until the sun goes out.

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The five whistle vines that give a note each, and wait. Whoever whistles all

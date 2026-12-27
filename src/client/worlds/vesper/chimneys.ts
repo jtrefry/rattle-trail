@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Ice chimneys. Warm, wet air breathes out of a crack in the ground, and what

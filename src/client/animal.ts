@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What we use of a built snake beyond the types that Procedural Animals ships.

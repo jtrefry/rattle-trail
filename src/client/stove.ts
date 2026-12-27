@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A hot stove in a cabin: which medicine, what goes in, and what came out.

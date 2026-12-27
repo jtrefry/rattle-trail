@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Makes the journal's drawings from the game's own models: a pencil sketch, a

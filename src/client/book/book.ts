@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The journal as a thing to hold: tabs, a contents page for each section, and

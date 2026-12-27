@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What hikers say to each other: the buttons, the bubbles, and the log. The

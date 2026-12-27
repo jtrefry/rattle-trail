@@ -1,5 +1,4 @@
 #!/bin/sh
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 #
 # Install a Rattle binary on the Linode and restart its service. Keeps the

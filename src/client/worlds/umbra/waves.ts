@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Sound that you can see. In the dark, each sound sends out a ring of pale

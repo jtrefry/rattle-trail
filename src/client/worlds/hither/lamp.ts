@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The big lamp at each camp, when somebody flashes it. On Hither that is a

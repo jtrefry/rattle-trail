@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Mirror beetles. The polish throws the heat away, and the whole sky lies in

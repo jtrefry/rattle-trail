@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // To shape a hen or a mine takes long, and the page has to go on meanwhile.

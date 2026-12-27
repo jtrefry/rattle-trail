@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Where to look from, for whoever stands on the Sunstair and lets it happen:

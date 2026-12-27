@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Plume: the forest lets go of its seeds. The air is so thick that they are

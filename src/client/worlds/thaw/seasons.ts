@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The year on Thaw. Nothing is built twice: the snow, the lake, and every

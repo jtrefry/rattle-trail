@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The Concert Ground: a bowl of bare stone, with a step for each row, and a

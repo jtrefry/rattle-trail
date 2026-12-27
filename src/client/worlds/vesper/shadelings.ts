@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Shadelings. They are as dark as a shadow, because they live in one, and they

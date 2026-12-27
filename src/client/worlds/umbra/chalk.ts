@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What the snakes of Umbra write, they draw, with a white stone on a black

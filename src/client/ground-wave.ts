@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A sound, as a snake feels it: a ring that runs along the ground, from where

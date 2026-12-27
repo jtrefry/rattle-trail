@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The small stories of Thaw, each where it happens: a question on a rock, a

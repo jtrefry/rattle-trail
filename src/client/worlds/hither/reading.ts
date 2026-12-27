@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Whoever reads something that somebody wrote here sees the paper itself, from

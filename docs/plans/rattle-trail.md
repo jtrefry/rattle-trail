@@ -8,7 +8,7 @@ The last ranch sketch hid the fun in care clicks. This game uses real rattlesnak
 
 **Rattle Trail** at `https://rattletrail.com`.
 
-The game lives in its own repo, `rattle-trail`, on the Linux VM. `rattle-trail` holds the 3D game, the trail server in `server/`, and the Rattle API for lasting records in `api/`. That API is built on the `rattle-tiny-api` framework and its sibling libraries. Game records never go into `rattle-tiny-api`, which stays a generic API framework.
+The game lives in its own repo, `rattle-trail`, on the Linux VM. `rattle-trail` holds the 3D game, the trail server in `server/`, and the Rattle API for lasting records in `api/`. That API is built on the `rattle-framework-api` framework and its sibling libraries. Game records never go into `rattle-framework-api`, which stays a generic API framework.
 
 The game is a playable 3D trail in the browser. The earlier board paintings are layout and look references. The live scene is a high-quality forest with modeled terrain, height, shadow, and volume: trees, rocks, cabins, caves, ponds, the river, cliffs, grass, and the mineshaft. The target look is photoreal enough that a player can read bark, cloth, scales, water, and ground cover.
 
@@ -475,7 +475,7 @@ flowchart LR
     class player,cf,trail,api,records box
 ```
 
-- The trail server, in Rattle on `rattle-web`, serves the game, sets the player cookie, answers `/api/*`, and runs the live trail. Cloudflare proxies it, for DDoS protection and caching.
+- The trail server, in Rattle on `rattle-framework-web`, serves the game, sets the player cookie, answers `/api/*`, and runs the live trail. Cloudflare proxies it, for DDoS protection and caching.
 - The live trail is one world in that server's memory, behind one lock. The rules never wait for the API, the disk, or a slow browser. Changes are saved to disk every second.
 - The live trail holds the live locations of players and owner-played claimed snakes, plus height, stance, hiding, strikes, bites, rattles, newborn spawns, mine picks, gems, and the time-weighted snake count used to scale each hike's finish score. Collision, jump, climb, crouch, and water movement are checked there.
 - Uniqueness and the 10,000 claim cap live on the Rattle API, also server-side. The API stores used trait keys, rare-slot counts, and claimed snakes. The browser never assigns traits or claim numbers.
@@ -527,7 +527,7 @@ Game code in the browser is public. A secret hidden in that code can be copied, 
 
 The protection is to keep the API off the public internet:
 
-- Players talk to `https://rattletrail.com`. Game documentation lives with this repo. `https://rattle-tiny-api.com` is for framework documentation only.
+- Players talk to `https://rattletrail.com`. Game documentation lives with this repo. The framework is documented in [its own repo](https://github.com/jtrefry/rattle-framework).
 - The API listens on localhost only. Cheap public routes can still be flooded.
 - Only the trail server calls the Rattle API, with a Bearer key. The key is in a file that only root can read. It never goes in HTML, JS, error bodies, or logs. Rotate it if the server may have leaked.
 - The trail server checks the player cookie, the request's origin, and every rule. It limits connections, message sizes, sockets per account, and time spent on each request.
@@ -536,7 +536,7 @@ A determined person can still replay public game actions. Cookie checks and serv
 
 ## API work
 
-Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tests. Build it on the `rattle-tiny-api` framework. Do not add game routes or records to `rattle-tiny-api`. If the game needs a generic feature, such as listing or deleting stored records, add it to the framework as its own change first.
+Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tests. Build it on the `rattle-framework-api` framework. Do not add game routes or records to `rattle-framework-api`. If the game needs a generic feature, such as listing or deleting stored records, add it to the framework as its own change first.
 
 1. Serve a Rattle API in `api/` with health, Bearer keys, a store, and OpenAPI from the framework.
 2. Add snake, newborn, run-score, all-time total, aging, and `GET /season` records, with a 10,000 claim cap. Newborn create assigns unique traits and rare slots.
@@ -582,13 +582,11 @@ An earlier version kept snakes and gems as tokens on Base, with pictures on Arwe
 
 - `rattle-trail` is the game repo. It deploys to `rattletrail.com`.
 - `rattle-trail/api/` is the game's API and records service.
-- `rattle-tiny-api` is the generic API framework the game API builds on. It holds no game code.
+- `rattle-framework-api` is the generic API framework the game API builds on. It holds no game code.
 - `rattletrail.com` is the production domain.
 - `testnet.rattletrail.com` hosts the test trail.
-- `rattle-tiny-api.com` hosts framework documentation only. Game documentation stays with `rattle-trail`.
-- Both domains are on the Cloudflare account. Assigned nameservers are `agustin.ns.cloudflare.com` and `sarah.ns.cloudflare.com`.
-- Namecheap now points both domains at those Cloudflare nameservers.
-- `rattletrail.com` is Active on Cloudflare. `rattle-tiny-api.com` is still Pending while Cloudflare finishes activation.
+- The framework is documented in [its own repo](https://github.com/jtrefry/rattle-framework). Game documentation stays with `rattle-trail`.
+- `rattletrail.com` is Active on Cloudflare. Its nameservers are `agustin.ns.cloudflare.com` and `sarah.ns.cloudflare.com`, set at Namecheap.
 
 ## Build order
 
@@ -605,8 +603,8 @@ Keep the game playable after each change.
 
 ## Docs
 
-Document the game API, its records, and its OpenAPI in `rattle-trail`. Leave the `rattle-tiny-api` README about the framework. Write the `rattle-trail` README for roles, scoring, aging, seasons, baby claims, mine gems, free entry, live trail, hiker looks, camera views, API speed meter, snake art, and `rattletrail.com`. Keep game documentation off `rattle-tiny-api.com`.
+Document the game API, its records, and its OpenAPI in `rattle-trail`. Leave the `rattle-framework-api` README about the framework. Write the `rattle-trail` README for roles, scoring, aging, seasons, baby claims, mine gems, free entry, live trail, hiker looks, camera views, API speed meter, snake art, and `rattletrail.com`. Keep game documentation out of the framework's repos.
 
 ## What I need from you during implementation
 
-- Both domains are on Cloudflare, and Namecheap nameservers now point to `agustin.ns.cloudflare.com` and `sarah.ns.cloudflare.com`.
+- `rattletrail.com` is on Cloudflare, and its Namecheap nameservers point to `agustin.ns.cloudflare.com` and `sarah.ns.cloudflare.com`.

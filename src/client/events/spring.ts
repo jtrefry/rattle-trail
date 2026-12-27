@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Thaw: a piece of another season has got loose. In winter it is a round of

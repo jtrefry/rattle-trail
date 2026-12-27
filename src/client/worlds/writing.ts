@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Cards, signs, and words cut in stone that a player can read where they stand.

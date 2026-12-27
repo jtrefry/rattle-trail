@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Something long and round that bends: a hose, or the tail of a Drifter. Its

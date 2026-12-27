@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! Dialogs. The browser code opens them and fills them in.
@@ -180,9 +179,9 @@ fn full(page: &mut Html) {
         );
         dialog.element("p", &[], |p| {
             p.text("Rattle Trail is a free game that shows what ");
-            p.element_text("a", &[("href", "https://github.com/jtrefry/rattle-web"), ("target", "_blank"), ("rel", "noopener")], "rattle-web");
+            p.element_text("a", &[("href", "https://github.com/jtrefry/rattle-framework-web"), ("target", "_blank"), ("rel", "noopener")], "rattle-framework-web");
             p.text(" and ");
-            p.element_text("a", &[("href", "https://github.com/jtrefry/rattle-tiny-api"), ("target", "_blank"), ("rel", "noopener")], "rattle-tiny-api");
+            p.element_text("a", &[("href", "https://github.com/jtrefry/rattle-framework-api"), ("target", "_blank"), ("rel", "noopener")], "rattle-framework-api");
             p.text(&format!(" can do. The architecture could grow to welcome many more players. We stop at {MOST_PLAYERS} at a time to keep our hosting costs small."));
         });
         dialog.element_text("button", &[("id", "full-again"), ("class", "primary")], "Try again");

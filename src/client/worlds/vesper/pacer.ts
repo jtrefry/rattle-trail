@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A Pacer, the walking tent of Vesper. Its skin hangs over three long bones,

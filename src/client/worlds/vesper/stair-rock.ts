@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The Sunstair, as one sees it: a tower of red rock with a stair cut into it

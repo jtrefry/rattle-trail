@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! Tanks change hands. A tank that somebody leaves is off their back, out of

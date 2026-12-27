@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The doorstep of Bear cave. Every cave has a hollow (`rocks.ts`), and a hill

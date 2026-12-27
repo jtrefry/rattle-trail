@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The shape of every thing that goes in a pack, and of its nicer versions.

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Whoever does the repairs. They have gray overalls, a cap, and a toolbox, and

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // One thing that cannot be drawn must never stop the picture for everybody. It

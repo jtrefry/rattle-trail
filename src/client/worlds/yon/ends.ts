@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Where Yon ends: in the air. The whole of it is a table, and this is its rim.

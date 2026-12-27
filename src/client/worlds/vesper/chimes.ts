@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The voice of a breath-bell: thin glass with air in it. All of them are in one

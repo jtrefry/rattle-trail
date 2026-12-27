@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The biggest moment of the game, as it sounds and as it is seen. Somebody

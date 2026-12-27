@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // North of the ring a giant fell, a very long time ago, and the light has come

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Breath, sweat, snow, and the rings of a sound: small things in the air

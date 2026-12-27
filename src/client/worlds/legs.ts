@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Long legs with one skin from the hip to the sole. Whoever walks under an

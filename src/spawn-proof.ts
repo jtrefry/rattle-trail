@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 // Lets a player check a birth draw at home. It follows the same steps as
 // server/src/game/tracking.rt.

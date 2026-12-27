@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How a page of the journal is described. `docs/architecture/journal.md` shows

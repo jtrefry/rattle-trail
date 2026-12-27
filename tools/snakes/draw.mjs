@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Draws snakes in Chrome on this computer. See stock.mjs.

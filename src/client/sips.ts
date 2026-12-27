@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Ten seconds of a tonic. The light goes through the veins first, and then

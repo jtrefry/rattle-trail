@@ -1,4 +1,3 @@
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 
 """A loop with no seam. Everything is written around a circle, so a note or an echo that

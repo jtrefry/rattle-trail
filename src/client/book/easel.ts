@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Where one snake sits to be drawn, as often as somebody turns it. It runs in a

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Names inside a sentence, as in `server/src/game/names.rt`: on its own it is

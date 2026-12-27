@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Where Hither ends: at a hedge, on three sides, and on the fourth at the sea,

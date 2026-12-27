@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // When Vesper's sun flashes white. `server/src/game/worlds/vesper/flare.rt` has

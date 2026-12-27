@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The small life of Sail Wood: seeds that ride the wind from the cold side to

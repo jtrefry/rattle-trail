@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What grows at home that a tonic needs: a stone with a hole in it, and a leaf in

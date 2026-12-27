@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Small marks drawn with one pen: the signs on the journal's tabs, and the

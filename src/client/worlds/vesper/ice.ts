@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The Listening Ice: a lake that is frozen as clear as a window. Far away it is

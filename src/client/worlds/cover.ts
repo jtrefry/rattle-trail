@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The small growth that fills the ground of a far world: grass, moss, pebbles,

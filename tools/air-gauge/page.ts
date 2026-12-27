@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The air gauge test, to play by hand. Gray boxes on purpose: if racing your

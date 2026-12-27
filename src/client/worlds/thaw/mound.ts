@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The Long Mound. It is a rattlesnake of fifteen meters who lay down for a

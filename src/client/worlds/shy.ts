@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Light that something alive makes. Near a lit lamp it goes dark, and when the

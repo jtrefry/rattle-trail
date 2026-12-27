@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Notes in the margin, by somebody with a pencil and no hands. The letters

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Nothing is in a picture until the graphics card can draw it, and nothing that was there goes away for it.

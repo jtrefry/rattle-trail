@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Builds the browser code. The snake's shape comes from src/snake-model.

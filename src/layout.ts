@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 import { MINES, mineAt, mineBlocked } from "./mines.ts";

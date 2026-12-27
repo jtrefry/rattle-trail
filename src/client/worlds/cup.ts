@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // One snake, one cup, one drop. The snake that somebody carried here goes down

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The ground of a far world, a square at a time. Up to four pictures lie on it,

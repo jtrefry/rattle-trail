@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Shapes with no plain boxes or balls in them: a skin drawn over a row of

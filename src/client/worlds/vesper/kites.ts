@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Mooring kites: flat animals that hang in a wind that has never stopped, each

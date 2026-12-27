@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What hangs on the racks of the hallway, or stands where a rack should be,

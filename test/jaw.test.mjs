@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The lower jaw is a shape of its own. Where a neck stands upright and the head

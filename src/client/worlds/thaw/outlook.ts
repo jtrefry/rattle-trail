@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The view from the high rocks. In the last minutes of winter, and all summer,

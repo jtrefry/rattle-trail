@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Where a coil lies. A snake winds itself up beside the place where it stopped,

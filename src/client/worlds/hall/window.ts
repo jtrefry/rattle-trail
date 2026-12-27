@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A window in the hallway. Below it there is more: rows of racks, as many as

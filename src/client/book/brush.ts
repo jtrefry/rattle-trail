@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The brush that paints suns, planets and moons, in ink and wash. A shader does

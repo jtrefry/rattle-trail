@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The top of one stump. It is a little wider than the stump, like a brim, and

@@ -1,4 +1,3 @@
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 
 """The music of Rattle Trail. Every piece is at 80 beats a minute, in F major and D minor,

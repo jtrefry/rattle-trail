@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The seats: round hollows in neat rows, worn into the ground by everybody who

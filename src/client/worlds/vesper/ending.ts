@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The end of the bet. The light draws back, and then it is morning, everywhere,

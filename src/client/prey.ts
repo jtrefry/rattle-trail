@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Whatever a snake is after: a lizard on a warm bank, or a mouse. The mouse eats

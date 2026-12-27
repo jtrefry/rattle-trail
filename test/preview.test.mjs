@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The hiker beside the list, before the valley. The page looks at a dot of that

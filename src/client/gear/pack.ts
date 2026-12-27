@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The pack that every hiker has, with a bedroll on top. It is placed as on a

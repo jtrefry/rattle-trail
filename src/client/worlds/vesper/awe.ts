@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Nobody on Vesper has ever seen the sun stand clear of the horizon. So while it
