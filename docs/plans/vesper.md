@@ -123,7 +123,7 @@ Each one follows from the light, and each is useful to somebody paying attention
 - **Build shade together.** In a flare, four sunshades make a roof.
 - **As a snake:** bask in the west until you are full of heat, then spend it hunting in the east, where hikers are the only warm things in the dark and your heat pits can find them. Or stay in the Band, in a hiker's very long shadow.
 
-**Its great event is Loose Sails.** The wind tears a row of the sail trees loose, and blows them from the dark into the sun. They go faster than a walk, so nobody catches one from behind. Stand in front. One comes about every five seconds for everybody who is together, and goes past 9 to 16 meters to one side, so each has to be run for: five take most of a minute, and whoever only walks home catches one at most. At least fourteen minutes lie between two of these events, because Vesper has a story to tell as well.
+**Its great event is Loose Sails.** The wind tears a row of the sail trees loose, and blows them from the dark into the sun. They go faster than a walk, so nobody catches one from behind. Stand in front. Whoever goes along with a Pacer is carried past them, and catches none until they get down. One comes about every five seconds for everybody who is together, and goes past 9 to 16 meters to one side, so each has to be run for: five take most of a minute, and whoever only walks home catches one at most. At least fourteen minutes lie between two of these events, because Vesper has a story to tell as well.
 
 ## The rattlesnakes
 

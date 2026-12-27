@@ -141,6 +141,8 @@ const ticks = makeTicks();
 let messageUntil = 0;
 /** When `keepMessage` last looked at the message. */
 let lookedAt = 0;
+/** When the message was said. */
+let saidAt = 0;
 /** Until when a sign of a snake stays in the line at the bottom. */
 let signUntil = 0;
 let frameId = 0;
@@ -1232,6 +1234,8 @@ function applyView(data: View) {
   if (role==="snake" && data.signal?.fresh && !view.signal?.fresh && world)
     audio.rattle(null,world.yaw(),true);
   you = data.you;
+  // What nobody could read before they left a world is not true in the next one. What is said on the way comes right before the view.
+  if (previous?.x!==undefined && previous.there?.id!==you.there?.id && trailTime()-saidAt>1000) messageUntil=0;
   catchUp(data,JUMP_MS/underfoot.gravity);
   if (changed) takeForm(you);
   // The first view, or another form.
@@ -1399,7 +1403,7 @@ function notice(text: string,ms=Math.max(3000,1000+55*text.length)) {
   // These cover the trail, so they say the same themselves, for as long as they are open.
   if ($("bag").open) $("bag-says").textContent = text;
   if ($("stove").open) $("stove-says").textContent = text;
-  lookedAt = trailTime();
+  lookedAt = saidAt = trailTime();
   messageUntil = lookedAt + ms;
 }
 /**

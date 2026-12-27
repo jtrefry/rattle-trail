@@ -423,7 +423,8 @@ impl Game {
     /// high above the ground this player can reach. Whoever has only stood
     /// there since it came gets nothing: this is something that one does.
     fn touch(&self, omen: &mut Omen, key: Key, caught: impl Fn(&Mote, f64) -> bool) -> f64 {
-        let Some(player) = self.player(key) else { return 0.0 };
+        // Whoever is carried past does nothing for it: they get down first.
+        let Some(player) = self.player(key).filter(|player| player.along.is_none()) else { return 0.0 };
         let hands = if player.hiker() { REACH } else if self.now < player.b.jump_until { STRIKE } else { 0.8 };
         let reach = player.b.up(self.now) + hands;
         let moved = if self.now < player.b.jump_until { self.now } else { player.b.moved_at.unwrap_or(0.0) };
@@ -636,6 +637,7 @@ mod tests {
     use super::*;
     use crate::game::omens::{kinds, stage, Kind};
     use crate::game::out::{as_num, num_in};
+    use crate::game::rides::Along;
     use crate::game::state::Effect;
     use crate::game::store::Store;
     use crate::game::trail::Known;
@@ -863,6 +865,27 @@ mod tests {
         }
         assert!(by_chance <= 1.0, "{by_chance} by chance");
         assert!(quickest > 25_000.0 && quickest < 60_000.0, "won in {quickest}");
+    }
+
+    #[test]
+    fn nobody_catches_a_sail_from_a_creature_that_carries_them() {
+        for rides in [false, true] {
+            let mut game = trail(3);
+            put(&mut game, 1, "vesper", 60.0, 4.0);
+            let near = game.player(1).unwrap().b.at;
+            game.begin_omen(Kind::Far(Wonder::Sails), near);
+            let (mut keen, mut caught) = (Keen::default(), 0.0);
+            while let Some(share) = game.omen.as_ref().map(|omen| omen.share_of(1)) {
+                caught = f64::max(caught, share.amount);
+                keen.play(&mut game, 1, Wonder::Sails);
+                let now = game.now;
+                game.player_mut(1).unwrap().along =
+                    rides.then(|| Along { ride: 0, place: 0, since: now, moved_at: now, off: pt(0.0, 0.0), from: 0.0, nearer: false });
+                game.now += 100.0;
+                game.omen_step();
+            }
+            assert_eq!(caught == 0.0, rides, "{caught}");
+        }
     }
 
     #[test]

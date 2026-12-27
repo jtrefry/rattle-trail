@@ -57,7 +57,7 @@ function words(omen: Omen,you: You,yaw: number): string {
     }
     case "thunder": return place()+" · Scales "+got+"/"+need;
     case "rush": return (next ? to(next[1],next[2]) : place())+" · "+(got ? "Gathered "+got : "Gather all you can");
-    case "sails": return (next ? to(next[1],next[2])+" · Get in front of it" : "More are coming")+" · Caught "+got+"/"+need;
+    case "sails": return (next ? to(next[1],next[2])+(you.along ? " · Get down first, and in front of it" : " · Get in front of it") : "More are coming")+" · Caught "+got+"/"+need;
     case "seeds": return (next ? to(next[1],next[2])+" · Jump for it" : "Wait for one to let go")+" · Caught "+got+"/"+need;
     case "spring": return (away(omen.x,omen.z)>6 ? to(omen.x,omen.z)+" · Catch up with it" : "Keep up with it")+" · Picked "+got+"/"+need;
     case "hum": {
