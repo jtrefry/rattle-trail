@@ -33,12 +33,12 @@ export const PLACES={
 };
 
 /** Two rows of three, seen from a little above, which is how somebody who walks there sees them. */
-export async function six(stage,{world,x,z,phase,dials,shade,away=3}) {
+export async function six(stage,{world,x,z,phase,dials,shade,away=3,frames}) {
   await stage.enter(world);
-  await stage.draw(world,{x,z,phase,dials});
+  await stage.draw(world,{x,z,phase,dials},frames);
   const snakes=SIX.map((look,i)=>({look,shade,turn:.4+.5*i,x:x+1.35*(i%3-1),z:z-away-1.5*Math.floor(i/3)}));
   await stage.run(`stage.lay(${JSON.stringify(snakes)})`);
-  await stage.draw(world,{x,z,phase,dials,yaw:0,pitch:away>3 ? -11 : -27,up:2,fov:away>3 ? 22 : 46});
+  await stage.draw(world,{x,z,phase,dials,yaw:0,pitch:away>3 ? -11 : -27,up:2,fov:away>3 ? 22 : 46},frames);
 }
 
 /** Where each giant lies, and an hour at which it can be seen well. The one on Plume is not here: it is mostly garden. */

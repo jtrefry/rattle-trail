@@ -37,7 +37,7 @@ import { listeningIce } from "./ice.ts";
 import { knot, stake } from "./knot.ts";
 import { BOWL, bowl, hollow, inBowl, petal } from "./hollow.ts";
 import { humming } from "./hum.ts";
-import { lain, warmRock, worn } from "./lair.ts";
+import { baskStone, lain, warmRock, worn } from "./lair.ts";
 import { cover, ice, redRock, stone } from "./land.ts";
 import { flats, FLATS, fused, glassFin, glassKettle, glassWave } from "./flats.ts";
 import { furnaceGate } from "./gate.ts";
@@ -55,6 +55,7 @@ import { CHAIR, mat, referee } from "./referee.ts";
 import { melting } from "./melt.ts";
 import { overtaking } from "./overtake.ts";
 import { pair } from "./pair.ts";
+import { pits } from "./pits.ts";
 import { bank, beside as river, carries, carve, half, iceAt, inTarn, level, middle, onStone, POOL, SHORES, SPRING, TARN, X } from "./river.ts";
 import { secondRing } from "./ring.ts";
 import { blankStone, shadowDoor } from "./shadow-door.ts";
@@ -230,12 +231,13 @@ export const vesper: Painter={
     "dark-pot":darkPot,
     // `strokes.ts` draws the tracks that lie there.
     "snake-way":null,
+    "bask-stone":baskStone,
     "warm-rock":[warmRock(1),warmRock(2),warmRock(3)],
   },
   // Nothing has ever grown on the Sunstair or on glass, and nothing grows through the mat under the chair, nor where one end of the world comes to the other.
   cover:[...roomy([...cover(X,wet,glassy,wood),...blooms(dry)]),...covering(dry)].map(one=>({...one,where:(x,z,trail)=>toRock(x,z)<.3 || fused(x,z)>=.1 || Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)*rise(18,36,brink(x))*(1-trampled(x,z))})),
-  // Whoever keeps watch wants to see something.
-  bares:{burrow:1.5},
+  // Whoever keeps watch wants to see something, and whoever lies on a stone wants all of it.
+  bares:{burrow:1.5,"bask-stone":2.1},
   source:breathBell,
   camp:campOf,
   fire:FIRE,
@@ -303,7 +305,7 @@ function build(stage: Stage) {
   makeSpace(stage.realm.things.filter(one=>one.kind==="sail-tree").flatMap(one=>one.at),WOOD);
   const small=drift(stage,wood), drifting=clouds(sky,air,.34);
   // Everybody here who does something of their own.
-  const alive=[below,dark,cold,chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),coats(stage),dance(stage),ending(stage,swims,referee(stage)),overlook(stage),secondRing(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),gather(stage),savedPlace(stage),snakeTracks(stage),pair(stage,{x:X+8,z:93})];
+  const alive=[below,dark,cold,chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),coats(stage),dance(stage),ending(stage,swims,referee(stage)),overlook(stage),secondRing(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),gather(stage),savedPlace(stage),snakeTracks(stage),pair(stage,{x:X+8,z:93}),pits(stage)];
   const melts=melting(stage), hums=humming(stage.sound);
   /** Seconds since the world was built, also for whoever asked for less motion. */
   let clock=0;

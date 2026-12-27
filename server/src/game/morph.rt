@@ -156,7 +156,9 @@ impl Game {
 
     /// Change form where the player stands. `owned` is the snake they asked
     /// for, if the API says it is theirs. For the standard snake it is any
-    /// snake of theirs, since only an owner may change into one.
+    /// snake of theirs, since in the valley only an owner may change into one:
+    /// whoever has none begins there as a snake. Nobody can begin on another
+    /// world, so there a camp lends one to anybody.
     pub fn morph(&mut self, key: Key, data: &Value, owned: Option<Value>) {
         if !self.may_morph(key, data) {
             return;
@@ -168,8 +170,9 @@ impl Game {
         if matches!(role, Role::Snake) {
             let id = wanted(data);
             let standard = id == LOANER;
-            // Whoever came as the standard snake owns none, and can be that one again.
-            let again = standard && (self.waits_as(key, role, id) || self.player(key).map_or(false, |player| player.run.wild));
+            // Whoever came as the standard snake owns none, and can be that one
+            // again. And a camp on another world lends it to anybody.
+            let again = standard && (self.waits_as(key, role, id) || self.player(key).map_or(false, |player| player.run.wild || of(player.b.at).far.is_some()));
             let mine = if again {
                 Some(SnakeInfo::local())
             } else if self.practice {
@@ -387,6 +390,27 @@ mod tests {
         assert!(game.player(1).unwrap().hiker());
         change(&mut game, standard, Some(SEVEN));
         assert_eq!(game.player(1).unwrap().snake.as_ref().unwrap().id, LOANER);
+    }
+
+    #[test]
+    fn a_camp_on_another_world_lends_the_standard_snake_to_whoever_has_none() {
+        let standard = "{\"type\":\"morph\",\"role\":\"snake\",\"snakeId\":\"\"}";
+        let mut game = hike();
+        let camp = crate::game::worlds::named("vesper").unwrap().far.unwrap().camp;
+        // Out there it is no way out of anything.
+        game.player_mut(1).unwrap().b.at = pt(camp.x + 60.0, camp.z + 8.0);
+        change(&mut game, standard, None);
+        assert!(game.player(1).unwrap().hiker());
+        game.player_mut(1).unwrap().b.at = pt(camp.x, camp.z + 2.0);
+        // Only the standard one: nobody gets a snake of somebody else.
+        change(&mut game, TO_SNAKE, None);
+        assert!(game.player(1).unwrap().hiker());
+        change(&mut game, standard, None);
+        assert_eq!(game.player(1).unwrap().snake.as_ref().unwrap().id, LOANER);
+        // And back again.
+        game.now += WAIT_MS + 1.0;
+        change(&mut game, TO_HIKER, None);
+        assert!(game.player(1).unwrap().hiker());
     }
 
     #[test]

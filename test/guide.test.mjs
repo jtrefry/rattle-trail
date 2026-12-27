@@ -126,13 +126,14 @@ const OVER={
   "find-hiker":{you:{legend:{satchel:[],nerve:1.5}}}, "find-snake":{you:{role:"snake",legend:{satchel:[],nerve:1}}}, "find-far":{you:{legend:{satchel:[],nerve:1.5}}},
   bank:{later:70000}, nerve:{you:{legend:{satchel:[],nerve:2}}}, warning:{later:7000}, bite:{you:{bites:0}}, "bite-far":{you:{bites:0}},
   omen:{view:{omen:null}}, rank:{points:0}, air:{you:{role:"snake"}},
+  "snake-ring":{you:{role:"hiker"}}, "vesper-heat":{you:{role:"hiker"}}, "vesper-shadow":{you:{role:"hiker"}},
 };
-const tips=[...read("server/src/game/tips.rt").split("#[cfg(test)]")[0].matchAll(/tip\("([\w-]+)", "\w+", Where::(\w+)(?:\("(\w+)"\))?, "([^"]+)"/g)].map(([,id,place,world,title])=>({id,place,world,title}));
+const tips=[...read("server/src/game/tips.rt").split("#[cfg(test)]")[0].matchAll(/(role: SNAKE, \.\.)?tip\("([\w-]+)", "\w+", Where::(\w+)(?:\("(\w+)"\))?, "([^"]+)"/g)].map(([,snake,id,place,world,title])=>({role:snake ? "snake" : "hiker",id,place,world,title}));
 
 test("no tip is shown when it is not true any more, and each comes again when it is",t=>{
   assert.ok(tips.length>=28,String(tips.length));
-  for (const {id,place,world,title:name} of tips) {
-    const {guide,node,sent,where,title}=open(), role=id.endsWith("snake") ? "snake" : "hiker";
+  for (const {role,id,place,world,title:name} of tips) {
+    const {guide,node,sent,where,title}=open();
     const home=world ?? (place==="Far" ? "vesper" : "valley"), about={...tip(id,name),...(place==="Anywhere" ? {} : {world:home})};
     let clock=1000;
     const mock=t.mock.method(performance,"now",()=>clock);

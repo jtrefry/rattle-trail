@@ -35,6 +35,9 @@ const always: True=()=>true;
 export const TRUE: Record<string, True>={
   hiker:now=>hiker(now) && glints(now),
   snake:now=>!hiker(now),
+  // A step or two from the ring it is about nothing.
+  "snake-ring":now=>!hiker(now) && now.gone<8,
+  "vesper-heat":now=>!hiker(now),"vesper-shadow":now=>!hiker(now),
   "find-hiker":now=>hiker(now) && carries(now),
   "find-snake":now=>!hiker(now) && carries(now),
   "find-far":now=>hiker(now) && carries(now),

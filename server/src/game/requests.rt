@@ -325,7 +325,8 @@ impl Game {
         let world = of(at);
         let Some(far) = world.far.filter(|_| !player.finished) else { return };
         let haven = world.haven(at);
-        let air = player.trip.as_ref().map_or(0.0, |trip| trip.left());
+        // A snake does not carry any, so none of it is to spare.
+        let air = player.trip.as_ref().filter(|_| player.hiker()).map_or(0.0, |trip| trip.left());
         // The robot has to have noticed somebody before they are company.
         let greeted = world.id != "hall" || player.knows("hall/hello");
         let errands = &mut player.run.errands;
@@ -380,6 +381,7 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::ground::Role;
     use crate::game::state::Effect;
     use crate::game::store::Store;
     use crate::game::trail::Known;
@@ -575,6 +577,10 @@ mod tests {
         assert_eq!(walk(&mut game, 140.0, 1500.0), 0.0);
         let now = game.now;
         game.player_mut(1).unwrap().trip = Some(super::super::trip::Trip::new(1.0, now));
+        // A snake needs none, and so it saves none.
+        game.player_mut(1).unwrap().role = Role::Snake;
+        assert_eq!(walk(&mut game, 140.0, 1500.0), 0.0);
+        game.player_mut(1).unwrap().role = Role::Hiker;
         assert_eq!(walk(&mut game, 140.0, 1500.0), 1.0);
     }
 

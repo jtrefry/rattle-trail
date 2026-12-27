@@ -552,9 +552,10 @@ impl Player {
     }
 
     /// Whether wild snakes let this player be. A large creature shakes the
-    /// ground, and they do not argue with it, or with its company.
+    /// ground, and they do not argue with it, or with its company. And nobody
+    /// bites somebody who lies on the ground.
     pub fn let_be(&self, now: f64) -> bool {
-        self.protected(now) || self.along.is_some()
+        self.protected(now) || self.along.is_some() || self.down().is_some()
     }
 
     pub fn collected(&self, id: &str) -> bool {

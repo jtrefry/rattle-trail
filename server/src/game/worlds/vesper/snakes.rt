@@ -92,7 +92,7 @@ const AMBLES: f64 = 2.2;
 
 /// The warm rocks, in a ring round the giant. They have held the heat of the
 /// sun for as long as there has been one, and it has worn them smooth.
-const WARM_ROCKS: [(Pt, f64); 7] = [
+pub const WARM_ROCKS: [(Pt, f64); 7] = [
     (at(-341.8, 98.6), 1.5),
     (at(-346.4, 104.0), 1.25),
     (at(-353.2, 104.2), 1.6),
@@ -177,7 +177,13 @@ const WAKES: f64 = 58.0;
 
 /// Whether this hiker is out in the open, where a snake can take notice.
 fn out_here(player: &Player, now: f64) -> bool {
-    player.hiker() && player.about() && of(player.b.at).id == WORLD.id && !player.let_be(now)
+    out_there(player) && !player.let_be(now)
+}
+
+/// Whether somebody is on their own feet out there, also if nothing may bite them now.
+fn out_there(player: &Player) -> bool {
+    let feet = player.along.is_none() && player.down().is_none();
+    player.hiker() && player.about() && feet && of(player.b.at).id == WORLD.id && !of(player.b.at).haven(player.b.at)
 }
 
 /// Which way somebody goes, if they are on the move and not on tiptoe: one meter of it.
@@ -434,10 +440,16 @@ impl Game {
     fn hunt_on(&mut self, walkers: &[(Key, Pt, Option<Pt>)]) -> bool {
         let now = self.now;
         let Some(mut hunt) = self.kept.vesper.snakes.hunt.take() else { return false };
+        // Whoever was just bitten is let be for a moment, and it has not forgotten them.
+        let bitten = self.player(hunt.hiker).filter(|player| out_there(player) && player.safe_until > now).map(|player| player.b.at);
         let Some(actor) = self.actor_mut(hunt.wild).filter(|actor| actor.spot.id == hunt.id && actor.goes.is_some()) else { return true };
         let (dt, lies, home) = (((now - actor.stepped_at) / 1000.0).max(0.0).min(0.2), actor.b.at, actor.spot.at);
         let air = Site::Vesper.air(lies, Some(now));
-        let prey = walkers.iter().find(|(key, ..)| *key == hunt.hiker).map(|(_, at, _)| *at);
+        let prey = walkers.iter().find(|(key, ..)| *key == hunt.hiker).map(|(_, at, _)| *at).or(bitten);
+        if bitten.is_some() {
+            actor.aim = None;
+            hunt.gathers = hunt.gathers.max(now + 500.0);
+        }
         match hunt.doing {
             Doing::Chases => {
                 let lasts = match air {
@@ -876,8 +888,14 @@ mod tests {
             }
             assert_eq!(game.player(1).unwrap().foot.bites, u32::from(!steps), "steps aside: {steps}");
             if !steps {
+                let lay = snake(&game, which).unwrap().b.at;
                 rest(&mut game, PLEASED_MS / 1000.0);
                 assert_eq!(game.player(1).unwrap().foot.bites, 1, "there is time to get away");
+                // It is as warm as before, so it does not trip over itself yet. It comes along.
+                assert!(!marks(&game).iter().any(|mark| mark.kind == "overtakes"));
+                walk(&mut game, at(-335.0, 40.0), 3.4, |_| {});
+                assert!(dist(snake(&game, which).unwrap().b.at, lay) > 15.0);
+                assert!(!marks(&game).iter().any(|mark| mark.kind == "overtakes"));
             }
         }
     }

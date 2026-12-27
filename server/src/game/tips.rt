@@ -14,7 +14,7 @@ use super::ground::Role;
 use super::legend::{has, list_in};
 use super::omens::stage;
 use super::out::Out;
-use super::state::{Game, Key};
+use super::state::{Game, Key, Player};
 use super::worlds::of;
 
 /// Where a tip is true.
@@ -48,7 +48,7 @@ const fn tip(id: &'static str, after: &'static str, place: Where, title: &'stati
 const HIKER: Option<Role> = Some(Role::Hiker);
 const SNAKE: Option<Role> = Some(Role::Snake);
 
-static TIPS: [Tip; 29] = [
+static TIPS: [Tip; 32] = [
     Tip { role: HIKER, ..tip("hiker", "glint", Where::Valley, "Something glints", "It is a find, above a glowing ring. Walk over it to put it in your pack. More appear as you reach new ground.") },
     Tip { role: SNAKE, ..tip("snake", "arrive", Where::Anywhere, "Hunt from cover", "Hide in the brush and wait. When a hiker comes close, press Space or tap Bite. Walk over glints to collect finds too.") },
     Tip { role: HIKER, ..tip("find-hiker", "find", Where::Valley, "In your pack", "Step inside a cabin or reach an east gate to bank it. There is a cabin on each side of the river, and your map shows both.") },
@@ -74,6 +74,9 @@ static TIPS: [Tip; 29] = [
     tip("hall", "arrive", Where::On("hall"), "Tip 1 of 1", "Please do not unplug anything. If you are not sure whether something is running, it is."),
     tip("gray", "arrive", Where::On("gray"), "Somebody chose this gray", "There is nothing to find here. It is for practice, and it is very good at it."),
     // What each world says where it ends.
+    Tip { role: SNAKE, ..tip("snake-ring", "ring", Where::Anywhere, "Rings want two legs", "Become a hiker here, and go through. The camp on any other world lends a snake to whoever has none.") },
+    Tip { role: SNAKE, ..tip("vesper-heat", "heat", Where::On("vesper"), "You run on sun", "Lie still in the west, or on a flat black stone, until you are full of it. Then go east, where it is dark and hikers glow.") },
+    Tip { role: SNAKE, ..tip("vesper-shadow", "shadow", Where::On("vesper"), "Nobody looks back", "At sunset a hiker has a very long shadow, and nobody sees a snake that goes along in it.") },
     tip("vesper-end", "brink", Where::On("vesper"), "The last of the map", "On one side it is only light from here, and on the other only dark. Whoever drew the map says that nobody needs to know more than that."),
     tip("plume-end", "brink", Where::On("plume"), "And then more trees", "The forest goes on for ever. Your lungs would like you to know that they do not."),
     tip("thaw-end", "brink", Where::On("thaw"), "As far as the ice came", "The ice carried these stones here, put them down, and has been resting for nine thousand years. You may turn round sooner."),
@@ -163,6 +166,14 @@ impl Game {
         let out = |at| of(at).far.map_or(false, |far| far.breathes) && !of(at).haven(at);
         if self.player(key).map_or(false, |player| player.trip.is_some() && out(player.b.at)) {
             self.tip(key, "air");
+        }
+    }
+
+    /// A snake at a ring that would open, if it had the legs for it.
+    pub fn tip_ring(&mut self, key: Key) {
+        let opens = |player: &Player| of(player.b.at).ring_at(player.b.at).map_or(false, |ring| ring.doors.iter().any(|door| self.may_open(player, door)));
+        if self.player(key).map_or(false, |player| !player.hiker() && opens(player)) {
+            self.tip(key, "ring");
         }
     }
 

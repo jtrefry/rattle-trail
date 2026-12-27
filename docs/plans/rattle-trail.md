@@ -77,7 +77,7 @@ A player stays on the live trail only while connected and active. If the WebSock
 
 ## Free entry
 
-Both roles play free. A player without a snake borrows an adult for the run. The borrowed snake is never owned, stored, or sold.
+Both roles play free. A player without a snake borrows an adult for the run: at the start in the valley, and at the camp of any other world. The borrowed snake is never owned, stored, or sold.
 
 The only snakes on the live trail are claimed snakes whose owners are signed in and playing them. An offline owner's snake leaves the live trail. The claim record stays.
 

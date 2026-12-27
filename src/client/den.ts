@@ -30,11 +30,20 @@ const special = (snake: Snake) => snake.epic ? "Epic "+words(snake.epic) : snake
 /** What to call a number of snakes. */
 export const countOf = (count: number) => `${count} snake${count===1 ? "" : "s"}`;
 
+/** What the list says over the snakes. A camp on another world lends the wild one, and anywhere else there it is too far to change. `wild` is for whoever was one a while ago. */
+export function denSays(owned: number,now: Pick<You, "there"> | null,wild=false): [count: string, hint: string] {
+  const far=now?.there;
+  if (owned) return [`You own ${countOf(owned)}.`,!now ? "Choose one to see it up close." : far && !far.haven ? "Choose one to see it up close. You can become it at camp, or by a ring." : "Choose one to see it up close, or to become it where you stand."];
+  if (far) return ["None of your own yet, but you can borrow a wild one.",(far.haven ? "" : "You can become it at camp, or by a ring. ")+"Claim a newborn in the valley, and you have one that is yours."];
+  if (wild) return ["None of your own yet, but you can be the wild snake again.","Claim a newborn on the trail, and you have one that is yours."];
+  return ["You have no snakes yet. Find a newborn on the trail and claim it.","Then you can become it, in the middle of a hike."];
+}
+
 export function setupDen({ snakes, waits, refresh, you, send, story }: Den) {
   /** Whether they were the wild snake a while ago, and can be it again. */
   const again = () => you()?.role==="hiker" && (Boolean(you()!.wild) || waits());
-  /** On the trail, an owner can become the standard snake, too, and so can whoever has just been one. */
-  const shown = (): Snake[] => you() && (snakes().length || again()) ? [...snakes(),{ ...STANDARD }] : snakes();
+  /** On the trail, an owner can become the standard snake, too, and so can whoever has just been one. On another world anybody can. */
+  const shown = (): Snake[] => you() && (you()!.there || snakes().length || again()) ? [...snakes(),{ ...STANDARD }] : snakes();
 
   function become(role: "hiker" | "snake", snakeId="") {
     for (const id of ["portrait","den","menu"] as const) $(id).close();
@@ -54,9 +63,9 @@ export function setupDen({ snakes, waits, refresh, you, send, story }: Den) {
   }
 
   function draw() {
-    const now = you(), owned = snakes().length, wild = again();
-    $("den-count").textContent = owned ? `You own ${countOf(owned)}.` : wild ? "None of your own yet, but you can be the wild snake again." : "You have no snakes yet. Find a newborn on the trail and claim it.";
-    $("den-hint").textContent = wild && !owned ? "Claim a newborn on the trail, and you have one that is yours." : !owned ? "Then you can become it, in the middle of a hike." : now ? "Choose one to see it up close, or to become it where you stand." : "Choose one to see it up close.";
+    const now = you(), [count,hint] = denSays(snakes().length,now,again());
+    $("den-count").textContent = count;
+    $("den-hint").textContent = hint;
     $("den-hiker").hidden = now?.role!=="snake";
     $("den-list").replaceChildren(...shown().map((snake,index)=>{
       const card = document.createElement("button"), image = document.createElement("img");

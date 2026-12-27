@@ -33,6 +33,8 @@ pub mod shadow;
 pub mod stair;
 pub mod sunrise;
 pub mod snakes;
+pub mod surveyor;
+pub mod visitor;
 
 use super::{near_line, Act, Air, Area, Creature, Den, Door, Far, Mark, Mulberry, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
@@ -773,6 +775,7 @@ pub fn things() -> Vec<Thing> {
         Thing { size: 0.95 + 0.3 * (i * 1.9).sin().abs(), turn: i * 2.3, ..thing("chimney", *spot, 0.8) }
     }));
     out.extend(snakes::rocks());
+    out.extend(visitor::STONES.map(|at| thing("bask-stone", at, 0.0)));
     let (keep, roads) = (keep(), roads(Site::Vesper, &WORLD));
     out.extend(wall(&keep).into_iter().filter(|thing| !in_the_way(&roads, thing)));
     out.extend(queue::dippers());
@@ -903,6 +906,7 @@ fn keep() -> Vec<Pt> {
     out.extend(CHIMNEYS);
     out.extend(snakes::keep());
     out.extend(carried::things().iter().chain(wrecks().iter()).map(|thing| thing.at));
+    out.extend(visitor::STONES);
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
     if let Some(far) = WORLD.far {
         out.extend(far.dens.iter().map(|den| den.at));
@@ -927,11 +931,13 @@ pub struct Kept {
     pub sunrise: sunrise::Kept,
     pub snakes: snakes::Kept,
     pub carried: carried::Kept,
+    pub surveyor: surveyor::Kept,
+    pub visitor: visitor::Kept,
 }
 
 pub fn tend(game: &mut Game) -> bool {
     // All of them, every time.
-    nine::tend(game) | flare::tend(game) | shadow::tend(game) | friends::tend(game) | kites::tend(game) | queue::tend(game) | ice::tend(game) | sunrise::tend(game) | gather::tend(game) | snakes::tend(game) | carried::tend(game)
+    nine::tend(game) | flare::tend(game) | shadow::tend(game) | friends::tend(game) | kites::tend(game) | queue::tend(game) | ice::tend(game) | sunrise::tend(game) | gather::tend(game) | snakes::tend(game) | carried::tend(game) | game.warm_visitors() | game.survey()
 }
 
 pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
@@ -948,6 +954,7 @@ pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
     marks.extend(gather::marks(game));
     marks.extend(snakes::marks(game));
     marks.extend(carried::marks(game));
+    marks.extend(visitor::marks(game, key));
     marks
 }
 

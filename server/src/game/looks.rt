@@ -127,7 +127,7 @@ static MINES: [Other; 35] = [
     ("star-grotto", "The star grotto", "The stars are crystals. There are more of them than you would think, and nobody has named one."),
 ];
 
-static VESPER: [Other; 69] = [
+static VESPER: [Other; 70] = [
     ("empty-source", "A slack bell", "It has breathed out, and hangs in folds. Give it time. The light is on its way round."),
     ("carvings", "A flat rock", "There is frost all over it, and something under the frost. It is not in the mood to be read."),
     ("lake", "A lake, half frozen", "Half of it is always thawing, and the other half is always freezing. Neither has ever won."),
@@ -162,6 +162,7 @@ static VESPER: [Other; 69] = [
     ("gate-prints", "Footprints", "They all go the same way: out."),
     ("flare-flower", "Flare flowers", "They are not waiting for the sun. They have that. They are waiting for what comes after it."),
     ("snake-way", "Slanted marks", "The same letter, over and over. Whoever wrote it was going sideways."),
+    ("bask-stone", "A flat black stone", "It holds on to the sun for a while after the light has gone. So would you."),
     ("warm-rock", "A warm rock", "It has never been cold. Something heavy has worn it smooth, by leaving and coming back."),
     ("straw", "Evening straw", "It has grown sideways in the same wind for a million years. It calls this standing up."),
     ("fern", "Red ferns", "In a red light a green leaf is a black one. So these did not bother."),

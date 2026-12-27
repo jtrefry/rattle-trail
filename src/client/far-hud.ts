@@ -13,6 +13,7 @@ import { sayCompany } from "./company.ts";
 import { atCounter, farewell, setupOutfitter, smallTalk } from "./outfitter.ts";
 import { setupDoors } from "./doors.ts";
 import { clock, drawGauge, runOn, sayOut, worry } from "./gauge.ts";
+import { drawHeat } from "./heat.ts";
 import { ringHears } from "./far.ts";
 import { foundLines } from "./found.ts";
 import { nameLeft } from "./lasting.ts";
@@ -219,7 +220,7 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
       // The count stands still meanwhile, and does not go back up to the last word of the server.
       if (waits) seenAt=performance.now()-counted*1000; else counted=(performance.now()-seenAt)/1000;
       const gauge=said ? runOn(said,counted) : said;
-      drawGauge(gauge && !you.there!.haven ? gauge : null,you.there ? over(you.there.marks) : undefined);
+      if (you.role!=="snake" || !drawHeat(you.there)) drawGauge(gauge && !you.there!.haven ? gauge : null,you.there ? over(you.there.marks) : undefined);
       // Where the air is good, the mask comes off.
       audio.breathe(gauge && !gauge.clear && !you.there!.haven ? worry(gauge) : null);
       // A snake in the air rattles all the way down, louder the nearer it is.

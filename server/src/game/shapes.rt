@@ -800,6 +800,8 @@ struct You {
     /// How far up to a branch, from 0 to 1.
     climbed: Option<f64>,
     bites: f64,
+    /// How long this player has been lying on the ground, out of air.
+    fallAge: Option<f64>,
     stagger: Option<Stagger>,
     bitten: Option<Bitten>,
     healed: Option<f64>,

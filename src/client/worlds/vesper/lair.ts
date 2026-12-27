@@ -9,8 +9,10 @@ import { noise, rise, speck } from "../painter.ts";
 import type { Model } from "../painter.ts";
 import { put, rock } from "../props.ts";
 
-/** The middle of Vesper on the map, and the two lairs on it: where, and how far it is bare all the way and not at all, in meters. */
-const X=6000, LAIRS=[{x:X-350,z:96,all:5.5,none:10.5},{x:X+8,z:93,all:1.1,none:2.3}];
+/** The middle of Vesper on the map, and where the flat stones lie that a snake warms itself on. `visitor.rt` has the same places. */
+const X=6000, STONES=[[-166,-1.5],[-104,-4],[-36,13],[44,-8],[112,-11],[176,6.5],[236,-9]] as const;
+/** The lairs, and the stones: where, and how far it is bare all the way and not at all, in meters. */
+const LAIRS=[{x:X-350,z:96,all:5.5,none:10.5},{x:X+8,z:93,all:1.1,none:2.3},...STONES.map(([x,z])=>({x:X+x,z,all:1.7,none:2.7}))];
 
 /** How bare the ground is here, from 0 to 1. */
 export function lain(x: number,z: number) {
@@ -28,6 +30,19 @@ export function worn(x: number,z: number,color: THREE.Color) {
   const out=Math.hypot(x-LAIRS[0]!.x,z-LAIRS[0]!.z);
   color.multiplyScalar(1-.34*bare+.3*bare*(1-rise(.25,.8,Math.abs(out-3.1))));
 }
+
+/** Flat, black, and level with the ground, so that nobody stumbles over it. The middle has been polished by a great many bellies. */
+export const baskStone: Model=()=>{
+  const near=new THREE.Group(), far=new THREE.Group();
+  for (const [group,fine] of [[near,true],[far,false]] as const) {
+    // As black as a stone can be where there is only starlight, and still not look like a hole.
+    const look=stony("vesper-rock",{size:2.6,color:0xe8d0d0,deep:.9,black:.34});
+    put(group,rock(1.75,71,{color:0x8a7674,top:0xb8a098,cut:.5,detail:fine ? 4 : 2}).scale(1.05,.055,.92),look,0,.012,0);
+    if (fine) put(group,rock(.5,72,{color:0x8a7674,top:0xa89088,cut:.4,detail:2}).scale(1.3,.09,.8),look,1.75,.005,.85);
+  }
+  near.userData.far=far;
+  return near;
+};
 
 /** Black and round, and polished to the height of a very large snake. */
 export const warmRock=(seed: number): Model=>()=>{

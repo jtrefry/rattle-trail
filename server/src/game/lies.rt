@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: MIT
+
+//! Whoever runs out of air lies down first.
+//!
+//! With nobody about they are carried home at once, as nobody wants to lie on
+//! the ground and wait. But when a player's snake is near enough to see them,
+//! they lie there for a while. If it comes, curls up beside
+//! them, and stays, they wake with a little air. Nobody ever tells a snake that
+//! it could do that, and nobody bites somebody who lies down.
+
+use super::state::{Game, Key, Player, Stance};
+use super::trail::SNAKE_SIGHT;
+use super::util::{dist, Pt};
+use super::worlds::{of, Act};
+
+/// How long somebody lies there, and how long a snake has to stay, this near.
+const LIES_MS: f64 = 24_000.0;
+const STAYS_MS: f64 = 2500.0;
+pub const BESIDE: f64 = 2.5;
+
+/// Somebody who lies on the ground with no air.
+#[derive(Clone, Copy)]
+pub struct Down {
+    pub since: f64,
+    /// The snake that lies beside them, and since when.
+    beside: Option<(Key, f64)>,
+}
+
+impl Player {
+    /// Since when this hiker lies on the ground with no air, if they do.
+    pub fn down(&self) -> Option<f64> {
+        self.trip.as_ref().and_then(|trip| trip.down).map(|down| down.since)
+    }
+
+    /// How many seconds they will lie there if nobody comes.
+    pub fn down_for(&self, now: f64) -> Option<f64> {
+        self.down().map(|since| ((LIES_MS - (now - since)) / 1000.0).max(0.0))
+    }
+}
+
+impl Game {
+    /// The player's snake that is curled up beside this spot.
+    pub fn friend_beside(&self, at: Pt) -> Option<Key> {
+        let curled = |other: &&Player| !other.hiker() && other.about() && matches!(other.b.stance, Stance::Coil) && dist(other.b.at, at) < BESIDE;
+        self.players.iter().find(curled).map(|friend| friend.key)
+    }
+
+    /// There is no air left. Lie down, go on lying there, or be carried home.
+    pub fn runs_dry(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player(key) else { return };
+        let (at, held) = (player.b.at, player.airborne() || player.along.is_some() || player.run.warmed);
+        let Some(down) = player.trip.as_ref().map(|trip| trip.down) else { return };
+        let Some(down) = down else {
+            let world = of(at).id;
+            let near = |other: &Player| !other.hiker() && other.about() && of(other.b.at).id == world && dist(other.b.at, at) < SNAKE_SIGHT;
+            if held || !self.players.iter().any(near) {
+                return self.faint(key);
+            }
+            if let Some(trip) = self.player_mut(key).and_then(|player| player.trip.as_mut()) {
+                trip.down = Some(Down { since: now, beside: None });
+            }
+            self.notice(key, "Your air is gone, and your knees went with it");
+            self.clock = true;
+            return self.broadcast(key);
+        };
+        let beside = self.friend_beside(at).map(|friend| match down.beside {
+            Some((known, since)) if known == friend => (friend, since),
+            _ => (friend, now),
+        });
+        let warm = beside.map_or(false, |(_, since)| now - since >= STAYS_MS);
+        if warm || now - down.since > LIES_MS {
+            return self.faint(key);
+        }
+        if let Some(trip) = self.player_mut(key).and_then(|player| player.trip.as_mut()) {
+            trip.down = Some(Down { beside, ..down });
+        }
+    }
+
+    /// Look after everybody who lies on the ground. Whether anybody does.
+    pub fn tend_fallen(&mut self) -> bool {
+        let fallen: Vec<Key> = self.players.iter().filter(|player| player.down().is_some()).map(|player| player.key).collect();
+        for key in &fallen {
+            let still = self.player(*key).and_then(|player| player.trip.as_ref()).map_or(false, |trip| trip.air <= 0.0);
+            if still {
+                self.runs_dry(*key);
+            }
+        }
+        !fallen.is_empty()
+    }
+
+    /// Nobody has to lie there and wait.
+    pub fn give_up_act(&self, player: &Player) -> Option<Act> {
+        player.down().map(|_| Act { what: "home", value: 0.0, words: "Be carried home".to_owned() })
+    }
+
+    /// Be carried home now.
+    pub fn give_up(&mut self, key: Key) {
+        if self.player(key).map_or(false, |player| player.down().is_some()) {
+            self.faint(key);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::trip::Trip;
+    use crate::game::util::{pt, Rng};
+    use crate::game::worlds::named;
+
+    /// A hiker with no air on Vesper, and a player's snake so far away.
+    fn out_there(gap: f64) -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(9), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        let camp = named("vesper").unwrap().far.unwrap().camp;
+        for (key, role, east) in [(1, "hiker", 200.0), (2, "snake", 200.0 + gap)] {
+            game.join(key, &format!("a{key}"), &json::from_str(&format!("{{\"role\":\"{role}\",\"start\":1,\"snakeId\":\"local\"}}")).unwrap(), Known::default());
+            let now = game.now;
+            let player = game.player_mut(key).unwrap();
+            (player.spawn_until, player.safe_until) = (0.0, 0.0);
+            player.b.at = pt(camp.x + east, camp.z + 20.0);
+            if role == "hiker" {
+                let mut trip = Trip::new(0.0, now);
+                trip.air = 0.0;
+                player.trip = Some(trip);
+            }
+        }
+        game.breathe(1);
+        game
+    }
+
+    fn rest(game: &mut Game, seconds: f64) {
+        for _ in 0..(seconds * 10.0) as usize {
+            game.now += 100.0;
+            for key in [1, 2] {
+                let now = game.now;
+                if let Some(player) = game.player_mut(key) {
+                    player.seen_at = now;
+                }
+            }
+            game.fast_tick();
+        }
+    }
+
+    fn told(game: &Game, words: &str) -> bool {
+        game.outbox.iter().any(|effect| matches!(effect, Effect::Send(_, text) if text.contains(words)))
+    }
+
+    fn away(game: &Game) -> bool {
+        of(game.player(1).unwrap().b.at).far.is_some()
+    }
+
+    #[test]
+    fn a_snake_that_curls_up_beside_somebody_without_air_wakes_them() {
+        let mut game = out_there(12.0);
+        assert!(game.player(1).unwrap().down().is_some() && away(&game));
+        let at = game.player(1).unwrap().b.at;
+        // They cannot get up by themselves.
+        game.message(1, &json::from_str(&format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", at.x + 1.0, at.z)).unwrap());
+        assert_eq!(game.player(1).unwrap().b.at.x, at.x);
+        rest(&mut game, 3.0);
+        assert!(game.player(1).unwrap().down().is_some(), "a snake far off is no help");
+        let snake = game.player_mut(2).unwrap();
+        snake.b.at = pt(at.x + 1.2, at.z);
+        snake.b.stance = Stance::Coil;
+        rest(&mut game, 1.5);
+        assert!(game.player(1).unwrap().down().is_some(), "it has only just come");
+        rest(&mut game, 2.0);
+        let hiker = game.player(1).unwrap();
+        assert!(hiker.down().is_none() && away(&game) && hiker.trip.as_ref().unwrap().air > 30.0);
+        assert!(told(&game, "Not alone") && told(&game, "Neither of you"));
+    }
+
+    #[test]
+    fn nobody_waits_for_a_snake_that_is_not_there_or_does_not_come() {
+        let far = out_there(80.0);
+        assert!(!away(&far), "carried home at once");
+        let mut game = out_there(20.0);
+        rest(&mut game, LIES_MS / 1000.0 - 1.0);
+        assert!(away(&game));
+        rest(&mut game, 2.0);
+        assert!(!away(&game) && told(&game, "You wake in the valley"));
+    }
+
+    #[test]
+    fn whoever_lies_there_can_be_carried_home_is_not_bitten_and_gets_up_with_a_friends_air() {
+        let mut game = out_there(20.0);
+        let hiker = game.player(1).unwrap();
+        assert!(hiker.let_be(game.now));
+        assert!(game.give_up_act(hiker).is_some());
+        game.lend_air(1, 60.0);
+        game.breathe(1);
+        assert!(game.player(1).unwrap().down().is_none() && away(&game));
+        let mut game = out_there(20.0);
+        game.message(1, &json::from_str("{\"type\":\"play\",\"what\":\"home\",\"value\":0}").unwrap());
+        assert!(!away(&game));
+    }
+}

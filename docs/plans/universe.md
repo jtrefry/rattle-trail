@@ -120,7 +120,7 @@ Air is the only clock. Water and warmth change how fast it runs:
 ## Snakes on other worlds
 
 - **Snakes need no mask.** They have not noticed there is a problem.
-- **They follow their player.** A snake can go only where its player has already been as a hiker, and on other worlds you change form only at a camp.
+- **They follow their player.** A snake can go only where its player has already been as a hiker, and on other worlds you change form only at a camp or by a ring. The camp lends the standard snake to whoever has none, because nobody can begin a run there.
 - **They are always a threat, and always look like themselves.** Each world's adaptation, and the rules for it, are in [the big picture](big-picture.md#the-rattlesnakes).
 - **They need heat.** A snake player charges up in warm places and spends it in cold ones, so hikers and snakes run on different clocks.
 - **Every world has one giant**, very old and very bad-tempered, with a silly weakness that comes from its size. The jagged ring always shows how far it can bite.

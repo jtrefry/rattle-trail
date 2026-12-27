@@ -1,0 +1,428 @@
+// SPDX-License-Identifier: MIT
+
+//! What a player's snake lives on here: heat.
+//!
+//! A snake makes none of its own. In the sun, and best in the west, or on a flat
+//! stone that the sun has lain on, it lies until it is full of heat. In the east it spends that:
+//! a warm snake is quick and strikes again soon, and a cold one is stiff. It
+//! needs it there, because a hiker in the dark is the only warm thing for a
+//! long way, and the pits in a snake's face see warm things (`pits.ts`).
+//!
+//! Nobody is ever trapped by it. The coldest snake still crawls, and it is
+//! never far from a stone.
+
+use super::snakes::WARM_ROCKS;
+use super::surveyor::in_shadow;
+use super::{air, carried, at, line, turns, REACH, SWING, WORLD, X};
+use crate::game::state::{Game, Key, Player, Stance};
+use crate::game::trail::PEOPLE_SIGHT;
+use crate::game::util::{dist, Pt};
+use crate::game::worlds::{of, Air, Mark};
+use std::f64::consts::TAU;
+
+/// Flat black stones beside the trail. The sun lies on each for a part of its
+/// swing, and it stays warm for a good while after that.
+pub const STONES: [Pt; 7] = [at(-166.0, -1.5), at(-104.0, -4.0), at(-36.0, 13.0), at(44.0, -8.0), at(112.0, -11.0), at(176.0, 6.5), at(236.0, -9.0)];
+/// So near its middle one lies on a stone, in meters.
+const ON: f64 = 1.9;
+/// Seconds that a stone takes to lose its heat.
+const KEEPS: f64 = 700.0;
+/// Below this a stone has nothing to give.
+const TEPID: f64 = 0.12;
+
+/// Seconds from empty to full: lying in the heat of the west and crawling
+/// through it, the same wherever else the sun shines, and the same on a warm
+/// stone.
+const IN_HEAT: (f64, f64) = (24.0, 75.0);
+const IN_SUN: (f64, f64) = (70.0, 240.0);
+const ON_STONE: (f64, f64) = (15.0, 45.0);
+/// Seconds that a full snake lasts in the cold, lying, crawling, and in a
+/// burst, and in fair air.
+const IN_COLD: (f64, f64, f64) = (200.0, 130.0, 45.0);
+const IN_FAIR: f64 = 700.0;
+/// Seconds to fill up in the cold with a warm body to lie against, and how near
+/// that is, in meters.
+const TOGETHER: f64 = 60.0;
+const BESIDE: f64 = 2.2;
+
+/// From so far away the pits in a snake's face can tell that somebody is
+/// there, in meters.
+const PITS: f64 = 70.0;
+
+/// A visitor has this much when it comes.
+const BRINGS: f64 = 0.45;
+/// Under this it is stiff, and over this it is full.
+const STIFF: f64 = 0.22;
+const FULL: f64 = 0.985;
+
+/// The heat of one player's snake.
+struct Heat {
+    key: Key,
+    /// From 0 to 1.
+    share: f64,
+    since: f64,
+    /// How much it gains in a second, or loses.
+    flow: f64,
+    /// What it was told last, so that it is told once.
+    told: Told,
+    /// It goes along in somebody's shadow.
+    shaded: bool,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Told {
+    Nothing,
+    Full,
+    Stiff,
+}
+
+#[derive(Default)]
+pub struct Kept {
+    heats: Vec<Heat>,
+}
+
+/// How warm a stone is, from 0 to 1. The sun lies on it, or did a while ago.
+pub fn holds_heat(stone: Pt, now: f64) -> f64 {
+    let x = stone.x - X;
+    if x <= -REACH || line(now) >= x {
+        return 1.0;
+    }
+    if x >= REACH {
+        return 0.0;
+    }
+    // The light left it on its way back west.
+    let left = 0.5 - (x / REACH).asin() / TAU;
+    let part = turns(now) - left;
+    let ago = (part - part.floor()) * SWING / 1000.0;
+    (1.0 - ago / KEEPS).max(0.0)
+}
+
+/// Whether somebody is a snake on this world just now, and in the open.
+pub fn visits(player: &Player) -> bool {
+    !player.hiker() && player.about() && of(player.b.at).id == WORLD.id
+}
+
+/// From how far away this player can see that somebody is there.
+pub fn sees_people(player: &Player) -> f64 {
+    if visits(player) { PITS } else { PEOPLE_SIGHT }
+}
+
+impl Game {
+    /// How much heat a snake gains here in a second, as a share of all it can
+    /// hold. Less than nothing if it loses some.
+    fn flow_of(&self, player: &Player) -> f64 {
+        let (now, lies) = (self.now, matches!(player.b.stance, Stance::Coil));
+        let spot = player.b.at;
+        let flat = STONES.iter().filter(|stone| dist(**stone, spot) < ON).map(|stone| holds_heat(*stone, now)).fold(0.0, f64::max);
+        let round = WARM_ROCKS.iter().any(|(rock, wide)| dist(*rock, spot) < wide + 1.3);
+        let stone = if round { 1.0 } else { flat };
+        if stone > TEPID {
+            return stone / if lies { ON_STONE.0 } else { ON_STONE.1 };
+        }
+        match air(spot, Some(now)) {
+            Air::Hot => 1.0 / if lies { IN_HEAT.0 } else { IN_HEAT.1 },
+            // Somebody carried a hot stone here, and lets others have some of it.
+            Air::Cold if carried::eases(self, spot, Air::Cold) => 1.0 / if lies { ON_STONE.0 } else { ON_STONE.1 },
+            Air::Cold if lies && self.warm_beside(player) => 1.0 / TOGETHER,
+            Air::Cold if lies => -1.0 / IN_COLD.0,
+            Air::Cold if now < player.boost_until => -1.0 / IN_COLD.2,
+            Air::Cold => -1.0 / IN_COLD.1,
+            _ if spot.x - X < line(now) && WORLD.shade_at(spot, now).is_none() => 1.0 / if lies { IN_SUN.0 } else { IN_SUN.1 },
+            _ => -1.0 / IN_FAIR,
+        }
+    }
+
+    /// Whether something warm lies or stands right beside this snake: somebody
+    /// on two legs, or one of the locals, who shiver to keep warm.
+    fn warm_beside(&self, player: &Player) -> bool {
+        let spot = player.b.at;
+        let somebody = self.players.iter().any(|other| other.hiker() && other.about() && dist(other.b.at, spot) < BESIDE);
+        let local = |hums: Pt| hums.x > X && dist(hums, spot) < BESIDE;
+        somebody || self.surveyor_beside(spot, BESIDE) || self.actors.iter().any(|(_, actor)| matches!(actor.b.stance, Stance::Coil) && local(actor.b.at))
+    }
+
+    /// Let everybody's snake warm up, or cool down.
+    pub fn warm_visitors(&mut self) -> bool {
+        let now = self.now;
+        let flows: Vec<(Key, f64)> = self.players.iter().filter(|player| visits(player)).map(|player| (player.key, self.flow_of(player))).collect();
+        let heats = &mut self.kept.vesper.visitor.heats;
+        heats.retain(|heat| flows.iter().any(|(key, _)| *key == heat.key));
+        let (mut news, mut arrived) = (Vec::new(), Vec::new());
+        for (key, flow) in &flows {
+            let Some(heat) = heats.iter_mut().find(|heat| heat.key == *key) else {
+                heats.push(Heat { key: *key, share: BRINGS, since: now, flow: *flow, told: Told::Nothing, shaded: false });
+                arrived.push(*key);
+                continue;
+            };
+            let dt = ((now - heat.since) / 1000.0).max(0.0).min(6.0);
+            heat.since = now;
+            heat.flow = *flow;
+            heat.share = (heat.share + dt * flow).max(0.0).min(1.0);
+            if heat.share >= FULL && heat.told != Told::Full {
+                heat.told = Told::Full;
+                news.push((*key, "You are full of sun. It will last you a few minutes in the dark"));
+            } else if heat.share < STIFF && *flow < 0.0 && heat.told != Told::Stiff {
+                heat.told = Told::Stiff;
+                news.push((*key, "You are getting stiff. Find the sun, or a flat black stone that has seen it lately"));
+            }
+        }
+        for (key, words) in news {
+            self.notice(key, words);
+        }
+        for key in arrived {
+            self.tip(key, "heat");
+        }
+        self.hide_in_shadows();
+        !flows.is_empty()
+    }
+
+    /// At sunset a hiker has a shadow eight meters long, and never looks back
+    /// at it. A snake that goes along in there cannot be seen.
+    fn hide_in_shadows(&mut self) {
+        let now = self.now;
+        let mut long: Vec<Pt> = self.players.iter().filter(|player| player.hiker() && player.about() && of(player.b.at).id == WORLD.id).map(|player| player.b.at).collect();
+        long.extend(self.surveyor().map(|one| one.at));
+        let mut enters = Vec::new();
+        let kept = &mut self.kept.vesper.visitor;
+        for player in self.players.iter_mut().filter(|player| !player.hiker()) {
+            let Some(heat) = kept.heats.iter_mut().find(|heat| heat.key == player.key) else { continue };
+            let shaded = now >= player.b.jump_until && long.iter().any(|hiker| in_shadow(*hiker, player.b.at, now));
+            if shaded {
+                player.b.hidden = true;
+                if !heat.shaded {
+                    enters.push(player.key);
+                }
+            } else if heat.shaded {
+                player.b.hidden = false;
+            }
+            heat.shaded = shaded;
+        }
+        for key in enters {
+            self.tip(key, "shadow");
+        }
+    }
+
+    /// A step shows any other snake. One in a long shadow stays unseen, and
+    /// must not blink with each step.
+    pub fn stays_in_shadow(&mut self, key: Key) {
+        let shaded = self.kept.vesper.visitor.heats.iter().any(|heat| heat.key == key && heat.shaded);
+        if let Some(player) = self.player_mut(key).filter(|_| shaded) {
+            player.b.hidden = true;
+        }
+    }
+
+    /// How much heat this snake has, from 0 to 1, if heat matters where it is.
+    fn heat_of(&self, key: Key) -> Option<f64> {
+        self.kept.vesper.visitor.heats.iter().find(|heat| heat.key == key).map(|heat| heat.share)
+    }
+
+    /// How fast a snake is with the heat it has, as a share of its usual pace.
+    pub fn zest(&self, key: Key) -> f64 {
+        self.heat_of(key).map_or(1.0, |share| {
+            if share < STIFF { 0.72 + 0.28 * share / STIFF } else { 1.0 + 0.3 * (share - STIFF) / (1.0 - STIFF) }
+        })
+    }
+
+    /// How long it takes to strike again, as a share of the usual.
+    pub fn slack(&self, key: Key) -> f64 {
+        self.heat_of(key).map_or(1.0, |share| 1.5 - 0.9 * share)
+    }
+}
+
+/// How much heat this player's snake has, whether it gains some, and how warm
+/// each of the stones is, as only a snake can see.
+pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
+    let Some(player) = game.player(key).filter(|player| visits(player)) else { return Vec::new() };
+    let Some(heat) = game.kept.vesper.visitor.heats.iter().find(|heat| heat.key == key) else { return Vec::new() };
+    let mut out = vec![Mark { kind: "heat", which: if heat.flow > 0.0 { 1 } else { 0 }, at: player.b.at, value: heat.share }];
+    out.extend(STONES.iter().enumerate().map(|(which, stone)| Mark { kind: "stone-heat", which, at: *stone, value: holds_heat(*stone, game.now) }));
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::ground::{blocked, near_trail, Role};
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+
+    /// A game with these in it, on Vesper, when the light line is here.
+    fn there(who: &[(&str, f64, f64)], phase: f64) -> Game {
+        let start = (1.8e12 / SWING).floor() * SWING + phase * SWING;
+        let mut game = Game::new(true, start, Rng::replay(3), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        for (i, (role, x, z)) in who.iter().enumerate() {
+            let key = i as Key + 1;
+            game.join(key, &format!("a{key}"), &json::from_str(&format!("{{\"role\":\"{role}\",\"start\":1,\"snakeId\":\"local\"}}")).unwrap(), Known::default());
+            let player = game.player_mut(key).unwrap();
+            (player.spawn_until, player.safe_until) = (0.0, 0.0);
+            player.b.at = at(*x, *z);
+        }
+        rest(&mut game, 0.2);
+        game
+    }
+
+    fn rest(game: &mut Game, seconds: f64) {
+        for _ in 0..(seconds * 10.0) as usize {
+            game.now += 100.0;
+            let now = game.now;
+            for player in game.players.iter_mut() {
+                player.seen_at = now;
+            }
+            game.fast_tick();
+        }
+    }
+
+    fn set(game: &mut Game, key: Key, share: f64) {
+        game.kept.vesper.visitor.heats.iter_mut().find(|heat| heat.key == key).unwrap().share = share;
+    }
+
+    fn lie(game: &mut Game, key: Key) {
+        game.player_mut(key).unwrap().b.stance = Stance::Coil;
+    }
+
+    fn told(game: &Game, words: &str) -> usize {
+        game.outbox.iter().filter(|effect| matches!(effect, Effect::Send(_, text) if text.contains(words))).count()
+    }
+
+    #[test]
+    fn a_snake_fills_up_in_the_west_and_spends_it_in_the_east() {
+        let mut game = there(&[("snake", -330.0, 30.0)], 0.25);
+        assert_eq!(game.heat_of(1).map(|share| (share * 10.0).round()), Some(5.0));
+        lie(&mut game, 1);
+        rest(&mut game, 20.0);
+        assert!(game.heat_of(1).unwrap() > 0.99);
+        assert_eq!(told(&game, "full of sun"), 1);
+        assert!(game.zest(1) > 1.25 && game.slack(1) < 0.7);
+        // Midnight, with the whole Band dark.
+        game.now += 0.5 * SWING;
+        game.player_mut(1).unwrap().b.at = at(300.0, 40.0);
+        set(&mut game, 1, 1.0);
+        rest(&mut game, 60.0);
+        let left = game.heat_of(1).unwrap();
+        assert!(left > 0.6 && left < 0.8, "{left}");
+        rest(&mut game, 140.0);
+        assert_eq!(told(&game, "getting stiff"), 1);
+        // Stiff is slow, but it is never stuck.
+        assert!(game.zest(1) >= 0.72 && game.zest(1) < 0.8 && game.slack(1) > 1.4);
+    }
+
+    #[test]
+    fn the_sun_warms_a_snake_at_camp_too_only_not_so_fast() {
+        let mut game = there(&[("snake", 6.0, 14.0)], 0.2);
+        lie(&mut game, 1);
+        set(&mut game, 1, 0.2);
+        rest(&mut game, 10.0);
+        let warm = game.heat_of(1).unwrap();
+        assert!(warm > 0.3 && warm < 0.4, "{warm}");
+        // The light has gone, and it is not cold yet.
+        game.now += 0.4 * SWING;
+        rest(&mut game, 10.0);
+        let after = game.heat_of(1).unwrap();
+        assert!(after < warm + 0.01 && after > warm - 0.05, "{after}");
+    }
+
+    #[test]
+    fn flat_stones_keep_the_sun_for_a_while_after_it_has_gone() {
+        let game = there(&[], 0.25);
+        for stone in STONES {
+            assert!(holds_heat(stone, game.now) == 1.0 || stone.x - X > line(game.now));
+            let (mut before, mut cold, mut warm) = (holds_heat(stone, game.now), false, false);
+            for step in 0..300 {
+                let now = game.now + f64::from(step) * SWING / 300.0;
+                let heat = holds_heat(stone, now);
+                assert!(line(now) < stone.x - X || heat == 1.0);
+                assert!(heat > before - 0.05, "it cools slowly");
+                (before, cold, warm) = (heat, cold || heat < TEPID, warm || heat > 0.5);
+            }
+            assert!(warm);
+            assert!(cold || stone.x < X, "in the east each of them gets cold in the end");
+        }
+    }
+
+    #[test]
+    fn a_warm_stone_warms_whoever_lies_on_it_in_the_dark() {
+        // The light has just left the stone at 112, on its way back west.
+        let stone = STONES[4];
+        let left = 0.5 - ((stone.x - X) / REACH).asin() / TAU;
+        let mut game = there(&[("snake", stone.x - X, stone.z)], left + 0.05);
+        assert!(line(game.now) < stone.x - X);
+        lie(&mut game, 1);
+        let before = game.heat_of(1).unwrap();
+        rest(&mut game, 6.0);
+        assert!(game.heat_of(1).unwrap() > before + 0.2);
+        let marks = marks(&game, 1);
+        assert_eq!(marks.iter().filter(|mark| mark.kind == "stone-heat").count(), STONES.len());
+        assert!(marks.iter().any(|mark| mark.kind == "heat" && mark.which == 1));
+    }
+
+    #[test]
+    fn there_is_room_to_lie_on_every_stone_and_they_are_beside_the_trail() {
+        for stone in STONES {
+            assert!(!blocked(stone, Role::Snake) && !blocked(stone, Role::Hiker), "{stone:?}");
+            assert!(!near_trail(stone, 5.0) && near_trail(stone, 12.0), "{stone:?} is on the trail, or too far from it");
+        }
+    }
+
+    #[test]
+    fn a_snake_in_a_long_shadow_is_hidden_until_the_shadow_goes_on() {
+        // The line stands at 55 meters east, so this hiker sees a sunset.
+        let mut game = there(&[("hiker", 20.0, 0.0), ("snake", 25.0, 0.2)], 0.04);
+        assert!(line(game.now) > 20.0 && line(game.now) < 120.0);
+        assert!(game.player(2).unwrap().b.hidden);
+        // It goes on, and does not show for a moment with each step.
+        let next = game.player(2).unwrap().b.at;
+        game.player_mut(2).unwrap().b.stance = Stance::Crawl;
+        game.now += 100.0;
+        game.message(2, &json::from_str(&format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", next.x - 0.2, next.z)).unwrap());
+        let after = game.player(2).unwrap();
+        assert!(after.b.at.x < next.x, "{} {:?}", next.x, after.b.at);
+        assert!(after.b.hidden, "it shows for a moment");
+        game.player_mut(1).unwrap().b.at.z += 6.0;
+        rest(&mut game, 0.2);
+        assert!(!game.player(2).unwrap().b.hidden);
+    }
+
+    #[test]
+    fn a_snake_can_tell_from_far_away_that_somebody_is_there_and_a_hiker_cannot() {
+        let mut game = there(&[("snake", 300.0, 60.0), ("hiker", 300.0 - PITS + 4.0, 60.0), ("hiker", 300.0, 0.0)], 0.75);
+        let sees = |game: &mut Game, key: Key| {
+            game.now += 1000.0;
+            game.outbox.clear();
+            game.send_view(key);
+            let id = format!("\"id\":\"{}\"", game.player(2).unwrap().id);
+            game.outbox.iter().any(|effect| matches!(effect, Effect::View(to, view) if *to == key && view.contains(&id)))
+        };
+        assert!(sees(&mut game, 1));
+        assert!(!sees(&mut game, 3), "no hiker has pits");
+        game.player_mut(2).unwrap().b.at.x -= 6.0;
+        assert!(!sees(&mut game, 1));
+    }
+
+    #[test]
+    fn a_stone_that_a_hiker_carried_into_the_dark_warms_a_snake_too() {
+        let mut game = there(&[("snake", 330.0, 60.0), ("hiker", -233.0, 7.5)], 0.75);
+        lie(&mut game, 1);
+        set(&mut game, 1, 0.3);
+        rest(&mut game, 2.0);
+        assert!(game.heat_of(1).unwrap() < 0.3);
+        let act = carried::acts(&game, 2).unwrap();
+        carried::play(&mut game, 2, act.what, act.value);
+        assert!(carried::load(&game, game.player(2).unwrap()).is_some());
+        game.player_mut(2).unwrap().b.at = at(333.0, 60.0);
+        rest(&mut game, 3.0);
+        assert!(game.heat_of(1).unwrap() > 0.4);
+    }
+
+    #[test]
+    fn somebody_warm_to_lie_beside_is_as_good_as_a_stone_but_slower() {
+        let mut game = there(&[("snake", 330.0, 60.0), ("hiker", 331.2, 60.0)], 0.75);
+        lie(&mut game, 1);
+        set(&mut game, 1, 0.3);
+        rest(&mut game, 6.0);
+        assert!(game.heat_of(1).unwrap() > 0.35);
+    }
+}

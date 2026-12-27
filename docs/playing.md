@@ -169,7 +169,7 @@ Press **J** for the journal. The arrows turn its pages, and 1 to 9 open its sect
 
 The ☰ and ▴ buttons fold the panels away when you want to see more forest. The game remembers your choice.
 
-Once you own a snake, press **X** or **Become a snake** on the trail, choose one, and you become it where you stand. The standard snake is there to choose, too. Press **X** again to be a hiker. Everybody near you sees the change. Some rules keep it fair:
+Once you own a snake, press **X** or **Become a snake** on the trail, choose one, and you become it where you stand. The standard snake is there to choose, too. On another world you change at its camp or by a ring, and the camp lends the standard snake to whoever has none. Press **X** again to be a hiker. Everybody near you sees the change. Some rules keep it fair:
 
 - You cannot change with a snake after you, just after a bite, in the middle of an action, or at a gate or cabin, where snakes are not allowed.
 - After a change, wait 8 seconds for the next. A new snake cannot bite for its first 3 seconds.

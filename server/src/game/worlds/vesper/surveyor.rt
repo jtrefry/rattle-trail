@@ -1,0 +1,611 @@
+// SPDX-License-Identifier: MIT
+
+//! Somebody to surprise.
+//!
+//! A player's snake that is alone on Vesper would have nobody to hunt. So the
+//! Outfitter sends out a surveyor, who walks into the dark with a notebook,
+//! stops every so often to write, and walks back. They look where they walk.
+//! They hear a rattle. They carry as much air as anybody, and running eats it.
+//!
+//! Whoever is chased too far does not get home on that. Then they lie there,
+//! and a snake can do what it can do for any hiker: see `lies.rt`.
+//!
+//! Nobody is out while a hiker who plays is on Vesper: that is who there is to
+//! hunt then.
+
+use super::visitor::visits;
+use super::shade::SUN;
+use super::{at, line, sun, WORLD, X};
+use crate::game::balance::{running, Footing, Stride};
+use crate::game::ground::Role;
+use crate::game::legend::pay;
+use crate::game::look::Look;
+use crate::game::out::Out;
+use crate::game::state::{Game, Key, Player, Stance};
+use crate::game::tracking::clear_path;
+use crate::game::trail::BITE_COOLDOWN_MS;
+use crate::game::trip::COMPANY;
+use crate::game::util::{dist, pt, Pt, Rng};
+use crate::game::wild::steer;
+use crate::game::worlds::of;
+
+/// Where they stop to write, from the camp to the farthest, and back the same
+/// way.
+const STOPS: [Pt; 8] = [at(9.0, -2.0), at(58.0, 2.4), at(104.0, -1.0), at(150.0, -3.2), at(196.0, -1.6), at(240.0, 3.4), at(284.0, 8.6), at(330.0, 17.0)];
+const WALKS: f64 = 3.0;
+const RUNS: f64 = 4.7;
+/// So long they stand and write.
+const WRITES_MS: f64 = 7000.0;
+/// Their air, in seconds, how much faster it goes on the run, and what a bite
+/// costs of it.
+const AIR: f64 = 300.0;
+const PANTS: f64 = 4.0;
+const GASPS: f64 = 40.0;
+/// How far ahead they see somebody who crawls, and somebody who lies still.
+const SEES: f64 = 8.5;
+const SEES_STILL: f64 = 2.6;
+/// After a fright they run for this long.
+const FLEES_MS: f64 = 4500.0;
+/// They lie for this long before somebody comes for them.
+pub const LIES_MS: f64 = 75_000.0;
+/// A snake has to stay beside them for this long, this near.
+const STAYS: f64 = 2.5;
+pub const NEAR: f64 = 2.6;
+/// Then they sit up, and have a look at who that is.
+const WAKES_MS: f64 = 4200.0;
+/// The next one sets out so long after the last.
+const NEXT_MS: f64 = 40_000.0;
+/// Whoever was driven off lies there for a moment, as anybody does.
+const DOWN_MS: f64 = 7000.0;
+
+/// How high a hiker's head is, in meters.
+const HEAD: f64 = 1.72;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Doing {
+    Walks,
+    Writes(f64),
+    /// Until then, away from there.
+    Flees(f64, Pt),
+    /// Out of air, since then.
+    Lies(f64),
+    Wakes(f64),
+    /// Bitten three times, since then.
+    DrivenOff(f64),
+}
+
+pub struct Surveyor {
+    pub at: Pt,
+    face: Pt,
+    foot: Footing,
+    bitten: Option<(String, f64)>,
+    stride: Option<Stride>,
+    look: Look,
+    doing: Doing,
+    /// Which stop is next, and whether they are on their way back.
+    next: usize,
+    back: bool,
+    air: f64,
+    stepped_at: f64,
+    /// Who lies beside them, and for how many seconds by now.
+    beside: Option<(Key, f64)>,
+    /// They have been helped by a snake, and will never be afraid of one again.
+    grateful: Option<f64>,
+}
+
+#[derive(Default)]
+pub struct Kept {
+    out: Option<Surveyor>,
+    /// Nobody sets out before then.
+    next_at: f64,
+}
+
+/// A snake that a surveyor could notice.
+struct Prowler {
+    key: Key,
+    at: Pt,
+    still: bool,
+    /// In the brush, where only the rattle and the crown show.
+    hidden: bool,
+    rattles: bool,
+}
+
+/// Whether a snake is in the shadow that somebody has here, which at sunset is
+/// a very long one.
+pub fn in_shadow(of: Pt, snake: Pt, now: f64) -> bool {
+    let lit = of.x - X < line(now);
+    let Some(sun) = sun(of, now).filter(|_| lit) else { return false };
+    let away = pt(snake.x - of.x, snake.z - of.z);
+    let (along, aside) = (-(away.x * SUN.x + away.z * SUN.z), away.x * SUN.z - away.z * SUN.x);
+    along > 0.4 && along < HEAD / sun.climbs.max(0.1) && aside.abs() < 0.6 + 0.02 * along
+}
+
+impl Surveyor {
+    fn sets_out(now: f64) -> Surveyor {
+        let mut look = Look::default_for("Rowan");
+        look.shirt = "rust".to_owned();
+        look.pack = "sand".to_owned();
+        Surveyor {
+            at: STOPS[0],
+            face: pt(1.0, 0.0),
+            foot: Footing::default(),
+            bitten: None,
+            stride: None,
+            look,
+            doing: Doing::Walks,
+            next: 1,
+            back: false,
+            air: AIR,
+            stepped_at: now,
+            beside: None,
+            grateful: None,
+        }
+    }
+
+    /// Whether a snake can bite them now. At camp nothing bites.
+    pub fn stands(&self) -> bool {
+        !WORLD.haven(self.at) && self.grateful.is_none() && self.foot.bites < 3 && !matches!(self.doing, Doing::Lies(_) | Doing::Wakes(_) | Doing::DrivenOff(_))
+    }
+
+    /// Whether they have noticed this one.
+    fn notices(&self, one: &Prowler, now: f64) -> bool {
+        let gap = dist(one.at, self.at);
+        if one.rattles && gap < 14.0 {
+            return true;
+        }
+        if one.hidden {
+            return false;
+        }
+        let ahead = gap > 0.0 && ((one.at.x - self.at.x) * self.face.x + (one.at.z - self.at.z) * self.face.z) / gap > 0.25;
+        let far = if one.still { SEES_STILL } else { SEES };
+        // Whoever writes looks at a notebook.
+        let far = if matches!(self.doing, Doing::Writes(_)) { far * 0.45 } else { far };
+        ahead && gap < far && !in_shadow(self.at, one.at, now) && clear_path(self.at, one.at)
+    }
+
+    /// Walk or run for as long as this step is. False if something is in the way.
+    fn goes(&mut self, to: Pt, pace: f64, dt: f64, now: f64, rng: &mut Rng) -> bool {
+        let sway = self.foot.sway(None, now, rng);
+        self.stride = Some(Stride { at: now, ms: 12_000.0, locked: false, running: pace > 3.5, scale: 1.0 });
+        steer(&mut self.at, &mut self.face, to, pace, dt, Role::Hiker, sway)
+    }
+
+    /// Home, by the next stop that lies on that side of them. After a fright
+    /// nobody goes back to where they had it, to write it down.
+    fn turns_back(&mut self) {
+        self.back = true;
+        self.next = STOPS.iter().rposition(|stop| stop.x < self.at.x - 3.0).unwrap_or(0);
+    }
+
+    /// The next stop on their way, or nothing once they are home.
+    fn walks_on(&mut self) -> bool {
+        if self.back {
+            if self.next == 0 {
+                return false;
+            }
+            self.next = self.next.saturating_sub(1);
+        } else if self.next.saturating_add(1) >= STOPS.len() {
+            self.turns_back();
+        } else {
+            self.next = self.next.saturating_add(1);
+        }
+        true
+    }
+
+    /// One step of the way. False when they are gone.
+    fn step(&mut self, prowlers: &[Prowler], now: f64, rng: &mut Rng) -> bool {
+        let dt = ((now - self.stepped_at) / 1000.0).max(0.0).min(0.2);
+        self.stepped_at = now;
+        let runs = matches!(self.doing, Doing::Flees(..));
+        if !matches!(self.doing, Doing::Lies(_)) {
+            self.air = (self.air - dt * if runs { PANTS } else { 1.0 }).max(0.0);
+        }
+        if WORLD.haven(self.at) {
+            self.air = self.air.max(AIR);
+        }
+        if self.stands() && self.foot.stumble_until <= now {
+            if self.air <= 0.0 {
+                self.doing = Doing::Lies(now);
+            } else if let Some(one) = prowlers.iter().find(|one| self.notices(one, now)) {
+                self.turns_back();
+                self.doing = Doing::Flees(now + FLEES_MS, one.at);
+            }
+        }
+        let stop = STOPS.get(self.next).copied().unwrap_or(STOPS[0]);
+        match self.doing {
+            Doing::Walks => {
+                if self.foot.stumble_until > now {
+                    return true;
+                }
+                if dist(self.at, stop) < 0.6 {
+                    // On the way back they only want to be home.
+                    if !self.back {
+                        self.doing = Doing::Writes(now + WRITES_MS);
+                    }
+                    return self.walks_on();
+                }
+                self.goes(stop, WALKS, dt, now, rng);
+            }
+            Doing::Writes(until) => {
+                if now > until {
+                    self.doing = Doing::Walks;
+                }
+            }
+            Doing::Flees(until, from) => {
+                if now > until {
+                    self.turns_back();
+                    self.doing = Doing::Walks;
+                } else if self.foot.stumble_until <= now {
+                    // Away from it, and home as far as that goes.
+                    let (gap, way) = (dist(self.at, from).max(0.1), dist(self.at, stop).max(0.1));
+                    let x = 1.3 * (self.at.x - from.x) / gap + (stop.x - self.at.x) / way;
+                    let z = 1.3 * (self.at.z - from.z) / gap + (stop.z - self.at.z) / way;
+                    self.goes(pt(self.at.x + 4.0 * x, self.at.z + 4.0 * z), RUNS, dt, now, rng);
+                }
+            }
+            Doing::Lies(since) => {
+                let near = prowlers.iter().find(|one| one.still && dist(one.at, self.at) < NEAR);
+                self.beside = near.map(|one| match self.beside {
+                    Some((key, long)) if key == one.key => (key, long + dt),
+                    _ => (one.key, 0.0),
+                });
+                if self.beside.map_or(false, |(_, long)| long > STAYS) {
+                    self.air = COMPANY;
+                    self.grateful = Some(now);
+                    self.doing = Doing::Wakes(now);
+                    self.turns_back();
+                } else if now - since > LIES_MS {
+                    return false;
+                }
+            }
+            Doing::Wakes(since) => {
+                // It is enough if they run, and they have been told that before.
+                if now - since > WAKES_MS {
+                    self.air = AIR;
+                    self.doing = Doing::Walks;
+                }
+            }
+            Doing::DrivenOff(since) => return now - since < DOWN_MS,
+        }
+        true
+    }
+
+    /// As the page draws any hiker.
+    pub fn json(&self, now: f64) -> String {
+        let mut out = Out::new();
+        if let Some(stagger) = self.foot.stagger {
+            if self.foot.bites >= 3 {
+                out.num("fallAge", now - stagger.at);
+            }
+            out.raw("stagger", &stagger.to_json());
+        }
+        if let Doing::Lies(since) = self.doing {
+            out.num("fallAge", now - since);
+        }
+        if let Some(since) = self.grateful.filter(|since| now - since > WAKES_MS && now - since < WAKES_MS + 5000.0) {
+            // They do not know what else one does.
+            let mut says = Out::new();
+            says.str("text", crate::game::talk::HAT);
+            says.num("at", since + WAKES_MS);
+            says.str("does", "hat");
+            out.raw("says", &says.finish());
+        }
+        let crouches = matches!(self.doing, Doing::Writes(_) | Doing::Wakes(_));
+        out.bool("sprinting", running(self.stride, now));
+        out.str("id", "surveyor");
+        out.str("name", "The surveyor");
+        out.place("x", self.at.x);
+        out.place("z", self.at.z);
+        out.num("bites", f64::from(self.foot.bites));
+        out.str("stance", if crouches { "crouch" } else { "stand" });
+        out.bool("jumping", false);
+        out.num("jumpUntil", 0.0);
+        out.bool("pick", false);
+        out.num("miningUntil", 0.0);
+        out.raw("look", &self.look.text());
+        crate::game::view::bitten(&mut out, &self.bitten, now);
+        out.finish()
+    }
+}
+
+impl Game {
+    pub fn surveyor(&self) -> Option<&Surveyor> {
+        self.kept.vesper.surveyor.out.as_ref()
+    }
+
+    /// Whether they stand or lie so near to this.
+    pub fn surveyor_beside(&self, spot: Pt, near: f64) -> bool {
+        self.surveyor().map_or(false, |one| dist(one.at, spot) < near)
+    }
+
+    /// Go on with the walk, for as long as there is a snake to be careful of.
+    pub fn survey(&mut self) -> bool {
+        let now = self.now;
+        let prowler = |player: &Player| Prowler {
+            key: player.key,
+            at: player.b.at,
+            still: matches!(player.b.stance, Stance::Coil),
+            hidden: player.b.hidden,
+            rattles: player.b.rattled_at.map_or(false, |at| now - at < 1500.0),
+        };
+        let prowlers: Vec<Prowler> = self.players.iter().filter(|player| visits(player)).map(prowler).collect();
+        let hikers: Vec<Pt> = self.players.iter().filter(|player| player.hiker() && of(player.b.at).id == WORLD.id).map(|player| player.b.at).collect();
+        let Some(mut one) = self.kept.vesper.surveyor.out.take() else {
+            if !prowlers.is_empty() && hikers.is_empty() && now >= self.kept.vesper.surveyor.next_at {
+                self.kept.vesper.surveyor.out = Some(Surveyor::sets_out(now));
+            }
+            return !prowlers.is_empty();
+        };
+        let slept = matches!(one.doing, Doing::Lies(_));
+        let stays = one.step(&prowlers, now, &mut self.rng);
+        let watched = prowlers.iter().any(|snake| dist(snake.at, one.at) < 90.0) || hikers.iter().any(|hiker| dist(*hiker, one.at) < 45.0);
+        if slept && !stays {
+            for snake in prowlers.iter().filter(|snake| dist(snake.at, one.at) < 40.0) {
+                self.notice(snake.key, "Somebody came with a spare tank, and carried them home");
+            }
+        }
+        if let (true, Doing::Wakes(_), Some((friend, _))) = (slept, one.doing, one.beside) {
+            self.story_did(friend, "company");
+            self.deed(friend, &[("company", 1.0)], pay(60.0, 15.0), "Stayed");
+            self.notice(friend, "They wake up. You are both only here because of the cold, of course");
+        }
+        if stays && (watched || !prowlers.is_empty()) {
+            self.kept.vesper.surveyor.out = Some(one);
+        } else {
+            self.kept.vesper.surveyor.next_at = now + NEXT_MS;
+        }
+        true
+    }
+
+    /// A player's snake strikes at them, if they are within its reach.
+    pub fn strikes_surveyor(&mut self, key: Key, face: Pt, coiled: bool, unseen: bool) -> bool {
+        let Some(at) = self.surveyor().filter(|one| one.stands()).map(|one| one.at) else { return false };
+        if !self.player(key).map_or(false, |player| visits(player) && Game::can_strike(player, face, coiled, at)) {
+            return false;
+        }
+        self.face_toward(key, at);
+        let bites = self.bite_surveyor(key);
+        let rest = BITE_COOLDOWN_MS * self.slack(key);
+        let now = self.now;
+        if let Some(player) = self.player_mut(key) {
+            player.b.cooldown_until = now + rest;
+        }
+        if unseen {
+            self.story_did(key, "surprised");
+        }
+        let driven = if bites >= 3 { 30.0 } else { 0.0 };
+        self.deed(key, &[("bite", 1.0)], pay(14.0 + driven, 2.0 + driven / 5.0), if bites >= 3 { "Hiker driven off" } else { "Bite" });
+        self.send_bite(key, bites);
+        true
+    }
+
+    /// One more bite. Returns how many that is.
+    fn bite_surveyor(&mut self, key: Key) -> u32 {
+        let now = self.now;
+        let Some(player) = self.player(key) else { return 0 };
+        let (by, from) = (player.id.clone(), player.b.at);
+        let Some(one) = self.kept.vesper.surveyor.out.as_mut() else { return 0 };
+        one.bitten = Some((by, now));
+        one.foot.take_bite(now, 900.0, &mut self.rng);
+        one.air = (one.air - GASPS).max(0.0);
+        one.turns_back();
+        one.doing = if one.foot.bites >= 3 { Doing::DrivenOff(now) } else { Doing::Flees(now + FLEES_MS, from) };
+        one.foot.bites
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+
+    /// A player's snake on Vesper, alone, while the light is far in the west.
+    fn alone(x: f64, z: f64, phase: f64) -> Game {
+        let start = (1.8e12 / super::super::SWING).floor() * super::super::SWING + phase * super::super::SWING;
+        let mut game = Game::new(true, start, Rng::replay(3), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        join(&mut game, 1, "snake", x, z);
+        game
+    }
+
+    fn join(game: &mut Game, key: Key, role: &str, x: f64, z: f64) {
+        game.join(key, &format!("a{key}"), &json::from_str(&format!("{{\"role\":\"{role}\",\"start\":1,\"snakeId\":\"local\"}}")).unwrap(), Known::default());
+        let player = game.player_mut(key).unwrap();
+        (player.spawn_until, player.safe_until) = (0.0, 0.0);
+        player.b.at = at(x, z);
+        // A snake begins hidden.
+        player.b.hidden = false;
+    }
+
+    fn rest(game: &mut Game, seconds: f64) {
+        for _ in 0..(seconds * 10.0) as usize {
+            game.now += 100.0;
+            let now = game.now;
+            for player in game.players.iter_mut() {
+                player.seen_at = now;
+            }
+            game.fast_tick();
+        }
+    }
+
+    fn told(game: &Game, words: &str) -> usize {
+        game.outbox.iter().filter(|effect| matches!(effect, Effect::Send(_, text) if text.contains(words))).count()
+    }
+
+    fn who(game: &Game) -> &Surveyor {
+        game.surveyor().unwrap()
+    }
+
+    #[test]
+    fn a_surveyor_walks_into_the_dark_and_home_again_and_the_next_one_sets_out() {
+        let mut game = alone(300.0, 60.0, 0.6);
+        let (mut farthest, mut wrote, mut gone) = (0.0_f64, 0, 0);
+        for _ in 0..500 {
+            rest(&mut game, 1.0);
+            match game.surveyor() {
+                Some(one) => {
+                    farthest = farthest.max(one.at.x - X);
+                    wrote += i32::from(matches!(one.doing, Doing::Writes(_)));
+                    assert!(!matches!(one.doing, Doing::Lies(_)), "nobody chased them");
+                }
+                None => gone += 1,
+            }
+        }
+        assert!(farthest > 320.0, "{farthest}");
+        assert!(wrote > 40 && gone > 20 && gone < 200, "{wrote} {gone}");
+    }
+
+    #[test]
+    fn nobody_is_sent_out_where_a_player_walks() {
+        let mut game = alone(300.0, 60.0, 0.6);
+        join(&mut game, 2, "hiker", 30.0, 0.0);
+        rest(&mut game, 5.0);
+        assert!(game.surveyor().is_none());
+    }
+
+    #[test]
+    fn they_run_from_a_rattle_and_from_whoever_crawls_up_to_their_face() {
+        let mut game = alone(300.0, 60.0, 0.6);
+        rest(&mut game, 12.0);
+        let spot = who(&game).at;
+        // Behind them, nobody notices.
+        let snake = game.player_mut(1).unwrap();
+        snake.b.at = pt(spot.x - 5.0, spot.z);
+        snake.b.stance = Stance::Crawl;
+        rest(&mut game, 0.5);
+        assert!(!matches!(who(&game).doing, Doing::Flees(..)));
+        let now = game.now;
+        game.player_mut(1).unwrap().b.rattled_at = Some(now);
+        rest(&mut game, 0.3);
+        assert!(matches!(who(&game).doing, Doing::Flees(..)));
+        let mut game = alone(300.0, 60.0, 0.6);
+        rest(&mut game, 12.0);
+        let (spot, face) = (who(&game).at, who(&game).face);
+        let snake = game.player_mut(1).unwrap();
+        snake.b.at = pt(spot.x + 6.0 * face.x, spot.z + 6.0 * face.z);
+        rest(&mut game, 0.3);
+        assert!(!matches!(who(&game).doing, Doing::Flees(..)), "one that lies still is easily missed");
+        game.player_mut(1).unwrap().b.stance = Stance::Crawl;
+        rest(&mut game, 0.3);
+        assert!(matches!(who(&game).doing, Doing::Flees(..)));
+    }
+
+    #[test]
+    fn whoever_hides_in_the_brush_beside_a_stop_is_never_seen_and_can_bite_there() {
+        use crate::game::trail::in_cover;
+        for (index, stop) in STOPS.iter().enumerate().skip(1) {
+            // The nearest brush, as somebody finds it who looks for a place to wait.
+            let spots = (0..720).map(|step| (f64::from(step % 36) * 10.0_f64.to_radians(), 0.1 * f64::from(step / 36)));
+            let spot = spots.map(|(turn, gap)| pt(stop.x + gap * turn.cos(), stop.z + gap * turn.sin())).find(|spot| in_cover(*spot));
+            let spot = spot.unwrap_or_else(|| panic!("no brush near stop {index}"));
+            assert!(dist(spot, *stop) < 1.9, "stop {index} is {} m from the brush", dist(spot, *stop));
+            let mut game = alone(300.0, 60.0, 0.6);
+            game.player_mut(1).unwrap().b.at = spot;
+            game.message(1, &json::from_str("{\"type\":\"hide\"}").unwrap());
+            assert!(game.player(1).unwrap().b.hidden);
+            for _ in 0..2500 {
+                rest(&mut game, 0.1);
+                if game.surveyor().map_or(false, |one| dist(one.at, spot) < 1.9) {
+                    break;
+                }
+            }
+            assert!(matches!(who(&game).doing, Doing::Walks | Doing::Writes(_)), "stop {index}");
+            game.message(1, &json::from_str("{\"type\":\"strike\",\"dx\":1,\"dz\":0}").unwrap());
+            assert_eq!(who(&game).foot.bites, 1, "stop {index}");
+            // They go home, and not back to it with a notebook.
+            for _ in 0..30 {
+                rest(&mut game, 1.0);
+                assert!(!game.surveyor().map_or(false, |one| matches!(one.doing, Doing::Writes(_))), "stop {index}");
+            }
+            assert!(game.surveyor().map_or(true, |one| one.at.x < stop.x - 20.0), "stop {index}");
+        }
+    }
+
+    #[test]
+    fn three_bites_drive_them_off() {
+        let mut game = alone(300.0, 60.0, 0.6);
+        for count in 1..=3 {
+            rest(&mut game, 6.0);
+            let one = who(&game);
+            let (spot, face) = (one.at, one.face);
+            let now = game.now;
+            let player = game.player_mut(1).unwrap();
+            player.b.at = pt(spot.x - 0.9 * face.x, spot.z - 0.9 * face.z);
+            player.b.face = face;
+            player.b.cooldown_until = now;
+            player.b.jump_until = now;
+            game.message(1, &json::from_str(&format!("{{\"type\":\"strike\",\"dx\":{},\"dz\":{}}}", face.x, face.z)).unwrap());
+            assert_eq!(who(&game).foot.bites, count);
+        }
+        assert!(who(&game).json(game.now).contains("fallAge"));
+        rest(&mut game, 8.0);
+        assert!(game.surveyor().is_none());
+    }
+
+    /// Somebody who has run until there was nothing left.
+    fn spent() -> Game {
+        let mut game = alone(300.0, 60.0, 0.6);
+        rest(&mut game, 12.0);
+        game.kept.vesper.surveyor.out.as_mut().unwrap().air = 0.0;
+        rest(&mut game, 0.3);
+        assert!(matches!(who(&game).doing, Doing::Lies(_)));
+        assert!(who(&game).json(game.now).contains("fallAge"));
+        game
+    }
+
+    #[test]
+    fn a_snake_that_stays_beside_a_surveyor_with_no_air_wakes_them() {
+        let mut game = spent();
+        let spot = who(&game).at;
+        let snake = game.player_mut(1).unwrap();
+        snake.b.at = pt(spot.x + 1.4, spot.z);
+        snake.b.stance = Stance::Crawl;
+        rest(&mut game, 5.0);
+        assert!(matches!(who(&game).doing, Doing::Lies(_)), "it is only passing by");
+        game.player_mut(1).unwrap().b.stance = Stance::Coil;
+        rest(&mut game, 3.0);
+        assert!(matches!(who(&game).doing, Doing::Wakes(_)));
+        assert_eq!(told(&game, "because of the cold"), 1);
+        rest(&mut game, 6.0);
+        assert!(who(&game).json(game.now).contains("hat"), "they know what one does");
+        // Nobody bites a friend, and a friend does not run.
+        game.player_mut(1).unwrap().b.rattled_at = Some(game.now);
+        rest(&mut game, 1.0);
+        assert!(!who(&game).stands() && matches!(who(&game).doing, Doing::Walks | Doing::Writes(_)));
+    }
+
+    #[test]
+    fn at_camp_there_is_air_and_nobody_is_frightened() {
+        let mut game = alone(300.0, 60.0, 0.6);
+        rest(&mut game, 1.0);
+        let one = game.kept.vesper.surveyor.out.as_mut().unwrap();
+        (one.at, one.air, one.back, one.next) = (at(5.0, 7.0), 0.0, true, 0);
+        assert!(WORLD.haven(who(&game).at));
+        let now = game.now;
+        let snake = game.player_mut(1).unwrap();
+        (snake.b.at, snake.b.rattled_at) = (at(6.0, 4.0), Some(now));
+        rest(&mut game, 0.5);
+        assert!(matches!(who(&game).doing, Doing::Walks) && who(&game).air > 200.0);
+    }
+
+    #[test]
+    fn nobody_lies_there_for_ever() {
+        let mut game = spent();
+        game.player_mut(1).unwrap().b.at = at(330.0, 60.0);
+        rest(&mut game, LIES_MS / 1000.0 + 1.0);
+        assert!(game.surveyor().is_none());
+    }
+
+    #[test]
+    fn a_long_shadow_lies_behind_somebody_at_sunset_only() {
+        let (hiker, behind) = (at(0.0, 0.0), at(6.0, 0.3));
+        let start = (1.8e12 / super::super::SWING).floor() * super::super::SWING;
+        let when = |phase: f64| start + phase * super::super::SWING;
+        assert!(in_shadow(hiker, behind, when(0.05)));
+        assert!(!in_shadow(hiker, at(-8.0, 0.3), when(0.05)), "that is the sunny side");
+        assert!(!in_shadow(hiker, behind, when(0.75)), "there is no light");
+    }
+}

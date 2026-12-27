@@ -26,6 +26,7 @@ import { insideCabin, cabinCamera } from "./cabin-view.ts";
 import { approach, crawlFrom, turnToward, dragPitch } from "./motion.ts";
 import { balanceBones, restoreBalance, showStagger } from "./stagger.ts";
 import { poseCrouch, restoreCrouch } from "./crouch.ts";
+import { isDown, startsOver } from "./down.ts";
 import { runClip } from "./run.ts";
 import { createEyesight } from "./eyesight.ts";
 import { createInView } from "./in-view.ts";
@@ -1147,7 +1148,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actors.delete(person.id);
       actor = null;
     }
-    if (actor && person.role !== "snake" && (actor.lookKey !== lookKey(person.look) || (actor.fallen && person.bites<3))) {
+    if (actor && person.role !== "snake" && (actor.lookKey !== lookKey(person.look) || startsOver(actor,person))) {
       sendOff(actor.group,actor.worn);
       actors.delete(person.id);
       actor = null;
@@ -1309,7 +1310,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
         poseSnake(actor, person, frame);
       }
     }
-    if (actor.fall && person.bites>=3) {
+    if (actor.fall && isDown(actor,person)) {
       restoreBalance(actor);
       restoreCrouch(actor);
       actor.crouch = 0;
@@ -1987,18 +1988,18 @@ function rattlesnakeHead(width: number) {
     for (let j = 0; j < radial; j += 1) {
       const a = i * (radial + 1) + j;
       const b = a + radial + 1;
-      indices.push(a, b, a + 1, b, b + 1, a + 1);
+      indices.push(a, a + 1, b, b, a + 1, b + 1);
     }
   }
   const snout = positions.length / 3;
   positions.push(0, -0.004, 0.31);
   uvs.push(0.25, 0);
   const last = rings * (radial + 1);
-  for (let j = 0; j < radial; j += 1) indices.push(last + j, snout, last + j + 1);
+  for (let j = 0; j < radial; j += 1) indices.push(last + j, last + j + 1, snout);
   const neck = positions.length / 3;
   positions.push(0, 0, -0.05);
   uvs.push(0.25, 1);
-  for (let j = 0; j < radial; j += 1) indices.push(j + 1, neck, j);
+  for (let j = 0; j < radial; j += 1) indices.push(j + 1, j, neck);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
@@ -2152,7 +2153,8 @@ function taperedTube(curve: THREE.CatmullRomCurve3, tubular: number, radial: num
     for (let j = 0; j < radial; j += 1) {
       const a = i * (radial + 1) + j;
       const b = a + radial + 1;
-      indices.push(a, b, a + 1, b, b + 1, a + 1);
+      // Its outside looks out. The other way round one sees into it, and it looks torn.
+      indices.push(a, a + 1, b, b, a + 1, b + 1);
     }
   }
   const geometry = new THREE.BufferGeometry();

@@ -117,6 +117,41 @@ const stage={
     const none=cost(false), all=cost(true);
     return {calls:all.calls-none.calls,triangles:all.triangles-none.triangles};
   },
+  /**
+   * How each snake looks in the last picture: the middle color of its dots, as
+   * light from 0 to 1, how many dots its rattle has, and how far their color is
+   * from what is behind them, where 1 is from black to white.
+   */
+  shown() {
+    const gl=renderer.getContext(), {width,height}=canvas;
+    const read=()=>{ take(); const all=new Uint8Array(4*width*height); gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,all); return all; };
+    const onPicture=(at: THREE.Vector3)=>{ at.project(camera); return new THREE.Vector3((at.x+1)/2*width,(at.y+1)/2*height,0); };
+    // The shadows stay as they were in the picture before.
+    renderer.shadowMap.autoUpdate=false;
+    const all=read(), light=(byte: number)=>(byte/255)**2.2;
+    const out=lying.map(({animal})=>{
+      animal.object.visible=false;
+      const without=read();
+      animal.object.visible=true;
+      const {px,py,pz,TL}=animal.motion, last=px.length-1, joint=(i: number)=>new THREE.Vector3(px[i]!,py[i]!,pz[i]!), root=joint(last);
+      const rattle=new THREE.Line3(onPicture(root.clone()),onPicture(root.clone().addScaledVector(root.clone().sub(joint(last-1)).normalize(),.05*TL)));
+      const wide=rattle.distance()*.35, dot=new THREE.Vector3(), on=new THREE.Vector3(), color=[0,0,0];
+      let many=0, rattles=0, apart=0;
+      for (let i=0;i<all.length;i+=4) {
+        const off=Math.hypot(all[i]!-without[i]!,all[i+1]!-without[i+1]!,all[i+2]!-without[i+2]!);
+        if (off<9) continue;
+        many++;
+        for (let k=0;k<3;k++) color[k]!+=light(all[i+k]!);
+        dot.set(i/4%width,Math.floor(i/4/width),0);
+        if (rattle.closestPointToPoint(dot,true,on).distanceTo(dot)<wide) { rattles++; apart+=off/(255*Math.sqrt(3)); }
+      }
+      return {dots:many,color:color.map(sum=>sum/Math.max(1,many)),rattle:{dots:rattles,apart:apart/Math.max(1,rattles)}};
+    });
+    // All of them are there again for whoever wants the picture.
+    take();
+    renderer.shadowMap.autoUpdate=true;
+    return out;
+  },
   /** What has the most triangles of all that is in the picture, with how many of it are drawn. Shadows come on top of that. */
   costly(most=30) {
     const called=(one: THREE.Mesh)=>{ const name=named(one); return (name ? name+" " : "")+(one.name ? "" : one.geometry.type); };

@@ -33,6 +33,7 @@ pub mod kit;
 pub mod land;
 pub mod lasting;
 pub mod legend;
+pub mod lies;
 pub mod lifted;
 pub mod longest;
 pub mod look;
