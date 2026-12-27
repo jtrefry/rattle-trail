@@ -586,9 +586,7 @@ An earlier version kept snakes and gems as tokens on Base, with pictures on Arwe
 - `rattletrail.com` is the production domain.
 - `testnet.rattletrail.com` hosts the test trail.
 - The framework is documented in [its own repo](https://github.com/jtrefry/rattle-framework). Game documentation stays with `rattle-trail`.
-- Both domains are on the Cloudflare account. Assigned nameservers are `agustin.ns.cloudflare.com` and `sarah.ns.cloudflare.com`.
-- Namecheap now points both domains at those Cloudflare nameservers.
-- `rattletrail.com` is Active on Cloudflare. `rattle-tiny-api.com` is still Pending while Cloudflare finishes activation.
+- `rattletrail.com` is Active on Cloudflare. Its nameservers are `agustin.ns.cloudflare.com` and `sarah.ns.cloudflare.com`, set at Namecheap.
 
 ## Build order
 
@@ -609,4 +607,4 @@ Document the game API, its records, and its OpenAPI in `rattle-trail`. Leave the
 
 ## What I need from you during implementation
 
-- Both domains are on Cloudflare, and Namecheap nameservers now point to `agustin.ns.cloudflare.com` and `sarah.ns.cloudflare.com`.
+- `rattletrail.com` is on Cloudflare, and its Namecheap nameservers point to `agustin.ns.cloudflare.com` and `sarah.ns.cloudflare.com`.
