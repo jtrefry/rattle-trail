@@ -13,6 +13,7 @@
 //! somewhere has other things on its mind. Only the giant is after somebody.
 
 use super::{at, WORLD, X};
+use crate::game::balance::running;
 use crate::game::land::{thing, Thing};
 use crate::game::state::{Actor, Game, Key, Player, SnakeRef, Spot, Stance};
 use crate::game::tracking::clear_path;
@@ -568,7 +569,7 @@ impl Game {
         let mut loud = false;
         for player in self.players.iter().filter(|player| player.about() && player.hiker()) {
             let gap = dist(player.b.at, SLEEPERS);
-            let runs = player.trip.as_ref().map_or(false, |trip| trip.running);
+            let runs = running(player.stride, now);
             near |= gap < LOUD.1 + 8.0;
             loud |= gap < (if runs { LOUD.1 } else { LOUD.0 }) && going(player, now).is_some();
         }
@@ -624,10 +625,10 @@ pub fn marks(game: &Game) -> Vec<Mark> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::balance::stride;
     use crate::game::state::Effect;
     use crate::game::store::Store;
     use crate::game::trail::Known;
-    use crate::game::trip::Trip;
     use crate::game::util::Rng;
 
     /// A hiker on Vesper, `at` meters from its middle.
@@ -943,10 +944,10 @@ mod tests {
         assert!(!awake(&game));
         // Somebody who runs is heard from farther away.
         stand(&mut game, at(8.0, 79.0));
-        let mut trip = Trip::new(0.0, game.now);
-        trip.running = true;
-        game.player_mut(1).unwrap().trip = Some(trip);
-        walk(&mut game, at(8.0, 81.5), 5.5, |_| {});
+        walk(&mut game, at(8.0, 81.5), 5.5, |game| {
+            let now = game.now;
+            game.player_mut(1).unwrap().stride = Some(stride(None, now, true, false));
+        });
         assert!(awake(&game));
     }
 }
