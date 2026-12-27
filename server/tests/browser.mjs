@@ -23,8 +23,10 @@ function giveUpAfter(minutes) {
 export async function serve(target,more={}) {
   let url=target;
   if (!/^http/.test(target)) {
-    url="http://localhost:18093";
-    start(target,[],{PORT:"18093",RATTLE_ENV:"local",TRAIL_FAST:"1",DATA_DIR:join(folder,"trail"),
+    // Each run has a port of its own, so that two can play at once.
+    const port=String(18000+process.pid%2000);
+    url="http://localhost:"+port;
+    start(target,[],{PORT:port,RATTLE_ENV:"local",TRAIL_FAST:"1",DATA_DIR:join(folder,"trail"),
       PUBLIC_DIR:fileURLToPath(new URL("../../public",import.meta.url)),...more});
   }
   await until("the server",async()=>(await fetch(url+"/health")).ok);
