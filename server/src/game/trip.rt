@@ -8,6 +8,7 @@
 
 use json::{FromJson, Schema, ToJson};
 
+use super::balance::running;
 use super::cupped::From;
 use super::goods::find_by;
 use super::guests::ends_it;
@@ -56,7 +57,6 @@ pub struct Trip {
     /// One of the two tanks that everybody has lies out there somewhere.
     pub lent: bool,
     breathed_at: f64,
-    pub running: bool,
     /// Sources of air this player has emptied, and when.
     used: Vec<(usize, f64)>,
     /// Seconds of air to get home, when it was last worked out.
@@ -85,6 +85,13 @@ pub struct Kept {
     /// How they were, and how the trip has gone. An older record has neither.
     ails: Option<Vec<Waiting>>,
     outing: Option<Outing>,
+}
+
+impl Kept {
+    /// What they had gathered for the pot.
+    pub fn gathered(&self) -> Vec<&'static str> {
+        self.bundle.iter().filter_map(|id| ingredient_by(id)).map(|thing| thing.id).collect()
+    }
 }
 
 /// Who brought them, and how long they have been out. The last release does
@@ -148,7 +155,6 @@ impl Trip {
             most,
             lent: false,
             breathed_at: now,
-            running: false,
             used: Vec::new(),
             home: 0.0,
             ice: None,
@@ -221,12 +227,12 @@ impl Trip {
     }
 
     /// Breathe since the last breath, in air that feels like this.
-    fn breathe(&mut self, now: f64, felt: Felt, chilled: bool) {
+    fn breathe(&mut self, now: f64, felt: Felt, runs: bool, chilled: bool) {
         let seconds = ((now - self.breathed_at) / 1000.0).max(0.0).min(10.0);
         self.breathed_at = now;
         // Nobody opens a tank where the air is good.
         let mut rate = if felt.air == Air::Clear { 0.0 } else { 1.0 };
-        if self.running {
+        if runs {
             rate *= RUNNING;
         }
         if matches!(felt.air, Air::Hot | Air::Cold | Air::Foul) {
@@ -546,7 +552,7 @@ impl Game {
         self.mend(key);
         let Some(player) = self.player(key) else { return };
         let felt = self.felt(player);
-        let chilled = player.health.has(Trouble::Chill);
+        let (runs, chilled) = (running(player.stride, now), player.health.has(Trouble::Chill));
         let (mark, ice) = player.mark(at, now);
         let guided = self.guided(player);
         let Some(player) = self.player_mut(key) else { return };
@@ -565,7 +571,7 @@ impl Game {
             if spare {
                 self.notice(key, "There is always a spare tank at camp. You have two again");
             } else if let Some(seconds) = doorstep {
-                self.notice(key, &format!("{} out there, and never 40 meters away. That is still the doorstep, so the watch begins again", clock(seconds)));
+                self.notice(key, &format!("{} out there, and never 40 meters from the free air. That is still the doorstep, so the watch begins again", clock(seconds)));
             }
             return self.fetch(key);
         }
@@ -574,7 +580,7 @@ impl Game {
             // The air is good as it is, so this much time costs nothing.
             trip.breathed_at = now;
         }
-        trip.breathe(now, felt, chilled);
+        trip.breathe(now, felt, runs, chilled);
         if let Some(site) = world.site() {
             trip.air = (trip.air + site.breath(at, since, now)).min(trip.most);
         }
@@ -680,30 +686,19 @@ impl Game {
     /// the hiker of somebody who is a snake now.
     pub fn fall(&mut self, key: Key, at: Pt, who: &str) -> String {
         let Some(player) = self.player_mut(key) else { return String::new() };
-        let gathered = !player.run.bundle.is_empty();
+        let bundle = std::mem::take(&mut player.run.bundle);
         let keep = (player.run.satchel.len() as f64 * player.run.kept_share()).ceil() as usize;
         player.run.satchel.sort_by(|a, b| b.rarity.cmp(&a.rarity));
         let left = player.run.satchel.split_off(keep.min(player.run.satchel.len()));
         player.run.nerve = 1.0;
-        player.run.bundle.clear();
         // What falls on a ledge ends up at its foot, where anybody can walk.
         let at = of(at).ledge_at(at).map_or(at, |ledge| ledge.foot);
         let account = player.account.clone();
         let mut told = what_became(player.run.satchel.len(), left.len(), who);
-        if !left.is_empty() {
+        if !left.is_empty() || !bundle.is_empty() {
             let mut profile = self.profile(&account);
-            let mut finds: Vec<String> = left.iter().map(|find| find.id.to_owned()).collect();
-            // What still lay where they fell before is with it from now on.
-            let before = profile.fallen.take().map_or(Vec::new(), |fallen| fallen.finds);
-            if !before.is_empty() {
-                told.push_str(" So does what was left there before.");
-            }
-            finds.extend(before);
-            profile.fallen = Some(Fallen { x: round(at.x), z: round(at.z), finds });
+            told.push_str(&profile.drop_at(at, left.iter().map(|find| find.id.to_owned()).collect(), &bundle, who));
             self.keep_profile(&account, &profile);
-        }
-        if gathered {
-            told.push_str(" What was gathered for the pot is lost. It grows again.");
         }
         self.bank(key, "Brought home");
         told
@@ -711,7 +706,11 @@ impl Game {
 
     /// Pick up what was left where this player fell.
     fn fetch(&mut self, key: Key) {
+        let gathered = self.fetch_bundle(key);
         let Some(player) = self.player(key) else { return };
+        if gathered && player.left_near(player.b.at, 3.0).is_none() {
+            return self.notice(key, "Here is what you had gathered for the pot");
+        }
         let Some(fallen) = player.run.fallen.clone().filter(|fallen| dist(pt(fallen.x, fallen.z), player.b.at) < 3.0) else { return };
         let account = player.account.clone();
         let room = player.room().saturating_sub(player.run.satchel.len());
@@ -756,6 +755,7 @@ impl Game {
             player.trade_places();
         }
         player.run.satchel = kept.finds.iter().filter_map(|id| find_by(id)).collect();
+        player.run.bundle = kept.gathered();
         player.run.nerve = kept.nerve;
         if !late {
             return self.go_on(key, kept, beside);
@@ -786,7 +786,7 @@ impl Game {
         let Some(player) = self.player_mut(key) else { return };
         let near = footing(world, at, player.role, now);
         let at = if blocked(near, player.role) { camp.unwrap_or(near) } else { near };
-        player.run.bundle = kept.bundle.iter().filter_map(|id| ingredient_by(id)).map(|thing| thing.id).collect();
+        player.run.bundle = kept.gathered();
         player.run.pack = kept.pack;
         put_in_cases(&mut player.run.pack);
         // Without a record of how they were out, it does not count for the board.
@@ -915,8 +915,8 @@ impl Game {
             there.raw("plates", &array(&names));
         }
         there.bool("haven", world.haven(at));
-        if let Some(fallen) = player.run.fallen.as_ref().filter(|fallen| world.holds(pt(fallen.x, fallen.z))) {
-            there.point("fallen", pt(fallen.x, fallen.z));
+        if let Some(left) = player.left_near(at, f64::INFINITY).filter(|left| world.holds(*left)) {
+            there.point("fallen", left);
         }
         if let Some(trip) = &player.trip {
             let mut gauge = Out::new();
@@ -1333,6 +1333,29 @@ mod tests {
 
     /// Beside a ring with full tanks nobody is told to turn back, and from
     /// there the camp is always in reach.
+    /// The key for running can be held while nobody goes anywhere, and it can
+    /// come up later than the key for walking.
+    #[test]
+    fn only_steps_make_the_air_run_faster() {
+        let mut game = gray();
+        let at = pt(3040.0, 0.0);
+        let mut spend = |step: Option<bool>| {
+            game.player_mut(1).unwrap().b.at = at;
+            let before = air(&game);
+            for _ in 0..40 {
+                game.now += 100.0;
+                if let Some(sprint) = step {
+                    game.move_player(1, pt(game.player(1).unwrap().b.at.x + 1.85, 0.0), sprint);
+                }
+                game.breathe(1);
+            }
+            before - air(&game)
+        };
+        spend(None);
+        let (walk, run, stand) = (spend(Some(false)), spend(Some(true)), spend(None));
+        assert!((walk - 4.0).abs() < 0.3 && (run - 8.0).abs() < 0.3 && (stand - 4.0).abs() < 0.3, "{walk} {run} {stand}");
+    }
+
     #[test]
     fn a_ring_with_full_tanks_is_as_good_as_home() {
         let mut nearer = 0;
@@ -1440,10 +1463,6 @@ mod tests {
             assert_eq!(game.profile("aa").fallen.map_or(0, |fallen| fallen.finds.len()), lies, "{found} at {x}");
         }
         assert_eq!(game.profile("aa").fallen.unwrap().x, 2880.0);
-        // What was gathered for the pot does not go without a word either.
-        let player = game.player_mut(1).unwrap();
-        player.run.bundle.push("kite-thread");
-        assert!(game.fall(1, pt(2880.0, 0.0), "you").contains("gathered for the pot is lost"));
     }
 
     #[test]

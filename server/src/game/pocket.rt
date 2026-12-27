@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: MIT
+
+//! What somebody has gathered for the pot, when a run ends before they come to
+//! a stove. Nobody loses any of it. In the valley it stays in their pocket, and
+//! is there on the next run. Whoever runs out of air leaves it where they fell,
+//! with the rest: a faint is no quick way home with it.
+
+use super::legend::Profile;
+use super::pack::ingredient_by;
+use super::state::{Game, Key, Player};
+use super::trip::Fallen;
+use super::util::{dist, pt, round, Pt};
+
+impl Profile {
+    /// Keep all of this for the next run.
+    fn pocket(&mut self, bundle: &[&'static str]) {
+        for id in bundle {
+            if !self.pocket.iter().any(|other| other == id) {
+                self.pocket.push((*id).to_owned());
+            }
+        }
+    }
+
+    /// Leave this at a place, with all that lies anywhere else: one mark on the
+    /// map is enough to look for. Returns what became of it, for whoever `who`
+    /// is, or nothing if there was none.
+    pub fn drop_at(&mut self, at: Pt, finds: Vec<String>, bundle: &[&'static str], who: &str) -> String {
+        self.pocket.retain(|id| !bundle.iter().any(|other| other == id));
+        if finds.is_empty() && bundle.is_empty() {
+            return String::new();
+        }
+        let lies = |all: &mut Vec<String>, before: Option<Fallen>| {
+            let before = before.map_or(Vec::new(), |fallen| fallen.finds);
+            let any = !before.is_empty();
+            all.extend(before);
+            any
+        };
+        let (mut finds, mut pot) = (finds, bundle.iter().map(|id| (*id).to_owned()).collect::<Vec<String>>());
+        let before = lies(&mut finds, self.fallen.take()) | lies(&mut pot, self.dropped.take());
+        let here = |finds: Vec<String>| if finds.is_empty() { None } else { Some(Fallen { x: round(at.x), z: round(at.z), finds }) };
+        (self.fallen, self.dropped) = (here(finds), here(pot));
+        let gathered = if bundle.is_empty() { String::new() } else { format!(" What {who} gathered for the pot waits where {who} fell.") };
+        format!("{gathered}{}", if before { " So does what was left there before." } else { "" })
+    }
+}
+
+impl Player {
+    /// What is in their pocket goes along on every run.
+    pub fn fill_pocket(&mut self, profile: &Profile) {
+        for thing in profile.pocket.iter().filter_map(|id| ingredient_by(id)) {
+            if self.run.needs(thing.id) {
+                self.run.bundle.push(thing.id);
+            }
+        }
+    }
+
+    /// Where something of theirs lies, if it is near enough to `at`.
+    pub fn left_near(&self, at: Pt, near: f64) -> Option<Pt> {
+        [&self.run.fallen, &self.run.dropped].into_iter().flatten().map(|left| pt(left.x, left.z)).find(|place| dist(*place, at) < near)
+    }
+}
+
+impl Game {
+    /// A run in the valley ends here. What they gathered goes along on the next.
+    pub fn pocket(&mut self, key: Key) {
+        let Some(player) = self.player(key).filter(|player| self.legends && !player.drill && !player.run.bundle.is_empty()) else { return };
+        let (account, bundle) = (player.account.clone(), player.run.bundle.clone());
+        let mut profile = self.profile(&account);
+        profile.pocket(&bundle);
+        self.keep_profile(&account, &profile);
+        self.notice(key, "What you gathered for the pot is still in your pocket");
+    }
+
+    /// Pick up what was gathered for the pot, where they fell. Returns whether
+    /// there was any.
+    pub fn fetch_bundle(&mut self, key: Key) -> bool {
+        let Some(player) = self.player_mut(key) else { return false };
+        let at = player.b.at;
+        let Some(dropped) = player.run.dropped.take_if(|left| dist(pt(left.x, left.z), at) < 3.0) else { return false };
+        for thing in dropped.finds.iter().filter_map(|id| ingredient_by(id)) {
+            if player.run.needs(thing.id) {
+                player.run.bundle.push(thing.id);
+            }
+        }
+        let account = player.account.clone();
+        let mut profile = self.profile(&account);
+        profile.dropped = None;
+        self.keep_profile(&account, &profile);
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::kit::testing::{gray, told};
+    use crate::game::legend::Run;
+    use crate::game::worlds::valley::RING;
+
+    const ME: Key = 1;
+
+    fn gather(game: &mut Game, id: &'static str) {
+        game.player_mut(ME).unwrap().run.bundle.push(id);
+    }
+
+    #[test]
+    fn three_bites_in_the_valley_leave_the_pocket_as_it_was() {
+        let mut game = gray(&["Ann"]);
+        let account = game.player(ME).unwrap().account.clone();
+        game.player_mut(ME).unwrap().b.at = RING;
+        gather(&mut game, "crystal");
+        game.fail_run(ME, false);
+        assert!(told(&game, ME, "still in your pocket"));
+        for _ in 0..2 {
+            // The next run, and the one after that.
+            let player = game.player_mut(ME).unwrap();
+            player.run = Run::default();
+            game.enter_legend(ME);
+            assert_eq!(game.player(ME).unwrap().run.bundle, ["crystal"]);
+            assert!(!game.player(ME).unwrap().run.needs("crystal"));
+        }
+        // Once it is in the pot, it is in no pocket.
+        game.player_mut(ME).unwrap().b.at = pt(19.0, 16.5);
+        game.brew(ME, "tonic");
+        let profile = game.profile(&account);
+        assert_eq!((profile.pocket.len(), profile.steeped), (0, vec!["crystal".to_owned()]));
+        assert!(game.player(ME).unwrap().run.bundle.is_empty());
+    }
+
+    #[test]
+    fn a_faint_leaves_it_where_they_fell_and_not_in_the_pocket() {
+        let mut game = gray(&["Ann"]);
+        let account = game.player(ME).unwrap().account.clone();
+        let fell = pt(2900.0, 0.0);
+        let mut profile = game.profile(&account);
+        profile.pocket = vec!["crystal".to_owned()];
+        game.keep_profile(&account, &profile);
+        gather(&mut game, "kite-thread");
+        game.player_mut(ME).unwrap().b.at = fell;
+        game.faint(ME);
+        assert!(told(&game, ME, "What you gathered for the pot waits where you fell."));
+        assert!(game.player(ME).unwrap().run.bundle.is_empty() && game.profile(&account).pocket.is_empty());
+        // Another faint takes it along to the new place.
+        let at = pt(2880.0, 0.0);
+        assert!(game.fall(ME, at, "you").is_empty());
+        gather(&mut game, "bell-dust");
+        assert!(game.fall(ME, at, "you").ends_with(" waits where you fell. So does what was left there before."));
+        assert_eq!(game.player(ME).unwrap().left_near(at, 1.0), Some(at));
+        game.player_mut(ME).unwrap().b.at = pt(at.x + 2.0, 0.0);
+        assert!(game.fetch_bundle(ME) && !game.fetch_bundle(ME));
+        let mut all = game.player(ME).unwrap().run.bundle.clone();
+        all.sort_unstable();
+        assert_eq!(all, ["bell-dust", "crystal", "kite-thread"]);
+        assert!(game.profile(&account).dropped.is_none());
+    }
+}

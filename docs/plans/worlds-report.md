@@ -124,7 +124,7 @@ Each was the smaller, simpler choice, and each can be changed.
 
 - Only hikers go through a ring. Become a snake at the camp on the other side.
 - A ring always comes out at a camp. Finds count once they are home.
-- Three bites on a far world end the run, and what was gathered for a tonic is lost. Finds that fell can be fetched, and any that do not fit in the pack stay there.
+- Three bites on a far world end the run. What was gathered for a tonic goes along on the next one (`pocket.rt`). Finds that fell can be fetched, and any that do not fit in the pack stay there.
 - The way home on the gauge is worked out for the worst hour, in four-meter squares, along the trails where there are any, and for what the hiker packed. It says too much rather than too little. For whoever has an answer to the air it says about an eighth more than the walk takes.
 - Twenty seconds of bad air leaves a mark for two minutes.
 

@@ -393,6 +393,7 @@ impl Game {
         let brought: Vec<&'static str> = player.run.bundle.clone();
         let mut profile = self.profile(&account);
         profile.steep(&brought);
+        profile.pocket.clear();
         let made: Vec<&'static Tonic> = TONICS
             .iter()
             .filter(|tonic| {

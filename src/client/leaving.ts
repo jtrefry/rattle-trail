@@ -10,5 +10,5 @@ export function leaving(you: Pick<You,"role" | "drill" | "there" | "legend"> | n
   const run=hiker ? "Reach an eastern gate to save your crossing points and clues. Leaving now ends this run." : "Your saved collection and banked points stay at camp.";
   // The best one is always kept, so one alone is safe.
   const finds=held>1 ? ` You would lose some of the ${held} finds you carry. ${you!.legend!.bank} first.` : "";
-  return run+finds+(gathered ? " What you gathered for the pot would be lost. Bring it to a cabin stove first." : "");
+  return run+finds+(gathered ? " What you gathered for the pot stays in your pocket." : "");
 }

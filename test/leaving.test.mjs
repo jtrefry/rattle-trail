@@ -12,7 +12,7 @@ test("whoever leaves hears first what they would lose",()=>{
   assert.equal(leaving(you({},1)),none);
   assert.match(leaving(you({},5)),/lose some of the 5 finds you carry\. Bank it at a cabin or an east gate first\.$/);
   assert.match(leaving(you({role:"snake"},3)),/^Your saved collection .* 3 finds/);
-  assert.match(leaving(you({},0,["Honey"])),/gathered for the pot would be lost/);
+  assert.match(leaving(you({},0,["Honey"])),/gathered for the pot stays in your pocket/);
 });
 
 test("a trip to a far world waits, and a drill has nothing to lose",()=>{

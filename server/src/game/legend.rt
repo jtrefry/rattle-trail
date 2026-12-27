@@ -182,6 +182,10 @@ pub struct Profile {
     helped: Counts,
     /// What was left where this player last fell.
     pub fallen: Option<Fallen>,
+    /// The same, of what they had gathered for the pot.
+    pub dropped: Option<Fallen>,
+    /// What they have gathered for the pot, and take along on every run.
+    pub pocket: Vec<String>,
     /// What went along to each world the last time.
     pub kits: Vec<(String, Vec<String>)>,
     /// They chose this pack in the journal, and have not left with it yet. So
@@ -279,6 +283,8 @@ impl Profile {
             longest: counts_in(value, "longest"),
             helped: counts_in(value, "helped"),
             fallen: value.get("fallen").and_then(|fallen| json::from_value(fallen).ok()),
+            dropped: value.get("dropped").and_then(|dropped| json::from_value(dropped).ok()),
+            pocket: list_in(value, "pocket"),
             kits: kits_in(value),
             picked: value.get("picked") == Some(&Value::Bool(true)),
             tips: list_in(value, "tips"),
@@ -350,6 +356,8 @@ impl Profile {
         out.raw("longest", &counts_json(&self.longest));
         out.raw("helped", &counts_json(&self.helped));
         out.raw("fallen", &text_of(&json::to_value(&self.fallen)));
+        out.raw("dropped", &text_of(&json::to_value(&self.dropped)));
+        out.raw("pocket", &super::out::strings(&self.pocket));
         out.raw("kits", &kits_json(&self.kits));
         out.bool("picked", self.picked);
         out.raw("tips", &super::out::strings(&self.tips));
@@ -505,6 +513,7 @@ pub struct Run {
     /// The collection: finds that were banked, and how many of each.
     pub found: Counts,
     pub fallen: Option<Fallen>,
+    pub dropped: Option<Fallen>,
     /// What came along, and what was gathered for the pot.
     pub pack: Vec<String>,
     pub bundle: Vec<&'static str>,
@@ -575,6 +584,7 @@ impl Default for Run {
             visits: Counts::new(),
             found: Counts::new(),
             fallen: None,
+            dropped: None,
             pack: Vec::new(),
             bundle: Vec::new(),
             holding: None,
@@ -1410,16 +1420,14 @@ impl Game {
         self.settle(key, 1.0, why);
     }
 
-    /// Lose part of the satchel, and all of the nerve.
+    /// Lose part of the satchel, and all of the nerve. What is for the pot stays
+    /// in their pocket.
     pub fn spill(&mut self, key: Key, why: &str) {
         let Some(player) = self.player_mut(key) else { return };
         let keep = player.run.kept_share();
-        let gathered = !std::mem::take(&mut player.run.bundle).is_empty();
         player.run.nerve = 1.0;
         self.settle(key, keep, why);
-        if gathered {
-            self.notice(key, "What you had gathered for the pot is lost. It grows again");
-        }
+        self.pocket(key);
     }
 
     fn settle(&mut self, key: Key, keep: f64, why: &str) {
@@ -1605,6 +1613,8 @@ fn dress(player: &mut Player, profile: &Profile) {
     player.run.found = profile.finds.clone();
     player.run.tally = profile.tally.clone();
     player.run.fallen = profile.fallen.clone();
+    player.run.dropped = profile.dropped.clone();
+    player.fill_pocket(profile);
     let level = player.snake.as_ref().map(|snake| {
         let id = if snake.id.is_empty() { "local" } else { snake.id.as_str() };
         mastery(profile.snakes.get(id).copied().unwrap_or(0.0))

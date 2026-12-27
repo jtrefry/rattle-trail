@@ -103,7 +103,7 @@ These rules are the same on every world. The numbers are in [`kit.rt`](../../ser
 - **Cache a tank.** Leave one on the trail for the way back. Other people can find it. Most will leave it. Only somebody with room for half of it can take it, and one player can have eight things lying about at once. Whoever left it is thanked when it is taken, or when they next come back.
 - **Base Camp is free.** The air close to the ring always fills your tank.
 
-**If it runs out,** nobody dies. The edges go dark, the mask pulls its cord, and you wake up in the valley on your back beside the ring. You keep the best few of your finds, by the same rule as three bites. **The rest stay in your pack where you fell**, and are still there on your next trip, if you can reach them.
+**If it runs out,** nobody dies. The edges go dark, the mask pulls its cord, and you wake up in the valley on your back beside the ring. You keep the best few of your finds, by the same rule as three bites. **The rest stay in your pack where you fell**, and are still there on your next trip, if you can reach them. So is what you gathered for the pot. In the valley that stays in your pocket, whatever happens to you.
 
 ## Water and warmth
 

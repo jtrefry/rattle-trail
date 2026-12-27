@@ -2228,6 +2228,10 @@ struct Profile {
     longest: Counts,
     helped: Counts,
     fallen: Option<Fallen>,
+    /// The same, of what was gathered for the pot.
+    dropped: Option<Fallen>,
+    /// What was gathered for the pot, and goes along on every run.
+    pocket: Vec<String>,
     /// What was packed for each world the last time.
     kits: Dict<String, Vec<String>>,
     /// The pack is new since the last trip.

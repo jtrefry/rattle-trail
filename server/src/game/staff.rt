@@ -210,12 +210,17 @@ impl Game {
                 };
             }
             self.release_staff(key);
-            if stove && matches!(snake, SnakeRef::Wild(_)) {
-                self.take_home(key, "valley-venom");
+            // Any snake has a drop to spare, also one that somebody plays.
+            let asked = stove && self.rings_open && self.player(key).map_or(false, |player| player.run.needs("valley-venom"));
+            if stove {
                 self.margin(key, "venom");
             }
             self.notice(key, message);
-            self.tell(snake, "Released · Return to cover");
+            // Last, as it is what they came for.
+            if asked {
+                self.take_home(key, "valley-venom");
+            }
+            self.tell(snake, if asked { "Released · You gave a drop of venom for their pot" } else { "Released · Return to cover" });
             return;
         }
         if stove && p.kit.dose_ready && recover_bite(&mut p.foot, &mut p.healed, p.finished, now) {
@@ -525,5 +530,23 @@ mod tests {
         assert!((1.0..2.0).contains(&away), "{away} m");
         pass(&mut game, 7);
         assert_eq!(game.player(1).unwrap().foot.bites, 0);
+    }
+
+    #[test]
+    fn a_snake_that_somebody_plays_has_a_drop_for_the_pot_as_well() {
+        use crate::game::kit::testing::{gray, told};
+        let mut game = gray(&["Ann", "Bee"]);
+        game.join(3, "cy", &json::from_str("{\"role\":\"snake\",\"start\":1}").unwrap(), Known::default());
+        for (key, says) in [(1, true), (1, false), (2, true)] {
+            game.outbox.clear();
+            let player = game.player_mut(key).unwrap();
+            (player.b.at, player.trip, player.staff_until) = (CABINS[0], None, 0.0);
+            player.carry = Some(SnakeRef::Player(3));
+            game.body_mut(SnakeRef::Player(3)).unwrap().carried_by = Some(key);
+            game.staff(key);
+            assert!(game.player(key).unwrap().run.bundle.contains(&"valley-venom"), "{key}");
+            // The snake hears what it did, and nobody hears of a second drop.
+            assert_eq!((told(&game, key, "A drop of valley venom"), told(&game, 3, "a drop of venom for their pot")), (says, says), "{key}");
+        }
     }
 }

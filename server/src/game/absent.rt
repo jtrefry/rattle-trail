@@ -532,6 +532,7 @@ impl Game {
         let safe = safe_of(hikers).saturating_add(safe_of(crawlers));
         let words = what_is_left(safe, hikers.saturating_add(crawlers).saturating_sub(safe));
         player.run.satchel = row.hiker_finds();
+        player.run.bundle = row.trip.gathered();
         player.run.nerve = row.nerve_of(false);
         let mut left = String::new();
         if row.far() {
@@ -545,6 +546,9 @@ impl Game {
         self.spill(key, "Left on the trail");
         if let Some(player) = self.player_mut(key) {
             (player.run.satchel, player.run.bundle, player.run.nerve) = mine;
+            let account = player.account.clone();
+            let profile = self.profile(&account);
+            self.keep_profile(&account, &profile);
         }
         match (row.far(), row.snake) {
             (true, false) if hiker => {
