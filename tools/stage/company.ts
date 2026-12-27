@@ -51,7 +51,7 @@ const card=WebGL2RenderingContext.prototype;
 card.fenceSync=()=>null;
 card.getExtension=new Proxy(card.getExtension,{apply:(get,one,[name])=>name==="KHR_parallel_shader_compile" ? null : Reflect.apply(get,one,[name])});
 
-const { createWorld } = await import("../../src/client/world.ts"), { setClock } = await import("../../src/client/clock.ts");
+const { createWorld } = await import("../../src/client/world.ts"), { groundHeight } = await import("../../src/client/forest.ts"), { setClock } = await import("../../src/client/clock.ts");
 const canvas=document.querySelector("canvas")!;
 const world=createWorld(canvas,{tone() {},rustle() {},shake() {},play() {},keep() {},hush() {},body() {}} as unknown as Parameters<typeof createWorld>[1],null);
 const BODIES=["Male_Adult_01","Female_Adult_01","Gardener_Male_01","Female_Adult_02"];
@@ -99,6 +99,9 @@ const company={
     } while (!world.complete && !document.hidden);
   },
   person,
+  /** For whoever turns the view, or comes nearer, and wants to know how high something is there. */
+  world,
+  ground:groundHeight,
   pictures:()=>pictures.size,
   /** How many programs the card has read for snakes so far, with their shadows, and which of all it was asked for again. */
   programs() {

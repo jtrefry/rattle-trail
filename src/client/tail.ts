@@ -18,7 +18,7 @@ const HOLDS={
   buzz:{long:.15,high:.084},
   /** Out of whatever it hides in. */
   hidden:{long:.15,high:.095},
-  /** Straight up, over the hot sand of Vesper. */
+  /** Straight up: over the hot sand of Vesper, or because somebody is proud of it. */
   high:{long:.17,high:.125},
 } satisfies Record<string, Hold>;
 export type HoldName = keyof typeof HOLDS;
@@ -37,10 +37,11 @@ const settled=(winding?: Winding | null) => winding && !winding.done ? smoothste
 /**
  * Hold the rattle up from now on, whenever it lies in a coil. This is done
  * once, when a snake is built, and what it returns can be changed at any time.
+ * One that holds it up `always` does so even while it crawls.
  */
-export function raiseRattle({motion}: {motion: SnakeMotion},finish?: string | null): Tail {
-  const {layer,TL,P,affect,sig,bodyLen}=motion, sun=finish==="vesper-sun";
-  const tail: Tail={hold:sun ? "high" : "up",up:false,always:sun,shakes:false,calm:false};
+export function raiseRattle({motion}: {motion: SnakeMotion},always=false): Tail {
+  const {layer,TL,P,affect,sig,bodyLen}=motion;
+  const tail: Tail={hold:always ? "high" : "up",up:false,always,shakes:false,calm:false};
   // Where two parts of the body lie across each other, the rig lays the front one on top. A rattle that stands
   // up beside the next turn of the coil is no part to lie on, or the whole coil would climb up after it.
   const contact=motion.selfContact.bind(motion);

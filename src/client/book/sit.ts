@@ -63,10 +63,10 @@ export function posed(animal: TrailAnimal,look: Traits,grow=2): Pose & { spine: 
 
 /**
  * It is built as large as a giant, because a giant holds its head higher over
- * its own coil, and in a portrait everybody should.
+ * its own coil, and in a portrait everybody should. A `pet` is somebody's own hatchling.
  */
-export async function sit(look: Traits,quality: SnakeQuality): Promise<TrailAnimal> {
-  const animal=await createTrailSnake({...look,size:3},{quality,onTrail:true,ground:()=>0,water:()=>null,position:new THREE.Vector3(),heading:HEADING});
+export async function sit(look: Traits,quality: SnakeQuality,pet=false): Promise<TrailAnimal> {
+  const animal=await createTrailSnake({...look,size:3},{quality,pet,onTrail:true,ground:()=>0,water:()=>null,position:new THREE.Vector3(),heading:HEADING});
   const actor={animal,targetX:0,targetZ:0} as unknown as SnakeActor;
   const hold=(steps: number,rattled: boolean)=>{ for (let i=0;i<steps;i++) poseTrailSnake(actor,{facingX:Math.sin(HEADING),facingZ:Math.cos(HEADING),jumping:false,jumpUntil:0,stance:"coil",rattled} as SnakePose,.05); };
   hold(60,false);

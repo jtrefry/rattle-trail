@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
-import { CABINS, RING, waterMode, waterSurface } from "../layout.ts";
+import { blocked, CABINS, RING, waterMode, waterSurface } from "../layout.ts";
 import { LOOK_BODIES, lookKey, normalizeLook } from "../look.ts";
 import { mineAt, veinAt } from "../mines.ts";
 import { animateFire } from "./flame.ts";
@@ -196,7 +196,7 @@ type Chips = THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] & { stamp: numbe
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** How far each noise of a body carries, in meters. A cough goes farther than anybody would like. */
-const NOISES: Record<Noise, number> = {cough:26,teeth:9,rattle:22,knee:16,wrap:7,better:7,gulp:6};
+const NOISES: Record<Noise, number> = {cough:26,teeth:9,rattle:22,knee:16,wrap:7,better:7,gulp:6,button:11};
 
 /** What is laid over the animation of a hiker: their troubles, and whatever they drank. */
 interface Bodies {
@@ -282,8 +282,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   torch.scale.setScalar(.57);
   const flame = new THREE.Color(0xffb454), fire = new THREE.PointLight(flame,0,14,1.6);
   scene.add(torch,fire);
-  const marvels = createMarvels(scene,{sun,ambient,renderer,lamp:fire,still:reduceMotion,
-    ground:(x,z)=>waterSurface(x,z) ?? floorHeight(x,z)});
+  const marvels = createMarvels(scene,{sun,ambient,renderer,lamp:fire,still:reduceMotion,grounds:{ground:floorHeight,water:waterSurface,ready,
+    // Only the valley's own trees are known here. A far world says nothing of its rocks.
+    free:(x,z)=>underfoot.height!==null || !blocked(x,z,"hiker"),hear:(what,at)=>hear(what,at,{} as Patient)}});
   const programs = keepPrograms(renderer,scene,camera);
   const far = createFar({scene,sun,ambient,lamp:fire,renderer,programs},sound,reduceMotion);
   // Cold, until a snake rattles beside it.

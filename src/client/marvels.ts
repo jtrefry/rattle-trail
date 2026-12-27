@@ -8,7 +8,8 @@ import * as THREE from "three";
 import type { Ground } from "./actor.ts";
 import type { Flair, Omen, OmenKind, View, You } from "./api.ts";
 import { FAR_COMPANIONS } from "./worlds/index.ts";
-import type { Companion } from "./worlds/painter.ts";
+import type { Companion, Grounds } from "./worlds/painter.ts";
+import { noodle } from "./companions/noodle.ts";
 import { trailTime } from "./clock.ts";
 import type { Point } from "../layout.ts";
 import { drawOn } from "./draw-on.ts";
@@ -36,13 +37,13 @@ interface Stage {
   ambient: THREE.Light;
   renderer: THREE.WebGLRenderer;
   lamp: THREE.Light;
-  /** The height to stand on at a point. */
-  ground: Ground;
+  /** Where things lie and somebody may walk. */
+  grounds: Omit<Grounds, "dot">;
   /** Whether the player asked for less motion. */
   still: boolean;
 }
 
-type Pet = Companion & Placed & { pet: string; due: number; last?: Point };
+type Pet = Companion & Placed & { pet: string; due: number; last?: Point; /** Seconds since anybody could see its owner. */ gone: number };
 type Glint = ReturnType<typeof glintModel> & { rarity: number };
 type Stag = ReturnType<typeof stagModel>;
 type Thunder = ReturnType<typeof thunderModel>;
@@ -184,7 +185,7 @@ function beast({color,belly,ears,tail,tip,size}: Record<"color" | "belly" | "ear
 }
 
 /** Those who walk with somebody, by the server's names for them. */
-export const companions: Partial<Record<string, (dot: THREE.Texture) => Companion>>={
+export const companions: Partial<Record<string, (grounds: Grounds) => Companion>>={
   raven:()=>bird(0x23232e,0x31313f,0x51483c,1.25),
   canary:()=>bird(0xffd23c,0xffeb8b,0xf08a35,.8),
   fox:()=>beast({color:0xd9662b,belly:0xf5e6d2,ears:.03,tail:.055,tip:0xf8efe0,size:1.15}),
@@ -218,17 +219,7 @@ export const companions: Partial<Record<string, (dot: THREE.Texture) => Companio
       for (const [i,plate] of plates.entries()) plate.position.y=.05+(moving ? .012 : .003)*Math.sin(t*12-i*.8);
     }};
   },
-  noodle() {
-    const group=new THREE.Group(), beads: THREE.Object3D[]=[];
-    for (let i=0;i<20;i++) beads.push(part(group,ball,lit(i%4<2 ? 0xe8b96a : 0x8a5a2f,.08),0,.04,-.03*i,i ? .035-.0009*i : .046));
-    // A hatchling's rattle is one button. It is very proud of it.
-    for (let i=0;i<2;i++) beads.push(part(group,ball,lit(0xf4e3bd,.1),0,.045+.012*i,-.03*20-.022*i,.024-.004*i));
-    for (const side of [-1,1]) part(group,ball,glowing(0x17120a),.022*side,.065,.03,.009);
-    group.scale.setScalar(1.35);
-    return {group,fly:0,side:.8,tick(t: number,moving: boolean) {
-      for (const [i,bead] of beads.entries()) bead.position.x=Math.sin(t*(moving ? 9 : 2)-i*.55)*.045*Math.min(1,i/4);
-    }};
-  },
+  noodle,
   butterflies() {
     const group=new THREE.Group();
     const flock=[0xff9a3c,0x67b7ff,0xf48bd0].map((color,i)=>{
@@ -247,7 +238,7 @@ export const companions: Partial<Record<string, (dot: THREE.Texture) => Companio
       }
     }};
   },
-  fireflies(dot: THREE.Texture) {
+  fireflies({dot}) {
     const group=new THREE.Group();
     const lights=Array.from({length:9},()=>{
       const one=new THREE.Sprite(new THREE.SpriteMaterial({map:dot,color:0xd8ff6e,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
@@ -261,7 +252,7 @@ export const companions: Partial<Record<string, (dot: THREE.Texture) => Companio
       }
     }};
   },
-  wisp(dot: THREE.Texture) {
+  wisp({dot}) {
     const group=new THREE.Group();
     const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:dot,color:0xaecbff,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
     group.add(halo);
@@ -440,14 +431,16 @@ export function thunderModel() {
   return {group,neck,head,jaw,rattle};
 }
 
-/** `ground` gives the height to stand on at a point. */
-export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,ground,still}: Stage) {
-  const dot=softDot();
+/** How long a companion waits for somebody who is out of sight, in seconds. Then it is put away. */
+const WAITS=20;
+
+export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grounds,still}: Stage) {
+  const dot=softDot(), home: Grounds={...grounds,dot}, ground: Ground=(x,z)=>grounds.water(x,z) ?? grounds.ground(x,z);
   const pool=sparks(scene,dot);
   const glints=new Map<number, Glint>(), pets=new Map<string, Pet>(), motes=new Map<number, Mote>(), tells=new Map<string, Tell>();
   const world=new THREE.Group();
   scene.add(world);
-  let event: GreatEvent | null=null, sky: number | null=null, omenGlow=0;
+  let event: GreatEvent | null=null, sky: number | null=null, omenGlow=0, found=false;
   const tint=new THREE.Color();
 
   const stars=new THREE.Points(new THREE.BufferGeometry(),
@@ -466,6 +459,11 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
   moon.scale.setScalar(15);
   scene.add(moon);
 
+  function sendAway(id: string) {
+    pets.get(id)?.leave?.();
+    drop(pets,id);
+  }
+
   function drop<K, T extends { group: THREE.Group }>(map: Map<K, T>,id: K,burst?: number) {
     const one=map.get(id)!;
     if (burst!=null) pool.burst(one.group.position.x,one.group.position.y+.4,one.group.position.z,burst);
@@ -476,6 +474,7 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
 
   function drawGlints(you: You,frame: number) {
     const seen=new Set<number>();
+    found=false;
     for (const [id,x,z,rarity,find] of you.legend?.glints || []) {
       seen.add(id);
       let one=glints.get(id);
@@ -495,6 +494,7 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
     for (const [id,one] of [...glints]) if (!seen.has(id)) {
       // One that vanished underfoot was picked up.
       const near=Math.hypot(one.group.position.x-you.x,one.group.position.z-you.z)<4.5;
+      found||=near;
       drop(glints,id,near ? RARITY_COLORS[one.rarity] : undefined);
     }
   }
@@ -510,18 +510,20 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
       const speed=past ? Math.hypot(spot.x-past.x,spot.z-past.z)/Math.max(dt,.001) : 0;
       const make=companions[flair.pet] ?? FAR_COMPANIONS[flair.pet];
       let one: Pet | null | undefined=pets.get(person.id);
-      if (one && one.pet!==flair.pet) { drop(pets,person.id); one=null; }
+      if (one && one.pet!==flair.pet) { sendAway(person.id); one=null; }
       if (!one) {
-        const model=make ? make(dot) : {group:new THREE.Group(),fly:0,side:0,tick() {}};
-        one={...model,pet:flair.pet,heading:spot.heading,x:spot.x,z:spot.z,due:0};
+        const model=make ? make(home) : {group:new THREE.Group(),fly:0,side:0,tick() {}};
+        one={...model,pet:flair.pet,heading:spot.heading,x:spot.x,z:spot.z,due:0,gone:0};
         world.add(one.group);
         pets.set(person.id,one);
       }
       seen.add(person.id);
+      one.gone=0;
+      one.group.visible=true;
       one.last={x:spot.x,z:spot.z};
       if (make && one.lives) {
-        const others=[...people.values()].flatMap(other=>{ const there=other.id!==person.id && !other.hidden && at(other.id); return there && Math.hypot(there.x-spot.x,there.z-spot.z)<20 ? [there] : []; });
-        one.lives({owner:{x:spot.x,z:spot.z,heading:spot.heading,low:person.role==="snake"},others,sun:toSun,bright,time:frame,dt,still,ground});
+        const others=[...people.values()].flatMap(other=>{ const there=other.id!==person.id && !other.hidden && at(other.id); return there && Math.hypot(there.x-spot.x,there.z-spot.z)<20 ? [{...there,id:other.id}] : []; });
+        one.lives({owner:{x:spot.x,z:spot.z,heading:spot.heading,low:person.role==="snake"},others,found:found && Boolean(person.self),sun:toSun,bright,time:frame,dt,still,ground});
       } else if (make) {
         // It trots a little behind and to the side, and takes its time.
         const side=one.side, back=person.role==="snake" ? .5 : .25;
@@ -549,7 +551,11 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
         }
       }
     }
-    for (const id of [...pets.keys()]) if (!seen.has(id)) drop(pets,id);
+    for (const [id,one] of [...pets]) if (!seen.has(id)) {
+      one.group.visible=false;
+      one.gone+=dt;
+      if (one.gone>WAITS) sendAway(id);
+    }
   }
 
   function drawOmen(omen: Omen | null | undefined,you: You,dt: number,frame: number) {

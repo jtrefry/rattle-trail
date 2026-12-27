@@ -150,7 +150,7 @@ On the live trail, a claim needs an active player. Hikers need a discovered snak
 
 A glint is a find lying on the trail, floating above a glowing ring. More appear a little way ahead as you reach ground you have not walked in this run, and only you see yours. The ring goes from cream through green, blue and purple to gold, the rarest. Walk over one to put it in your pack, then bank it: at a cabin or gate as a hiker, or by hiding as a snake. The longer you go without banking, the higher your **nerve** and the more it is worth. Three bites and most of it is gone.
 
-- Complete a collection to win a companion that walks with you.
+- Complete a collection to win a companion that walks with you. A very small rattlesnake with a kerchief is one of them, and never bites.
 - Ranks teach craft. Amber buys trails of light and charms. Amber is only ever earned by playing.
 - Requests change every day and every week. Each says who is asking, and why. A request belongs to its world: only what you do there counts, and only that world's are shown while you are there. At home the journal has them all.
 - The journal has a next step on its first page, and keeps what you have noticed: the valley has a story, and some secrets.

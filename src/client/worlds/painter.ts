@@ -7,6 +7,7 @@ import * as THREE from "three";
 import type { Ends } from "./ends.ts";
 import type { Ledge, Look, Realm, Spot, There, View, You } from "../api.ts";
 import type { TrailAnimal } from "../animal.ts";
+import type { Noise } from "../body-audio.ts";
 import type { Keeper } from "../lasting.ts";
 import type { Place } from "../music.ts";
 import type { Ground } from "./ground.ts";
@@ -213,13 +214,31 @@ export interface Companion {
   tick(t: number, moving: boolean): void;
   /** One that does not trot behind anybody says itself where it is. Then `fly`, `side` and `tick` are not asked. */
   lives?(now: Company): void;
+  /** Its owner went away, or has another one now. */
+  leave?(): void;
+}
+/** Where a companion may go, and who draws it and hears it. */
+export interface Grounds {
+  /** A soft dot of light. */
+  dot: THREE.Texture;
+  /** The height of the ground, also under water, and that of the water, or null where it is dry. */
+  ground(x: number,z: number): number;
+  water(x: number,z: number): number | null;
+  /** Whether somebody could stand there, as far as the page knows. */
+  free(x: number,z: number): boolean;
+  /** Waits until the graphics card can draw something. */
+  ready(object: THREE.Object3D): Promise<unknown>;
+  /** It makes a small noise there. */
+  hear(what: Noise,at: THREE.Vector3): void;
 }
 /** What a companion with a mind of its own may know. */
 export interface Company {
   /** Whoever it belongs to. A snake is `low`. */
   owner: { x: number; z: number; heading: number; low: boolean };
   /** Everybody else who is near enough to be seen. */
-  others: readonly { x: number; z: number }[];
+  others: readonly { id: string; x: number; z: number }[];
+  /** Whoever it belongs to has found something this moment. */
+  found: boolean;
   /** The way to the sun, and how strong it is just now: 1 at noon in the valley. */
   sun: THREE.Vector3;
   bright: number;

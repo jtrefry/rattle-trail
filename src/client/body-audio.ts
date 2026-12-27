@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 
 // Small noises of a hiker's own: a cough, chattering teeth, a rattle at the
-// belt, and knees. All of them are made here, and none is a recording.
+// belt, knees, and the one button of a hatchling that came along. All of them are made here, and none is a recording.
 import { HIKER_RATE } from "./hiker-audio.ts";
 import type { Rand } from "./maps.ts";
 
-export type Noise="cough" | "teeth" | "rattle" | "knee" | "wrap" | "better" | "gulp";
+export type Noise="cough" | "teeth" | "rattle" | "knee" | "wrap" | "better" | "gulp" | "button";
 
 const tau=2*Math.PI;
 
@@ -17,7 +17,7 @@ function ringing(hz: number,width: number) {
 }
 
 export function noiseSamples(what: Noise,female=false,rand: Rand=Math.random) {
-  const lasts={cough:1.6,teeth:.55,rattle:.42,knee:.5,wrap:.7,better:1.3,gulp:.6}[what], out=new Float32Array(Math.ceil(HIKER_RATE*lasts));
+  const lasts={cough:1.6,teeth:.55,rattle:.42,knee:.5,wrap:.7,better:1.3,gulp:.6,button:.5}[what], out=new Float32Array(Math.ceil(HIKER_RATE*lasts));
   /** A burst of air through a throat, with a voice in it. */
   function burst(at: number,long: number,level: number,voiced: number) {
     const size=female ? 1.15 : 1, low=ringing(520*size,210), mid=ringing(1080*size,330), high=ringing(2700*size,900), start=Math.floor(at*HIKER_RATE), many=Math.floor(long*HIKER_RATE);
@@ -46,6 +46,11 @@ export function noiseSamples(what: Noise,female=false,rand: Rand=Math.random) {
     for (let at=0;at<.34;at+=1/52) {
       const loud=Math.sin(Math.PI*Math.min(1,at/.34+.08))*(.7+.5*rand());
       click(at,3400,700,.30*loud); click(at+.006,6100,1100,.24*loud); click(at+.011,8700,1600,.15*loud);
+    }
+  } else if (what==="button") {
+    // One hollow ring has nothing to knock against but the tail. Three light shakes, with air between them, and nothing of the long dry buzz that warns.
+    for (const [at,loud] of [[0,.7],[.14,1],[.28,.8]] as const) for (let i=0;i<4;i++) {
+      click(at+i*.024,5200,520,.11*loud*(1-i*.18)); click(at+i*.024+.004,7900,900,.06*loud);
     }
   } else if (what==="knee") {
     // A hinge that wants oil: it sticks and slips, slower and slower, and then it cracks.

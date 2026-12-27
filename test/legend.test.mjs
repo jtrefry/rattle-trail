@@ -10,7 +10,7 @@ const marvels=read("src/client/marvels.ts");
 /** The names of the entries in one of the page's tables. */
 const entries=(source,start)=>{
   const table=source.slice(source.indexOf(start)).split("\n};")[0];
-  return new Set([...table.matchAll(/^  (\w+)[:(]/gm)].map(match=>match[1]));
+  return new Set([...table.matchAll(/^  (\w+)[:(,]/gm)].map(match=>match[1]));
 };
 const sets=goods.slice(goods.indexOf("pub const SETS"),goods.indexOf("pub fn finds()"));
 

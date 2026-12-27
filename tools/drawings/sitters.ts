@@ -7,7 +7,9 @@
 // and `form-STONE` for the six patterns of the valley.
 import * as THREE from "three";
 import type { Pose } from "../../src/client/book/ink.ts";
-import { eyes } from "../../src/client/book/sit.ts";
+import { eyes, posed, sit } from "../../src/client/book/sit.ts";
+import { kerchief } from "../../src/client/companions/kerchief.ts";
+import { NOODLE } from "../../src/client/companions/noodle.ts";
 import { leadFor } from "../../src/field-guide.ts";
 import type { There, View, You } from "../../src/client/api.ts";
 import { setClock } from "../../src/client/clock.ts";
@@ -15,7 +17,7 @@ import { makeLizard } from "../../src/client/lizard.ts";
 import { companions, stagModel, thunderModel } from "../../src/client/marvels.ts";
 import { FINISHES } from "../../src/client/worlds/finishes.ts";
 import { FAR_COMPANIONS, PAINTERS } from "../../src/client/worlds/index.ts";
-import type { Now, Painter, Source } from "../../src/client/worlds/painter.ts";
+import type { Grounds, Now, Painter, Source } from "../../src/client/worlds/painter.ts";
 import { sleeper } from "../../src/client/worlds/hall/sleeper.ts";
 import { season } from "../../src/client/worlds/thaw/seasons.ts";
 import { limb, matte, painted, put, rock, stoneRing } from "../../src/client/worlds/props.ts";
@@ -373,10 +375,19 @@ const LIGHTS: Record<string, () => THREE.Object3D>={
     return all;
   },
 };
-function pet(id: string): Sitter | null {
+/** Flat ground, and nobody who hears anything. */
+const NOWHERE: Grounds={dot:new THREE.Texture(),ground:()=>0,water:()=>null,free:()=>true,ready:async()=>{},hear() {}};
+/** In its coil like any of them, and with its kerchief on. */
+async function hatchling(): Promise<Sitter> {
+  const animal=await sit(NOODLE,made,true), cloth=kerchief();
+  cloth.follow(animal.motion);
+  animal.object.add(cloth.object);
+  return {...posed(animal,NOODLE,1.5),done:()=>animal.dispose()};
+}
+function pet(id: string): Sitter | null | Promise<Sitter> {
+  if (id==="noodle") return hatchling();
   if (LIGHTS[id]) return {object:LIGHTS[id]()};
-  // Only those two would have needed a dot of light.
-  const one=companions[id]?.(new THREE.Texture()) ?? FAR_COMPANIONS[id]?.();
+  const one=companions[id]?.(NOWHERE) ?? FAR_COMPANIONS[id]?.();
   one?.tick(.4,false);
   // They hold still, and close together, for as long as it takes.
   if (id==="butterflies") one!.group.children.forEach((each,i)=>{ each.position.set(.2*(i-1),.16*(i%2),0); each.rotation.set(.9,[.5,-.4,.2][i]!,0); });
@@ -436,7 +447,7 @@ const COVERS: Record<string, () => THREE.Object3D>={
 const LYING=new THREE.Vector3(-.35,.32,1).normalize();
 /** Far enough above to see what is inside. */
 const OVER=new THREE.Vector3(-.3,.85,1).normalize();
-const THINGS: Record<string, (id: string) => Sitter | null | Promise<Sitter>>={
+const THINGS: Record<string, (id: string) => Sitter | null | Promise<Sitter | null>>={
   pet,
   find:id=>FIND_IDS.includes(id) ? {object:findModel(id),eye:LYING} : null,
   cover:id=>COVERS[id] ? {object:COVERS[id](),eye:id==="beyond" || id==="finds" ? OVER : LYING} : null,

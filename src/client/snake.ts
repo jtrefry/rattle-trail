@@ -65,6 +65,9 @@ const AGES: Partial<Record<string, { size: number; head: number; girth: number }
   juvenile: { size: .7, head: 1.16, girth: .96 },
 };
 
+/** How much larger the head of somebody's own hatchling is than that. */
+const PET_HEAD = 1.75;
+
 /** How large a snake is drawn on the trail. A life-size one is lost in the
  * grass, so the trail draws it large enough to see and to fit its bite. The
  * collection and the pictures keep the true size. */
@@ -80,7 +83,7 @@ export function stageOf(stage: string | null | undefined): keyof typeof TRAIL_SI
 /** What each snake does with its rattle just now. */
 const tails = new WeakMap<TrailAnimal, Tail>();
 
-export async function createTrailSnake(look: Traits & { stance?: string; size?: number | null } | null, options: Pick<CreateAnimalOptions, "ground" | "water" | "position" | "heading"> & { quality?: SnakeQuality; onTrail?: boolean; first?: boolean }): Promise<TrailAnimal> {
+export async function createTrailSnake(look: Traits & { stance?: string; size?: number | null } | null, options: Pick<CreateAnimalOptions, "ground" | "water" | "position" | "heading"> & { quality?: SnakeQuality; onTrail?: boolean; /** Somebody's own hatchling: with the large round head of a baby, and its rattle up even while it crawls. */ pet?: boolean; first?: boolean }): Promise<TrailAnimal> {
   const traits = look || {};
   const seed = Math.max(1, Number(traits.markSeed) || 1);
   const stage = traits.stage || "adult";
@@ -100,7 +103,7 @@ export async function createTrailSnake(look: Traits & { stance?: string; size?: 
       rattleSegs: ringCount({ ...traits, stage }),
       fangs: traits.fangs,
       rattleSplit: traits.rare === "splitRattle",
-      shape: { girth: (GIRTH[traits.build!] || 1) * (FINISHES[traits.finish!]?.girth ?? 1) * (young?.girth ?? 1) * (options.onTrail ? TRAIL_GIRTH : 1), head: young?.head ?? 1 },
+      shape: { girth: (GIRTH[traits.build!] || 1) * (FINISHES[traits.finish!]?.girth ?? 1) * (young?.girth ?? 1) * (options.onTrail ? TRAIL_GIRTH : 1), head: (young?.head ?? 1) * (options.pet ? PET_HEAD : 1) },
       coat: {
         seed,
       },
@@ -110,7 +113,7 @@ export async function createTrailSnake(look: Traits & { stance?: string; size?: 
   paintSnakeSkin(animal, traits, made);
   drawByWidth(animal, made.versions, light);
   raiseTongue(animal);
-  tails.set(animal,raiseRattle(animal,traits.finish));
+  tails.set(animal,raiseRattle(animal,options.pet || traits.finish==="vesper-sun"));
   if (options.onTrail) overSigns(animal.object);
   if ((traits.stance || "coil") === "coil") {
     animal.play("coil");
@@ -146,8 +149,8 @@ export interface SnakeActor extends Partial<Crawler> {
   through?: number | null;
 }
 
-/** What a snake is doing. `prey` is what it strikes at, if anybody knows, and `calm` is for somebody who asked for less motion. */
-export type SnakePose = Pick<SnakeSeen, "facingX" | "facingZ" | "jumping" | "jumpUntil"> & Partial<Pick<SnakeSeen, "stance" | "rattled" | "shade" | "hidden">> & { prey?: THREE.Vector3 | null; calm?: boolean };
+/** What a snake is doing. `prey` is what it strikes at, if anybody knows, and `calm` is for somebody who asked for less motion. One that is `glad` shakes its rattle at nobody, and stays as it lies. A `brisk` one lies down in no time. */
+export type SnakePose = Pick<SnakeSeen, "facingX" | "facingZ" | "jumping" | "jumpUntil"> & Partial<Pick<SnakeSeen, "stance" | "rattled" | "shade" | "hidden">> & { prey?: THREE.Vector3 | null; calm?: boolean; glad?: boolean; brisk?: boolean };
 
 /** Whether it already sits up in its coil. */
 const sits = ({motion}: TrailAnimal) => motion.layer.postures.some(({name,target}) => name==="sit" && target>0);
@@ -177,7 +180,7 @@ export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number)
   const giant = isGiant(animal), tail = tails.get(animal);
   if (tail) {
     tail.up = lies;
-    tail.shakes = Boolean(person.rattled);
+    tail.shakes = Boolean(person.rattled || person.glad);
     tail.calm = Boolean(person.calm);
     tail.hold = tail.always ? "high" : person.hidden ? "hidden" : person.rattled ? "buzz" : "up";
   }
@@ -236,7 +239,7 @@ export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number)
   if (coiled || striking) animal.stop();
   else animal.follow(followPos,followVel,{heading});
   // Whoever hides has no seven seconds to lie down in. A giant cannot hurry.
-  const hurry = person.hidden && animal.motion.script && !giant ? 2.6 : 1;
+  const hurry = (person.hidden || person.brisk) && animal.motion.script && !giant ? 2.6 : 1;
   windUp(animal.motion,x,z,()=>advanceSnakeRig(animal,dt,striking,coiled,hurry));
   // One that was disturbed goes on with its coil where it left it.
   const whole = !animal.motion.script && (actor.winding?.done ?? true);
