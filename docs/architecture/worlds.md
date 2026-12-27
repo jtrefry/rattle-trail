@@ -332,7 +332,7 @@ A scene has sounds, too. `stage.sound` has `tone` and `rustle` for small ones. `
 Five things to keep in mind:
 
 - `now.time` stands still for anyone who asked for less motion, so anything that sways should use it. `now.phase` and the dials go on, because they say what is true.
-- A page opens on a phone too. Share materials through `matte`, and let `weld`, `cover`, and `herd` do their work. Aim for less than 200,000 triangles in view on a phone. `stage.phone` says when it is one.
+- A page opens on a phone too. Share materials through `matte`, and let `weld`, `cover`, and `herd` do their work. Aim for less than 200,000 triangles in view on a phone. And draw no more than 150 things on it. What only throws a shadow counts twice, unless it goes through `onlyShadow` (`unseen.ts`). `stage.phone` says when it is one.
 - Nothing may hide a snake. Cover lies flat round every snake and find near the player, and Plume's fog thins in front of them. Both read `plain` in `cover.ts`, and so should anything new that could get in the way.
 - Words are never seen the wrong way round. A sheet of paper gets its look from `oneSided` in `worlds/ink.ts`, and is blank behind. A painted board comes from `signFace` in `waymarks.ts`, and has a bare wooden back.
 - Color is never the only sign. The gauge says it in words, and in how the hiker breathes.
@@ -389,7 +389,7 @@ The same shares belong in `ground.shares`, so that the ground changes with what 
 **What the haze takes goes over into what stands behind it.** The haze once had the color of the empty sky, so a far tree in front of a dark hill was a pale hole in that hill, and a far tower cut a piece out of a planet. Now the sky, the sun, the planets and the far hills are drawn first, and then copied (`behind.ts`). A thing never has more haze on it than the hill behind it, and once it is lost it is that hill, dot for dot. This asks two things of whoever paints:
 
 - Whatever belongs behind the haze has a `renderOrder` below -10 and is not `transparent`: use `SHEER` from `vista.ts` for what one can see through. Everything else has a larger one.
-- Nothing is seen from farther off than the haze goes. A landmark must be, so let it loom (`vesper/looming.ts`), or draw it into the sky like the far hills. If the haze should also take less of it than of other things, define `HAZE_SHARE` in its shader, as the Sunstair does.
+- Nothing is seen from farther off than the haze goes. A landmark must be, so let it loom (`vesper/looming.ts`), or draw it into the sky like the far hills. What looms has no ground under it, because the ground that is drawn ends at 142 meters. So say to `truly` at what height the haze begins to take its foot, and how far down it has all of it. If the haze should also take less of the rest than of other things, say that there too, as the Sunstair does.
 
 `test/haze.test.mjs` stands a black wall in every world, near and far, and looks for one dot that is paler than what is behind it.
 

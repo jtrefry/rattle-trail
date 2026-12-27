@@ -13,7 +13,7 @@ import { makeMarks, TIED } from "./ledge-marks.ts";
 import { mesa } from "./ledge-rocks.ts";
 import { step } from "./ledge-step.ts";
 import { brackets, stump } from "./ledge-stump.ts";
-import { grained, matte, put, rock, weld } from "./props.ts";
+import { grained, matte, put, rock, sizeOf, weld } from "./props.ts";
 import { playing } from "./scene.ts";
 import { surface } from "./surfaces.ts";
 import { taking } from "./taking.ts";
@@ -336,8 +336,9 @@ export function buildLedges(ledges: readonly Ledge[],painter: Painter,stand: (ob
   for (const ledge of ledges) {
     const look=painter.ledges?.[ledge.id];
     if (!look) { console.warn("Nothing draws the ledge "+ledge.id); continue; }
-    const rock=model(ledge,look), one=makeMarks(rock,ledge,look.top,look.rag ?? 0xd9583a);
+    const bare=model(ledge,look), one=makeMarks(bare,ledge,look.top,look.rag ?? 0xd9583a), rock=weld(bare);
     rock.add(one.whole);
+    rock.userData=sizeOf(rock);
     marks.set(ledge.id,one);
     solid.add(stand(rock,ledge.shelf.x,ledge.shelf.z));
   }

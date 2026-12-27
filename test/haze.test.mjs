@@ -57,3 +57,25 @@ test("the haze leaves the Sunstair to steer by, from the middle of the world",{t
     assert.deepEqual(stage.errors,[]);
   } finally { stage.close(); }
 });
+
+test("the Sunstair stands on its hill, from everywhere and at every hour",{timeout:patience(400000),skip},async()=>{
+  const stage=await openStage({width:240,height:150,smooth:false,realm});
+  try {
+    await stage.enter("vesper");
+    await stage.run(`window.dots=()=>{ const c=document.querySelector("canvas"),gl=c.getContext("webgl2"),all=new Uint8Array(4*c.width*c.height); gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,all); return all; }, 1`);
+    // Before the camp, in front of Sail Wood, from the far east, and high in the air. From nearer by the ground reaches as far as its foot, and hides the hill.
+    for (const [x,z,up] of [[5958,-30,2.6],[5868,10,2.6],[6390,30,2.6],[5958,-30,20]]) for (const phase of [.2,.565,.8]) {
+      const yaw=Math.atan2(5580-x,66+z)*180/Math.PI, look={x,z,yaw,pitch:up>9 ? -3 : 0,phase,up,fov:16};
+      const seen=async on=>{ await stage.run(`stage.scene.getObjectByName("sunstair").children[0].visible=${on}, 1`); await stage.draw("vesper",look,12); };
+      await seen(true);
+      await stage.run("window.rock=dots(), 1");
+      await seen(false);
+      // How much of a difference it makes in the middle of the picture, in each row from the ground up.
+      const rows=await stage.run(`(()=>{ const none=dots(), wide=240, rows=[]; for (let y=0;y<150;y++) { const all=[]; for (let x=114;x<126;x++) { const i=4*(y*wide+x); all.push(Math.abs(rock[i]-none[i])+Math.abs(rock[i+1]-none[i+1])+Math.abs(rock[i+2]-none[i+2])); } rows.push(all.sort((a,b)=>a-b)[6]); } return rows; })()`);
+      const most=Math.max(...rows), foot=rows.findIndex(one=>one>2), step=Math.max(...rows.slice(foot,foot+2));
+      assert.ok(most>60,`from ${[x,z,up]} at ${phase} one hardly sees it: ${rows}`);
+      assert.ok(step<.3*most,`from ${[x,z,up]} at ${phase} it ends at once above the ground, as if it hung in the air: ${rows}`);
+    }
+    assert.deepEqual(stage.errors,[]);
+  } finally { stage.close(); }
+});

@@ -15,6 +15,7 @@ import { stony } from "../clad.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { clad } from "../surfaces.ts";
+import { onlyShadow } from "../unseen.ts";
 import { over } from "../../brink.ts";
 import { daylight, HALF as END_OF_WORLD, lightHigh, sunColor, sunHigh } from "./light.ts";
 import { lookouts } from "./lookouts.ts";
@@ -37,21 +38,28 @@ function sunlit<T extends THREE.Material>(look: T): T {
       THREE.ShaderChunk.lights_fragment_begin.replace("getDirectionalLightInfo( directionalLight, directLight );","getDirectionalLightInfo( directionalLight, directLight );directLight.color*=smoothstep(-.03,.03,steep-hidden_);"));
   });
 }
+/** So much air lies between it and the camp that the light from there comes as red as that of any low sun. */
+const EMBER=new THREE.Color(1,.5,.27);
 /** The light that lies on the tower itself, and how far the sun rises there in one meter. */
 const crown={value:new THREE.Color()}, shaded={value:.5}, share={value:1}, thin={value:1};
 /**
  * It stands so far west that it is never out of the sun. So when it is night
  * for whoever looks, its edges still burn, and the light that comes over the
  * top runs down the stair. That is how one steers by it in the dark.
+ *
+ * What lies under the ground is its hill (`hill`), and that hardly burns.
  */
 const crowned=<T extends THREE.Material>(look: T)=>rework(look,"crowned",shader=>{
   Object.assign(shader.uniforms,{crown,over:shaded,thin});
-  truly(shader,share);
   // One steers by it, so the haze takes less of it than of anything else.
-  shader.fragmentShader="#define HAZE_SHARE thin\nuniform vec3 crown;uniform float over,thin;\n"+shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+  // Seen from the wood, the ground that is drawn ends five meters below its foot, so there must be nothing left of the hill.
+  truly(shader,share,[4,-5],"thin");
+  // However near it is drawn, the hill lies behind all the ground that one sees well through the haze, which is 92 meters.
+  shader.vertexShader=shader.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\nif (position.y<-1.) gl_Position.z=(projectionMatrix[3][2]/92.-projectionMatrix[2][2])*gl_Position.w;");
+  shader.fragmentShader="uniform vec3 crown;uniform float over,thin;\n"+shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
     {
       float edge=1.-abs(dot(normal,normalize(vViewPosition)));
-      totalEmissiveRadiance+=crown*(pow(edge,3.)+.55*smoothstep(-.05,.03,over-hidden_)*smoothstep(.02,.3,edge));
+      totalEmissiveRadiance+=crown*smoothstep(-7.,5.,high_)*(pow(edge,3.)+.3*smoothstep(-.05,.03,over-hidden_)*smoothstep(.02,.3,edge));
     }`);
 });
 const skin=()=>clad("vesper-rock","sunstair",()=>crowned(sunlit(stony("vesper-rock",{size:3.1,color:0xffc09a,deep:1.25,black:.301}))));
@@ -194,6 +202,25 @@ function steps(across: number,low=0) {
   return shape.done();
 }
 
+/**
+ * The hill it stands on, for whoever is far away. The ground ends at 142
+ * meters, and from the camp the foot of the rock is seen well over that end:
+ * without a hill, there was sky under it. The hill goes down from the foot on
+ * all sides, under the ground there is, so nobody who comes near sees it.
+ */
+function hill() {
+  const shape=new Shape(), shade=new THREE.Color(), AROUND=40, OUT=[-5,0,4,9,15,24,38,60,100];
+  for (const out of OUT) for (let i=0;i<=AROUND;i++) {
+    const turn=2*Math.PI*(i%AROUND)/AROUND, ahead=Math.cos(turn), aside=Math.sin(turn);
+    const up=(FOOT+BACK)/2+ahead*(27+out), left=aside*(12+out), rough=noise(3*ahead+out/30,3*aside+7);
+    const y=.7-15*(1-Math.exp(-Math.max(0,out)/28))*(1+.2*rough);
+    shade.copy(DUST).lerp(BEDS[1]!,.35+.3*noise(up/9,left/9)).multiplyScalar(.9+.1*rough);
+    shape.add(up,left,y,shade,[up,left,.1]);
+  }
+  shape.sheet(0,OUT.length,AROUND+1);
+  return shape.done();
+}
+
 /** Boulders and grit that came off it, all round its foot. */
 function fallen(count: number) {
   const parts: THREE.BufferGeometry[]=[], at=new THREE.Vector3(), shade=new THREE.Color();
@@ -229,19 +256,23 @@ export function sunstair({group,phone,solid,eyes}: Stage) {
   const [wild,cut]=tower(phone ? .75 : 1.25,phone ? 2 : 4), walls=new THREE.Mesh(mergeGeometries([wild,fallen(phone ? 40 : 90)]),look);
   const tread=new THREE.Mesh(mergeGeometries([cut,steps(phone ? 4 : 8)]),smooth());
   tread.receiveShadow=true;
-  near.add(walls,tread,tallies(phone),suns());
-  const plain=mergeGeometries([...tower(.22,1,true)]), far=new THREE.Mesh(mergeGeometries([plain,steps(1)]),look);
+  const plain=mergeGeometries([...tower(.22,1,true)]), mound=hill(), under=new THREE.Mesh(mound,look);
+  near.add(walls,tread,tallies(phone),suns(),under);
+  const far=new THREE.Mesh(mergeGeometries([plain,steps(1),mound]),look);
   // What throws the shadow is simple, and lies a little inside of what is seen.
-  const caster=new THREE.Mesh(mergeGeometries([plain,steps(1,.3)]),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
-  caster.castShadow=true;
+  const caster=onlyShadow(new THREE.Mesh(mergeGeometries([plain,steps(1,.3)]),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false})));
   const kites=lookouts(walls);
   all.add(near,far,caster,kites);
   all.position.set(MIDDLE.x,0,MIDDLE.z);
   // Vesper is round. Whoever walks over its east end has the rock in front of them.
   const place=new THREE.Group().add(all), beside=new THREE.Vector3();
+  place.name="sunstair";
   group.add(place);
-  // The camera only needs to know the shape of it.
-  solid.push(far);
+  // The camera only needs to know the shape of it, without the hill.
+  const shell=new THREE.Mesh(mergeGeometries([plain,steps(1)]));
+  shell.visible=false;
+  all.add(shell);
+  solid.push(shell);
   const loom=looming(all);
   return (now: Now,middle: number)=>{
     // It comes up behind the rise with every step, as anything does behind a horizon.
@@ -253,10 +284,11 @@ export function sunstair({group,phone,solid,eyes}: Stage) {
     steep.value=Math.tan(lightHigh(high));
     shaded.value=Math.tan(lightHigh(sunHigh(ahead ? own : there.sun)));
     // By day the sky behind it is brighter than any edge.
-    crown.value.copy(sunColor(own)).multiplyScalar((2.2-2.1*rise(-60,60,meters))*rise(60,140,away)*(1-day));
+    crown.value.copy(sunColor(own)).multiply(EMBER).multiplyScalar((2.2-2.1*rise(-60,60,meters))*rise(60,140,away)*(1-day));
     near.visible=away<(phone ? PHONE : PLAIN);
     thin.value=1-.6*rise(40,100,away);
     far.visible=!near.visible;
+    under.visible=away>90;
     caster.visible=away<130;
     kites.visible=away<95;
     share.value=loom(beside);

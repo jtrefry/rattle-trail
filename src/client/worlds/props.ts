@@ -63,6 +63,13 @@ export function grained(shader: Compiled) {
     diffuseColor.rgb*=.62+.76*(.55*texture2D(grain,flatly*.31).r+.45*texture2D(grain,flatly*1.7+.3).r);`);
 }
 
+/** How high something goes over the ground it stands on, and how far to its sides, so that nobody draws it where the haze has all of it. */
+export interface Size { high: number; wide: number }
+export function sizeOf(object: THREE.Object3D): Size {
+  const {min,max}=new THREE.Box3().setFromObject(object);
+  return {high:max.y,wide:Math.max(-min.x,max.x,-min.z,max.z)};
+}
+
 // ---- Fewer, larger pieces ----
 
 /**

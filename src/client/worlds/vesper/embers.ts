@@ -109,6 +109,10 @@ export function embers(): Creature {
     // Beside a Pacer they stay low, where the ground is still warm.
     const trails=there.creatures.some(([x,z],i)=>now.realm.creatures[i]==="pacer" && Math.hypot(x-object.position.x,z-object.position.z)<24);
     const worn=there.marks.some(mark=>mark.kind==="coat" && mark.which===1);
+    // The camera does not look as far as this.
+    const seen=away<190;
+    for (const part of all.parts) part.visible=seen;
+    if (!seen) { near=0; return; }
     near+=((!worn && you.role==="hiker" && away<11 && keepsStill(now)>1 ? 1 : 0)-near)*Math.min(1,dt*.9);
     // Seen from the swarm, which may be turned.
     const px=dx*low-dz*side, pz=dx*side+dz*low;

@@ -13,6 +13,7 @@ import { blaze, veil } from "../haze.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { clad } from "../surfaces.ts";
+import { onlyShadow } from "../unseen.ts";
 import { HALF } from "./light.ts";
 import { looming, truly } from "./looming.ts";
 import { asEver } from "./sunrise.ts";
@@ -88,7 +89,7 @@ const from=new THREE.Vector3();
 /** Its edges glow like something that stands before a fire. */
 const share={value:1};
 const glowing=<T extends THREE.Material>(look: T)=>rework(look,"furnace",shader=>{
-  truly(shader,share);
+  truly(shader,share,[11,1]);
   shader.fragmentShader=shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
     {
       vec3 look=normalize(vFogWay),out_=inverseTransformDirection(normal,viewMatrix);
@@ -104,8 +105,7 @@ export function furnaceGate({group,realm,height,phone,solid,sound,eyes}: Stage) 
   const rock=new THREE.Mesh(mergeGeometries([both(phone ? 18 : 30,phone ? 2 : 4),...spots.map(([x,z],i)=>rubble(i+1,phone ? 12 : 24).translate(x-GATE.x,height(x,z),z-GATE.z))]),clad("vesper-rock","gate",()=>glowing(stony("vesper-rock",{size:3.4,color:0xffb090,deep:1.3,black:.301}))));
   const far=new THREE.Mesh(both(9,1),clad("vesper-rock","gate-far",()=>glowing(new THREE.MeshStandardMaterial({color:0xb06a50,roughness:.95,vertexColors:true}))));
   // What throws the shadow lies inside of what is seen, or the side in the sun would have dark patches.
-  const caster=new THREE.Mesh(both(9,1,.78),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
-  caster.castShadow=true;
+  const caster=onlyShadow(new THREE.Mesh(both(9,1,.78),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false})));
   rock.receiveShadow=true;
   near.add(rock);
   all.add(near,far,caster);

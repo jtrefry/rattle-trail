@@ -41,6 +41,7 @@ import { WAKES } from "../layout.ts";
 import { makeEvents } from "./events/index.ts";
 import { campTent } from "./worlds/camp.ts";
 import { airWell, grain, lump, matte, put, ringStones, stoneRing, weld } from "./worlds/props.ts";
+import type { Size } from "./worlds/props.ts";
 
 /** Into how many parts the shape and the picture of a square of ground divide. */
 const CELLS=32, DOTS=96;
@@ -626,7 +627,10 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       if (turned) for (const {parts,plain,faint} of crowds) for (const {herd} of [...parts,...plain,...faint]) herd.show(sight);
       const lost=(high: number)=>light.reach ?? lostAt(light,high);
       place(focus,reach,lost);
-      for (const one of stood) one.visible=Math.hypot(nearest(one.position.x,focus.x)-focus.x,one.position.z-focus.z)<Math.max(reach,lost(Infinity))+20;
+      for (const one of stood) {
+        const {high=Infinity,wide=20}=one.userData as Partial<Size>;
+        one.visible=Math.hypot(nearest(one.position.x,focus.x)-focus.x,one.position.z-focus.z)<Math.max(reach,lost(high))+wide;
+      }
       cover?.follow(now,sight,turned);
       const heard=ringHears(you,view);
       rings.forEach(({glow},i)=>{

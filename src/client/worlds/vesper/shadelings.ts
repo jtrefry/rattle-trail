@@ -13,6 +13,7 @@ import type { Now, Stage } from "../painter.ts";
 import { limb } from "../props.ts";
 import { cues, playing } from "../scene.ts";
 import { starlit } from "../thin.ts";
+import { onlyShadow } from "../unseen.ts";
 import { awed, toSun } from "./awe.ts";
 import { SIGNS, WHITE } from "./flare.ts";
 import { daylight, lightHigh, sunWay } from "./light.ts";
@@ -228,7 +229,7 @@ export function shadelings(stage: Stage) {
     /** An arm on the ground, one meter long, with one finger out. */
     const arm=(()=>{ const at=[[-.055,0],[-.05,.72],[-.085,.76],[-.08,.84],[-.032,.86],[-.022,1.04],[0,1.07],[.022,1.04],[.03,.86],[.075,.82],[.07,.75],[.05,.72],[.055,0]] as const, flat=new THREE.Shape(at.map(([x,z])=>new THREE.Vector2(x,-z))); return new THREE.ShapeGeometry(flat).rotateX(-Math.PI/2); })();
     const bodies=Array.from({length:MOST},()=>{
-      const ears=[-1,1].map(side=>{ const ear=new THREE.Mesh(new THREE.SphereGeometry(.05,8,10).scale(1,5.6,1).translate(0,.27,0),unseen); ear.position.set(side*.075,1.7,0); ear.castShadow=true; ear.raycast=()=>{}; return ear; });
+      const ears=[-1,1].map(side=>{ const ear=new THREE.Mesh(new THREE.SphereGeometry(.05,8,10).scale(1,5.6,1).translate(0,.27,0),unseen); ear.position.set(side*.075,1.7,0); ear.raycast=()=>{}; return onlyShadow(ear); });
       const eyes=[-1,1].map(()=>{ const eye=new THREE.Mesh(new THREE.CircleGeometry(.032,14).rotateX(-Math.PI/2),pale); eye.renderOrder=4; eye.raycast=()=>{}; return eye; });
       const points=new THREE.Mesh(arm,dark), head=new THREE.Group();
       points.renderOrder=3;
@@ -239,7 +240,7 @@ export function shadelings(stage: Stage) {
     });
     // The other hand, for a wave that comes late: only its shadow can be seen.
     const waves=new THREE.Group(), hand=new THREE.Group();
-    const cast_=(shape: THREE.BufferGeometry,parent: THREE.Object3D)=>{ const part=new THREE.Mesh(shape,unseen); part.castShadow=true; part.raycast=()=>{}; parent.add(part); };
+    const cast_=(shape: THREE.BufferGeometry,parent: THREE.Object3D)=>{ const part=onlyShadow(new THREE.Mesh(shape,unseen)); part.raycast=()=>{}; parent.add(part); };
     cast_(new THREE.CapsuleGeometry(.05,.62,4,8).translate(0,.33,0),hand);
     cast_(new THREE.SphereGeometry(.085,10,8).scale(1,1,.6).translate(0,.72,0),hand);
     for (let i=0;i<4;i++) cast_(new THREE.CapsuleGeometry(.018,.1,3,6).rotateZ(.32*(1.5-i)).translate(.055*(i-1.5),.83,0),hand);

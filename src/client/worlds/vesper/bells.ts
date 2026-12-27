@@ -146,9 +146,11 @@ export const bellParts=(radius: number,fine: boolean)=>bell(radius,3,glassy(),fi
 
 /** One that somebody can breathe from. It fills when the light passes, and sinks once it is empty. */
 export function breathBell(): Source {
-  const own={value:.08}, seed=Math.floor(60*speck(count++,3)), object=bell(.42,seed,glassy(own),2);
+  const own={value:.08}, seed=Math.floor(60*speck(count++,3)), object=bell(.42,seed,glassy(own),2), stalk=object.children[1]!;
   let was: boolean | null=null;
-  return {object,show(full,{dt}) {
+  return {object,show(full,{dt,focus}) {
+    // From here on it is a dot, and a phone has better things to draw.
+    stalk.visible=Math.hypot(object.position.x-focus.x,object.position.z-focus.z)<40;
     if (was===null) own.value=full ? 1 : .08;
     was=full;
     own.value+=((full ? 1 : .08)-own.value)*Math.min(1,dt*(full ? 1.6 : .9));

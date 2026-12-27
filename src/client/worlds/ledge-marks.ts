@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import type { Ledge } from "../api.ts";
 import { noise, speck } from "./painter.ts";
-import { matte, put } from "./props.ts";
+import { matte, put, weld } from "./props.ts";
 
 /** Where the stake stands, out from the middle of the shelf, and how far to one side of where people step over. */
 export const TIED={rock:-1.5,hole:2.05,aside:.6};
@@ -16,7 +16,8 @@ const TALL=1.3, LONG=.95, FOLDS=10;
 function rag(color: number) {
   const shape=new THREE.PlaneGeometry(1,1,FOLDS,1), at=shape.attributes.position!, cloth=new THREE.Mesh(shape,matte(color,{side:THREE.DoubleSide,roughness:1}));
   cloth.castShadow=true;
-  cloth.frustumCulled=false;
+  // It is found within this however the wind has it.
+  shape.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1.2*LONG);
   return {cloth,
     fly(time: number,[wx,wz]: readonly [number, number],turned: number) {
       const hard=Math.min(1,Math.hypot(wx,wz)/3), droop=1.45-1.2*hard;
@@ -60,8 +61,6 @@ export function makeMarks(rock: THREE.Object3D,{wide,high,foot,shelf}: Ledge,pal
   put(stake,new THREE.CylinderGeometry(.036,.036,.03,8),rust,0,TALL-.075,0);
   put(stake,new THREE.TorusGeometry(.062,.011,6,16),iron,0,.3,.058).rotation.set(.35,0,0);
   const {cloth,fly}=rag(color);
-  cloth.position.set(0,TALL-.17,0);
-  stake.add(cloth);
   put(stake,new THREE.TorusGeometry(.029,.014,6,12),cloth.material as THREE.Material,0,TALL-.17,0).rotation.x=Math.PI/2;
 
   // A ring in the wall, at the height of a hand, and what is left of somebody's rope.
@@ -98,5 +97,11 @@ export function makeMarks(rock: THREE.Object3D,{wide,high,foot,shelf}: Ledge,pal
   scratches.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
   scratches.setAttribute("normal",new THREE.Float32BufferAttribute(ways,3));
   put(whole,scratches,matte(pale,{roughness:1})).castShadow=false;
-  return {whole,fly:(time: number,wind: readonly [number, number])=>fly(time,wind,side)};
+  // All that keeps still is drawn at once, and only the rag by itself.
+  const joined=weld(whole), pole=new THREE.Group();
+  pole.applyMatrix4(stake.matrixWorld);
+  cloth.position.set(0,TALL-.17,0);
+  pole.add(cloth);
+  joined.add(pole);
+  return {whole:joined,fly:(time: number,wind: readonly [number, number])=>fly(time,wind,side)};
 }
