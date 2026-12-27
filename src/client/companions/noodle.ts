@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Noodle the hatchling: a rattlesnake like all the others of the trail, but a

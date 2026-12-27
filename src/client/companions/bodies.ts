@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The five companions that Procedural Animals can build: a fox, a raven, a

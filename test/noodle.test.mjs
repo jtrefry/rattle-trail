@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Noodle the hatchling walks with somebody. This lets the real one do it, over

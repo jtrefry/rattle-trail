@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // How a companion keeps beside somebody. It goes where they go, a little to one

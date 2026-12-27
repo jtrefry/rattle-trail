@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Puddle the frog. A frog does not walk: it sits, and then it is somewhere else.
@@ -12,8 +11,8 @@ import { alive } from "./alive.ts";
 const FAR=.6, LONGEST=5.6;
 /** How high a leap goes: so much, and more for each meter. */
 const HIGH=.09, MORE=.075;
-/** A frog in a hurry is quicker than the package thinks. */
-const QUICK=1.8, TURNS=2.6;
+/** A frog in a hurry is quicker than the package thinks, as it leaps and as it turns, and quicker still for each meter that it is farther behind than `BEHIND`. */
+const QUICK=1.8, TURNS=4.5, HURRY=.2, BEHIND=2;
 /** It leaps once it faces the right way, as nearly as this, in radians. */
 const FACES=.3;
 /** Seconds from the moment it decides until it lands, and how large ours is beside the package's. */
@@ -43,6 +42,6 @@ export function frog(grounds: Grounds): Companion {
       }
     }
     animal.lookAt(rest>0 ? look.set(owner.x,animal.position.y+(owner.low ? .1 : 1.2),owner.z) : null);
-    return turns ? TURNS : leaping ? QUICK : 1;
+    return (turns ? TURNS : leaping ? QUICK : 1)*(1+HURRY*Math.max(0,far-BEHIND));
   });
 }

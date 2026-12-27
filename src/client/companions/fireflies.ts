@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A lantern of fireflies: seven small beetles with a lamp at the end of each.

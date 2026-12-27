@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The raven and the canary. They fly beside their owner, now a little ahead and

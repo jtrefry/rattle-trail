@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Soft lights in the air, all drawn at once. A light that is black is out.

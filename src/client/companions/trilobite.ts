@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Trilly the trilobite, whose family has not been seen for 250 million years. A

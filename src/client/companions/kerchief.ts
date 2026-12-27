@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The kerchief around Noodle's neck. No snake of the wild wears one, so even

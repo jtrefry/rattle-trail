@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Stella the star wisp. Somebody who has gathered what fell from the sky is

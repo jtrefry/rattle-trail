@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What is the same for every companion with a body from `bodies.ts`. It is built
@@ -16,6 +15,8 @@ import type { Heel, Manner, Walker } from "./heel.ts";
 export type Point=Walker & Heel;
 /** One that is farther than this from its point has lost it, in meters. */
 const LOST=9;
+/** The package never moves a body on by more than a twentieth of a second at once, so a slow page and a quick animal need a few steps for one picture, and at most so many seconds of them. */
+const STEP=1/20, MOST=.3;
 /** Set an animal down somewhere, with nothing of what it did before. */
 type Reset={ motion: { reset(at: THREE.Vector3,heading: number): void } };
 
@@ -50,6 +51,6 @@ export function alive(kind: Kind,manner: Manner,{ground,water,free,ready}: Groun
         animal.stopAction();
         (animal as unknown as Reset).motion.reset(here(),way);
       }
-      animal.update(dt*(lives(animal,point,now) ?? 1));
+      for (let left=Math.min(MOST,dt*(lives(animal,point,now) ?? 1));left>0;left-=STEP) animal.update(Math.min(left,STEP));
     }};
 }

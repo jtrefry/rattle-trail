@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // The package builds a fox of 14,000 triangles, and that is the least it knows.

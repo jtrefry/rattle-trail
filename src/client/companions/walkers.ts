@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The fox and the pack rat. They trot beside their owner on their own four feet,

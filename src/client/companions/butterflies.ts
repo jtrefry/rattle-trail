@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // A ribbon of three butterflies: a monarch, a blue one, and a rose one with
