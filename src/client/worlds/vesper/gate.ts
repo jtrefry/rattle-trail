@@ -60,6 +60,9 @@ function pillar(which: number,around: number,rows: number) {
   return shape;
 }
 
+/** What throws the shadow of one lies inside of what is seen, or the side in the sun would have dark patches. The server knows it too: see `tools/shade/corners.mjs`. */
+export const castsOf=(which: number)=>pillar(which+1,9,1).scale(.78,1,.78).rotateY(which*2);
+
 /** What has fallen off them, in a ring round the foot of each. */
 function rubble(which: number,count: number) {
   const parts: THREE.BufferGeometry[]=[], at=new THREE.Vector3(), shade=new THREE.Color();
@@ -100,12 +103,12 @@ const glowing=<T extends THREE.Material>(look: T)=>rework(look,"furnace",shader=
 
 export function furnaceGate({group,realm,height,phone,solid,sound,eyes}: Stage) {
   const near=new THREE.Group(), all=new THREE.Group(), spots=realm.things.find(one=>one.kind==="gate-rock")?.at ?? [];
-  const both=(around: number,rows: number,slim=1)=>mergeGeometries(spots.map(([x,z],i)=>pillar(i+1,around,rows).scale(slim,1,slim).rotateY(i*2).translate(x-GATE.x,height(x,z)-.1,z-GATE.z)));
+  const stand=(shape: THREE.BufferGeometry,i: number)=>{ const [x,z]=spots[i]!; return shape.translate(x-GATE.x,height(x,z)-.1,z-GATE.z); };
+  const both=(around: number,rows: number)=>mergeGeometries(spots.map((_,i)=>stand(pillar(i+1,around,rows).rotateY(i*2),i)));
   if (!spots.length) return ()=>{};
   const rock=new THREE.Mesh(mergeGeometries([both(phone ? 18 : 30,phone ? 2 : 4),...spots.map(([x,z],i)=>rubble(i+1,phone ? 12 : 24).translate(x-GATE.x,height(x,z),z-GATE.z))]),clad("vesper-rock","gate",()=>glowing(stony("vesper-rock",{size:3.4,color:0xffb090,deep:1.3,black:.301}))));
   const far=new THREE.Mesh(both(9,1),clad("vesper-rock","gate-far",()=>glowing(new THREE.MeshStandardMaterial({color:0xb06a50,roughness:.95,vertexColors:true}))));
-  // What throws the shadow lies inside of what is seen, or the side in the sun would have dark patches.
-  const caster=onlyShadow(new THREE.Mesh(both(9,1,.78),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false})));
+  const caster=onlyShadow(new THREE.Mesh(mergeGeometries(spots.map((_,i)=>stand(castsOf(i),i))),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false})));
   rock.receiveShadow=true;
   near.add(rock);
   all.add(near,far,caster);

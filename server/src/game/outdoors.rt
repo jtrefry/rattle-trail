@@ -6,6 +6,7 @@
 //! It is all description. `kit.rt` and `rope.rt` are the rules, and they never
 //! ask which world this is.
 
+use super::shadow::{Stands, WIDEST};
 use super::util::{dist, pt, Pt};
 use super::worlds::{Site, World};
 
@@ -132,18 +133,21 @@ impl World {
             return Some("dark");
         }
         let sun = site.sun(at, now);
-        let falls = |kind: &str, spot: Pt, size: f64| sun.map_or(false, |sun| sun.hides(at, kind, spot, size));
+        let high = site.lies(at);
+        let stands = |kind: &'static str, spot: Pt, size: f64, turn: f64| Stands { kind, spot, size, turn, lift: high - site.lies(spot) };
+        // How high the ground is takes long to say, so that is asked last.
+        let falls = |kind: &'static str, spot: Pt, size: f64, turn: f64| sun.map_or(false, |sun| sun.could_reach(at, spot, WIDEST * size.max(1.0)) && sun.hides(at, &stands(kind, spot, size, turn), site.rocks()));
         let creature = far.creatures.iter().enumerate().find(|(i, one)| {
             let reach = far.outdoors.shady.iter().find(|(id, _)| *id == one.id).map_or(0.0, |(_, reach)| *reach);
             let spot = site.creature(*i, now);
-            reach > 0.0 && (dist(spot, at) < reach || falls(one.id, spot, 1.0))
+            reach > 0.0 && (dist(spot, at) < reach || falls(one.id, spot, 1.0, 0.0))
         });
-        let ledge = far.outdoors.ledges.iter().find(|ledge| sun.map_or(false, |sun| sun.hides_under(at, ledge.shelf, ledge.wide, ledge.high)));
+        let ledge = far.outdoors.ledges.iter().find(|ledge| sun.map_or(false, |sun| sun.could_reach(at, ledge.shelf, WIDEST + ledge.wide) && sun.hides_under(at, &stands(ledge.id, ledge.shelf, 1.0, 0.0), site.rocks(), ledge.wide, ledge.high)));
         creature
             .map(|(_, one)| one.id)
             .or(ledge.map(|_| "ledge"))
             .or_else(|| Some("rock").filter(|_| site.hides(at, now)))
-            .or_else(|| site.land().things.iter().find(|thing| falls(thing.kind, thing.at, thing.size)).map(|thing| thing.kind))
+            .or_else(|| site.land().things.iter().find(|thing| falls(thing.kind, thing.at, thing.size, thing.turn)).map(|thing| thing.kind))
     }
 
     /// Whether something solid beside this place breaks the wind.

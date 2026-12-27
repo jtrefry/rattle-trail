@@ -23,7 +23,7 @@ pub fn speck(i: i32, j: i32) -> f64 {
 }
 
 /// Smooth noise from -1 to 1, the same every time.
-fn noise(x: f64, z: f64) -> f64 {
+pub fn noise(x: f64, z: f64) -> f64 {
     let (i, j) = (x.floor(), z.floor());
     let (u, v) = (ease(x - i), ease(z - j));
     let (i, j) = (i as i32, j as i32);

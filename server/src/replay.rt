@@ -5,7 +5,8 @@
 //!
 //! `trail_replay map` instead prints what the map says at a grid of points,
 //! for `tests/map.mjs`. `trail_replay worlds` prints what a page is told about
-//! each far world whose name it reads, for `tests/ways.mjs`.
+//! each far world whose name it reads, for `tests/ways.mjs`. `trail_replay
+//! shade` prints where the rules see a shadow, for `test/vesper-shade.test.mjs`.
 
 #![dialect(Rust)]
 #![never_panics]
@@ -39,6 +40,7 @@ fn main() {
         Some("map") => map_text(&text),
         Some("worlds") => worlds_text(&text),
         Some("ground") => ground_text(&text),
+        Some("shade") => shade_text(&text),
         _ => replay(&text),
     };
     let _ = io::stdout().write_all(out.as_bytes());
@@ -69,6 +71,20 @@ fn ground_text(points: &str) -> String {
         let at = pt(x, z);
         out.push_str(&of(at).site().map_or(0.0, |site| site.ground(at)).to_string());
         out.push('\n');
+    }
+    out
+}
+
+/// Read lines of `x z now`, and print how high the page draws the ground there,
+/// and what throws a shadow on it at that time, or `-` if nothing does.
+fn shade_text(points: &str) -> String {
+    let mut out = String::new();
+    for line in points.lines() {
+        let mut parts = line.split(' ').filter_map(|part| part.parse::<f64>().ok());
+        let (Some(x), Some(z), Some(now)) = (parts.next(), parts.next(), parts.next()) else { continue };
+        let at = pt(x, z);
+        let high = of(at).site().map_or(0.0, |site| site.lies(at));
+        out.push_str(&format!("{high} {}\n", of(at).shade_at(at, now).unwrap_or("-")));
     }
     out
 }

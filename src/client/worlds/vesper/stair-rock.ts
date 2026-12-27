@@ -22,19 +22,21 @@ import { lookouts } from "./lookouts.ts";
 import { looming, truly } from "./looming.ts";
 import { suns, tallies } from "./score.ts";
 import { weather } from "./sunrise.ts";
-import { BACK, BROAD, climb, DEEP, END, FOOT, HALF, hidden, MIDDLE, RISE, rock, SMALL, spot, STARTS, SUMMIT, toRock, TOP, TREAD, wallTop } from "./stair.ts";
+import { BACK, BEHIND_HORN, BROAD, climb, DEEP, END, FOOT, HALF, hidden, holds, MIDDLE, RISE, ROCK, rock, SMALL, spot, STARTS, SUMMIT, toRock, TOP, TREAD, wallTop, WAY } from "./stair.ts";
 
 /** The way to the sun, as the stair counts: ahead, and to the left. It is the same as in `light.ts`. */
-const SUN={ahead:.99489*.98+.10093*.199,left:.99489*.199-.10093*.98};
+export const SUN={ahead:.99489*.98+.10093*.199,left:.99489*.199-.10093*.98};
 /** How far the sun rises in one meter now, for whoever is beside the rock. */
 const steep={value:.5};
 
-/** Lit only once the sun has come over the rock. */
-function sunlit<T extends THREE.Material>(look: T): T {
-  return rework(look,"sunlit",shader=>{
+/** Lit only once the sun has come over the rock, and over its `horn`, if that is not in the corners already. */
+function sunlit<T extends THREE.Material>(look: T,horn=false): T {
+  return rework(look,horn ? "sunlit-horn" : "sunlit",shader=>{
     shader.uniforms.steep=steep;
-    shader.vertexShader="attribute float hides;varying float hidden_;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nhidden_=hides;");
-    shader.fragmentShader="uniform float steep;varying float hidden_;\n"+shader.fragmentShader.replace("#include <lights_fragment_begin>",
+    // On the way up, to the left of it, and how high.
+    const {x,z}=WAY;
+    shader.vertexShader="attribute float hides;varying float corner_;varying vec3 stands_;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>\ncorner_=hides;stands_=vec3(position.x*${x.toFixed(4)}+position.z*${z.toFixed(4)},position.x*${z.toFixed(4)}-position.z*${x.toFixed(4)},position.y);`);
+    shader.fragmentShader=`uniform float steep;varying float corner_;varying vec3 stands_;${BEHIND_HORN(SUN.ahead,SUN.left)}\n`+shader.fragmentShader.replace("void main() {",`void main() {\nfloat hidden_=${horn ? "max(corner_,behindHorn(stands_))" : "corner_"};`).replace("#include <lights_fragment_begin>",
       THREE.ShaderChunk.lights_fragment_begin.replace("getDirectionalLightInfo( directionalLight, directLight );","getDirectionalLightInfo( directionalLight, directLight );directLight.color*=smoothstep(-.03,.03,steep-hidden_);"));
   });
 }
@@ -64,18 +66,19 @@ const crowned=<T extends THREE.Material>(look: T)=>rework(look,"crowned",shader=
 });
 const skin=()=>clad("vesper-rock","sunstair",()=>crowned(sunlit(stony("vesper-rock",{size:3.1,color:0xffc09a,deep:1.25,black:.301}))));
 /** Where it was cut, it is as smooth as a table. */
-const smooth=()=>clad("vesper-sand","sunstair",()=>crowned(sunlit(stony("vesper-sand",{size:1.9,color:0xffd2b4,deep:.45,black:.302}))));
+const smooth=()=>clad("vesper-sand","sunstair",()=>crowned(sunlit(stony("vesper-sand",{size:1.9,color:0xffd2b4,deep:.45,black:.302}),true)));
 
 /** Corners, their colors, and how high the sun must be to reach each. */
 class Shape {
   spots: number[]=[]; shades: number[]=[]; hides: number[]=[]; faces: number[]=[];
   get count() { return this.spots.length/3; }
   /** `up`, `left` and `y` as the stair counts. `lies` is where the light is asked for, if that is not quite the same place. */
-  add(up: number,left: number,y: number,color: THREE.Color,lies: readonly [number, number, number]=[up,left,y+.06]) {
+  add(up: number,left: number,y: number,color: THREE.Color,lies: readonly [number, number, number]=[up,left,y+.06],horn=true) {
     const {x,z}=spot(up,left);
     this.spots.push(x-MIDDLE.x,y,z-MIDDLE.z);
     this.shades.push(color.r,color.g,color.b);
-    this.hides.push(hidden(lies[0],lies[1],lies[2],SUN.ahead,SUN.left));
+    // The sun never stands steeper than this, and a larger number would pull the edge of the shadow toward the next corner.
+    this.hides.push(Math.min(1.3,hidden(lies[0],lies[1],lies[2],SUN.ahead,SUN.left,horn)));
     return this.count-1;
   }
   /** A sheet of corners, `wide` in each row. */
@@ -179,24 +182,24 @@ function tower(fine: number,rows: number,far=false) {
   return [shape.done(far ? 0 : .62),cut.done()] as const;
 }
 
-/** The steps. Each is flat, with a dark corner behind it and an edge that catches the light. `low` is how far under their place they lie. */
-function steps(across: number,low=0) {
+/** The steps. Each is flat, with a dark corner behind it and an edge that catches the light. `fine` is how many meters may lie between two corners on the top, where the shadow of the edge behind it ends. The horn is left out: see `behindHorn`. */
+export function steps(across: number,fine=1.1) {
   const shape=new Shape(), shade=new THREE.Color(), row=(up: number,y: number,half: number,much: number)=>{
     for (let i=0;i<=across;i++) {
       const left=half*(2*i/across-1), near=1-rise(0,.5,half-Math.abs(left));
       shade.copy(CUT).multiplyScalar(much*(1-.34*near)*(.95+.1*noise(up*2.1,left*1.7+y)));
-      shape.add(up,left,y-low,shade,[up-.03,left*.96,y+.05]);
+      shape.add(up,left,y,shade,[up-.03,left*.96,y+.05],false);
     }
   };
   const strip=(rows: () => void)=>{ const first=shape.count; rows(); shape.sheet(first,(shape.count-first)/(across+1),across+1); };
   STARTS.forEach((from,great)=>{
     for (let i=0;i<SMALL;i++) {
-      const up=from+TREAD*i, y=RISE*(SMALL*great+i), last=i===SMALL-1, deep=last ? DEEP[great]! : TREAD, half=great===8 && last ? BROAD : HALF;
+      const up=from+TREAD*i, y=RISE*(SMALL*great+i), last=i===SMALL-1, deep=last ? DEEP[great]! : TREAD, top=great===8 && last, half=top ? BROAD : HALF;
       strip(()=>{ row(up,y,HALF,.5); row(up,y+RISE-.03,HALF,.74); });
       strip(()=>{ row(up,y+RISE-.03,HALF,1.12); row(up+.025,y+RISE,HALF,1.18); });
       // The top is broader than the last step before it.
-      const parts=last ? Math.max(2,Math.round(deep/1.1)) : 1;
-      strip(()=>{ row(up+.025,y+RISE,half,1.04); for (let k=1;k<parts;k++) row(up+deep*k/parts,y+RISE,half,1); row(up+deep-.12,y+RISE,half,.94); row(up+deep,y+RISE,half,great===8 && last ? .8 : .58); });
+      const parts=last ? Math.max(2,Math.round(deep/(top ? fine : Math.min(.6,fine)))) : 1;
+      strip(()=>{ row(up+.025,y+RISE,half,1.04); for (let k=1;k<parts;k++) row(up+deep*k/parts,y+RISE,half,1); row(up+deep-.12,y+RISE,half,.94); row(up+deep,y+RISE,half,top ? .8 : .58); });
     }
   });
   return shape.done();
@@ -246,6 +249,29 @@ function fallen(count: number) {
   return mergeGeometries(parts);
 }
 
+/**
+ * What throws the shadow: `rock` in `stair.ts`, and nothing of what the weather
+ * did to it since. The server goes by the same, and in a flare a shadow must be
+ * where it seems to be. On the steps it lies a little under what is seen.
+ */
+export function casts() {
+  const edge=.02, spots: number[]=[], faces: number[]=[], rows: number[]=[FOOT-edge,FOOT];
+  // The rock beside the steps goes up a little before they do.
+  for (const [great,from] of STARTS.entries()) rows.push(...(great ? [from-.6-edge,from-.6,from-edge,from] : []),from+TREAD*(SMALL-1)-.6,from+TREAD*(SMALL-1));
+  rows.push(END-edge,END,END+1.4,BACK-edge,BACK);
+  // Every row has the same columns, or a wall between two of them would lean, and throw a shadow that nothing has.
+  const lefts=[-ROCK-edge,-ROCK,-BROAD-edge,-BROAD,-HALF-edge,-HALF,-edge,0,HALF,HALF+edge,BROAD,BROAD+edge,ROCK,ROCK+edge], COLUMNS=lefts.length;
+  for (const up of rows) {
+    // The side of the horn is in the sun, and would have stripes if this lay just in it.
+    for (const left of lefts) { const {x,z}=spot(up,Math.abs(left)<=edge ? left-.08 : left); spots.push(x-MIDDLE.x,rock(up,left)-(holds(up,left) ? .3 : 0),z-MIDDLE.z); }
+  }
+  for (let j=0;j<rows.length-1;j++) for (let i=0;i<COLUMNS-1;i++) { const a=j*COLUMNS+i, b=a+COLUMNS; faces.push(a,b,a+1, a+1,b,b+1); }
+  const shape=new THREE.BufferGeometry();
+  shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
+  shape.setIndex(faces);
+  return shape;
+}
+
 // ---- From near and from far ----
 
 /** From here on, a simpler one does. */
@@ -254,13 +280,12 @@ const PLAIN=240, PHONE=125;
 export function sunstair({group,phone,solid,eyes}: Stage) {
   const near=new THREE.Group(), all=new THREE.Group(), look=skin();
   const [wild,cut]=tower(phone ? .75 : 1.25,phone ? 2 : 4), walls=new THREE.Mesh(mergeGeometries([wild,fallen(phone ? 40 : 90)]),look);
-  const tread=new THREE.Mesh(mergeGeometries([cut,steps(phone ? 4 : 8)]),smooth());
+  const tread=new THREE.Mesh(mergeGeometries([cut,steps(phone ? 6 : 8,phone ? .5 : .35)]),smooth());
   tread.receiveShadow=true;
   const plain=mergeGeometries([...tower(.22,1,true)]), mound=hill(), under=new THREE.Mesh(mound,look);
   near.add(walls,tread,tallies(phone),suns(),under);
   const far=new THREE.Mesh(mergeGeometries([plain,steps(1),mound]),look);
-  // What throws the shadow is simple, and lies a little inside of what is seen.
-  const caster=onlyShadow(new THREE.Mesh(mergeGeometries([plain,steps(1,.3)]),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false})));
+  const caster=onlyShadow(new THREE.Mesh(casts(),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:THREE.DoubleSide})));
   const kites=lookouts(walls);
   all.add(near,far,caster,kites);
   all.position.set(MIDDLE.x,0,MIDDLE.z);

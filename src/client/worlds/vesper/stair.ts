@@ -58,21 +58,37 @@ export function wallTop(up: number): number {
   const i=THREE.MathUtils.clamp(WALL.findIndex(([to])=>to>up),1,WALL.length-1), [from,low]=WALL[i-1]!, [to,high]=WALL[i]!;
   return low+(high-low)*THREE.MathUtils.clamp((up-from)/(to-from),0,1);
 }
-/** How high the rock is there, with the steps in it. */
-export function rock(up: number,left: number): number {
+/** How high the rock is there, with the steps in it. Without its `horn` it is as low behind the top as on the open side. */
+export function rock(up: number,left: number,horn=true): number {
   if (holds(up,left)) return climb(up);
   if (up<FOOT || up>BACK || Math.abs(left)>ROCK) return 0;
-  if (left<0) return wallTop(up);
+  if (left<0 && (horn || up<END)) return wallTop(up);
   return (up>18 ? TOP : climb(up+.6))+.9-.3*Math.max(0,left-HALF);
 }
 
-/** How steeply the sun must stand to come over the rock, for something at this point and this high: how far it rises in one meter. */
-export function hidden(up: number,left: number,high: number,ahead: number,aside: number): number {
+/**
+ * How steeply the sun must stand to come over the rock, for something at this
+ * point and this high: how far it rises in one meter. `hides` in `stair.rt`
+ * asks the same way, because whoever stands in this shadow is safe from a flare.
+ */
+export function hidden(up: number,left: number,high: number,ahead: number,aside: number,horn=true): number {
   const first=Math.max(0,(FOOT-up)/Math.max(.1,ahead));
   let most=-1;
   for (let half=1;half<=110;half++) {
-    const far=first+.5*half, above=rock(up+ahead*far,left+aside*far)-high;
-    if (above>most*far) most=above/far;
+    const far=first+.5*half, above=rock(up+ahead*far,left+aside*far,horn)-high, near=far-.49;
+    // An edge may lie anywhere in the last half of a meter.
+    if (above>most*near) most=above/near;
   }
   return most;
 }
+/**
+ * The same for the horn alone, the end of the closed wall behind the top. It
+ * begins right in the middle, so the edge of its shadow runs along the stair,
+ * between the corners of the steps. So a shader asks for it, dot by dot.
+ */
+export function behindHorn(up: number,left: number,high: number,ahead: number,aside: number): number {
+  const far=(END-up)/ahead;
+  return far>0 && left+aside*far<0 ? (wallTop(END)-high)/far : -1;
+}
+/** And in GLSL, from a point as the stair counts. The edge is as soft there as that of any shadow. */
+export const BEHIND_HORN=(ahead: number,aside: number)=>`float behindHorn(vec3 at){float far=(${END.toFixed(4)}-at.x)/${ahead.toFixed(5)};return far>0.?mix(-1.,(${wallTop(END).toFixed(3)}-at.z)/far,smoothstep(.05,-.05,at.y+${aside.toFixed(5)}*far)):-1.;}`;

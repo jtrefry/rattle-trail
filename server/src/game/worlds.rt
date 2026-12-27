@@ -27,7 +27,7 @@ use super::land::{Land, Thing};
 use super::lasting::Sort;
 use super::moments::Moment;
 use super::rides::Ride;
-use super::shadow::Sun;
+use super::shadow::{Rocks, Sun};
 use super::out::Out;
 use super::outdoors::Outdoors;
 use super::state::{Game, Key, Player};
@@ -298,6 +298,23 @@ impl Site {
             Site::Plume => plume::ground(at),
             Site::Vesper => vesper::stair::high(at),
             _ => 0.0,
+        }
+    }
+
+    /// How high the page draws the ground, for the shadows that lie on it. It
+    /// is 0 where nobody minds a step too many or too few.
+    pub fn lies(self, at: Pt) -> f64 {
+        match self {
+            Site::Vesper => vesper::hills::high(at),
+            _ => 0.0,
+        }
+    }
+
+    /// The rocks here whose shadows are known to the corner.
+    pub fn rocks(self) -> Rocks {
+        match self {
+            Site::Vesper => vesper::corners::ROCKS,
+            _ => &[],
         }
     }
 

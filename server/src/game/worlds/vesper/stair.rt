@@ -9,7 +9,7 @@
 //! the shape of the rock, and `src/client/worlds/vesper/stair.ts` has the same
 //! numbers and draws it. `test/stair.test.mjs` holds the two together.
 
-use super::at;
+use super::{at, hills};
 use crate::game::util::{pt, Pt};
 
 pub const MIDDLE: Pt = at(-420.0, -66.0);
@@ -34,8 +34,8 @@ const BROAD: f64 = 4.5;
 /// How far the rock goes to each side, and behind the top.
 const ROCK: f64 = 12.1;
 const BACK: f64 = 30.2;
-/// How far above their feet somebody's eyes are.
-const EYES: f64 = 1.6;
+/// How far to each side of somebody's middle a foot is. One in the shade is enough.
+const SOLE: f64 = 0.3;
 /// Nobody runs up a stair as if it were a road.
 const CLIMBS: f64 = 0.45;
 
@@ -100,6 +100,12 @@ pub fn step(at: Pt) -> Option<usize> {
     Some(climb(up).0).filter(|step| *step > 0 && holds(up, left))
 }
 
+/// How far somebody is from the rock along the ground, and 0 in it or on it.
+pub fn to_rock(at: Pt) -> f64 {
+    let (up, left) = along(at);
+    (FOOT - up).max(up - BACK).max(0.0).hypot((left.abs() - ROCK).max(0.0))
+}
+
 /// How high the steps are there. Everywhere else it is 0.
 pub fn high(at: Pt) -> f64 {
     let (up, left) = along(at);
@@ -137,20 +143,28 @@ fn rock(up: f64, left: f64) -> f64 {
     beside + 0.9 - 0.3 * (left - HALF).max(0.0)
 }
 
-/// Whether the rock hides the sun from somebody there. `sun` is the way to it
-/// along the ground, and `steep` how far it rises in one meter of that.
+/// Whether the shadow of the rock lies on the ground there, which is where
+/// somebody sees it. `sun` is the way to it along the ground, and `steep` how
+/// far it rises in one meter of that.
 pub fn hides(at: Pt, sun: Pt, steep: f64) -> bool {
     let (up, left) = along(at);
+    let ground = hills::high(at) + 0.05;
+    [(0.0, 0.0), (0.0, SOLE), (0.0, -SOLE), (SOLE, 0.0), (-SOLE, 0.0)].iter().any(|(ahead, aside)| behind(up + ahead, left + aside, ground, sun, steep))
+}
+
+/// The same for something this high, at a point that is so far up and left.
+/// `hidden` in `stair.ts` paints with it.
+fn behind(up: f64, left: f64, high: f64, sun: Pt, steep: f64) -> bool {
     let (ahead, aside) = (sun.x * WAY.x + sun.z * WAY.z, sun.x * WAY.z - sun.z * WAY.x);
     let first = ((FOOT - up) / ahead.max(0.1)).max(0.0);
     // Most of the world is nowhere near.
     if up > BACK || first > 160.0 || (left + aside * first).abs() > ROCK + 6.0 {
         return false;
     }
-    let eyes = high(at) + EYES;
     (1..=110).any(|half| {
         let far = first + 0.5 * f64::from(half);
-        rock(up + ahead * far, left + aside * far) > eyes + steep * far
+        // An edge may lie anywhere in the last half of a meter.
+        rock(up + ahead * far, left + aside * far) > high + steep * (far - 0.49)
     })
 }
 
@@ -228,7 +242,7 @@ mod tests {
     fn more_of_the_sun_comes_over_the_edge_with_every_great_step() {
         let sun = pt(-0.995, -0.1);
         // The lowest sun that can be seen from there, in tenths of a degree.
-        let lowest = |up: f64| (-100..900).map(|high| 0.1 * f64::from(high)).find(|high| !hides(spot(up, 0.0), sun, high.to_radians().tan())).unwrap();
+        let lowest = |up: f64| (-100..900).map(|high| 0.1 * f64::from(high)).find(|sun_up| !behind(up, 0.0, high(spot(up, 0.0)) + 1.6, sun, sun_up.to_radians().tan())).unwrap();
         let mut from = FOOT;
         let mut was = 91.0;
         for deep in DEEP {
@@ -238,7 +252,7 @@ mod tests {
             from += 9.0 * TREAD + deep;
         }
         // From the top one sees all of it, but for whoever stands behind the horn.
-        assert!(!hides(spot(24.0, 2.0), sun, 0.05) && hides(spot(24.0, -2.0), sun, 0.5));
+        assert!(!behind(24.0, 2.0, 27.0 + 1.6, sun, 0.05) && hides(spot(24.0, -2.0), sun, 0.5) && !hides(spot(22.0, 1.0), sun, 0.5));
         // From the foot there is only the light round the edge of the rock.
         assert!(hides(spot(FOOT - 1.0, 0.0), sun, 0.6));
         // It throws a shadow over the ground, toward the camp, and nowhere else.

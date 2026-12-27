@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: MIT
+
+//! How high the page draws the ground of Vesper. For nearly every rule the
+//! world is flat. But the sun stands low, so half a meter of dune makes a
+//! shadow two meters longer or shorter, and a flare burns whoever stands
+//! beside it. `height` in `src/client/worlds/vesper/index.ts` has the same
+//! numbers, and `test/vesper-shade.test.mjs` holds the two together. Only the
+//! seats at the camp, a hand deep, are left out.
+
+use super::river::{half, middle, END, SPRING};
+use super::{at, flats, stair, HALF, HOLLOW, ICE, TRACKS, X};
+use crate::game::terrain::{hills, noise, rise};
+use crate::game::util::{dist, Pt};
+use std::f64::consts::TAU;
+
+/// The tarn as the page draws it, with its shores.
+const TARN: (Pt, f64, f64) = (super::river::TARN, 31.0, 11.5);
+/// How wide the last pool is.
+const POOL: f64 = 5.6;
+/// Where the ground is level: `CLEARINGS` in `clearings.ts`.
+const CLEARINGS: [(Pt, f64); 8] = [
+    (at(70.0, -110.0), 5.0),
+    (at(-95.0, 52.0), 7.4),
+    (at(88.0, 6.0), 2.6),
+    (at(160.0, -8.6), 2.6),
+    (at(262.0, 11.0), 2.6),
+    (at(362.0, 17.5), 2.6),
+    (at(533.0, 52.0), 2.6),
+    (at(366.0, -52.0), 4.0),
+];
+
+/// How high the water of the river stands.
+fn level(east: f64) -> f64 {
+    -0.14 - 0.4 * rise(SPRING, END, east.min(SPRING)) - 0.34 * (1.0 - rise(END, 60.0, east))
+}
+
+/// The ledges of Bell Hollow.
+fn bowl(spot: Pt) -> f64 {
+    let (dx, dz) = (spot.x - HOLLOW.x, spot.z - HOLLOW.z);
+    let away = dx.hypot(dz);
+    if away > 34.0 {
+        return 0.0;
+    }
+    let rough = 0.8 * noise(spot.x / 4.3, spot.z / 4.3);
+    let up = (away + rough - 8.0) / 3.1;
+    let step = up.floor();
+    let part = up - step;
+    let ledges = (step + rise(0.62, 0.98, part) + 0.12 * part).clamp(0.0, 4.0) * 0.78;
+    let outside = 1.0 - rise(22.8, 33.0, away + rough);
+    let south = if dz > 0.0 { 1.0 - rise(1.8, 4.6, (dx + 0.1 * dz).abs()) } else { 0.0 };
+    let east = if dx > 0.0 { 1.0 - rise(1.6, 4.2, (dz - 0.18 * dx).abs()) } else { 0.0 };
+    (ledges * outside + 0.16 * rough * rise(7.4, 10.4, away) * outside) * (1.0 - south.max(east)) - 0.35 * (1.0 - rise(3.0, 8.4, away))
+}
+
+/// The beds of the river and of the last pool, cut into ground that is `lies` high.
+fn carve(spot: Pt, lies: f64) -> f64 {
+    let (x, z) = (spot.x, spot.z);
+    let east = x - X;
+    let end = at(END, middle(END));
+    let round = (x - end.x).hypot((z - end.z) * 1.12) / POOL + 0.14 * noise(x / 2.6, z / 2.6);
+    let runs = east >= END - 1.0 && east <= SPRING + 16.0;
+    let away = (z - middle(east)).abs() / 1.0_f64.hypot(middle(east + 0.5) - middle(east - 0.5));
+    let wide = half(east).max(0.1);
+    if (!runs || away > wide + 17.0) && round > 4.4 {
+        return lies;
+    }
+    let mut ground = lies;
+    let mut bed = f64::INFINITY;
+    if runs {
+        let rough = 0.5 * noise(x / 1.7, z / 1.7) + 0.25 * noise(x / 0.7, z / 0.7);
+        ground *= rise(wide + 1.0, wide + 17.0, away);
+        let out = (away + 0.35 * rough) / wide;
+        let deep = 0.2 + 0.15 * wide;
+        bed = if out < 1.0 { level(east) - deep * (1.0 - out * out) } else { level(east) + (out - 1.0) * wide * (0.42 + 0.2 * rough) };
+    }
+    ground *= rise(1.6, 4.4, round);
+    let steps = (round - 1.0) * POOL;
+    let ledge = 0.11 * (steps / 1.15 - (steps / 1.15 * TAU).sin() / TAU);
+    let pool = level(END) + if round < 1.0 { -0.55 * (1.0 - round * round) } else { ledge };
+    ground.min(bed.min(pool))
+}
+
+/// The dune that the two tracks end on: `dune` in `trodden.ts`.
+fn dune(spot: Pt) -> f64 {
+    1.3 * (1.0 - rise(0.1, 1.0, ((spot.x - TRACKS.x) / 25.0).hypot((spot.z - TRACKS.z + 1.5) / 19.0)))
+}
+
+/// How high the ground is there, in meters, with the steps of the Sunstair on it.
+pub fn high(spot: Pt) -> f64 {
+    let (x, z) = (spot.x, spot.z);
+    let east = x - X;
+    let end = HALF - east.abs();
+    let crest = (4.6 + 0.9 * noise(3.0, z / 13.0) + 0.5 * noise(9.0, z / 5.0)) * (1.0 - rise(0.0, 30.0, end));
+    let wave = 0.5 + 0.5 * (east / 17.0 + 1.8 * noise(east / 60.0, z / 45.0)).sin();
+    let dunes = 1.7 * wave * wave * rise(150.0, 330.0, -east);
+    let roll = 1.7 * hills(east / 46.0, z / 46.0) * (1.0 - 0.6 * rise(200.0, 400.0, east.abs()));
+    let (tarn, long, wide) = TARN;
+    let shore = ((x - tarn.x) / long).hypot((z - tarn.z) / wide);
+    let water = 1.0 - rise(0.7, 1.12, shore + 0.18 * noise(x / 6.0, z / 6.0));
+    let cleared = CLEARINGS.iter().map(|(one, flat)| rise(*flat, flat + 6.0, dist(*one, spot))).fold(1.0, f64::min);
+    let calm = cleared
+        * rise(5.0, 16.0, east.hypot(z))
+        * rise(3.0, 20.0, stair::to_rock(spot))
+        * rise(1.1, 2.0, shore)
+        * rise(41.0, 62.0, dist(spot, flats::MIDDLE))
+        * (1.0 - rise(30.0, 40.0, 46.0 - dist(spot, ICE)))
+        * (1.0 - water)
+        * rise(25.0, 33.0, dist(spot, HOLLOW));
+    let stone = 1.0 - rise(0.55, 1.5, (x - tarn.x).hypot((z - tarn.z) * 1.2) + 0.3 * noise(x * 1.3, z * 1.3));
+    let glassy = 1.0 - rise(38.0, 43.0, dist(spot, ICE) + 3.0 * noise(x / 6.0, z / 6.0));
+    let lies = (dunes + roll) * calm + bowl(spot) - 1.05 * water + 1.2 * stone + stair::high(spot) - 0.2 * glassy + dune(spot);
+    crest + if end < 40.0 { rise(2.0, 40.0, end) } else { 1.0 } * carve(spot, lies)
+}
