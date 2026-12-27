@@ -168,7 +168,11 @@ impl Game {
         if matches!(role, Role::Snake) {
             let id = wanted(data);
             let standard = id == LOANER;
-            let mine = if self.practice {
+            // Whoever came as the standard snake owns none, and goes on as that one while it waits.
+            let waits = standard && self.waits_as(key, role, id);
+            let mine = if waits {
+                Some(SnakeInfo::local())
+            } else if self.practice {
                 self.practice_snakes(&account).into_iter().find(|snake| standard || snake.id == id)
             } else {
                 owned.map(SnakeInfo::new)

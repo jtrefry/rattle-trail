@@ -30,7 +30,7 @@ use super::rope::Hold;
 use super::snake::SnakeInfo;
 use super::state::{Biter, Effect, Game, Key, Player};
 use super::trail::Known;
-use super::trip::{Kept, KeptWatch};
+use super::trip::{what_is_left, Kept, KeptWatch};
 use super::worlds::of;
 use json::Value;
 
@@ -525,7 +525,12 @@ impl Game {
         let Some(player) = self.player_mut(key) else { return };
         let mine = (std::mem::take(&mut player.run.satchel), std::mem::take(&mut player.run.bundle), player.run.nerve);
         let hiker = player.hiker();
-        let any = !row.hiker_finds().is_empty() || !row.crawler_finds().is_empty();
+        // As `spill` does it, for each of the two packs.
+        let keep = player.run.kept_share();
+        let safe_of = |many: usize| (many as f64 * keep).ceil() as usize;
+        let (hikers, crawlers) = (row.hiker_finds().len(), row.crawler_finds().len());
+        let safe = safe_of(hikers).saturating_add(safe_of(crawlers));
+        let words = what_is_left(safe, hikers.saturating_add(crawlers).saturating_sub(safe));
         player.run.satchel = row.hiker_finds();
         player.run.nerve = row.nerve_of(false);
         let mut left = String::new();
@@ -551,8 +556,8 @@ impl Game {
             (true, true) => {
                 self.recount(key, "Your snake is home", &format!("It waited ten minutes for you, and then it knew the way.{left}"), "");
             }
-            (false, _) if any => {
-                self.recount(key, "Your last run is over", "It waited ten minutes for you. The best of what you found is safe at home.", "");
+            (false, _) if !words.is_empty() => {
+                self.recount(key, "Your last run is over", &format!("It waited ten minutes for you.{words}"), "");
             }
             _ => {}
         }
@@ -723,7 +728,7 @@ mod tests {
         game.leave(1);
         game.now += 11.0 * MINUTE;
         join(&mut game, 1, "hiker");
-        assert!(told(&game, 1, "Your last run is over"));
+        assert!(told(&game, 1, "Your last run is over") && told(&game, 1, "It waited ten minutes for you. The best 2 of your 5 finds are safe at home. The other 3 are lost."));
         let player = game.player(1).unwrap();
         assert!(player.b.at.x < -100.0 && player.run.satchel.is_empty() && player.foot.bites == 0);
         let kept = game.profile("Ann").finds;
@@ -805,6 +810,22 @@ mod tests {
         game.leave(1);
         join(&mut game, 1, "snake");
         assert_eq!((at(&game, 1), game.player(1).unwrap().run.satchel.len()), (den, 1));
+        // On the trail as well, though they own no snake.
+        let change = |game: &mut Game, role: &str| {
+            game.now += MINUTE;
+            game.outbox.clear();
+            game.morph(1, &json::from_str(&format!("{{\"type\":\"morph\",\"role\":\"{role}\",\"snakeId\":\"\"}}")).unwrap(), None);
+        };
+        change(&mut game, "hiker");
+        assert!(game.player(1).unwrap().hiker() && told(&game, 1, "Your snake waits in the valley, for 10 minutes"));
+        change(&mut game, "snake");
+        assert_eq!((at(&game, 1), game.player(1).unwrap().run.satchel.len()), (den, 1));
+        assert!(!game.player(1).unwrap().hiker());
+        // Once it has gone, only an owner becomes one.
+        change(&mut game, "hiker");
+        game.now += 11.0 * MINUTE;
+        change(&mut game, "snake");
+        assert!(game.player(1).unwrap().hiker() && told(&game, 1, "Claim a newborn first"));
     }
 
     #[test]

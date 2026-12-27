@@ -11,11 +11,13 @@ function told(): boolean {
   try { return localStorage.getItem(STORE) === "yes"; } catch { return false; }
 }
 
-/** Say it, unless this browser has said it before. */
-export function tellEarly() {
+/** Say it, unless this browser has said it before, and then go on with `then`. */
+export function tellEarly(then: () => void) {
   const dialog = $("early");
-  if (told() || dialog.open) return;
+  if (told()) return then();
+  if (dialog.open) return;
   dialog.onclose = () => {
+    then();
     try { localStorage.setItem(STORE, "yes"); } catch { /* They hear it again next time. */ }
   };
   $("early-ok").onclick = () => dialog.close();

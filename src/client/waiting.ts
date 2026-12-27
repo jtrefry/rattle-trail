@@ -66,6 +66,8 @@ export function setupWaiting({chosen,choose,over}: Tools) {
       draw();
     },
     draw,
+    /** Whether this run is one that waits. */
+    has:(role: Role,snake: string)=>runs.some(({run,until})=>isOf(run,role,snake) && (until===null || until>performance.now())),
     /** Whether they would go on with a run if they entered now. */
     goesOn() {
       const {role,snake}=chosen();

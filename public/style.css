@@ -194,6 +194,16 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
   #field-notes ol { grid-template-columns:1fr }
   #map h2 { font-size:2rem }
 }
+/* A phone on its side has the title in one line, so that the way in is on the first screen. */
+@media(max-height:500px) {
+  .panel:has(#signin:not([hidden])) { margin-block:.6rem; padding-block:.6rem }
+  #signin h1 { font-size:3.1rem; line-height:1 } #signin h1 span { margin-left:.22em }
+  #signin :is(h1,.intro) br { display:none }
+  #signin .intro { font-size:1rem; margin:.5em 0 }
+  #signin label { margin-top:.5rem } #signin input { height:44px }
+  #signin .primary { margin-top:.6rem; padding-block:.4rem; min-height:46px }
+  #signin p.early { margin:.6em 0; font-size:.8rem }
+}
 #chart { display:block; margin:auto; width:100%; max-height:58vh; object-fit:contain; border-radius:6px }
 #tally { font-size:1.5rem; color:var(--gold) }
 /* A phone has no keys, and a low window has no room to name them. */

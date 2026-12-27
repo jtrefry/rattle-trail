@@ -9,7 +9,7 @@
 
 use super::{at, WORLD};
 use crate::game::state::{Game, Key, Player};
-use crate::game::util::{dist, Pt};
+use crate::game::util::{dist, pt, Pt};
 use crate::game::worlds::{Act, Mark};
 use std::f64::consts::PI;
 
@@ -21,6 +21,25 @@ pub static CACHES: [Pt; 5] = [at(88.0, 6.0), at(160.0, -8.6), at(262.0, 11.0), a
 pub fn faces(cache: Pt) -> f64 {
     let south = CACHES.iter().position(|at| *at == cache).map_or(false, |which| which == 0 || which == 2);
     if south { PI } else { 0.0 }
+}
+
+/// The half tent behind the stones, the feet of its poles, and the stick that the
+/// lamp hangs from: so many meters across and toward the back from the middle
+/// of a cache, how wide, and how high. The page draws them in `caches.ts`.
+const HALF_TENT: [(f64, f64, f64, f64); 8] = [
+    (-0.6, 1.1, 0.6, 1.3), (0.0, 1.1, 0.6, 1.3), (0.6, 1.1, 0.6, 1.3),
+    (-0.85, 1.45, 0.3, 0.6), (0.85, 1.45, 0.3, 0.6),
+    (-0.92, 0.45, 0.12, 1.3), (0.92, 0.45, 0.12, 1.3),
+    (-0.62, 0.2, 0.06, 1.4),
+];
+
+/// All of that, at every cache: where, how wide, and how high.
+pub fn tents() -> impl Iterator<Item = (Pt, f64, f64)> {
+    let part = |cache: Pt, (across, back, wide, tall): (f64, f64, f64, f64)| {
+        let way = if faces(cache) > 0.0 { -1.0 } else { 1.0 };
+        (pt(cache.x + way * across, cache.z - way * back), wide, tall)
+    };
+    CACHES.into_iter().flat_map(move |cache| HALF_TENT.into_iter().map(move |one| part(cache, one)))
 }
 
 /// What each is called among the moments of this world.
@@ -191,6 +210,7 @@ fn remember(game: &mut Game, key: Key, what: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::ground::{blocked, Role};
     use crate::game::worlds::vesper::tests::{pass, visitor};
 
     fn press(game: &mut Game, what: &str, value: f64) {
@@ -247,6 +267,51 @@ mod tests {
             let last = marks(&game, 1);
             assert_eq!(last.len(), 1);
             assert_eq!(last[0].value, 2.0 + 10.0 * words as f64);
+        }
+    }
+
+    /// Feet, legs, and a pack: nobody has any of them in the cloth or in a pole.
+    #[test]
+    fn nobody_walks_through_a_half_tent_and_nobody_is_caught_beside_one() {
+        const STEP: f64 = 0.1;
+        for cache in CACHES {
+            let turned = |across: f64, back: f64| {
+                let way = if faces(cache) > 0.0 { -1.0 } else { 1.0 };
+                pt(cache.x + way * across, cache.z - way * back)
+            };
+            for (role, clear) in [(Role::Hiker, 0.16), (Role::Snake, 0.05)] {
+                // The cloth goes back and outward from its ridge, and the poles stand under both ends of that.
+                for i in 0..=20 {
+                    for back in [0.4, 0.72, 1.0, 1.3, 1.5, 1.74] {
+                        let across = (f64::from(i) / 10.0 - 1.0) * (0.95 + 0.13 * (back - 0.72_f64).max(0.0));
+                        let there = turned(across, back);
+                        for turn in 0..8 {
+                            let turn = f64::from(turn) * PI / 4.0;
+                            assert!(blocked(pt(there.x + clear * turn.sin(), there.z + clear * turn.cos()), role), "{role:?} in the cloth at {across}, {back}");
+                        }
+                    }
+                }
+                // Every free place round it is reached from the trail.
+                let spot = |i: i32, j: i32| pt(cache.x + STEP * f64::from(i), cache.z + STEP * f64::from(j));
+                let free = |i: i32, j: i32| i.abs() <= 35 && j.abs() <= 35 && !blocked(spot(i, j), role);
+                let mut reached = vec![[(35, 35), (-35, -35), (35, -35)].into_iter().find(|(i, j)| free(*i, *j)).unwrap()];
+                let mut next = 0;
+                while let Some((i, j)) = reached.get(next).copied() {
+                    next += 1;
+                    for one in [(i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)] {
+                        if free(one.0, one.1) && !reached.contains(&one) {
+                            reached.push(one);
+                        }
+                    }
+                }
+                for (i, j) in (-20..=20).flat_map(|i| (-20..=20).map(move |j| (i, j))) {
+                    assert!(!free(i, j) || reached.contains(&(i, j)), "{role:?} is caught at {:?}", spot(i, j));
+                }
+            }
+            // Whoever stands in front of it still reaches what is in it. The last one is behind a tall stone, so there it is from both sides.
+            let front = [-1.0, -1.1, -1.2].map(|back| (0.0, back)).into_iter().chain([(-1.3, -0.3), (1.3, -0.3)]);
+            let free = front.filter(|(across, back)| !blocked(turned(*across, *back), Role::Hiker)).count();
+            assert!(free >= 2 && cache_near(turned(1.3, -1.2)).is_some(), "{cache:?}: {free}");
         }
     }
 

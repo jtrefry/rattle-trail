@@ -261,7 +261,8 @@ $("signin").onsubmit = async event => {
     if (practice) $("player-name").textContent = $("name").value.trim() || "Your hiker";
     $("signin").hidden = true;
     $("outfit").hidden = false;
-    tellEarly();
+    // The button that they pressed is gone, and this is the one that goes on. A finger needs no scrolling to it.
+    tellEarly(()=>$("start").focus({preventScroll:matchMedia("(pointer:coarse)").matches}));
     // For the list, nothing means nobody in particular.
     if (last.snake==="local") $("snake-choice").value="";
     $(last.role).click();
@@ -339,7 +340,7 @@ $("portrait-button").onclick=()=>{
   openSnake(snake,"Your snake");
 };
 const profiles=setupProfiles(()=>{ letGo(); send({type:"players"}); },()=>you?.id ?? "");
-const den=setupDen({snakes:()=>specimens,refresh:()=>loadCollection(),you:()=>play.hidden ? null : you,send,story:id=>{ void legend.open("snakes","own-"+id); }});
+const den=setupDen({snakes:()=>specimens,waits:()=>waiting.has("snake",""),refresh:async()=>{ await Promise.all([loadCollection(),legend.ask()]); },you:()=>play.hidden ? null : you,send,story:id=>{ void legend.open("snakes","own-"+id); }});
 $("life-button").onclick=()=>inspect(records.get($("snake-choice").value)!);
 setupSwaps({selection:()=>$("snake-choice").value,record:id=>records.get(id!),refresh:loadCollection});
 for (const option of ["hiker", "snake"] as const) {
@@ -1133,6 +1134,8 @@ function takeForm(now: You) {
   if (now.snake?.id && now.snake.id!=="local") $("snake-choice").value=now.snake.id;
   else if (role==="snake") $("snake-choice").value="";
   showControls();
+  // What they were a moment ago waits for them now.
+  legend.refresh();
   notice(role==="snake" ? "You are a snake · You can bite in 3 seconds" : "You are a hiker again");
 }
 

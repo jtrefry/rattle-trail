@@ -94,6 +94,20 @@ pub struct KeptWatch {
     watch: Watch,
 }
 
+/// What became of the finds of a run through the valley that nobody came back
+/// to: `safe` of them are at home, and `lost` are not.
+pub fn what_is_left(safe: usize, lost: usize) -> String {
+    let all = safe.saturating_add(lost);
+    let kept = match (safe, lost) {
+        (0, 0) => return String::new(),
+        (_, 0) => return " What you found is safe at home.".to_owned(),
+        (0, _) => String::new(),
+        (1, _) => format!(" The best of your {all} finds is safe at home."),
+        _ => format!(" The best {safe} of your {all} finds are safe at home."),
+    };
+    if lost == 1 { format!("{kept} The other one is lost.") } else { format!("{kept} The other {lost} are lost.") }
+}
+
 /// What became of the finds of somebody who fell, as it is told to them, or
 /// nothing if they had none. `who` is "you", or "they" for the hiker of
 /// somebody who is a snake now.
