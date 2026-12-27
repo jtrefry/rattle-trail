@@ -322,6 +322,27 @@ mod tests {
     }
 
     #[test]
+    fn a_hatchling_stays_near_its_nest_at_home_and_goes_anywhere_on_a_far_world() {
+        let hatchling = "{\"id\":\"7\",\"stage\":\"newborn\",\"palette\":\"gold\"}";
+        for (start, away) in [(pt(-90.0, 40.0), false), (pt(6000.0, 2.0), true)] {
+            let mut game = hike();
+            game.player_mut(1).unwrap().b.at = start;
+            change(&mut game, TO_SNAKE, Some(hatchling));
+            let mut at_edge = false;
+            for _ in 0..400 {
+                game.now += 100.0;
+                let at = game.player(1).unwrap().b.at;
+                let step = format!("{{\"type\":\"move\",\"x\":{},\"z\":{},\"stance\":\"crawl\",\"facingX\":1,\"facingZ\":0}}", at.x + 0.3, at.z);
+                game.message(1, &json::from_str(&step).unwrap());
+                game.fast_tick();
+                at_edge |= game.player(1).unwrap().at_nest_edge();
+            }
+            let far = game.player(1).unwrap().b.at.x - start.x;
+            assert_eq!((far > 20.0, at_edge), (away, !away), "{far}");
+        }
+    }
+
+    #[test]
     fn nobody_becomes_a_snake_that_is_not_theirs() {
         let mut game = hike();
         change(&mut game, TO_SNAKE, None);

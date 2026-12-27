@@ -31,7 +31,7 @@ function round(sun: { value: number }) {
   const mesh=new THREE.Mesh(shape,new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
     uniforms:{...AIR,open,seed,sun},
-    vertexShader:"attribute vec2 flat_; varying vec2 v; varying vec3 ray; void main(){ v=flat_; vec4 w=modelMatrix*vec4(position,1.); ray=w.xyz-cameraPosition; gl_Position=projectionMatrix*viewMatrix*w; }",
+    vertexShader:"attribute vec2 flat_; varying vec2 v; varying vec3 ray; void main(){ v=flat_; vec4 w=modelMatrix*vec4(position,1.); ray=w.xyz-cameraPosition; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
     fragmentShader:`uniform float open,seed,sun; varying vec2 v; varying vec3 ray; ${HEAVEN}
       float chance(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       float cloudy(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(chance(i),chance(i+vec2(1.,0.)),f.x),mix(chance(i+vec2(0.,1.)),chance(i+1.),f.x),f.y); }

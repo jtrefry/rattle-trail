@@ -190,13 +190,17 @@ fn walk_limit(from: Pt, crouched: bool, to: Pt) -> f64 {
 }
 
 impl Player {
-    /// The nest a newborn may not leave.
+    /// The nest a newborn may not leave. All nests are in the valley. On a far
+    /// world there is none, and whoever is as small as that goes where they
+    /// like. A nest on the other side of a stone holds nobody either.
     fn nest(&self) -> Option<Pt> {
         let snake = self.snake.as_ref()?;
         if !matches!(snake.stage, Stage::Newborn) {
             return None;
         }
-        Some(snake.birth.unwrap_or(BIRTH_PLACES[0].1))
+        let nest = snake.birth.unwrap_or(BIRTH_PLACES[0].1);
+        let here = of(self.b.at);
+        (here.far.is_none() && of(nest).is(here)).then_some(nest)
     }
 
     fn nest_distance(&self, at: Pt) -> f64 {

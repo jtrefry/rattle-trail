@@ -28,6 +28,26 @@ export function shadowGap(sun: THREE.DirectionalLight) {
   sun.shadow.normalBias=.008;
 }
 
+const up=new THREE.Vector3(0,1,0), normal=new THREE.Vector3();
+/**
+ * Which way the ground looks under a snake. It lies on it with a good part of
+ * itself, so those places tell. One that is stretched out says nothing about
+ * the ground beside it, and there it is taken as level.
+ */
+export function slope(contacts: readonly {contact: boolean, position: THREE.Vector3}[],out: THREE.Quaternion) {
+  let many=0, x=0, y=0, z=0;
+  for (const {contact,position} of contacts) if (contact) { many++; x+=position.x; y+=position.y; z+=position.z; }
+  if (!many) return out.identity();
+  x/=many; y/=many; z/=many;
+  let xx=0, zz=0, xz=0, xy=0, zy=0;
+  for (const {contact,position} of contacts) if (contact) {
+    const a=position.x-x, b=position.z-z, high=position.y-y;
+    xx+=a*a; zz+=b*b; xz+=a*b; xy+=a*high; zy+=b*high;
+  }
+  const level=.03*(xx+zz)+1e-9, whole=(xx+level)*(zz+level)-xz*xz;
+  return out.setFromUnitVectors(up,normal.set(-(xy*(zz+level)-zy*xz)/whole,1,-(zy*(xx+level)-xy*xz)/whole).normalize());
+}
+
 /** How many patches there are, and from how many meters away nobody can see them. */
 const PATCHES=600, SEEN=30;
 /**
@@ -42,7 +62,7 @@ export function makeUnder(scene: THREE.Scene) {
     transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4, uniforms:{airVeil:AIR.airVeil!},
     vertexShader:"varying vec2 v;varying vec3 way; void main(){v=uv;way=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz-cameraPosition;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}",
     fragmentShader:`varying vec2 v;varying vec3 way;${VEILED} void main(){gl_FragColor=vec4(.012,.008,.006,.42*(1.-smoothstep(.1,.5,length(v-.5)))*(1.-veiled(way)));}`,
-  }),PATCHES), at=new THREE.Matrix4(), size=new THREE.Vector3(), spot=new THREE.Vector3(), flat=new THREE.Quaternion();
+  }),PATCHES), at=new THREE.Matrix4(), size=new THREE.Vector3(), spot=new THREE.Vector3(), lies=new THREE.Quaternion();
   patches.frustumCulled=false;
   scene.add(patches);
   /** Every frame, whoever lies on the ground now, how far each has slid from its place, and where they are seen from. */
@@ -51,9 +71,11 @@ export function makeUnder(scene: THREE.Scene) {
     for (const {animal:{motion:{state:{contacts},hwMax}},slid} of snakes) {
       if (!contacts[0] || contacts[0].position.distanceTo(from)>SEEN) continue;
       size.setScalar(hwMax*6);
+      // A level patch would go into the side of a dune, and end there in a straight line.
+      slope(contacts,lies);
       for (let i=1;i<contacts.length && count<PATCHES;i+=2) {
         const {contact,position}=contacts[i]!;
-        if (contact) patches.setMatrixAt(count++,at.compose(slid ? spot.addVectors(position,slid) : position,flat,size));
+        if (contact) patches.setMatrixAt(count++,at.compose(slid ? spot.addVectors(position,slid) : position,lies,size));
       }
     }
     patches.count=count;

@@ -92,7 +92,7 @@ function look(sun: { value: THREE.Vector3 }) {
         float furrow=1.-smoothstep(.42,.62,r), heap=smoothstep(.5,.68,r)*(1.-smoothstep(.74,1.,r)), scales=.5+.5*sin(at.x*120.);
         // Each side leans, so one is in the light and one is in the dark, and they change places in the heap.
         float leans=sign(at.y)*(heap*clamp((r-.68)*8.,-1.,1.)-1.1*smoothstep(.12,.5,r)*furrow), lit=leans*dot(normalize(sun.xz+1e-4),aside.xy);
-        float shade=-.27*furrow-.06*furrow*scales+.12*heap+.24*lit+.09*(grain-.5)*(furrow+heap);
+        float shade=-.21*furrow-.05*furrow*scales+.09*heap+.19*lit+.09*(grain-.5)*(furrow+heap);
         float ends=smoothstep(0.,.12,at.x)*(1.-smoothstep(aside.z-.5,aside.z,at.x)), laid=1.-smoothstep(at.z-.12,at.z,at.x);
         shade*=ends*laid*(1.-smoothstep(${STAYS}.,${STAYS+GOES}.,at.w))*(1.-smoothstep(40.,62.,far));
         gl_FragColor=vec4(vec3(clamp(.5+shade,.12,.9)),1.);

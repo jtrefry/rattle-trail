@@ -27,7 +27,8 @@ Object.assign(WebGL2RenderingContext.prototype,{
 const programs=new Map<string,number>(), texts=new WeakMap<WebGLShader,string>(), {shaderSource,linkProgram}=WebGL2RenderingContext.prototype;
 WebGL2RenderingContext.prototype.shaderSource=function(shader,text) { texts.set(shader,text); shaderSource.call(this,shader,text); };
 WebGL2RenderingContext.prototype.linkProgram=function(program) {
-  const text=this.getAttachedShaders(program)!.map(one=>texts.get(one)).join("");
+  // A card that was lost a moment ago has none.
+  const text=(this.getAttachedShaders(program) ?? []).map(one=>texts.get(one)).join("");
   programs.set(text,(programs.get(text) ?? 0)+1);
   linkProgram.call(this,program);
 };

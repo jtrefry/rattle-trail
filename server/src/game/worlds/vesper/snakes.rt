@@ -40,7 +40,7 @@ const BEHIND: f64 = 1.0;
 /// by how fast they come. It is on the trail this many seconds, and this many
 /// meters, before they are.
 const HEARS: (f64, f64) = (12.0, 34.0);
-const AHEAD: (f64, f64) = (2.0, 7.0);
+const AHEAD: (f64, f64) = (0.7, 7.0);
 /// It has a rest after each crossing.
 const RESTS_MS: f64 = 40_000.0;
 const SIDEWAYS: f64 = 2.8;
@@ -171,6 +171,10 @@ pub fn keep() -> impl Iterator<Item = Pt> {
     SHADES.iter().map(|(_, other)| *other).chain(WARM_ROCKS.iter().map(|(at, _)| *at))
 }
 
+/// So far ahead of somebody a snake of the sun side comes to lie in its shade, in
+/// meters. The page needs a moment to grow it, and it is seen from 40.
+const WAKES: f64 = 58.0;
+
 /// Whether this hiker is out in the open, where a snake can take notice.
 fn out_here(player: &Player, now: f64) -> bool {
     player.hiker() && player.about() && of(player.b.at).id == WORLD.id && !player.let_be(now)
@@ -289,6 +293,14 @@ impl Game {
                 continue;
             }
             let near = walkers.iter().map(|(_, at, _)| dist(*at, middle)).fold(f64::INFINITY, f64::min);
+            if let Some((key, ..)) = walkers.iter().find(|(_, at, _)| wild.is_none() && dist(*at, middle) < WAKES) {
+                let wild = self.stir(*key, &spot);
+                if let Some(actor) = self.actor_mut(wild) {
+                    actor.b.rattled_at = None;
+                }
+                busy = true;
+                continue;
+            }
             let half = dist(lies, middle) / SIDEWAYS;
             let comes = walkers.iter().find(|(key, at, way)| {
                 let gap = dist(*at, middle);
@@ -744,6 +756,25 @@ mod tests {
         walk(&mut game, at(-190.0, 9.0), 5.5, |_| {});
         rest(&mut game, 20.0);
         assert!(dist(snake(&game, den).unwrap().b.at, other) < 0.5);
+    }
+
+    #[test]
+    fn a_snake_of_the_sun_side_lies_there_for_a_while_before_it_crosses() {
+        let mut game = hiker(-140.0, 9.5);
+        let (den, _) = SHADES[3];
+        let (mut lay, mut went) = (None, None);
+        walk(&mut game, at(-204.0, 7.0), 5.5, |game| {
+            let Some(actor) = snake(game, den) else { return };
+            // The page needs this long to grow it, and nobody hears it yet.
+            if lay.is_none() {
+                assert!(actor.goes.is_none() && actor.b.rattled_at.is_none());
+                lay = Some(game.now);
+            }
+            if went.is_none() && actor.goes.is_some() {
+                went = Some(game.now);
+            }
+        });
+        assert!(went.unwrap() - lay.unwrap() > 3000.0, "{lay:?} {went:?}");
     }
 
     #[test]

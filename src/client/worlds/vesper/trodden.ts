@@ -24,9 +24,9 @@ export function trampled(x: number,z: number) {
 }
 
 /** Dark where it is deep, and light on the rim that has the sun. `press` says how deep it is, in GLSL, from `v` and `kind`: 1 is the bottom, and below 0 is what was pushed up beside it. */
-const pressed=(name: string,press: string)=>rework(new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6}),name,shader=>{
+const pressed=(name: string,press: string,also="")=>rework(new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6}),name,shader=>{
   shader.vertexShader="attribute vec4 mark;varying vec4 mark_;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nmark_=mark;");
-  shader.fragmentShader=`varying vec4 mark_;float press(vec4 v){${press}}\n`+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+  shader.fragmentShader=`varying vec4 mark_;${also}float press(vec4 v){${press}}\n`+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
     float deep_=press(mark_);
     diffuseColor=vec4(mix(vec3(.93,.66,.46),vec3(.12,.05,.03),step(0.,deep_)),mark_.w*(deep_>0. ? .86*min(1.,deep_) : .55*min(1.,-deep_)));`);
 });
@@ -42,7 +42,12 @@ class Sheet {
     return this.spots.length/3-1;
   }
   mesh(look: THREE.Material) {
-    const shape=new THREE.BufferGeometry();
+    const shape=new THREE.BufferGeometry(), {spots,faces}=this;
+    // Every face looks up, whichever way round somebody named its corners.
+    for (let i=0;i<faces.length;i+=3) {
+      const [a=0,b=0,c=0]=faces.slice(i,i+3).map(corner=>3*corner), side=(k: number,axis: number)=>spots[k+axis]!-spots[a+axis]!;
+      if (side(b,2)*side(c,0)-side(b,0)*side(c,2)<0) faces.splice(i+1,2,c/3,b/3);
+    }
     shape.setAttribute("position",new THREE.Float32BufferAttribute(this.spots,3));
     shape.setAttribute("mark",new THREE.Float32BufferAttribute(this.marks,4));
     shape.setIndex(this.faces);
@@ -66,7 +71,7 @@ function ruts(height: Stage["height"]) {
       // The wind has the far end already.
       sheet.add(END.x+along.x*far-along.z*off,END.z+along.z*far+along.x*off,[across,far,side,1-rise(.75,1,i/steps)]);
     }
-    if (i<steps) for (const k of [0,1]) { const a=sheet.spots.length/3-3+k, b=a+3; sheet.faces.push(a,b,a+1, a+1,b,b+1, a,a+1,b, a+1,b+1,b); }
+    if (i<steps) for (const k of [0,1]) { const a=sheet.spots.length/3-3+k, b=a+3; sheet.faces.push(a,b,a+1, a+1,b,b+1); }
   }
   return sheet.mesh(pressed("ruts",`
     float out_=abs(v.x),end=smoothstep(0.,.05,v.y);
@@ -87,16 +92,21 @@ function prints(height: Stage["height"]) {
       const x=from.x+13-i*stride-.1*speck(i,who), side=i%2 ? 1 : -1, z=lane+.9*Math.sin(i*stride*.16+who*2)*speck(who,5)+side*.11+.04*speck(who,i)+.1*(from.x-x);
       const turn=.12*side+.25*(speck(i,who+20)-.5), long=.2*big, wide=.1*big, corner=(u: number,v: number)=>sheet.add(x-long*v*Math.cos(turn)-wide*u*Math.sin(turn),z-long*v*Math.sin(turn)+wide*u*Math.cos(turn),[u*side,v,back,.75+.25*speck(i,who+40)]);
       const a=corner(-1,-1), b=corner(1,-1), c=corner(-1,1), d=corner(1,1);
-      sheet.faces.push(a,b,c, b,d,c, a,c,b, b,c,d);
+      sheet.faces.push(a,b,c, b,d,c);
     }
   }
   // Toes are at the far end. Whoever walks backward comes down on them.
   return sheet.mesh(pressed("prints",`
-    float sole=length(vec2((v.x+.06)*1.3,(v.y-.32)*1.55)),heel=length(vec2(v.x*1.6,(v.y+.63)*2.9));
-    float inside=max(max(smoothstep(1.,.86,sole),smoothstep(1.,.86,heel)),.5*smoothstep(.5,.3,abs(v.x-.12))*step(abs(v.y+.3),.25));
+    float edge=boot(v.xy),inside=smoothstep(1.,.88,edge);
     float weight=mix(smoothstep(.9,-1.,v.y),smoothstep(-1.,.8,v.y),v.z);
-    float bars=.78+.22*step(.5,fract(v.y*5.5));
-    return inside>.02 ? inside*bars*(.55+.6*weight) : -.6*smoothstep(1.25,1.02,min(sole,heel));`));
+    // The sun is low in the west, where the toes point, and that wall leaves a shadow on the floor.
+    float shade=smoothstep(.93,1.05,boot(v.xy+vec2(0.,.17)));
+    // The wind has taken most of the tread.
+    float bars=smoothstep(.3,.5,abs(fract(v.y*4.+.25*abs(v.x))-.5)*2.)*smoothstep(.25,.75,.5+.5*sin(v.x*5.+v.w*90.)*sin(v.y*4.+v.w*70.));
+    return inside>.02 ? inside*(.22+.16*weight+.10*bars+.5*shade) : -.6*smoothstep(1.25,1.02,edge);`,
+    // How far out something is: the sole, the heel, and a narrow bridge between them. 1 is the edge.
+    `float boot(vec2 p){ float waist=abs(p.x-.03+.06*p.y)*(1.5-.45*smoothstep(-.35,.45,p.y)),round_=length(vec2(waist*1.02,p.y>0. ? max(0.,p.y-.42)*1.75 : max(0.,-p.y-.62)*2.6));
+      return round_+.5*smoothstep(.13,0.,abs(p.y+.36))*smoothstep(.1,.45,abs(p.x-.1)); }\n`));
 }
 
 /** From farther off than this the haze hides even the near end of them, or `whole.ts` draws them. */
