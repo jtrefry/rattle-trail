@@ -195,6 +195,47 @@ test("a find keeps its card, however much else happens at once",()=>{
   assert.deepEqual(titles(),["Cat","Ben","Ada","Pinch of stardust"]);
 });
 
+test("the end of an event waits for a minute, and what somebody has found for as long as it takes",()=>{
+  let clock=0;
+  const cards=createCards(4,1000,()=>clock), titles=(none=false)=>cards.tick(clock,none,none).map(one=>one.title);
+  const news=()=>{ cards.add("omen","The Ghost Stag","It fades into the trees."); cards.add("place","Discovered the Frost Orchard","+40 XP"); };
+  news();
+  // Beside a snake, and then a few steps away from it.
+  for (clock=0;clock<50000;clock+=1000) assert.deepEqual(titles(true),[]);
+  cards.enter("valley");
+  assert.deepEqual(titles(),["Discovered the Frost Orchard","The Ghost Stag"]);
+  for (let i=0;i<5;i++) { clock+=1000; titles(); }
+  // Behind the stove, for ten minutes.
+  news();
+  for (let i=0;i<600;i++) { clock+=1000; cards.rest(clock); }
+  assert.deepEqual(titles(),["Discovered the Frost Orchard"]);
+});
+
+test("nothing that somebody has earned is lost because there is so much of it, and none of it unseen",()=>{
+  const cards=createCards(4,1000), seen=new Set();
+  for (let i=0;i<9;i++) cards.add("place","Place "+i,"");
+  for (let now=0;now<=20000;now+=100) {
+    const shown=cards.tick(now,false);
+    assert.ok(shown.length<=4);
+    // A phone has room for two.
+    shown.forEach((card,i)=>{ card.unseen=i>1; if (i<2) seen.add(card.title); });
+  }
+  assert.equal(seen.size,9);
+  assert.deepEqual(cards.tick(20100,false),[]);
+});
+
+test("a card does not cut off what somebody reads, and nothing begins beside it",()=>{
+  const turns=createTurns(), log=[], say=(id,more={})=>({draw() { log.push(id); },erase() { log.push("-"); },ms:1000,...more});
+  turns.say(say("one"));
+  turns.say(say("two",{soon:true}));
+  let now=0;
+  for (;now<900;now+=100) turns.tick(now,false);
+  for (;now<3000;now+=100) turns.tick(now,false,false,-Infinity,true);
+  assert.deepEqual(log,["one","-"]);
+  turns.tick(now,false);
+  assert.deepEqual(log,["one","-","two"]);
+});
+
 test("a note about a creature does not wait until there is another one",()=>{
   const cards=createCards(4,1000);
   cards.add("note","Looker","It looks."); cards.add("","Picked in time","+4 XP"); cards.add("say","Ada","Hello!");

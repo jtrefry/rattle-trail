@@ -93,8 +93,8 @@ test("whoever does it before the tip has its turn is not told how",()=>{
   assert.deepEqual(sent,[{type:"read",tips:["stove"]}]);
 });
 
-test("a tip about a world goes when somebody leaves it, unread",()=>{
-  const {guide,sent,where,title}=open();
+test("a tip about a world goes when somebody leaves it, unread",t=>{
+  const {guide,sent,where,title}=open(), heard=performance.now();
   guide.hear({...tip("gray","Somebody chose this gray"),world:"gray"});
   // The page hears of it a moment before it hears where the player is.
   assert.equal(title(),"Somebody chose this gray");
@@ -103,6 +103,7 @@ test("a tip about a world goes when somebody leaves it, unread",()=>{
   guide.hear(tip("nerve","Your nerve is rising"));
   guide.hear({...tip("air","This is your air"),world:"gray"});
   where.world="hither";
+  t.mock.method(performance,"now",()=>heard+5000);
   assert.equal(title(),"Your nerve is rising");
   for (let i=0;i<100;i++) title();
   assert.deepEqual(sent,[{type:"read",tips:["nerve"]}]);
@@ -185,6 +186,57 @@ test("nobody reads of other things in the middle of a great event, or of the dar
   assert.equal(title(),null);
   where.you={};
   assert.equal(title(),"Soon it will be dark");
+});
+
+/** A tip that takes 20 seconds. */
+const long={type:"tip",id:"nerve",title:"Your nerve is rising",text:"x".repeat(180)};
+
+test("what was on the screen for a moment counts as shown, also after a reload",()=>{
+  const {guide,sent,title}=open();
+  guide.hear(long);
+  for (let i=0;i<23;i++) assert.equal(title(),long.title);
+  assert.deepEqual(sent,[]);
+  for (let i=0;i<4;i++) title();
+  assert.deepEqual(sent,[{type:"read",tips:["nerve"]}]);
+  // The connection drops, and the server has not heard it. The tip stays up, and is not told again.
+  guide.begin(true);
+  assert.equal(title(),long.title);
+  assert.deepEqual(sent.slice(1),[{type:"read",tips:["nerve"]}]);
+  guide.hear(long);
+  let times=1, up=true;
+  for (let i=0;i<600;i++) { const now=title()!==null; if (now && !up) times++; up=now; }
+  assert.equal(times,1);
+  assert.equal(sent.length,2);
+});
+
+test("whoever was interrupted sees the rest of a tip, and one that they have read does not come back",()=>{
+  for (const [steps,again] of [[30,true],[110,false]]) {
+    const {guide,title,hold}=open();
+    guide.hear(long);
+    for (let i=0;i<steps;i++) title();
+    hold(true);
+    assert.equal(title(),null);
+    hold(false);
+    assert.equal(title()===long.title,again,String(steps));
+  }
+});
+
+test("a tip that keeps being cut off is told at most twice",()=>{
+  const {guide,sent,title}=open();
+  // One bite, and a snake that comes and goes.
+  guide.hear({type:"tip",id:"stove",title:"The stove",text:"It is hot."});
+  title(); title(100,true); title();
+  assert.deepEqual(sent,[{type:"read",tips:["stove"]}]);
+});
+
+test("whoever picks something up needs nobody to tell them that it glints",()=>{
+  const {guide,sent,title,hold}=open();
+  hold(true);
+  guide.hear(tip("hiker","Something glints"));
+  guide.hear({type:"find"});
+  hold(false);
+  assert.equal(title(),null);
+  assert.deepEqual(sent,[{type:"read",tips:["hiker"]}]);
 });
 
 test("a tip that was almost read before somebody left is not told again",()=>{

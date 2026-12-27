@@ -94,7 +94,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
 
   // ---- News ----
 
-  const cards=createCards(), drawn=new Map<Card, HTMLElement>();
+  const cards=createCards(4,4500,()=>performance.now()), drawn=new Map<Card, HTMLElement>();
   const toast=cards.add;
   /** Put the cards at the side as they should be now. A card that stays is not drawn again. */
   function drawCards(now: number,held: boolean,none=false,quiet?: number) {
@@ -109,6 +109,8 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
       }
       setText(node.querySelector("strong")!,card.title+(card.many>1 ? " ×"+card.many : ""));
       node.classList.toggle("gone",card.ms<400);
+      // A small screen leaves some of them out. Those wait until there is room.
+      card.unseen=!node.checkVisibility();
     });
   }
 
@@ -147,13 +149,16 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
     case "gift":
       toast("amber","Welcome back · Day "+message.days,"The camp saved you "+message.amber+" amber");
       return true;
-    case "gain":
+    case "gain": {
       if (message.why==="Close call!") audio.closeCall();
       earned.xp+=message.xp; earned.amber+=message.amber;
       // The same friend can be helped any number of times, and pays only a few times a day.
-      toast(message.why==="Close call!" ? "scare" : "",message.why,first.early() ? EARLY[message.why.split(" ")[0]!] ?? "" :
-        worth(message) || (message.why==="Close call!" ? "Nerve up" : "Paid in thanks"),undefined,message.world);
+      // A place that somebody has found is theirs, so they hear of it wherever they are by then.
+      const place=message.why.startsWith("Discovered ");
+      toast(message.why==="Close call!" ? "scare" : place ? "place" : "",message.why,first.early() ? EARLY[message.why.split(" ")[0]!] ?? "" :
+        worth(message) || (message.why==="Close call!" ? "Nerve up" : "Paid in thanks"),undefined,place ? undefined : message.world);
       return true;
+    }
     case "find": {
       earned.finds++;
       if (!earned.best || message.rarity>earned.best.rarity) earned.best=message;
@@ -223,7 +228,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
       return true;
     }
     case "omenOver":
-      // How it ended means nothing to somebody new who never heard that it had begun.
+      // How it ended means nothing to somebody new who never heard that it had begun. The line at the top has said so too.
       if (told===event++ || first.has("all")) toast("omen",message.name,message.text,undefined,message.world);
       return true;
     }
@@ -294,6 +299,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
     const omen=view.omen && !view.omen.quiet && omenLine(view.omen,you,yaw);
     $("omen").hidden=!omen;
     if (omen) {
+      told=event;
       setText($("omen-name"),omen.title);
       setText($("omen-way"),omen.way);
       setText($("omen-note"),omen.note);
@@ -505,7 +511,9 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
     /** What the page of a creature says of whoever was the first to understand it. */
     first:(world: string,creature: string)=>data?.firsts.filter(one=>one.world===world && one.creature===creature).map(one=>firstToFind(one,act)) ?? [],
     refresh:learn,
-    begin() {
+    /** A run begins, or goes on after the connection was gone. */
+    begin(on=false) {
+      if (on) return;
       earned={xp:0,amber:0,finds:0,best:null,ranks:0};
       cards.clear();
       drawCards(0,false);

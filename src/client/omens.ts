@@ -12,6 +12,10 @@ import { SIGNS } from "./events/lamps.ts";
 const KEEPS_UP=6;
 /** From here on it is a way to go: `BESIDE` there. */
 const BESIDE=9;
+/** Whoever is beside it steps back and forth. The words only change once they are so much farther away, in meters. */
+const SLACK=.8;
+/** How the words of the stag last called the way to it: 0 beside it, 1 a little behind, 2 a way to go. */
+let behind=2;
 
 export interface OmenLine {
   title: string;
@@ -25,7 +29,7 @@ export interface OmenLine {
 
 export function omenLine(omen: Omen,you: You,yaw: number): OmenLine {
   const seconds=Math.ceil(omen.left/1000);
-  const [way,...note]=(omen.need && omen.got>=omen.need && omen.kind!=="stag" && omen.kind!=="thunder" ? "You did it · Stay and watch, if you like" : words(omen,you,yaw)).split(" · ");
+  const [way,...note]=(omen.kind==="rush" && omen.need && omen.got>=omen.need ? "You have all "+omen.need+" pieces · There is no more to find here" : omen.need && omen.got>=omen.need && omen.kind!=="stag" && omen.kind!=="thunder" ? "You did it · Stay and watch, if you like" : words(omen,you,yaw)).split(" · ");
   return {
     title:omen.name+" · "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),
     way:way!,
@@ -46,11 +50,13 @@ function words(omen: Omen,you: You,yaw: number): string {
     case "starfall": return (next ? to(next[1],next[2])+" to a star" : "Watch the sky")+" · "+(got ? "Gathered "+got : "Gather all you can");
     case "stag": {
       if (got>=need) return "It gave you a gift. Walk on with it, if you like";
-      const far=away(omen.x,omen.z), so=got ? " · "+got+"/"+need+" s" : "";
-      return to(omen.x,omen.z)+(held ? " · It took fright. Go slowly, and it waits" : far>BESIDE ? " · Go up to it slowly, and it waits" : far>KEEPS_UP ? " · It waits. Come, walk with it" : got ? " · Walk with it" : " · Walk with it. It likes company")+so;
+      const far=away(omen.x,omen.z), within=(meters: number,step: number)=>far<=meters+(behind<=step ? SLACK : 0);
+      behind=within(KEEPS_UP,0) ? 0 : within(BESIDE,1) ? 1 : 2;
+      const so=got ? " · "+got+"/"+need+" s" : "";
+      return to(omen.x,omen.z)+(held ? " · It took fright. Go slowly, and it waits" : behind===2 ? " · Go up to it slowly, and it waits" : behind===1 ? " · It waits. Come, walk with it" : got ? " · Walk with it" : " · Walk with it. It likes company")+so;
     }
     case "thunder": return place()+" · Scales "+got+"/"+need;
-    case "rush": return place()+" · "+(got ? "Gathered "+got : "Gather all you can");
+    case "rush": return (next ? to(next[1],next[2]) : place())+" · "+(got ? "Gathered "+got : "Gather all you can");
     case "sails": return (next ? to(next[1],next[2])+" · Get in front of it" : "More are coming")+" · Caught "+got+"/"+need;
     case "seeds": return (next ? to(next[1],next[2])+" · Jump for it" : "Wait for one to let go")+" · Caught "+got+"/"+need;
     case "spring": return (away(omen.x,omen.z)>6 ? to(omen.x,omen.z)+" · Catch up with it" : "Keep up with it")+" · Picked "+got+"/"+need;

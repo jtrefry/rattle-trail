@@ -1051,11 +1051,13 @@ function hear(data: ToPlayer) {
     setClock(data.now);
     welcomed=turn;
     surveyed.clear();
-    legend.begin();
+    // They were out there all along, and only the connection is new.
+    const still=!play.hidden;
+    legend.begin(still);
     talk.clear();
     tags.clear();
     carried.clear();
-    lessons.begin();
+    lessons.begin(still);
     // Whoever only lost the connection has had their first steps.
     if (play.hidden) first.begin(lessons.hear);
     names.clear();
@@ -1064,8 +1066,6 @@ function hear(data: ToPlayer) {
     $("training").hidden = !practice || role!=="snake";
     $("behavior").value="search";
     $("pace").value="2.8";
-    // They were out there all along, and only the connection is new.
-    const still=!play.hidden;
     // The first view brings the rest.
     if (you?.id) world?.again(you.id,data.id);
     you = { id: data.id } as You;
@@ -1853,7 +1853,7 @@ function say(you: You) {
   const rest=first.rest(), said=legend.free(now), quiet=rest ? Math.max(turns.free(now),said,first.quiet())+rest : undefined;
   if (turns.free(now)===now || said===now) first.spoke(now);
   // A card that is up is read to the end.
-  turns.tick(now,aside || watches(you) || skyShows(you) || (rest>0 && said===now),danger && !end,quiet);
+  turns.tick(now,aside || watches(you) || skyShows(you),danger && !end,quiet,rest>0 && said===now);
   // A phone has room for a story only at the edge, whatever goes on.
   play.classList.toggle("aside",aside || (small.matches && !$("moment").hidden && $("moment").className==="tale"));
   // There a message has the room of the cards as well, so they wait for it, and a name waits for them all.

@@ -55,14 +55,15 @@ test("what is about one world stays there",()=>{
   turns.say(message("a trailhead",log,{world:"valley"}));
   turns.say(message("a rank",log));
   turns.say(message("Plume",log,{world:"plume"}));
-  cards.add("","Discovered Cedar Run","",undefined,"valley");
+  cards.add("","Helped a hiker","",undefined,"valley");
+  cards.add("place","Discovered Cedar Run","");
   cards.add("","A jay feather","New","jay");
   turns.tick(0,false);
   turns.enter("plume");
   cards.enter("plume");
   for (let now=0;now<3000;now+=100) turns.tick(now,false);
   assert.deepEqual(log,["a secret","-","a rank","-","Plume","-"]);
-  assert.deepEqual(cards.tick(0,false).map(card=>card.title),["A jay feather"]);
+  assert.deepEqual(cards.tick(0,false).map(card=>card.title),["A jay feather","Discovered Cedar Run"]);
 });
 
 test("what somebody did before their first bank is told in one message",()=>{
@@ -84,6 +85,17 @@ test("the line about the stag says how to walk with it",()=>{
   assert.match(stag(7,{got:12}),/7 m · It waits\. Come, walk with it · 12\/40 s$/);
   assert.match(stag(12,{got:12,held:1}),/12 m · It took fright\. Go slowly, and it waits · 12\/40 s$/);
   assert.match(stag(5,{got:40}),/gave you a gift/);
+  // Whoever walks at the edge of it does not see the words change with each step.
+  const words=x=>stag(x,{got:12}).replace(/^.*? m · | · \d.*$/g,"");
+  assert.deepEqual([5.8,6.4,5.9,6.6,6.9,6.4,5.9,6.4].map(words),[..."WWWWCCWW"].map(one=>one==="W" ? "Walk with it" : "It waits. Come, walk with it"));
+  assert.deepEqual([8.9,9.5,9.9,9.5].map(words).map(one=>one.startsWith("Go up")),[false,false,true,true]);
+});
+
+test("whoever has gathered all the amber is not sent to an empty place",()=>{
+  const rush=more=>{ const {way,note}=omenLine({kind:"rush",name:"Amber Rush",left:60000,x:18,z:0,got:3,need:30,held:0,motes:[[1,0,-4,0,0]],tells:[],...more},{x:0,z:0},0); return way+note; };
+  assert.equal(rush(),"↑ 4 m · Gathered 3");
+  assert.match(rush({motes:[]}),/18 m · Gathered 3$/);
+  assert.equal(rush({motes:[],got:30}),"You have all 30 pieces · There is no more to find here");
 });
 
 /** Just enough of a page for the parts of the screen, and a clock that the test moves. */

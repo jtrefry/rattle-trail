@@ -58,6 +58,8 @@ export interface Message {
   erase(): void;
   /** How long it takes to read, in milliseconds. */
   ms: number;
+  /** Whoever has seen it for so long has read it, in milliseconds, and it does not come back once it is cut off. */
+  enough?: number;
   /** A tip lets everything else go first. */
   late?: boolean;
   /** It is about what somebody is looking at, so it goes before all others. */
@@ -80,7 +82,7 @@ export interface Message {
 
 /** Two that come this close together are about the same thing, in milliseconds. */
 const TOGETHER=1000;
-/** What was cut off after this much of its time was read. If not, it goes on from a little before, in milliseconds. */
+/** What was cut off after this much of its time was read, if it does not say itself what is enough. If not, it goes on from a little before, in milliseconds. */
 const READ=.85, AGAIN=1500;
 /** The longest that one picture may take, in milliseconds. A slow computer reads no slower than a fast one. */
 const LONGEST=5000;
@@ -104,16 +106,16 @@ export function createTurns() {
       const at=message.late ? -1 : waiting.findIndex(message.now ? one=>!one.now : one=>one.late);
       waiting.splice(at<0 ? waiting.length : at,0,message);
     },
-    /** Every frame. While it is `held`, only the words of a story are shown, and in `peril` only what helps. What was up comes back later. Until `quiet`, nothing new begins that could wait. */
-    tick(now: number,held: boolean,peril=false,quiet=-Infinity) {
+    /** Every frame. While it is `held`, only the words of a story are shown, and in `peril` only what helps. What was up comes back later. Until `quiet`, nothing new begins that could wait, and while there is a `card` only what somebody walked up to does. */
+    tick(now: number,held: boolean,peril=false,quiet=-Infinity,card=false) {
       danger=peril;
       const may=(one: Message)=>(danger ? one.helps : !held || one.now) && one.when?.()!==false;
-      const begins=(one: Message)=>may(one) && (now>=quiet || one.now || one.soon || one.helps);
+      const begins=(one: Message)=>may(one) && (!card || one.now) && (now>=quiet || one.now || one.soon || one.helps);
       seen+=Math.max(0,Math.min(LONGEST,now-last));
       last=now;
       if (up) {
         const message=up, waits=!may(message) || !message.now && waiting.some(one=>one.now && may(one));
-        const untrue=!message.now && message.still?.()===false, done=seen>=message.ms*(waits || untrue ? READ : 1);
+        const untrue=!message.now && message.still?.()===false, done=seen>=(waits || untrue ? message.enough ?? message.ms*READ : message.ms);
         if (untrue || done || waits) end();
         if (done) message.read?.();
         else if (waits && !untrue) {
@@ -158,26 +160,37 @@ export type Turns = ReturnType<typeof createTurns>;
 /** A card at the side: what was just gained, or said. */
 export interface Card {
   kind: string; title: string; detail: string; find?: string; many: number; ms: number;
-  /** How long it is worth waiting for, in milliseconds. */
+  /** How long it is worth waiting for, in milliseconds that the trail is on the screen. */
   waits: number;
+  /** When it is old news, whatever has been on the screen until then. */
+  until: number;
+  /** It has no room on this screen just now, so nobody reads it. */
+  unseen?: boolean;
   /** The world that it is about, if it is about one. */
   world?: string;
 }
 /** A note is about a creature that is there now. Later it would be beside another one. */
 const NOTE_WAITS=8000;
+/** How long the end of a great event is news, in milliseconds. After that it is dropped, or somebody would look round for it. */
+const ENDS=60000;
+/** What somebody has earned waits for as long as it takes. This many are more than anybody earns behind one dialog. */
+const KEPT=24;
 
 /** What goes first if there are too many: a note about a creature, then a few points, or old words. Never a find that somebody was given. */
 const small=({kind}: Card)=>kind==="note" ? 2 : kind==="" || kind==="say" ? 1 : 0;
 
 /** Cards at the side, the newest first. The same news twice is one card with a number on it. */
-export function createCards(most=4,ms=4500) {
+export function createCards(most=4,ms=4500,clock?: () => number) {
   let cards: Card[]=[], last=0, one: Card | null=null, over=-Infinity;
+  const old=()=>{ cards=cards.filter(one=>one.ms>0 && one.waits>0 && (clock?.() ?? last)<one.until); };
+  /** At most so many are up: what cannot wait, and then whatever came first. */
+  const places=()=>[...cards.filter(atOnce),...cards.filter(one=>!atOnce(one)).reverse()].slice(0,most);
   /** What somebody has just picked up, or got away from, is there at once. */
   const atOnce=(card: Card)=>Boolean(card.find) || card.kind==="scare" || card.kind==="say";
   return {
     add(kind: string,title: string,detail: string,find?: string,world?: string) {
       const say=kind==="say", same=!say && cards.find(one=>one.kind===kind && one.title===title && one.detail===detail);
-      const card=same || {kind,title,detail,find,many:0,ms,waits:kind==="note" ? NOTE_WAITS : Infinity,world};
+      const card=same || {kind,title,detail,find,many:0,ms,waits:kind==="note" ? NOTE_WAITS : Infinity,until:kind==="omen" ? (clock?.() ?? last)+ENDS : Infinity,world};
       // One card for each hiker, so that a talkative one never fills the screen.
       if (say) cards=cards.filter(one=>one.kind!==kind || one.title!==title);
       card.many++;
@@ -186,10 +199,12 @@ export function createCards(most=4,ms=4500) {
       cards=[card,...cards.filter(one=>one!==card)];
       while (cards.length>most) {
         const least=Math.max(...cards.map(small));
+        if (!least && cards.length<=KEPT) break;
         cards.splice(cards.findLastIndex(one=>small(one)===least),1);
       }
     },
-    rest(now: number) { last=now; },
+    /** Nobody sees any of them. They do not grow old, but news of an event does. */
+    rest(now: number) { last=now; old(); },
     /** Since when there has been no card, or `now` while there is one. It counts only for one at a time. */
     free:(now: number)=>one ? now : over,
     /** The cards to show now. While they are `held`, only what somebody says is, and with `none` not even that. The others do not grow old.
@@ -204,9 +219,9 @@ export function createCards(most=4,ms=4500) {
         const passing=cards.filter(card=>card!==one && (small(card)>0 && card.kind!=="say" || card.kind==="scare"));
         cards=cards.filter(card=>!passing.includes(card) || card===passing[0]);
       } else one=null;
-      const shown=none ? [] : quiet!==undefined ? one && (!held || one.kind==="say") ? [one] : [] : held ? cards.filter(one=>one.kind==="say").slice(0,1) : cards;
-      for (const card of cards) if (shown.includes(card)) card.ms-=gone; else card.waits-=gone;
-      cards=cards.filter(one=>one.ms>0 && one.waits>0);
+      const up=places(), shown=none ? [] : quiet!==undefined ? one && (!held || one.kind==="say") ? [one] : [] : held ? cards.filter(one=>one.kind==="say").slice(0,1) : cards.length>most ? cards.filter(one=>up.includes(one)) : cards;
+      for (const card of cards) if (shown.includes(card) && !card.unseen) card.ms-=gone; else card.waits-=gone;
+      old();
       if (one && !cards.includes(one)) { one=null; over=now; }
       return shown.filter(one=>one.ms>0);
     },
