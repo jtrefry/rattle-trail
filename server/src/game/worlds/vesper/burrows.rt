@@ -37,7 +37,7 @@ pub fn burrows(keep: &[Pt]) -> Vec<Thing> {
     let mut roll = Mulberry { state: 77 };
     let mut out: Vec<Thing> = Vec::new();
     for (middle, many) in FAMILIES {
-        for i in 0..many * 3 {
+        for i in 0..many.saturating_mul(3) {
             let turn = TAU * roll.next();
             let away = 1.2 + 4.6 * roll.next();
             let size = 0.85 + 0.4 * roll.next();
