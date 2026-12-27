@@ -10,7 +10,7 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::game::goods::{find_by, Find};
+    use crate::game::goods::{find_by, sets, Find};
     use crate::game::height::Lift;
     use crate::game::moments::{At, Gives, Kind, Moment, When};
     use crate::game::pack::{tonic_by, Ingredient, TONICS};
@@ -18,6 +18,7 @@ mod tests {
     use crate::game::store::{write_batch, Store};
     use crate::game::trail::Known;
     use crate::game::util::{dist, pt, Pt, Rng};
+    use crate::game::wonders::ready;
     use crate::game::worlds::plume::tune::Tune;
     use crate::game::worlds::vesper::{friends::Friends, kites::Dance};
     use crate::game::worlds::valley::{at_range, CABINS, FINISHES};
@@ -450,6 +451,15 @@ mod tests {
         quiet("the journal", &game.book_json("aa"));
         quiet("the legend", &game.legend_json("aa"));
         quiet("a message", &format!("{:?}", game.outbox));
+        // Nothing asks for what only those worlds can give, or need.
+        let legend = game.legend_json("aa");
+        assert!(sets().flat_map(|set| set.finds.iter()).any(|find| !ready(find)));
+        for set in sets().filter(|set| legend.contains(&format!("\"name\":\"{}\"", set.name))) {
+            let there = set.finds.iter().filter(|find| ready(find)).count();
+            let told = legend.split(&format!("\"name\":\"{}\"", set.name)).nth(1).and_then(|rest| rest.split("]").next()).map_or(0, |finds| finds.matches("\"rarity\"").count());
+            assert_eq!(told, there, "{}", set.name);
+        }
+        assert!(legend.contains("\"antivenom\"") && !legend.contains("\"breath\""), "a medicine for something that nobody can catch");
     }
 
     /// For somebody who wants to be that player in a browser. It does nothing

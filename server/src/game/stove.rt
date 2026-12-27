@@ -113,6 +113,7 @@ impl Game {
 mod tests {
     use super::*;
     use crate::game::goods::find_by;
+    use crate::game::pack::item_by;
     use crate::game::state::Effect;
     use crate::game::store::Store;
     use crate::game::trail::Known;
@@ -176,6 +177,11 @@ mod tests {
                 let mut game = outside(cabin, &["puffball", "aster"]);
                 to_the_stove(&mut game, cabin);
                 game.brew(1, what);
+                // What heals nothing that anybody can have yet is not made, and costs nothing.
+                if !item_by(what).unwrap().is_ready() {
+                    assert_eq!((doses(&mut game, what), count(&mut game, "puffball"), count(&mut game, "aster")), (0.0, Some(1.0), Some(1.0)));
+                    continue;
+                }
                 assert_eq!(doses(&mut game, what), 1.0);
                 assert!(game.player(1).unwrap().run.pack.iter().any(|id| id == what));
                 // Both are used up, and the journal still knows them.

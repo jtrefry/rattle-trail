@@ -69,6 +69,12 @@ pub const ITEMS: [Item; 17] = [
 ];
 
 impl Item {
+    /// Whether anything that is ready calls for it. Only the bad air of Plume
+    /// gives anybody a cough.
+    pub fn is_ready(&self) -> bool {
+        self.id != "breath" || named("plume").map_or(false, World::is_open)
+    }
+
     /// The valley has no use for these.
     pub fn far_only(&self) -> bool {
         match self.kind {
@@ -381,7 +387,7 @@ impl Game {
         let Some(player) = self.player(key).filter(|player| player.hiker() && at_range(player.b.at)) else { return };
         let account = player.account.clone();
         if what != "tonic" {
-            let Some(item) = item_by(what).filter(|item| matches!(item.kind, Use::Medicine)) else { return };
+            let Some(item) = item_by(what).filter(|item| matches!(item.kind, Use::Medicine) && item.is_ready()) else { return };
             return self.brew_medicine(key, &account, item);
         }
         let brought: Vec<&'static str> = player.run.bundle.clone();
@@ -529,7 +535,7 @@ impl Game {
 pub fn pack_json(profile: &Profile, far: bool) -> String {
     let rows: Vec<String> = ITEMS
         .iter()
-        .filter(|item| far || !item.far_only())
+        .filter(|item| (far || !item.far_only()) && item.is_ready())
         .map(|item| {
             let mut out = Out::new();
             out.str("id", item.id);

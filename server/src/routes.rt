@@ -259,7 +259,7 @@ fn home(_: Player, State(app): State<App>) -> Result<JsonText<Home>, HttpError> 
 }
 
 fn far_world(_: Player, Path(id): Path<String>, State(app): State<App>) -> Result<JsonText<Realm>, HttpError> {
-    let world = named(&id).filter(|_| app.world.config.worlds);
+    let world = named(&id).filter(|world| world.is_open() && app.world.config.worlds);
     world.and_then(world_json).map(JsonText::trusted).ok_or_else(|| HttpError::not_found("not found"))
 }
 
