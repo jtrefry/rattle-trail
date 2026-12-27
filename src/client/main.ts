@@ -21,6 +21,7 @@ import { createAudio } from "./audio.ts";
 import { isNight } from "./music.ts";
 import { setupMusic, showPlace } from "./music-controls.ts";
 import { setupPanels } from "./panels.ts";
+import { tellEarly } from "./early.ts";
 import { soon } from "./patience.ts";
 import { BANKS, CAST_MS, castPoint, gathering, nearFishing } from "../fishing.ts";
 import { fissureAt } from "../passages.ts";
@@ -258,6 +259,7 @@ $("signin").onsubmit = async event => {
     if (practice) $("player-name").textContent = $("name").value.trim() || "Your hiker";
     $("signin").hidden = true;
     $("outfit").hidden = false;
+    tellEarly();
     // For the list, nothing means nobody in particular.
     if (last.snake==="local") $("snake-choice").value="";
     $(last.role).click();

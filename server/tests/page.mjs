@@ -22,7 +22,16 @@ try {
   await page.shown("source");
   assert.equal(await page.run(`document.getElementById("source").href`),"https://github.com/jtrefry/rattle-trail");
   await page.picture("gate");
+  // Before the first trail everybody is told that this is a preview, once.
   await page.click("sign");
+  await page.shown("early");
+  await page.picture("early");
+  await page.click("early-ok");
+  assert.equal(await page.run(`document.getElementById("early").open`),false);
+  await page.click("back");
+  await page.click("sign");
+  await page.shown("outfit");
+  assert.equal(await page.run(`document.getElementById("early").open`),false,"it is told once");
   // Somebody new is shown only what they need to set out. The rest is one button away.
   await page.click("everything");
   await page.shown("outfit");

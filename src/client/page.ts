@@ -272,6 +272,10 @@ export interface Ids {
   "journal-place": HTMLParagraphElement;
   "journal-on": HTMLButtonElement;
   "journal-aloud": HTMLParagraphElement;
+  "early": HTMLDialogElement;
+  "early-title": HTMLElement;
+  "early-says": HTMLDivElement;
+  "early-ok": HTMLButtonElement;
   "ranks": HTMLDialogElement;
   "ranking-title": HTMLElement;
   "rank-tabs": HTMLDivElement;

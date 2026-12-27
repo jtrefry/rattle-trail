@@ -60,6 +60,8 @@ const until=async(what,ms=60_000)=>{ for (let i=0;i<ms/100;i++) { if (await run(
 async function enter() {
   await until('document.getElementById("sign") && !document.getElementById("sign").disabled');
   await run('document.getElementById("sign").click()');
+  await until('document.getElementById("early").open');
+  await run('document.getElementById("early-ok").click()');
   await until('!document.getElementById("outfit").hidden');
   await run('document.getElementById("hiker").click(); document.getElementById("start-point").value="1"; document.getElementById("start").click()');
   await until("studio.seen");

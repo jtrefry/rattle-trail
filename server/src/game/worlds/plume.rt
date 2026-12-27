@@ -92,7 +92,7 @@ const DRIFTER: Ride = Ride {
 pub static WORLD: World = World {
     id: "plume",
     name: "Plume",
-    open: true,
+    open: false,
     ground: Area { west: X - 600.0, east: X + 600.0, north: -200.0, south: 200.0 },
     walls: Walls::Open(Site::Plume),
     cave: false,

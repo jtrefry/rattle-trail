@@ -96,7 +96,7 @@ const TAPPER: Ride = Ride {
 pub static WORLD: World = World {
     id: "umbra",
     name: "Umbra",
-    open: true,
+    open: false,
     ground: Area { west: X - 212.0, east: X + 560.0, north: -150.0, south: 150.0 },
     walls: Walls::Open(Site::Umbra),
     cave: false,

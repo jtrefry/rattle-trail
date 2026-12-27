@@ -324,6 +324,7 @@ try {
   }
 
   await page.click("sign");
+  await page.click("early-ok");
   // Somebody new is shown only what they need to set out. The rest is one button away.
   await page.click("everything");
   await page.click("hiker");
