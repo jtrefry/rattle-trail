@@ -1,5 +1,4 @@
 #!/bin/sh
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 #
 # Put back the binary that deploy.sh replaced, and the page's files with the

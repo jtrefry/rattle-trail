@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Runs the trail server with the real API. It starts from a saved trail with a
@@ -57,7 +56,7 @@ async function stock(url,count) {
 }
 
 try {
-  const api=await start(apiBinary,{PORT:"18091",DATA_DIR:join(folder,"api"),API_KEYS:key});
+  const api=await start(apiBinary,{PORT:"18091",DATA_DIR:join(folder,"api"),API_KEYS:"trail:"+key});
   await stock(api.url,3);
   const {body:{newborns:[found]}}=await call(api.url,"/newborns",{count:1,places:["North River"]});
   mkdirSync(join(folder,"trail"));

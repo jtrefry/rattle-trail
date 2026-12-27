@@ -19,7 +19,11 @@
     "types": []
   },
   "include": [
-    "src"
+    "src",
+    "tools/air-gauge/*.ts",
+    "tools/drawings/*.ts",
+    "tools/stage/*.ts",
+    "tools/pictures/*.ts"
   ],
   "exclude": [
     "src/spawn-proof.ts",

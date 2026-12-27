@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! Newborn traits, drawn from the system's random source.
@@ -6,7 +5,7 @@
 
 use json::{Number, Value};
 
-use tiny_api::axum::{random_bytes, HttpError};
+use api::axum::{random_bytes, HttpError};
 
 use crate::records::store_failed;
 

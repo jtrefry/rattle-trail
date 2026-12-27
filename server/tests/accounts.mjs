@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // Accounts, passkeys, and choosing a snake, against a running trail and API.
@@ -202,10 +201,14 @@ export async function testAccounts(url,origin,claim) {
   console.log("the leaderboard shows names and points only");
 
   // A lost phone: remove it, and everything it had open closes.
-  const dropped=new Promise(resolve=>{ plain.socket.onclose=({code})=>resolve(code); });
+  const {socket}=await home.join("snake","local");
+  const dropped=new Promise((resolve,reject)=>{
+    socket.onclose=({code,reason})=>resolve([code,reason]);
+    setTimeout(()=>reject(new Error("the lost phone is still connected")),15000).unref();
+  });
   const {pass}=await away.ok("/passkeys/confirm",laptop.use(await away.ask("confirm"),0x1d));
   await away.ok("/passkeys/remove",{id:phone.id,pass});
-  assert.equal(await dropped,4001);
+  assert.deepEqual(await dropped,[4001,"signed out"]);
   assert.equal((await home.call("/me")).status,401);
   assert.equal((await away.ok("/me")).passkeys.length,1);
   assert.equal((await home.call("/passkeys/sign-in",phone.use(await home.ask("sign-in")))).status,404);

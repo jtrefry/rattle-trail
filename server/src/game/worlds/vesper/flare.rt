@@ -1,0 +1,275 @@
+// SPDX-License-Identifier: MIT
+
+//! Small red suns have tempers. Twice in each swing of the light, Vesper's
+//! flashes white.
+//!
+//! One number says all of it: how many seconds ago the white began. It follows
+//! from the clock alone, so whoever watches where the light is can work out
+//! when the next one comes, and nobody has to be told. The page has the same
+//! number in `src/client/worlds/vesper/flare.ts`.
+
+use super::{shade, turns, SWING, WORLD};
+use crate::game::roof::Roof;
+use crate::game::state::{Game, Key};
+use crate::game::worlds::of;
+
+/// Where the light is in its swing when the white begins. The gaps are uneven,
+/// or it would be a clock and not a temper. The first is over just before the
+/// light has gone as far east as it goes, and the second comes when nearly
+/// all of the Band lies in the dark, with the whole sky to itself.
+const FLASHES: [f64; 2] = [0.09, 0.80];
+/// Seconds in which kites fold, Pacers stop, and Shadelings run.
+pub const SIGNS: f64 = 30.0;
+/// Seconds of white.
+pub const WHITE: f64 = 6.0;
+/// Seconds of color over the whole sky, once the white is over.
+pub const COLOR: f64 = 120.0;
+
+/// Seconds since the white of the flare that is on. With none on, it is below
+/// zero, and says how long it is until the next.
+///
+/// | It says | What happens |
+/// |---|---|
+/// | below -30 | nothing yet |
+/// | -30 to 0 | the signs |
+/// | 0 to 6 | the white |
+/// | 6 to 126 | the color |
+pub fn flare(now: f64) -> f64 {
+    let since = |flash: &f64| {
+        let part = turns(now) - flash;
+        (part - part.floor()) * SWING / 1000.0
+    };
+    let last = FLASHES.iter().map(since).fold(f64::INFINITY, f64::min);
+    if last < WHITE + COLOR {
+        return last;
+    }
+    let to_next = |flash: &f64| SWING / 1000.0 - since(flash);
+    -FLASHES.iter().map(to_next).fold(f64::INFINITY, f64::min)
+}
+
+/// When the sky last filled with color. Every bell in the Band opens then.
+pub fn last_color(now: f64) -> f64 {
+    let ago = |flash: &f64| {
+        let part = turns(now) - flash - WHITE * 1000.0 / SWING;
+        (part - part.floor()) * SWING
+    };
+    now - FLASHES.iter().map(ago).fold(f64::INFINITY, f64::min)
+}
+
+/// From when to when it burns. The light needs a moment to come up, and news of
+/// where somebody stands takes a moment too, so nobody is burned by a step
+/// that they have already taken.
+const BURNS: (f64, f64) = (1.0, 5.4);
+
+/// What has been said about the flare that is on, so that it is said once.
+#[derive(Default)]
+pub struct Told {
+    /// When that one is white, by the clock.
+    flash: f64,
+    signs: bool,
+    white: bool,
+    over: bool,
+    roof: bool,
+}
+
+/// While it is white, whoever stands in no shade is burned. Nobody is in their
+/// first trip: they are told in time, and [`shade::marks`] shows them where to
+/// go. All others have the kites and the Pacers to tell them, and no words.
+pub fn tend(game: &mut Game) -> bool {
+    let since = flare(game.now);
+    if !(-SIGNS..WHITE).contains(&since) {
+        // Soon it matters who stands where.
+        return since > -SIGNS - 6.0 && since < 0.0;
+    }
+    let flash = (game.now - since * 1000.0).round();
+    if game.kept.vesper.flare.flash != flash {
+        game.kept.vesper.flare = Told { flash, ..Told::default() };
+    }
+    if !std::mem::replace(&mut game.kept.vesper.flare.signs, true) {
+        for key in shade::beginners(game) {
+            game.notice(key, "The animals know something. The sun is about to flash white, so get into the shade that shines, and wait there");
+        }
+    }
+    if !game.kept.vesper.flare.roof && under_a_roof(game) {
+        game.kept.vesper.flare.roof = true;
+    }
+    if (BURNS.0..BURNS.1).contains(&since) {
+        game.flare(&WORLD);
+    }
+    if since >= BURNS.0 && !std::mem::replace(&mut game.kept.vesper.flare.white, true) {
+        for key in shade::beginners(game) {
+            let hidden = game.shade_over(key).is_some() || game.player(key).map_or(false, |player| of(player.b.at).haven(player.b.at));
+            let says = if hidden {
+                "Well hidden. Now look up"
+            } else {
+                "That would have burned your eyes. It lets you off, because you are new. Next time, any shade will do"
+            };
+            game.notice(key, says);
+        }
+    }
+    if since >= BURNS.1 && !std::mem::replace(&mut game.kept.vesper.flare.over, true) {
+        thank_the_roof(game);
+    }
+    true
+}
+
+/// Everybody here with a roof over them.
+fn sheltered(game: &Game, roof: &Roof) -> Vec<Key> {
+    let under = |key: &Key| game.player(*key).map_or(false, |player| player.hiker() && of(player.b.at).is(&WORLD) && roof.covers(player.b.at));
+    game.keys().into_iter().filter(under).collect()
+}
+
+/// Tell them that it is one, the first time that it stands in this flare.
+fn under_a_roof(game: &mut Game) -> bool {
+    let all: Vec<Key> = game.roofs().iter().flat_map(|roof| sheltered(game, roof)).collect();
+    for key in &all {
+        game.notice(*key, "Four sunshades make a roof. No wind can take it, and everybody under it is safe");
+    }
+    !all.is_empty()
+}
+
+/// Each one who held it up has helped somebody who stood under it: first those
+/// who had nothing of their own.
+fn thank_the_roof(game: &mut Game) {
+    for roof in game.roofs() {
+        let under = sheltered(game, &roof);
+        let holds = |key: Key| roof.poles.iter().any(|(pole, _)| *pole == key);
+        for helper in under.iter().copied().filter(|key| holds(*key)) {
+            let guest = under.iter().copied().find(|key| !holds(*key));
+            if let Some(helped) = guest.or_else(|| under.iter().copied().find(|key| *key != helper)) {
+                game.thank(helper, helped, "You held up a roof");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::health::Trouble;
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+    use crate::game::worlds::vesper::at;
+
+    /// Hikers on Vesper, this many seconds before the white.
+    fn before(seconds: f64, spots: &[(f64, f64)]) -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        game.checks = true;
+        for (i, (x, z)) in spots.iter().enumerate() {
+            let key = i as Key + 1;
+            game.join(key, &format!("one{i}"), &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+            let player = game.player_mut(key).unwrap();
+            player.spawn_until = 0.0;
+            player.b.at = crate::game::worlds::valley::RING;
+            player.run.tonics.push("dusk".to_owned());
+            game.pass_ring(key, "vesper");
+            assert!(game.player(key).unwrap().trip.is_some());
+            let player = game.player_mut(key).unwrap();
+            player.b.at = at(*x, *z);
+            player.health = Default::default();
+        }
+        game.now -= (flare(game.now) + seconds) * 1000.0;
+        while flare(game.now) < -seconds - 1.0 || flare(game.now) > 0.0 {
+            game.now += 1000.0;
+        }
+        game
+    }
+
+    fn wait(game: &mut Game, seconds: f64) {
+        for _ in 0..(seconds * 10.0) as u32 {
+            game.now += 100.0;
+            game.clock = true;
+            game.fast_tick();
+            game.breathe_all();
+        }
+    }
+
+    fn told(game: &Game, key: Key, words: &str) -> bool {
+        game.outbox.iter().any(|effect| matches!(effect, Effect::Send(to, text) if *to == key && text.contains(words)))
+    }
+
+    #[test]
+    fn it_burns_whoever_stands_in_the_light_and_spares_the_shade_and_the_new() {
+        // In the open, in the nearest shade, at the camp, new in the open, and in the open with a page that says nothing more.
+        let mut game = before(12.0, &[(-300.0, 0.0), (-300.0, 8.0), (0.0, 0.0), (-300.0, 8.0), (-300.0, 0.0)]);
+        let now = game.now;
+        game.message(5, &json::from_str("{\"type\":\"here\",\"drawn\":true}").unwrap());
+        game.player_mut(4).unwrap().health.set_out("", true, now);
+        game.player_mut(2).unwrap().b.at = shade::marks(&game, 4)[0].at;
+        wait(&mut game, 11.0);
+        let burned = |game: &Game| [1, 2, 3, 4, 5].map(|key| game.player(key).unwrap().health.has(Trouble::Burn));
+        assert_eq!(burned(&game), [false; 5]);
+        // Only whoever is new was told, and shown where to go.
+        assert!(told(&game, 4, "The animals know something") && !told(&game, 1, "The animals"));
+        let marks = shade::marks(&game, 4);
+        assert!(marks.len() == 1 && WORLD.shade_at(marks[0].at, game.now).is_some());
+        assert!(shade::marks(&game, 1).is_empty());
+        wait(&mut game, 8.0);
+        assert_eq!(burned(&game), [true, false, false, false, false]);
+        assert!(told(&game, 4, "It lets you off") && !told(&game, 1, "It lets you off"));
+        wait(&mut game, 5.0);
+        assert!(shade::marks(&game, 4).is_empty());
+    }
+
+    #[test]
+    fn four_sunshades_are_a_roof_for_somebody_who_has_none() {
+        let mut game = before(8.0, &[(-300.0, 0.0), (-297.0, 0.0), (-297.0, 3.0), (-300.0, 3.0), (-298.5, 1.5)]);
+        for key in 1..=4 {
+            let player = game.player_mut(key).unwrap();
+            player.run.pack = vec!["sunshade".to_owned()];
+            player.gear.open = true;
+        }
+        wait(&mut game, 16.0);
+        assert!((1..=5).all(|key| !game.player(key).unwrap().health.has(Trouble::Burn)));
+        assert!(told(&game, 5, "make a roof") && told(&game, 1, "You held up a roof") && !told(&game, 5, "You held up a roof"));
+    }
+
+    /// Every quarter of a second of one swing, from a moment in this century.
+    fn swing() -> impl Iterator<Item = f64> {
+        (0..6000).map(|step| 1.8e12 + f64::from(step) * 250.0)
+    }
+
+    #[test]
+    fn it_flashes_twice_in_each_swing_with_signs_before_and_color_after() {
+        let count = |from: f64, to: f64| swing().filter(|now| (from..to).contains(&flare(*now))).count() as f64 / 4.0;
+        assert!((count(-SIGNS, 0.0) - 2.0 * SIGNS).abs() < 1.0);
+        assert!((count(0.0, WHITE) - 2.0 * WHITE).abs() < 1.0);
+        assert!((count(WHITE, WHITE + COLOR) - 2.0 * COLOR).abs() < 1.0);
+    }
+
+    #[test]
+    fn it_goes_up_by_a_second_each_second_until_the_color_is_over() {
+        let mut ends = Vec::new();
+        for now in swing() {
+            let (before, after) = (flare(now), flare(now + 250.0));
+            if (after - before - 0.25).abs() > 0.001 {
+                assert!(before > WHITE + COLOR - 0.3 && after < -300.0, "it jumps from {before} to {after}");
+                ends.push(after);
+            }
+        }
+        // One wait is much longer than the other.
+        assert!(ends.len() == 2 && (ends[0] - ends[1]).abs() > 200.0, "{ends:?}");
+    }
+
+    #[test]
+    fn every_flare_ends_before_the_sun_can_rise() {
+        for now in swing().filter(|now| flare(*now) > -SIGNS) {
+            assert!(super::super::line(now) < 214.0, "white over the end of the story");
+        }
+    }
+
+    #[test]
+    fn the_sky_last_filled_with_color_when_the_white_was_over() {
+        for now in swing() {
+            let ago = (now - last_color(now)) / 1000.0;
+            assert!(ago >= 0.0 && ago < SWING / 1000.0);
+            if flare(now) >= WHITE + 0.01 {
+                assert!((ago - (flare(now) - WHITE)).abs() < 0.001, "{ago}");
+            }
+        }
+    }
+}

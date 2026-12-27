@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: MIT
+
+//! One sunshade is shade for its owner, and for a friend who stands very close.
+//! Four that touch are a roof: the wind cannot take it, and there is no gap in
+//! it that a sun could look through. `src/client/worlds/roof.ts` finds the same
+//! roofs, and draws them.
+
+use super::kit::Shade;
+use super::state::{Game, Key, Player};
+use super::util::{dist, pt, Pt};
+
+/// How many make a roof.
+const MAKES: usize = 4;
+/// How far apart two poles may stand, so that one cloth reaches over both.
+const TOUCH: f64 = 3.2;
+/// How far the cloth hangs over beyond the poles.
+const HANGS: f64 = 1.3;
+
+pub struct Roof {
+    /// Who holds it up, and where each of them stands.
+    pub poles: Vec<(Key, Pt)>,
+    middle: Pt,
+    reach: f64,
+}
+
+impl Roof {
+    fn over(poles: Vec<(Key, Pt)>) -> Option<Roof> {
+        if poles.len() < MAKES {
+            return None;
+        }
+        let count = poles.len() as f64;
+        let sum = poles.iter().fold(pt(0.0, 0.0), |sum, (_, at)| pt(sum.x + at.x, sum.z + at.z));
+        let middle = pt(sum.x / count.max(1.0), sum.z / count.max(1.0));
+        // A long row of them is a roof over the row, and not over a circle.
+        let reach = poles.iter().fold(0.0f64, |far, (_, at)| far.max(dist(*at, middle))).min(TOUCH) + HANGS;
+        Some(Roof { poles, middle, reach })
+    }
+
+    pub fn covers(&self, at: Pt) -> bool {
+        dist(self.middle, at) <= self.reach || self.poles.iter().any(|(_, pole)| dist(*pole, at) <= HANGS + 0.6)
+    }
+}
+
+impl Game {
+    /// All roofs that stand now.
+    pub fn roofs(&self) -> Vec<Roof> {
+        let now = self.now;
+        let mut loose: Vec<&Player> = self.players.iter().filter(|player| player.shades()).collect();
+        let mut all = Vec::new();
+        while let Some(first) = loose.pop() {
+            let mut roof = vec![first];
+            // Each time round it takes in whoever stands beside one of them.
+            loop {
+                let joins = |one: &&Player| roof.iter().any(|other| dist(one.b.at, other.b.at) <= TOUCH && one.b.level_with(&other.b, now));
+                let (new, rest): (Vec<&Player>, Vec<&Player>) = loose.iter().copied().partition(joins);
+                loose = rest;
+                if new.is_empty() {
+                    break;
+                }
+                roof.extend(new);
+            }
+            all.extend(Roof::over(roof.iter().map(|player| (player.key, player.b.at)).collect()));
+        }
+        all
+    }
+
+    /// Whoever stands under a roof has the shade of it.
+    pub fn roofed(&self, player: &Player) -> Option<Shade> {
+        let level = |roof: &Roof| {
+            let holder = roof.poles.first().and_then(|(key, _)| self.player(*key));
+            holder.map_or(false, |holder| holder.b.level_with(&player.b, self.now))
+        };
+        self.roofs().iter().any(|roof| roof.covers(player.b.at) && level(roof)).then_some(Shade::Friend)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::kit::testing::*;
+
+    /// Four with a sunshade at the corners of a square, and one with none.
+    fn square(wide: f64) -> Game {
+        let mut game = gray(&["Ann", "Bee", "Cat", "Dan", "Eve"]);
+        weather(&mut game, false);
+        for (key, x, z) in [(1, 0.0, 0.0), (2, 1.0, 0.0), (3, 1.0, 1.0), (4, 0.0, 1.0)] {
+            pack(&mut game, key, &["sunshade"]);
+            put(&mut game, key, 100.0 + wide * x, -90.0 + wide * z);
+            gear(&mut game, key, "sunshade", 1.0);
+        }
+        put(&mut game, 5, 100.0 + wide / 2.0, -90.0 + wide / 2.0);
+        game
+    }
+
+    #[test]
+    fn four_sunshades_make_a_roof_and_everybody_under_it_is_safe() {
+        let mut game = square(3.1);
+        assert_eq!(game.roofs().len(), 1);
+        // The middle is farther from every pole than one sunshade reaches.
+        assert_eq!(game.shade_over(5), Some(Shade::Friend));
+        for (x, z, safe) in [(103.0, -91.0, true), (99.0, -88.0, true), (106.5, -88.5, false), (101.5, -95.0, false)] {
+            put(&mut game, 5, x, z);
+            assert_eq!(game.shade_over(5).is_some(), safe, "{x} {z}");
+        }
+        // With three there is a gap in the middle.
+        put(&mut game, 5, 101.55, -88.45);
+        gear(&mut game, 4, "sunshade", 0.0);
+        assert!(game.roofs().is_empty() && game.shade_over(5).is_none());
+        // Too far apart, they are four people with a sunshade each.
+        assert!(square(3.4).roofs().is_empty());
+    }
+
+    #[test]
+    fn a_flare_burns_nobody_under_a_roof() {
+        use crate::game::worlds::named;
+        let mut game = square(3.1);
+        game.flare(named("gray").unwrap());
+        assert!((1..=5).all(|key| !game.player(key).unwrap().health.has(crate::game::health::Trouble::Burn)));
+        put(&mut game, 5, 120.0, -60.0);
+        game.flare(named("gray").unwrap());
+        assert!(game.player(5).unwrap().health.has(crate::game::health::Trouble::Burn));
+    }
+
+    #[test]
+    fn a_gust_cannot_take_a_roof() {
+        // On the open ground of the gray world one of them alone is gone by then.
+        let mut game = square(2.6);
+        weather(&mut game, true);
+        wait(&mut game, 7.0);
+        assert!((1..=4).all(|key| game.player(key).unwrap().run.packed("sunshade")));
+        put(&mut game, 1, 60.0, -90.0);
+        weather(&mut game, true);
+        wait(&mut game, 7.0);
+        assert!(!game.player(1).unwrap().run.packed("sunshade"));
+    }
+}

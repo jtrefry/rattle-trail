@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 """Report who and what used the traffic, from Caddy's visitor log.
 

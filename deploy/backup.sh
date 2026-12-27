@@ -1,5 +1,4 @@
 #!/bin/sh
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 #
 # Save the trail's and the API's records under /var/backups/rattle, and keep

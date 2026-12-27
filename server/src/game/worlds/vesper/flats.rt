@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: MIT
+
+//! The Glass Flats: sand that a flare melted long ago, and that set before it
+//! had made up its mind. On the sunny side three waves of it stand where they
+//! were about to break. Light goes through all of it, so none of it is shade.
+//! `src/client/worlds/vesper/flats.ts` draws them, and rings.
+
+use super::at;
+use crate::game::land::{thing, Thing};
+use crate::game::util::{pt, Pt};
+
+pub const MIDDLE: Pt = at(-470.0, 110.0);
+/// How far the glass goes, and how much of the middle is open and as flat as a
+/// board. Whatever crosses the flats crosses there.
+pub const REACH: f64 = 43.0;
+pub const OPEN: f64 = 23.0;
+
+/// Where each wave stands, how it is turned, and how high it is. It is twice as
+/// long, and about to break toward the middle.
+const WAVES: [(Pt, f64, f64); 3] = [(at(-500.0, 107.0), 0.1, 8.5), (at(-494.5, 128.5), 0.42, 6.4), (at(-499.0, 84.5), -0.24, 7.2)];
+
+/// Somebody boils water here, without a fire.
+pub const KETTLE: Pt = at(-463.0, 95.0);
+
+/// The waves, the feet of them that nobody walks through, and the kettle.
+pub fn things() -> impl Iterator<Item = Thing> {
+    let waves = WAVES.iter().map(|(at, turn, high)| Thing { turn: *turn, size: *high, ..thing("glass-wave", *at, 0.0) });
+    let feet = WAVES.iter().flat_map(|(at, turn, high)| {
+        // Along the wave, and to the back of it.
+        let (along, back) = (pt(turn.sin(), turn.cos()), pt(-turn.cos(), turn.sin()));
+        (-3i32..=3).map(move |i| {
+            let far = high * 0.27 * f64::from(i);
+            thing("glass-foot", pt(at.x + along.x * far + back.x * 0.17 * high, at.z + along.z * far + back.z * 0.17 * high), 0.19 * high)
+        })
+    });
+    waves.chain(feet).chain([thing("glass-kettle", KETTLE, 0.35)])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::util::dist;
+    use crate::game::worlds::vesper::WORLD;
+    use crate::game::worlds::Site;
+
+    #[test]
+    fn the_middle_is_open_and_there_is_a_way_to_it() {
+        let land = Site::Vesper.land();
+        for thing in land.things.iter().filter(|thing| thing.wide > 0.0 && thing.kind != "glass-kettle") {
+            assert!(dist(thing.at, MIDDLE) > OPEN + thing.wide, "{} stands in the open at {:?}", thing.kind, thing.at);
+        }
+        for step in 0..=20 {
+            let part = f64::from(step) / 20.0;
+            let spot = pt(super::super::X - 440.0 - 18.0 * part, 0.8 + 88.0 * part);
+            assert!(!land.blocked(spot, 0.4), "something is in the way at {spot:?}");
+        }
+        assert!(WAVES.iter().all(|(at, _, _)| dist(*at, MIDDLE) < REACH));
+    }
+
+    #[test]
+    fn glass_is_no_shade() {
+        let now = 1.8e12;
+        for (wave, _, _) in WAVES {
+            // Close behind it, away from the sun.
+            assert!(WORLD.shade_at(pt(wave.x + 3.0, wave.z + 0.3), now).is_none());
+        }
+    }
+}

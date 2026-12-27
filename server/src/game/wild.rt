@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! Wild snakes that stir near a hiker, and the training hiker a snake
@@ -8,11 +7,9 @@ use std::f64::consts::PI;
 use std::sync::OnceLock;
 
 use super::balance::{Footing, Stride, Sway};
-use super::layout::{
-    blocked, in_water, pine_pocket, resolve_move, water_mode, Role, MAX_X, MIN_X, PORCH_EDGE,
-};
+use super::ground::{blocked, in_water, resolve_move, water_mode, Role};
+use super::worlds::valley::{pine_pocket, PORCH_EDGE};
 use super::look::Look;
-use super::mines::mine_at;
 use super::passages::fissures;
 use super::snake::Stage;
 use super::state::{
@@ -20,6 +17,7 @@ use super::state::{
 };
 use super::tracking::clear_path;
 use super::util::{dist, pt, round, Pt, Rng};
+use super::worlds::of;
 
 const AMBUSHES: [(f64, f64); 16] = [
     (-87.0, 17.0), (-97.0, 40.85), (-96.0, 68.0), (-39.0, 9.0), (-27.0, 36.0), (-37.0, 63.0),
@@ -67,6 +65,10 @@ pub fn hides() -> &'static Vec<Spot> {
 /// How far from where it coiled a wild snake's lunge can land. The page draws
 /// this same distance on the ground, so a hiker outside it is safe.
 pub const LUNGE: f64 = 2.2;
+/// This close, the first snake of somebody new sits still and rattles.
+const PATIENT: f64 = 12.0;
+/// Whoever stays this far from a snake in a mine is left alone.
+const CLEAR: f64 = 3.0;
 /// How close a chasing snake comes before it coils to lunge.
 const COMMIT: f64 = 1.3;
 /// A snake that holds its ground bites only this close.
@@ -85,11 +87,11 @@ fn steer(
     let from = *at;
     let angle = (target.z - from.z).atan2(target.x - from.x) + sway.map_or(0.0, |sway| sway.angle);
     let stride = dist(from, target).min(speed * dt) * sway.map_or(1.0, |sway| sway.pace);
-    let underground = mine_at(from.x).is_some();
+    let world = of(from);
     for offset in [0.0, 0.65, -0.65, 1.25, -1.25] {
         let toward = pt((angle + offset).cos(), (angle + offset).sin());
         let to = pt(from.x + toward.x * stride, from.z + toward.z * stride);
-        if !underground && (to.x < MIN_X + 1.0 || to.x > MAX_X - 1.0 || to.z < 1.0 || to.z > 79.0) {
+        if !world.holds(to) {
             continue;
         }
         let next = resolve_move(from, to, role, false, false);
@@ -105,11 +107,11 @@ fn steer(
 
 /// How close a snake waiting here can bite.
 pub fn threat_of(spot: &Spot) -> f64 {
-    if spot.pursues || mine_at(spot.at.x).is_some() { LUNGE } else { SNAP }
+    if spot.pursues || of(spot.at).cave { LUNGE } else { SNAP }
 }
 
 impl Actor {
-    fn steer(&mut self, target: Pt, speed: f64, dt: f64) -> bool {
+    pub fn steer(&mut self, target: Pt, speed: f64, dt: f64) -> bool {
         steer(&mut self.b.at, &mut self.b.face, target, speed, dt, Role::Snake, None)
     }
 
@@ -118,7 +120,7 @@ impl Actor {
     }
 
     /// Seconds since the last step, at most a fifth of one.
-    fn tick(&mut self, now: f64) -> f64 {
+    pub fn tick(&mut self, now: f64) -> f64 {
         let dt = ((now - self.stepped_at) / 1000.0).min(0.2).max(0.0);
         self.stepped_at = now;
         dt
@@ -156,6 +158,9 @@ impl Game {
             refuge: None,
             angler: None,
             rest_until: 0.0,
+            homing: false,
+            warned_at: self.now,
+            roused: false,
         };
         self.add_actor(player, actor)
     }
@@ -206,7 +211,6 @@ impl Game {
         let player = self.player(key)?;
         let now = self.now;
         self.snake_sites(player)
-            .iter()
             .find(|spot| {
                 if !matches!(spot.cover, Cover::River) {
                     return false;
@@ -233,15 +237,19 @@ impl Game {
             .cloned()
     }
 
-    /// Where wild snakes wait for this player.
-    pub fn snake_sites<'a>(&'a self, player: &'a Player) -> &'a Vec<Spot> {
-        if !player.drill {
+    /// Where wild snakes wait for this player. A den whose snake has made room
+    /// for a visitor is not one of them.
+    pub fn snake_sites<'a>(&'a self, player: &'a Player) -> impl Iterator<Item = &'a Spot> + 'a {
+        let spots = if let Some(site) = of(player.b.at).site() {
+            &site.land().dens
+        } else if !player.drill {
             &self.sites
         } else if player.training_sites.is_empty() {
             hides()
         } else {
             &player.training_sites
-        }
+        };
+        spots.iter().filter(|spot| !self.made_room(spot))
     }
 
     /// The cabin drill's snake follows to the edge of the porch and stops,
@@ -303,7 +311,12 @@ impl Game {
         let face = player.b.face;
         let moved_at = player.b.moved_at.unwrap_or(0.0);
         let riding = player.line.as_ref().map_or(false, |line| line.rider == Rider::Wild(wild));
+        let patient = player.is_unwarned(now);
         let Some(actor) = self.actor_mut(wild) else { return false };
+        if patient && actor.threat(now).is_some() && dist(actor.b.at, at) < PATIENT {
+            actor.keep_rattling(key, at, now);
+            return false;
+        }
         match actor.chase(key, spot, now, at, face, moved_at, riding) {
             Step::Wait => false,
             Step::Bite => true,
@@ -312,7 +325,9 @@ impl Game {
                 false
             }
             Step::Gone => {
-                self.remove_actor(wild);
+                if !self.go_home(wild) {
+                    self.remove_actor(wild);
+                }
                 false
             }
         }
@@ -335,8 +350,21 @@ impl Actor {
         self.aim.map(|(_, since)| (since + self.spot.windup - now).max(0.0))
     }
 
+    /// Stay where it is, and tell somebody new for as long as it takes.
+    fn keep_rattling(&mut self, hiker: Key, at: Pt, now: f64) {
+        self.target = Some(hiker);
+        self.hiding = false;
+        self.aim = None;
+        self.b.hidden = false;
+        self.b.stance = Stance::Coil;
+        self.b.rattled_at = Some(now);
+        if at != self.b.at {
+            self.b.face = pt(at.x - self.b.at.x, at.z - self.b.at.z);
+        }
+    }
+
     fn porch(&self) -> Option<Pt> {
-        self.spot.porch.and_then(|cabin| super::layout::CABINS.get(cabin)).copied()
+        self.spot.porch.and_then(|cabin| super::worlds::valley::CABINS.get(cabin)).copied()
     }
 
     fn chase(
@@ -377,7 +405,19 @@ impl Actor {
             self.target = Some(hiker);
             return Step::Warn;
         }
-        let underground = mine_at(self.b.at.x).is_some();
+        let underground = of(self.b.at).cave;
+        // There is no way round in a mine. Whoever keeps well clear of it is
+        // told, and may pass.
+        if underground && !self.returning && !self.roused {
+            if gap > spot.reach.unwrap_or(0.0).max(5.0) + 1.0 {
+                return Step::Gone;
+            }
+            if gap > CLEAR {
+                self.b.stance = Stance::Coil;
+                return Step::Wait;
+            }
+            self.roused = true;
+        }
         // A sentry holds its flank while the hiker moves away, and waits for
         // a clear line instead of chasing around a blind corner.
         let approaching = (self.b.at.x - at.x) * face.x + (self.b.at.z - at.z) * face.z;
@@ -402,6 +442,11 @@ impl Actor {
             self.b.jump_until = now + 500.0;
             return Step::Bite;
         }
+        // Nobody unwinds fifteen meters for a hiker who has stepped back.
+        if spot.giant() && ((gap > LUNGE && self.aim.is_none()) || called > spot.patience) {
+            self.lie_low();
+            return Step::Wait;
+        }
         let limit = if !underground {
             4.5
         } else if spot.pursues {
@@ -422,7 +467,7 @@ impl Actor {
         if called < 500.0 {
             return Step::Wait;
         }
-        if gap > COMMIT && self.aim.is_none() {
+        if gap > COMMIT && self.aim.is_none() && !spot.giant() {
             self.b.stance = Stance::Crawl;
             let ahead = pt(at.x + face.x * 0.75, at.z + face.z * 0.75);
             let cut_off = underground && now - moved_at < 260.0 && clear_path(self.b.at, ahead);
@@ -436,9 +481,17 @@ impl Actor {
         if now - since < spot.windup {
             return Step::Wait;
         }
-        self.steer(aim, LUNGE, 1.0);
+        // The neck of a giant is longer than its red ring is wide. It bites out
+        // of its coil, which stays where it is.
+        let lands = if spot.giant() {
+            self.b.face = pt(aim.x - self.b.at.x, aim.z - self.b.at.z);
+            aim
+        } else {
+            self.steer(aim, LUNGE, 1.0);
+            self.b.at
+        };
         self.b.jump_until = now + 500.0;
-        if gap <= LUNGE && dist(self.b.at, at) <= 1.15 && clear_path(self.b.at, at) { Step::Bite } else { Step::Wait }
+        if gap <= LUNGE && dist(lands, at) <= 1.15 && clear_path(self.b.at, at) { Step::Bite } else { Step::Wait }
     }
 
     fn retreat(&mut self, spot: &Spot, now: f64, gap: f64, dt: f64) -> Step {
@@ -497,10 +550,7 @@ pub fn training_hiker(player: &Player, mode: &str, pace: f64, now: f64, yaw: f64
         let angle = facing + if k % 2 == 1 { turn } else { -turn };
         for r in ranges {
             let at = pt(snake.x + r * angle.cos(), snake.z + r * angle.sin());
-            if at.x < MIN_X + 1.0
-                || at.x > MAX_X - 1.0
-                || at.z < 1.0
-                || at.z > 79.0
+            if !of(snake).holds(at)
                 || (in_water(at) && !in_water(snake))
                 || blocked(at, Role::Hiker)
                 || !clear_path(snake, at)
@@ -641,7 +691,10 @@ mod tests {
     /// Chase a hiker who walks straight away, and say how it ends: the reach
     /// shown and the gap when the snake lunged, and whether it bit.
     fn chase(speed: f64, head_start: f64) -> Option<(f64, f64, bool)> {
-        let start = pt(-108.0, 40.0);
+        chase_from(pt(-108.0, 40.0), speed, head_start)
+    }
+
+    fn chase_from(start: Pt, speed: f64, head_start: f64) -> Option<(f64, f64, bool)> {
         let mut spot = Spot::new("test".to_string(), start, Cover::None, true);
         spot.patience = 60_000.0;
         let mut b = Body::new(start, Stance::Coil);
@@ -657,6 +710,9 @@ mod tests {
             refuge: None,
             angler: None,
             rest_until: 0.0,
+            homing: false,
+            warned_at: 0.0,
+            roused: false,
         };
         let mut at = pt(start.x + head_start, start.z);
         for step in 1..400u32 {
@@ -673,6 +729,17 @@ mod tests {
             }
         }
         None
+    }
+
+    #[test]
+    fn whoever_keeps_well_clear_in_a_mine_is_only_warned() {
+        for mine in crate::game::worlds::mines::mines() {
+            // Along the level where everybody comes in.
+            let start = pt(mine.exit.x - 0.4, mine.exit.z - 14.0);
+            let from = |gap: f64| chase_from(start, 0.0, gap);
+            assert!(from(4.0).is_none() && from(5.5).is_none(), "{}", mine.name);
+            assert!(from(1.8).map_or(false, |(_, _, bit)| bit), "{}", mine.name);
+        }
     }
 
     #[test]

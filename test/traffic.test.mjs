@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // deploy/traffic-guard.sh stops the site at the monthly traffic limit, and

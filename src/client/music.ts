@@ -1,5 +1,6 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
+
+import { soon } from "./patience.ts";
 
 /** Where the player is, which decides what plays. */
 export type Place = "camp" | "day" | "night" | "mine";
@@ -21,6 +22,8 @@ const RATE = 32000;
 const FADE = 3.2;
 /** How long the hunt is heard after a rattle. */
 const HUNT = 9;
+/** For so many milliseconds a piece may come over a slow line. */
+const LONG = 90000;
 
 /**
  * Where a decoded file loops. Both ends fall at the same moment of the music, so there is
@@ -61,7 +64,7 @@ export function createMusic(context: () => AudioContext) {
   let danger: Promise<AudioBuffer> | null = null, calm: ReturnType<typeof setTimeout> | undefined;
 
   async function load(piece: Piece) {
-    const answer = await fetch("/music/" + piece + ".mp3");
+    const answer = await fetch("/music/" + piece + ".mp3",soon(LONG));
     if (!answer.ok) throw new Error("no music");
     return new OfflineAudioContext(2, 1, RATE).decodeAudioData(await answer.arrayBuffer());
   }
@@ -167,6 +170,10 @@ export function createMusic(context: () => AudioContext) {
     /** A rattle. The music gives way to it. */
     rattle(near: boolean) {
       if (volume && playing) dip(near ? .22 : .45, near ? 1.8 : 1.4);
+    },
+    /** Something here is worth more than music, for this many seconds. It says so again while it lasts. */
+    hush(seconds: number) {
+      if (volume && playing) dip(0, seconds);
     },
     /** A snake is close to a hiker. Drums join in, and leave when it has been quiet for a while. */
     async hunt() {

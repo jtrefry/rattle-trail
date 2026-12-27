@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! Accounts: a username, passkeys, and nothing else about the person.
@@ -11,7 +10,7 @@
 
 use json::{FromJson, Schema, ToJson};
 
-use tiny_api::axum::HttpError;
+use api::axum::HttpError;
 
 use crate::records::store_failed;
 use crate::records::{check_account, is_hex, Records};
@@ -240,15 +239,11 @@ fn default_name(id: &str, turn: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tiny_api::axum::http::StatusCode;
-    use tiny_api::Kit;
+    use crate::records::tests::test_records as records;
+    use api::axum::http::StatusCode;
 
     const ANN: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const BOB: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-
-    fn records() -> Records {
-        Records::new(Kit::test("test-key"))
-    }
 
     fn passkey(id: &str) -> Passkey {
         Passkey { id: id.to_string(), kind: "ES256".to_string(), publicKey: "ab".repeat(64), backedUp: false }

@@ -1,4 +1,3 @@
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 
 module(name = "rattle_trail_api")
@@ -9,44 +8,50 @@ local_path_override(
     path = "../../rattle/rattle",
 )
 
-bazel_dep(name = "rattle_http")
+bazel_dep(name = "rattle_framework_api")
 local_path_override(
-    module_name = "rattle_http",
-    path = "../../rattle-http",
+    module_name = "rattle_framework_api",
+    path = "../../rattle-framework-api",
 )
 
-bazel_dep(name = "rattle_json")
+bazel_dep(name = "rattle_framework_axum")
 local_path_override(
-    module_name = "rattle_json",
-    path = "../../rattle-json",
+    module_name = "rattle_framework_axum",
+    path = "../../rattle-framework-axum",
 )
 
-bazel_dep(name = "rattle_axum")
+bazel_dep(name = "rattle_framework_base")
 local_path_override(
-    module_name = "rattle_axum",
-    path = "../../rattle-axum",
+    module_name = "rattle_framework_base",
+    path = "../../rattle-framework-base",
 )
 
-bazel_dep(name = "rattle_crypto")
+bazel_dep(name = "rattle_framework_crypto")
 local_path_override(
-    module_name = "rattle_crypto",
-    path = "../../rattle-crypto",
+    module_name = "rattle_framework_crypto",
+    path = "../../rattle-framework-crypto",
 )
 
-bazel_dep(name = "rattle_postgres")
+bazel_dep(name = "rattle_framework_http")
 local_path_override(
-    module_name = "rattle_postgres",
-    path = "../../rattle-postgres",
+    module_name = "rattle_framework_http",
+    path = "../../rattle-framework-http",
 )
 
-bazel_dep(name = "rattle_tiny_api")
+bazel_dep(name = "rattle_framework_json")
 local_path_override(
-    module_name = "rattle_tiny_api",
-    path = "../../rattle-tiny-api",
+    module_name = "rattle_framework_json",
+    path = "../../rattle-framework-json",
 )
 
-bazel_dep(name = "rattle_gzip")
+bazel_dep(name = "rattle_framework_store")
 local_path_override(
-    module_name = "rattle_gzip",
-    path = "../../rattle-gzip",
+    module_name = "rattle_framework_store",
+    path = "../../rattle-framework-store",
+)
+
+bazel_dep(name = "rattle_framework_store_files")
+local_path_override(
+    module_name = "rattle_framework_store_files",
+    path = "../../rattle-framework-store-files",
 )

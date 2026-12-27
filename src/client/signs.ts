@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // Marks that tell a snake to keep from a snake to avoid, by shape as well as
@@ -6,6 +5,7 @@
 // snake has a smooth ring and a heart above it.
 import * as THREE from "three";
 import type { Ground } from "./actor.ts";
+import { drawOn } from "./draw-on.ts";
 
 /** How close a player must be to claim. The server allows a little more to some. */
 export const CLAIM = { hiker: 3, snake: 3.25 };
@@ -13,6 +13,8 @@ export const CLAIM = { hiker: 3, snake: 3.25 };
 const WINDUP = 620;
 /** High enough to clear the sleepers of a mine railway. */
 const LIFT = .1;
+/** Whoever is drawn after this many layers of signs lies on top of them all. */
+const TOP = 6;
 
 type Mark = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 
@@ -27,8 +29,14 @@ export interface Sign {
   heart?: THREE.Sprite;
 }
 
+/** One can look through it, but three.js would draw it after everything solid if it knew, and so over the snakes. */
 function paint(color: number, opacity: number) {
-  return new THREE.MeshBasicMaterial({ color, transparent:true, opacity, depthWrite:false, side:THREE.DoubleSide, toneMapped:false });
+  return new THREE.MeshBasicMaterial({ color, transparent:false, blending:THREE.CustomBlending, blendSrcAlpha:THREE.OneFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor, opacity, depthWrite:false, side:THREE.DoubleSide, toneMapped:false });
+}
+
+/** Draw this after every sign on the ground. A ring lies higher than the lowest part of a coil, and would hide it. */
+export function overSigns(object: THREE.Object3D) {
+  object.traverse(one => { if ((one as THREE.Mesh).isMesh) one.renderOrder = TOP; });
 }
 
 function lay(group: THREE.Group, points: number[], material: THREE.MeshBasicMaterial, order: number): Laid {
@@ -91,7 +99,7 @@ function heartTexture() {
   if (heartMap) return heartMap;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
-  const pen = canvas.getContext("2d")!;
+  const pen = drawOn(canvas);
   pen.beginPath();
   pen.moveTo(64,112);
   pen.bezierCurveTo(-18,58,14,4,64,38);

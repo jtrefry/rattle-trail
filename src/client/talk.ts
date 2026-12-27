@@ -1,15 +1,18 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // What hikers say to each other: the buttons, the bubbles, and the log. The
 // phrases are the page's own, and the trail knows no others.
 import type { Said, ToTrail, View, You } from "./api.ts";
+import { trailTime } from "./clock.ts";
 import { $ } from "./dom.ts";
+import { called } from "./names.ts";
 
 /** How long the trail makes a hiker wait between phrases. */
 const QUIET_MS = 3000;
 /** How long a bubble stays, however late the next view is. */
 const SHOWN_MS = 5000;
+/** In place of when something was said, for a hiker whom nobody is playing just now. */
+const GONE = -1;
 
 interface Stage {
   /** Where to put words over someone, or null if they are out of the picture. */
@@ -20,11 +23,9 @@ interface Heard {
   at: number;
   until: number;
   bubble: HTMLElement;
-  /** The same words in the log. */
-  line: HTMLElement;
 }
 
-export function setupTalk(send: (message: ToTrail) => void,log: (name: string,text: string) => HTMLElement) {
+export function setupTalk(send: (message: ToTrail) => void,log: (name: string,text: string) => void) {
   const box = $("talk"), list = $("phrases"), toggle = $("talk-toggle");
   const heard = new Map<string, Heard>();
 
@@ -49,18 +50,18 @@ export function setupTalk(send: (message: ToTrail) => void,log: (name: string,te
     if (!box.contains(event.target as Node)) open(false);
   });
 
-  function note(id: string,name: string,says: Said | null | undefined) {
-    const last = heard.get(id);
-    if (!says) return forget(id);
-    if (last?.at===says.at) return;
+  function note(id: string,name: string,says: Said | null | undefined,gone = false) {
+    const last = heard.get(id), at = says ? says.at : gone ? GONE : null;
+    if (at===null) return forget(id);
+    if (last?.at===at) return;
     forget(id);
-    // One line for each hiker, so that a talkative one never fills the screen.
-    last?.line.remove();
     const bubble = document.createElement("span");
-    bubble.textContent = says.text;
+    bubble.textContent = says ? says.text : "Not here just now";
+    bubble.classList.toggle("gone",!says);
     bubble.hidden = true;
     $("speech").append(bubble);
-    heard.set(id,{ at: says.at, until: performance.now()+SHOWN_MS, bubble, line: log(name,says.text) });
+    heard.set(id,{ at, until: says ? performance.now()+SHOWN_MS : Infinity, bubble });
+    if (says) log(called(name,"A hiker"),says.text);
   }
   function forget(id: string) {
     heard.get(id)?.bubble.remove();
@@ -71,10 +72,11 @@ export function setupTalk(send: (message: ToTrail) => void,log: (name: string,te
     /** Take what the last view says. */
     watch(you: You,hikers: View["hikers"]) {
       // A hiker who has just arrived is hidden, so nobody would hear.
-      box.hidden = you.role!=="hiker" || Boolean(you.cellar) || you.finished || Date.now()<you.spawnUntil;
+      box.hidden = you.role!=="hiker" || Boolean(you.cellar) || you.finished || trailTime()<you.spawnUntil;
       if (box.hidden) open(false);
       note(you.id,"You",you.says);
-      for (const hiker of hikers) note(hiker.id,hiker.name,hiker.says);
+      // Nobody holds the controls of one whose connection is gone, and nothing can bite them. So a snake sees that before it strikes.
+      for (const hiker of hikers) note(hiker.id,hiker.name,hiker.says,Boolean(hiker.gone));
       for (const id of heard.keys()) if (id!==you.id && !hikers.some(hiker => hiker.id===id)) forget(id);
     },
     /** Keep each bubble over its hiker. */

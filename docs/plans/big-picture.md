@@ -1,17 +1,16 @@
 # The big picture
 
-Status: a proposal. Nothing here is built. It ties together [the universe](universe.md), [rewards](rewards.md), and [Vesper](vesper.md). Where they disagree, this page wins.
+Status: a first draft of phase 1 and of every world is built, about half of the design. [The finish line](finish-line.md) says what is left, and what finished means. It ties together [the universe](universe.md), [rewards](rewards.md), and [Vesper](vesper.md). Where they disagree, this page wins.
 
 ## What is settled, and what is not
 
 | Settled | Still a draft |
 |---|---|
-| The story, and how it ends | The details of Plume, Thaw, Umbra, and Hither and Yon |
+| The story, how it ends, and everything on [the checklists](checklists/README.md) | Names, and how things look in detail |
 | The rules: every snake has a rattle, real science, fair play, nobody loses progress | Every number: air, distances, times, and pay |
-| How the worlds connect, and that a tonic opens each | The full lists of creatures and secrets |
-| Phase 1, the valley | Anything that depends on the test of the air gauge |
+| How the worlds connect, that a tonic opens each, and phase 1 | Anything the user changes after playing Vesper |
 
-The first world will teach us things that change the others, so they stay drafts until then. Settled things change only for a good reason, and on purpose.
+Vesper is finished first, and sets the standard for the others. Settled things change only for a good reason, and on purpose. They are never made smaller to save work.
 
 **The test for all of it:** somebody who has never seen the game plays for five minutes, and nobody explains anything. If they cannot say what they are trying to do, make the game simpler. Do not add instructions.
 
@@ -99,6 +98,8 @@ Planets with two suns are real, and three of Jupiter's moons do keep time with e
 
 1. **A snake is always a threat.** Each kind evolved for the worst its world can do, so no season turns it off.
 2. **Every snake has a rattle, and it can always be seen and heard.** The game shows off the Rattle language, so the rattle is never lost, covered, or silenced on any snake, on any world. Each adaptation gives it one more use. A newborn has its first segment, and grows the rest.
+   - *How it is built:* a coiled snake of any size holds its rattle straight up out of its coil, as a real one does, even at rest. When it warns, it lifts it higher and buzzes. While its neck strikes, the rattle stays up (`src/client/tail.ts`). `test/coil.test.mjs` looks at every size from twelve sides, from as high as a hiker's eyes.
+   - **A snake that hides is no exception.** It holds the tip of its rattle and its crown up at the edge of its cover, and the leaves part a little there. Now and then a ring of the rattle ticks, faintly, for anybody within eight meters, and words say on which side. Its red ring still shows only from four meters, and it coils up in under three seconds. In a hollow log, the crown looks out of one end, and the rattle lies in the other. So whoever looks and listens finds it, and whoever runs past does not: that is the ambush. The snake is told what shows (`src/client/hiding.ts`).
 3. **A snake always gives a warning.** Being stepped on is as bad for a snake as for a hiker, so a warning is worth keeping on any world.
 4. **What makes a snake unique always shows.** Its colors, pattern, own markings, rattle count, and any rare trait can be faded, but never covered or replaced.
 5. **Every adaptation has a cost,** and the cost is how a hiker beats it.
@@ -109,6 +110,11 @@ Planets with two suns are real, and three of Jupiter's moons do keep time with e
 - **Standard snakes are the natives.** They have the adaptations. Like the wild snakes in the valley today, they wait in set places, each with its own look, so no world is ever empty.
 - **A player's snake is a visitor from Earth, and keeps its own body.** It plays differently from the natives, and not as a weaker copy: it uses warm rocks, springs, and sheltered paths that natives ignore.
 - **One thing does change: its shade.** Real rattlesnakes can turn lighter in heat and darker in cold. So a visiting snake slowly pales in Vesper's west and deepens in its east, with every trait still showing.
+  - *How it is built:* it takes about 100 seconds from its own color to the palest or the darkest, and as long back. Heat lifts dark colors most and cold takes most from light ones, so markings keep at least half of their contrast. Rattle, eyes, fangs and mouth do not turn. Where no lamp reaches there is a faint light on the skin of every snake, as eyes that are used to the dark would find, so its pattern can still be told, and its rattle is always the brightest part of it. That light only fills up what is missing, so a lamp never makes a snake darker, and a black snake takes in several times as much of it. `node tools/stage/snakes.mjs` lays six very different snakes side by side in the brightest and the darkest places.
+- **From afar a snake is lighter to draw, and looks the same.** Its colors and markings are on a map of its skin, not on its corners, so they are as sharp with few triangles as with many.
+  - *How it is built:* one snake has several versions on the same bones, and is drawn with the one that fits how wide its body is on the screen. So a giant far away is drawn as finely as anybody else nearby. While one version takes over from the next, for a third of a second, each has a part of the dots. A phone draws at most two snakes finely, and changes one at a time. The rattle keeps every ring in every version, and the eyes are painted on once they are too small to be round. The shadow always comes from the light one.
+  - *What it may cost,* with its shadow: on a phone 6,000 triangles in 3 calls nearby, 1,500 in 2 from 12 meters on, and 750 from afar. Six at once stay under 25,000 in 15. `test/snake-weight.test.mjs` counts them.
+  - *What it stands on:* every snake darkens the ground right under its body, on every world and at every hour, so that none seems to hang in the air. There is a soft patch under each part that touches it, and none under what it holds up. All of them together are one draw call. The sun's own shadow of it comes as close as that sun allows (`src/client/shadow.ts` makes both).
 - **They make room.** As more players come as snakes, fewer standard ones stir. One already in sight never vanishes.
 
 ### What each rattle does
@@ -139,6 +145,8 @@ Planets with two suns are real, and three of Jupiter's moons do keep time with e
 ### Giants
 
 A cold-blooded animal can grow larger where it is warmer. The largest snake known, *Titanoboa*, was about 13 meters long and lived in a very hot rainforest. A big body also keeps its heat longer, so a snake that makes its own can grow large in the cold. **So a giant is a very old snake,** 15 meters at most, and never a magic one. Old Thunder, in the valley, is the one exception, and there is a reason. It is strong and hard to turn, and its size is also its weakness.
+
+*How it is built:* a giant lies in the same whole coil as anybody else, and always finishes it, whoever makes it rattle or strike meanwhile. Its body is as high as a hiker's hip, and would hide its head and its rattle. So even at rest it holds both of them over its own coil, and keeps watch (`src/client/giant.ts`). It sees a hiker from 14 meters, turns its coil slowly to face them, and rattles as long as they stay. Whoever comes within its red ring is bitten by a neck of two meters, on the side where they stand, while the coil stays where it is. After it has bitten it rests, and is a threat again. **Nobody lifts a giant.** Whoever tries with a stick reads one of three lines about how much of it there is (`server/src/game/giants.rt`). A snake winds itself up beside the place where it stops, by a seventh of its length, which for a giant is two meters outside its own red ring. So everybody drifts to their real place while they wind (`src/client/coil.ts`). `test/coil.test.mjs` builds one of each size and looks from every side.
 
 ## Do all portals start on Earth?
 
@@ -292,17 +300,9 @@ Players should see **a better valley**, and nothing that says "coming soon". Und
 4. The recorded sessions and the map comparison still pass.
 5. A few players say the valley is better, with no mention of rings.
 
-## A world's first version
+## A world is finished when all of it is there
 
-Each world page describes the whole place. **The first release of any world is much smaller,** and it must already be good:
-
-- Its one difference, its true idea, and its source of air
-- Five places, two creatures, and its rattlesnakes
-- Its story, with all five pieces and the ending
-- Five secrets
-- The way on to the next ring
-
-The rest comes later, if players want more. The star map, pages on the website, and a board for each world also wait.
+An earlier version of this page asked for a small first version of each world. The first build made exactly that, and it felt like a sketch. **So that limit is gone.** Each world is built whole, as its page describes, and is finished when every row of its checklist has passed. [The finish line](finish-line.md) says how, in what order, and to what standard.
 
 ## Clocks
 
@@ -312,7 +312,7 @@ The rest comes later, if players want more. The star map, pages on the website, 
 |---|---|---|---|
 | 25 minutes | 26 | 27 | 47 |
 
-The valley's own day is 24 minutes, and has this fault now.
+The valley's own day is 29 minutes. It was 24, and had this fault.
 
 ## The phases
 
@@ -328,6 +328,6 @@ The valley's own day is 24 minutes, and has this fault now.
 
 **We can stop after any phase and still have a whole game.** We never sell the next one inside the last.
 
-## To decide
+## Decided
 
-- Is a journey of 25 to 35 evenings right, or should it be shorter?
+The questions that were open here and on the other pages are answered in [the finish line](finish-line.md#questions-that-were-open-now-settled).

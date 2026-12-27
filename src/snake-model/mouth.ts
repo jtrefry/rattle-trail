@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 //
 // The inside of a rattlesnake's mouth, after photographs: a hollow roof and
@@ -28,7 +27,7 @@ export const slim = (along: number, youth: number) => {
 export const hollow = (along: number, youth: number, jaw: boolean) => mix(jaw ? BELOW : ABOVE, along) * slim(along, youth) - LIP;
 
 const both = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * .25; };
-const open = (x: number, along: number, wide: number) => both(Math.abs(x) - wide, Math.max(.02 - along, along - .945 + 2.2 * x * x), .09);
+const open = (x: number, along: number, wide: number) => both(Math.abs(x) - wide, Math.max(.05 - along, along - .945 + 2.2 * x * x), .09);
 
 /** How high the tongue rests, and where it comes out of its sheath. */
 export const TONGUE = { high: .063, out: .47 };

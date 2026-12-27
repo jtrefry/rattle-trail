@@ -1,10 +1,9 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! How busy each role is, for the bonus and search help offered to the
 //! quieter one.
 
-use super::layout::Role;
+use super::ground::Role;
 use super::util::{round, sign};
 
 const SLOT: f64 = 5000.0;

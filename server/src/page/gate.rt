@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! What a player sees before the trail.
@@ -6,10 +5,12 @@
 use web::Html;
 
 /// Everything before the trail.
-pub fn gate(page: &mut Html) {
+/// `journal` is whether the website has the field journal's pages.
+pub fn gate(page: &mut Html, journal: bool) {
     page.element("section", &[("id", "gate")], |section| {
         section.element("div", &[("class", "panel")], |part| {
-            sign_in(part);
+            sign_in(part, journal);
+            part.element_text("div", &[("id", "waits"), ("role", "status"), ("hidden", "")], "");
             camp(part);
             part.element_text("p", &[("id", "gate-error"), ("role", "alert"), ("hidden", "")], "");
         });
@@ -17,7 +18,7 @@ pub fn gate(page: &mut Html) {
 }
 
 /// Start playing, or sign in with a passkey.
-fn sign_in(page: &mut Html) {
+fn sign_in(page: &mut Html, journal: bool) {
     page.element("form", &[("id", "signin")], |form| {
         form.element("h1", &[], |part| {
             part.text("Rattle");
@@ -51,6 +52,10 @@ fn sign_in(page: &mut Html) {
             button.element_text("span", &[], "→");
         });
         form.element_text("p", &[("class", "early")], "Preview: player history will be removed when the first version is released. You keep the snakes you own.");
+        form.element("noscript", &[], |part| {
+            let read = if journal { " The field journal needs nothing, and the snakes in it hold still." } else { "" };
+            part.element_text("p", &[("class", "intro")], &format!("The trail needs JavaScript, and it is off in this browser.{read}"));
+        });
         form.element("div", &[("class", "bar")], |part| {
             part.element_text(
                 "button",
@@ -58,6 +63,9 @@ fn sign_in(page: &mut Html) {
                 "Sign in with a passkey",
             );
             part.element_text("button", &[("class", "plain how-open"), ("type", "button")], "How to play");
+            if journal {
+                part.element_text("a", &[("class", "plain"), ("href", "/journal")], "Field journal");
+            }
             music(part);
         });
         form.element("div", &[("id", "no-passkey"), ("role", "status"), ("hidden", "")], |part| {
@@ -128,19 +136,22 @@ fn camp(page: &mut Html) {
             part.element_text("button", &[("id", "hiker"), ("aria-pressed", "true")], "Hiker");
             part.element_text("button", &[("id", "snake"), ("aria-pressed", "false")], "Rattlesnake");
         });
+        // Above the fold on every screen, and never over the hiker.
+        section.element("button", &[("class", "primary"), ("id", "start")], |button| {
+            button.text("Enter the trail ");
+            button.element_text("span", &[], "→");
+        });
+        // Somebody new has only this, their name, and their hiker.
+        section.element_text("button", &[("class", "plain"), ("type", "button"), ("id", "everything"), ("hidden", "")], "Change clothes, or play as a snake");
         section.element("div", &[("id", "career"), ("hidden", "")], |part| {
             part.element_text("span", &[("id", "lead-status")], "");
             part.element_text("button", &[("class", "plain"), ("id", "camp-snakes")], "My snakes");
-            part.element_text("button", &[("class", "plain"), ("id", "camp-ranks")], "Leaderboard");
+            part.element_text("button", &[("class", "plain"), ("id", "camp-ranks")], "Old records");
             part.element_text("button", &[("class", "plain"), ("id", "camp-bite"), ("hidden", "")], "Last bite");
         });
         section.element_text("p", &[("id", "search-help"), ("hidden", "")], "");
         hiker(section);
         snake(section);
-        section.element("button", &[("class", "primary"), ("id", "start")], |button| {
-            button.text("Enter the trail ");
-            button.element_text("span", &[], "→");
-        });
     });
 }
 
@@ -160,7 +171,7 @@ fn progress(page: &mut Html) {
             part.element_text("p", &[("id", "camp-goal")], "");
             part.element_text("p", &[("id", "camp-omen"), ("hidden", "")], "");
         });
-        section.element_text("button", &[("type", "button"), ("id", "open-journal")], "Camp journal");
+        section.element_text("button", &[("type", "button"), ("id", "open-journal")], "Journal");
     });
 }
 

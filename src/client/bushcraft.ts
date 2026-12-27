@@ -1,8 +1,8 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 import * as THREE from "three";
 import { ACTION_MS, IMPACT } from "../fishing.ts";
 import type { Actor, Ground } from "./actor.ts";
+import { trailTime } from "./clock.ts";
 import type { Kit } from "./api.ts";
 
 const V=THREE.Vector3,Q=THREE.Quaternion;
@@ -12,7 +12,8 @@ const fibers=new THREE.CylinderGeometry(1,1,1,6);
 const flax=new THREE.MeshStandardMaterial({roughness:.93});
 const point=(root: THREE.Object3D,bone: THREE.Object3D)=>root.worldToLocal(bone.getWorldPosition(new V()));
 
-function save(actor: Actor,bone: THREE.Object3D) {
+/** Remember how the animation left a bone, for `restoreGrip`. */
+export function save(actor: Actor,bone: THREE.Object3D) {
   actor.grip ||= [];
   actor.grip.push([bone,bone.quaternion.clone()]);
 }
@@ -87,11 +88,12 @@ export function plantStick(actor: Actor,tool: THREE.Object3D,floor: Ground) {
   grip.y=tip.y+Math.sqrt(Math.max(.55,1.04**2-(tip.x-grip.x)**2-(tip.z-grip.z)**2));
   tool.position.copy(gripAt(actor,"R",grip));
   const axis=tool.position.clone().sub(tip);
-  tool.scale.y=axis.length()/1.04;
+  // In a jump it comes along, and does not grow until it reaches the ground.
+  tool.scale.y=Math.min(1.06,axis.length()/1.04);
   tool.quaternion.setFromUnitVectors(up,axis.normalize());
 }
 
-export function carryTool(actor: Actor,tool: THREE.Object3D,lit=false,swing=0) {
+export function carryTool(actor: Actor,tool: THREE.Object3D,swing=0) {
   const drive=actor.armDrive || 0;
   const stride=actor.stride || 0;
   const run=stride*(actor.sprint || 0);
@@ -101,8 +103,20 @@ export function carryTool(actor: Actor,tool: THREE.Object3D,lit=false,swing=0) {
     .31-.135*stride+.235*drive+.12*swing);
   tool.position.copy(gripAt(actor,"R",right));
   tool.rotation.set(.46-.29*drive+1.03*swing,-Math.PI/2,0);
+}
+
+/** The torch of a mine, upright in the left hand. While both hands are busy it is
+ *  in a strap of the pack, behind the shoulder. */
+export function carryTorch(actor: Actor,torch: THREE.Object3D,free: boolean) {
+  const drive=actor.armDrive || 0, run=(actor.stride || 0)*(actor.sprint || 0), low=.36*(actor.crouch || 0);
+  if (!free) {
+    torch.position.set(.23,1.36-low,-.2);
+    torch.rotation.set(-.24,0,-.2);
+    return;
+  }
   // The left elbow absorbs most of the stride to keep the flame upright.
-  if(lit) actor.torchGrip=gripAt(actor,"L",new V(.39,1.15-low+.025*run-.035*drive,.35-.078*drive));
+  torch.position.copy(gripAt(actor,"L",new V(.39,1.15-low+.025*run-.035*drive,.35-.078*drive)));
+  torch.rotation.set(.075*drive,0,-.22);
 }
 
 // The procedural rig writes attachment matrices in solver coordinates.
@@ -117,7 +131,8 @@ export function releasePose(actor: Actor) {
   actor.restPose=null;
 }
 
-export function seatSnake(actor: Actor,fork: THREE.Object3D,time: number) {
+/** `drawn` is how much it hangs toward a place, from 0 to 1, and which. */
+export function seatSnake(actor: Actor,fork: THREE.Object3D,time: number,drawn?: { much: number; x: number; z: number }) {
   const rig=actor.animal;
   const root=rig?.object || actor.group;
   const skull=rig?.attachments.head || root.getObjectByName("snake-head");
@@ -127,6 +142,10 @@ export function seatSnake(actor: Actor,fork: THREE.Object3D,time: number) {
   const back=rig ? new V().setFromMatrixPosition(rig.attachments.back.matrix) : new V();
   const hang=new V(-.46+.055*Math.sin(time*2),-.85,.18).normalize()
     .applyQuaternion(fork.parent!.getWorldQuaternion(new Q()));
+  if (drawn?.much) {
+    const from=fork.getWorldPosition(new V()), way=new V(drawn.x-from.x,0,drawn.z-from.z).normalize();
+    hang.addScaledVector(way,drawn.much*(1.05+.12*Math.sin(time*1.7))).normalize();
+  }
   root.quaternion.setFromUnitVectors(back.sub(head).normalize(),hang);
   const socket=fork.localToWorld(new V(0,.82,.016));
   root.position.copy(socket).sub(head.multiply(root.scale).applyQuaternion(root.quaternion));
@@ -168,7 +187,7 @@ function thread(actor: Actor,right: THREE.Vector3,left: THREE.Vector3,t: number,
   strands.instanceMatrix.needsUpdate=true;
 }
 
-export function workTime(kit: Kit,now=Date.now()) {
+export function workTime(kit: Kit,now=trailTime()) {
   return 1-(kit.busy-now)/ACTION_MS[kit.job as keyof typeof ACTION_MS];
 }
 

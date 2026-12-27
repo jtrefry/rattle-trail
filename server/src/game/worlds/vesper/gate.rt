@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: MIT
+
+//! The Furnace Gate: two red pillars with the sun between them, and beyond
+//! them only light. `src/client/worlds/vesper/gate.ts` draws it.
+
+use super::at;
+use crate::game::land::{thing, Thing};
+use crate::game::util::Pt;
+
+pub const MIDDLE: Pt = at(-590.0, 0.0);
+/// Side by side, as somebody sees them who comes up the trail with the sun in
+/// their eyes: it stands a little north of west.
+const PILLARS: [Pt; 2] = [at(-589.2, -8.0), at(-590.8, 8.0)];
+const WIDE: f64 = 3.3;
+
+pub fn things() -> impl Iterator<Item = Thing> {
+    PILLARS.iter().map(|at| thing("gate-rock", *at, WIDE)).chain([thing("gate-prints", MIDDLE, 0.0)])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::util::pt;
+    use crate::game::worlds::vesper::{shade::SUN, WORLD, X};
+    use crate::game::worlds::Site;
+
+    #[test]
+    fn the_trail_goes_through_the_middle_with_the_sun_straight_ahead() {
+        let now = 1.8e12;
+        for step in 0..12 {
+            // Back from the gate, away from the sun.
+            let spot = pt(MIDDLE.x - SUN.x * 8.0 * f64::from(step), MIDDLE.z - SUN.z * 8.0 * f64::from(step));
+            assert!(!Site::Vesper.land().blocked(spot, 0.4), "something is in the way at {spot:?}");
+            assert!(WORLD.shade_at(spot, now).is_none(), "the sun is not between them from {spot:?}");
+        }
+        assert!(PILLARS.iter().all(|pillar| WORLD.shade_at(pt(pillar.x + 6.0, pillar.z + 0.6), now) == Some("gate-rock")));
+        assert!(WORLD.holds(at(-612.0, 0.0)) && MIDDLE.x > X - 620.0 + 20.0, "there is a little room beyond it");
+    }
+}

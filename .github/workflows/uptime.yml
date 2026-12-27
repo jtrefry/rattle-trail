@@ -1,4 +1,3 @@
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 #
 # Probe the Linode game server every 15 minutes. A failed run emails the

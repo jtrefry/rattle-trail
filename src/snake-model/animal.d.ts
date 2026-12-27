@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 // The parts of Procedural Animals that our snake is built with. The package
@@ -84,7 +83,14 @@ declare module "animal:species/snake/rig.js" {
     fangs?: string;
     rattleSegs?: number;
     rattleSplit?: boolean;
+    /** Built with few corners, for a phone. */
+    light?: boolean;
+    /** Where the rattle is, for whoever draws it later. */
+    rattleAt?: { near: number; middle: number; unit: number };
   }
+
+  /** How fine a snake is built. `res` is how many times larger the triangles are than they could be. */
+  export interface Quality { res: number }
 
   export const SPINE: number;
   export const PROFILES: Record<string, Profile>;
@@ -92,6 +98,36 @@ declare module "animal:species/snake/rig.js" {
 }
 
 declare module "animal:species/snake/regions.js?own" {
-  import type { Rig, SnakeParams } from "animal:species/snake/rig.js";
-  export function snakeRegions(rig: Rig, params: SnakeParams, quality: unknown): { jobs: { name: string }[][] };
+  import type { Quality, Rig, SnakeParams } from "animal:species/snake/rig.js";
+  export function snakeRegions(rig: Rig, params: SnakeParams, quality: Quality): { jobs: { name: string; h: number }[][] };
 }
+
+declare module "animal:species/snake/index.js" {
+  const snake: { id: "snake" };
+  export default snake;
+}
+
+declare module "animal:core/build/pipeline.js" {
+  import type { CreateAnimalOptions } from "procedural-animals";
+  import type { Shape } from "./skin.ts";
+  /** What decides the shape of an animal. */
+  export type BuildOptions = Pick<CreateAnimalOptions, "seed" | "quality" | "sex" | "age" | "variant" | "overrides">;
+  export function buildSync(species: { id: string }, options: BuildOptions): Shape;
+}
+
+declare module "animal:core/render/coatMaterial.js" {
+  import type { IUniform, MeshDepthMaterial, ShaderMaterial } from "three";
+  type Uniforms = Record<string, IUniform>;
+  export function makeCoatUniforms(hints?: object): Uniforms;
+  export function createCoatMaterials(uniforms: Uniforms): { base: ShaderMaterial };
+  export function createShadowMaterials(uniforms: Uniforms): { depth: MeshDepthMaterial };
+}
+
+declare module "animal:core/render/eyes.js" {
+  import type { Material, Mesh } from "three";
+  /** `x`, `y` and `z` are the ways an eye at `c` is turned, and `side` is 1 on the left. */
+  export function createEyes(eyes: { spec: { r: number }; look: object; c: Vec; x: Vec; y: Vec; z: Vec; side: number }[]): { eyes: Mesh<never, Material>[] };
+}
+
+/** Hears what the page asks the package's own worker. */
+declare module "animal:worker.js" {}

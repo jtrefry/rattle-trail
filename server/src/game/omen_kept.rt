@@ -1,0 +1,369 @@
+// SPDX-License-Identifier: MIT
+
+//! A great event does not end because the server does.
+//!
+//! It is written down with everybody who is playing (`paused.rt`), and goes on
+//! when the server starts again, as if no time had passed. Nobody is there in
+//! that moment, so it waits a little for the first of them to come back.
+//!
+//! A player is an account here and not a connection, as no connection lives
+//! longer than its server.
+
+use json::{FromJson, ToJson};
+
+use super::omens::{kinds, Mote, Omen, Share, Tell};
+use super::state::{Game, Key};
+use super::util::{pt, Pt};
+
+/// An event waits this long for the first of its players after a stop. A page
+/// finds the trail again within seconds.
+const WAITS_MS: f64 = 60_000.0;
+/// Whoever does not come back for this long is not told how it ended.
+const TELLS_MS: f64 = 60.0 * 60_000.0;
+
+#[derive(Clone, FromJson, ToJson)]
+struct KeptMote {
+    id: u32,
+    x: f64,
+    z: f64,
+    lands: f64,
+    until: f64,
+    taken: Vec<String>,
+}
+
+#[derive(Clone, FromJson, ToJson)]
+struct KeptShare {
+    account: String,
+    amount: f64,
+    paid: bool,
+    held: f64,
+}
+
+/// An event as it was at the last save. Times are the trail's.
+#[derive(Clone, FromJson, ToJson)]
+pub struct KeptOmen {
+    kind: String,
+    saved: f64,
+    began: f64,
+    until: f64,
+    at: (f64, f64),
+    center: (f64, f64),
+    motes: Vec<KeptMote>,
+    /// Where Old Thunder is about to strike, and when.
+    tells: Vec<(f64, f64, f64)>,
+    shares: Vec<KeptShare>,
+    gathered: usize,
+    /// When something more comes, if anything does.
+    next: Option<f64>,
+    order: Vec<usize>,
+    goal: usize,
+    ids: u32,
+    walked_at: f64,
+    shy_until: f64,
+}
+
+/// Somebody who took part in an event, and was gone when it ended.
+pub struct Missed {
+    account: String,
+    name: &'static str,
+    at: f64,
+}
+
+fn pair(at: Pt) -> (f64, f64) {
+    (at.x, at.z)
+}
+
+impl Omen {
+    /// Everything in it happens this much later.
+    fn later(&mut self, by: f64) {
+        for time in [&mut self.began, &mut self.until, &mut self.next, &mut self.stepped_at, &mut self.walked_at, &mut self.shy_until] {
+            *time += by;
+        }
+        for mote in self.motes.iter_mut() {
+            mote.lands += by;
+            mote.until += by;
+        }
+        for tell in self.tells.iter_mut() {
+            tell.hits += by;
+        }
+        for share in self.shares.iter_mut().filter(|share| share.since > 0.0) {
+            share.since += by;
+        }
+    }
+
+    /// Time stands still after a stop, until somebody is back. True while it does.
+    pub fn waits(&mut self, now: f64, nobody: bool) -> bool {
+        let waits = nobody && now < self.waits_until;
+        if waits {
+            self.later(now - self.stepped_at);
+        } else {
+            self.waits_until = 0.0;
+        }
+        waits
+    }
+}
+
+impl Game {
+    /// Write down the event that goes on, if there is one.
+    pub fn save_omen(&mut self) {
+        let kept = self.omen.as_ref().map(|omen| self.kept_omen(omen));
+        self.store.put("omen", &kept);
+    }
+
+    fn kept_omen(&self, omen: &Omen) -> KeptOmen {
+        let who = |key: Key| {
+            let gone = omen.gone.iter().find(|(_, other)| *other == key).map(|(account, _)| account);
+            gone.or(self.player(key).map(|player| &player.account)).cloned()
+        };
+        KeptOmen {
+            kind: omen.kind.id().to_owned(),
+            saved: self.now,
+            began: omen.began,
+            until: omen.until,
+            at: pair(omen.at),
+            center: pair(omen.center),
+            motes: omen
+                .motes
+                .iter()
+                .map(|mote| KeptMote {
+                    id: mote.id,
+                    x: mote.at.x,
+                    z: mote.at.z,
+                    lands: mote.lands,
+                    until: mote.until,
+                    taken: mote.taken.iter().filter_map(|key| who(*key)).collect(),
+                })
+                .collect(),
+            tells: omen.tells.iter().map(|tell| (tell.at.x, tell.at.z, tell.hits)).collect(),
+            shares: omen
+                .shares
+                .iter()
+                .filter_map(|share| Some(KeptShare { account: who(share.key)?, amount: share.amount, paid: share.paid, held: share.held }))
+                .collect(),
+            gathered: omen.gathered,
+            next: omen.next.is_finite().then_some(omen.next),
+            order: omen.order.clone(),
+            goal: omen.goal,
+            ids: omen.ids,
+            walked_at: omen.walked_at,
+            shy_until: omen.shy_until,
+        }
+    }
+
+    /// Go on with the event that the last server broke off.
+    pub fn load_omen(&mut self) {
+        let Some(kept) = self.store.get::<Option<KeptOmen>>("omen").flatten() else { return };
+        let Some(kind) = kinds().find(|kind| kind.id() == kept.kind) else { return };
+        // Nobody has a connection yet, so everybody gets the number of one that will never be.
+        let mut gone: Vec<(String, Key)> = Vec::new();
+        let mut key_of = |account: &String| match gone.iter().find(|(other, _)| other == account) {
+            Some((_, key)) => *key,
+            None => {
+                let key = Key::MAX.saturating_sub(Key::try_from(gone.len()).unwrap_or(0));
+                gone.push((account.clone(), key));
+                key
+            }
+        };
+        let shares = kept
+            .shares
+            .iter()
+            .map(|share| Share { key: key_of(&share.account), amount: share.amount, paid: share.paid, held: share.held, step: 0, on: None, since: 0.0 })
+            .collect();
+        let motes = kept
+            .motes
+            .iter()
+            .map(|mote| Mote { id: mote.id, at: pt(mote.x, mote.z), lands: mote.lands, until: mote.until, taken: mote.taken.iter().map(&mut key_of).collect() })
+            .collect();
+        let mut omen = Omen {
+            kind,
+            began: kept.began,
+            until: kept.until,
+            at: pt(kept.at.0, kept.at.1),
+            center: pt(kept.center.0, kept.center.1),
+            motes,
+            tells: kept.tells.iter().map(|(x, z, hits)| Tell { at: pt(*x, *z), hits: *hits }).collect(),
+            shares,
+            gathered: kept.gathered,
+            next: kept.next.unwrap_or(f64::INFINITY),
+            order: kept.order,
+            stepped_at: kept.saved,
+            shown_at: 0.0,
+            goal: kept.goal,
+            ids: kept.ids,
+            walked_at: kept.walked_at,
+            shy_until: kept.shy_until,
+            told: Vec::new(),
+            gone,
+            waits_until: self.now + WAITS_MS,
+        };
+        omen.later((self.now - kept.saved).max(0.0));
+        self.omen = Some(omen);
+        self.clock = true;
+    }
+
+    /// Whoever took part and is not here hears of the end when they are back.
+    pub fn end_for_the_absent(&mut self, omen: &Omen) {
+        let now = self.now;
+        let took_part = |key: Key| omen.shares.iter().any(|share| share.key == key && share.amount > 0.0);
+        self.missed.retain(|one| now - one.at < TELLS_MS);
+        let missed = omen.gone.iter().filter(|(account, key)| took_part(*key) && !self.scales_owed.contains(account));
+        self.missed.extend(missed.map(|(account, _)| Missed { account: account.clone(), name: omen.kind.name(), at: now }));
+    }
+
+    /// They are back, and it is over.
+    pub fn tell_missed(&mut self, key: Key, account: &str) {
+        let Some(name) = self.missed.iter().find(|one| one.account == account).map(|one| one.name) else { return };
+        self.missed.retain(|one| one.account != account);
+        self.notice(key, &format!("{name} ended while you were gone. What you got from it is yours"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::omens::Kind;
+    use crate::game::rides::footing;
+    use crate::game::ground::Role;
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::trip::Trip;
+    use crate::game::util::Rng;
+    use crate::game::worlds::named;
+
+    fn join(game: &mut Game, key: Key, account: &str) {
+        game.join(key, account, &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+    }
+
+    /// Two hikers in the middle of this event. Ann has a part of it, and Ben has had it all.
+    fn event(kind: Kind) -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(5), Store::memory());
+        (game.legends, game.rings_open, game.checks) = (true, true, true);
+        let world = named(kind.world()).unwrap();
+        let far = world.far;
+        // On open ground: the hallway is narrow.
+        let near = far.map_or(pt(-53.0, 41.0), |far| footing(world, pt(far.camp.x + 14.0, far.camp.z + 1.0), Role::Hiker, game.now));
+        for (key, account) in [(1, "Ann"), (2, "Ben")] {
+            join(&mut game, key, account);
+            let now = game.now;
+            let player = game.player_mut(key).unwrap();
+            player.b.at = near;
+            player.trip = far.map(|_| Trip::new(0.0, now));
+            player.first_active_at = Some(1.0);
+        }
+        game.begin_omen(kind, near);
+        for _ in 0..80 {
+            game.now += 100.0;
+            game.omen_step();
+        }
+        let omen = game.omen.as_mut().unwrap();
+        omen.share(1, |share| (share.amount, share.held) = (2.0, 1.0));
+        omen.share(2, |share| (share.amount, share.paid) = (9.0, true));
+        if let Some(mote) = omen.motes.first_mut() {
+            mote.taken = vec![1, 2];
+        }
+        game
+    }
+
+    fn stop(mut old: Game, seconds: f64) -> Game {
+        old.pause_everybody();
+        let mut game = Game::new(true, old.now + seconds * 1000.0, Rng::replay(7), old.store);
+        (game.legends, game.rings_open, game.checks) = (true, true, true);
+        game.load_paused();
+        game
+    }
+
+    /// Everything in it that a player could miss, with times from now.
+    fn seen(game: &Game, keys: [Key; 2]) -> Vec<String> {
+        let omen = game.omen.as_ref().unwrap();
+        let mut all = vec![format!("{:?} {:?} {:?} {:?} {} {}", omen.kind, omen.at, omen.center, omen.order, omen.gathered, (omen.until - game.now).round())];
+        all.extend(omen.motes.iter().map(|mote| {
+            format!("{} {:?} {} {} {:?}", mote.id, mote.at, (mote.lands - game.now).round(), (mote.until - game.now).round(), keys.map(|key| mote.taken.contains(&key)))
+        }));
+        all.extend(omen.tells.iter().map(|tell| format!("{:?} {}", tell.at, (tell.hits - game.now).round())));
+        all.extend(keys.iter().map(|key| {
+            let share = omen.share_of(*key);
+            format!("{} {} {}", share.amount, share.paid, share.held)
+        }));
+        all
+    }
+
+    fn told(game: &Game, key: Key, words: &str) -> bool {
+        game.outbox.iter().any(|one| matches!(one, Effect::Send(to, text) if *to == key && text.contains(words)))
+    }
+
+    #[test]
+    fn every_event_goes_on_after_a_stop_of_the_server() {
+        for kind in kinds() {
+            for seconds in [5.0, 3600.0] {
+                let game = event(kind);
+                let was = seen(&game, [1, 2]);
+                let mut game = stop(game, seconds);
+                // Until somebody is back, nothing goes by.
+                for _ in 0..150 {
+                    game.now += 100.0;
+                    game.omen_step();
+                }
+                join(&mut game, 11, "Ann");
+                join(&mut game, 12, "Ben");
+                assert_eq!(seen(&game, [11, 12]), was, "{kind:?}");
+                let shown = game.omen_json(game.player(11).unwrap()).unwrap_or_default();
+                assert!(shown.contains(kind.name()), "{kind:?}: nobody sees that it goes on: {shown}");
+                // Then it goes on, and ends.
+                let mut steps = 0;
+                while game.omen.is_some() {
+                    game.now += 100.0;
+                    game.omen_step();
+                    steps += 1;
+                }
+                assert!(steps > 100 && told(&game, 11, "omenOver"), "{kind:?}: {steps}");
+                // Old Thunder pays everybody at its end, and the others pay as soon as it is won.
+                let paid = if matches!(kind, Kind::Thunder) { 1.0 } else { 0.0 };
+                assert_eq!(game.profile("Ben").tally.get("omen").copied().unwrap_or(0.0), paid, "{kind:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_event_that_nobody_comes_back_to_ends_and_says_so_later() {
+        for kind in kinds() {
+            // A stop, or only their own lines.
+            for stops in [true, false] {
+                let mut game = event(kind);
+                if stops {
+                    game = stop(game, 5.0);
+                }
+                game.leave(1);
+                game.leave(2);
+                let mut steps = 0;
+                while game.omen.is_some() {
+                    game.now += 100.0;
+                    game.omen_step();
+                    steps += 1;
+                    assert!(steps < 4000, "{kind:?} never ends");
+                }
+                for key in [11, 12] {
+                    join(&mut game, key, "Ann");
+                    let words = format!("{} ended while you were gone. What you got from it is yours", kind.name());
+                    assert_eq!(told(&game, key, &words), key == 11, "{kind:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn no_event_comes_out_of_nothing() {
+        let mut game = event(Kind::Rush);
+        game.omen = None;
+        assert!(stop(game, 5.0).omen.is_none());
+        // One that a newer server knew is no reason to stop.
+        let mut game = event(Kind::Rush);
+        game.pause_everybody();
+        let mut kept: KeptOmen = game.store.get("omen").unwrap();
+        kept.kind = "parade".to_owned();
+        game.store.put("omen", &Some(kept));
+        game.omen = None;
+        game.load_omen();
+        assert!(game.omen.is_none());
+    }
+}

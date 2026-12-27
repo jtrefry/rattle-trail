@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: MIT
+
+//! The two Pacers.
+//!
+//! They walk where the light ends, one north of the camp and one south, and
+//! wander from side to side as they go. Where the light turns back, that takes
+//! them round in a curve. All of it follows from the clock.
+//!
+//! They stop for two things. At the first sign of a flare they stand still
+//! until the white is over, with whoever is under them, and then they walk a
+//! little faster until they have caught up. And once in each swing the northern
+//! one goes to bed: south through the west, over the river while there is ice on
+//! it, to the rock with the carvings. Before the ice breaks it is on its way
+//! back.
+//!
+//! On the way they eat. A bell grows at each of [`MEALS`], and is bitten when
+//! the Pacer comes by. What was in it comes out on whoever walks underneath.
+//! `src/client/worlds/vesper/pacer.ts` finds the same bites from the same way.
+
+use super::flare::{flare, last_color, SIGNS, WHITE};
+use super::{at, line, turns, REACH, SWING};
+use crate::game::rides::heading;
+use crate::game::util::{dist, pt, Pt};
+use crate::game::worlds::Site;
+use std::f64::consts::TAU;
+
+/// How far a Pacer wanders from its way to each side, in meters.
+const WANDERS: f64 = 10.0;
+/// Seconds it takes to catch up with the light after a flare.
+const CATCHES_UP: f64 = 180.0;
+/// The one that goes to bed.
+pub const SLEEPY: usize = 1;
+/// The rock with the carvings, and where the Pacer sleeps in front of it.
+pub const ROCK: Pt = at(20.0, 200.4);
+pub const BED: Pt = at(20.0, 190.0);
+
+/// The way to bed and back. Each is a share of the swing, and where the
+/// Pacer is then. The first two and the last two are on its usual way.
+const TO_BED: [(f64, Pt); 18] = [
+    (0.759, at(-248.8, -64.1)),
+    (0.772, at(-243.4, -59.2)),
+    (0.7953, at(-212.0, -24.0)),
+    (0.8192, at(-192.0, 20.0)),
+    (0.8484, at(-164.0, 72.0)),
+    (0.875, at(-128.0, 112.0)),
+    (0.9033, at(-78.0, 140.0)),
+    (0.9312, at(-28.0, 166.0)),
+    (0.9503, at(8.0, 180.0)),
+    (0.958, BED),
+    (0.985, BED),
+    (0.9995, at(44.0, 172.0)),
+    (1.0188, at(70.0, 142.0)),
+    (1.0422, at(100.0, 104.0)),
+    (1.0725, at(140.0, 56.0)),
+    (1.1001, at(163.0, 4.0)),
+    (1.135, at(183.4, -65.2)),
+    (1.148, at(190.1, -67.7)),
+];
+/// Where in that list the Pacer leaves its usual way, and comes back to it.
+const LEAVES: f64 = 0.772;
+const RETURNS: f64 = 1.135;
+/// From here on it breathes out what it has eaten.
+const YAWNS: f64 = 0.8192;
+const SLEEPS: f64 = 0.958;
+const WAKES: f64 = 0.985;
+
+/// Where a bell grows for a Pacer to eat: whose it is, the share of the swing
+/// when it comes by, and how far to its left.
+const MEALS: [(usize, f64, f64); 42] = [
+    (0, 0.012, 1.3), (0, 0.049, -1.3), (0, 0.100, -1.3), (0, 0.147, -1.3), (0, 0.184, -1.3), (0, 0.218, 1.3),
+    (0, 0.252, 1.3), (0, 0.286, -1.3), (0, 0.320, 1.3), (0, 0.354, -1.3), (0, 0.398, -1.3), (0, 0.473, -1.3),
+    (0, 0.507, 1.3), (0, 0.549, -1.3), (0, 0.583, -1.3), (0, 0.634, -1.3), (0, 0.678, -1.3), (0, 0.712, 1.3),
+    (0, 0.746, -1.3), (0, 0.810, 1.3), (0, 0.844, 1.3), (0, 0.878, -1.3), (0, 0.912, 1.3), (0, 0.973, -1.3),
+    (1, 0.150, 1.3), (1, 0.184, -1.3), (1, 0.218, 1.3), (1, 0.252, -1.3), (1, 0.286, 1.3), (1, 0.321, -0.6),
+    (1, 0.355, 1.3), (1, 0.389, -1.3), (1, 0.423, 1.3), (1, 0.457, -1.3), (1, 0.491, 1.3), (1, 0.525, -1.3),
+    (1, 0.559, 1.3), (1, 0.593, -1.3), (1, 0.627, 1.3), (1, 0.661, -1.3), (1, 0.695, 1.3), (1, 0.729, -1.3),
+];
+/// How far ahead of its middle a Pacer bites, in meters.
+pub const BITES: f64 = 4.6;
+/// What comes out of one bell, in seconds of air, and how long that takes. It
+/// is about as much as somebody breathes until the next one, so that whoever
+/// stays with a Pacer can stay for the whole evening.
+const MOUTHFUL: f64 = 56.0;
+const LASTS: f64 = 12.0;
+/// How far from its middle there is something of it to breathe, in meters.
+const BREATH: f64 = 7.0;
+/// Seconds of air for each second beside one that yawns.
+const YAWN: f64 = 2.0;
+
+/// How far behind the light the Pacers are, in seconds, because they stood
+/// still for a flare.
+fn behind(now: f64) -> f64 {
+    let since = flare(now);
+    if since >= -SIGNS && since < WHITE {
+        return since + SIGNS;
+    }
+    let over = (now - last_color(now)) / 1000.0;
+    (SIGNS + WHITE) * (1.0 - over / CATCHES_UP).max(0.0)
+}
+
+/// How many times the light had swung where the Pacers have got to by now.
+fn walked(now: f64) -> f64 {
+    turns(now) - behind(now) * 1000.0 / SWING
+}
+
+/// The share of the swing that the sleepy one has got to, from the middle of
+/// one to the middle of the next.
+fn evening(now: f64) -> f64 {
+    let part = walked(now);
+    let part = part - part.floor();
+    if part < 0.5 { part + 1.0 } else { part }
+}
+
+/// Where a Pacer is.
+pub fn way(which: usize, now: f64) -> Pt {
+    let turn = TAU * walked(now);
+    let (line, aside, along) = (REACH * turn.sin(), WANDERS * (turn * 7.0).sin(), WANDERS * (turn * 7.0).cos());
+    if which != SLEEPY {
+        return at(line - along, 36.0 + 16.0 * (turn * 3.0).sin() + aside);
+    }
+    let evening = evening(now);
+    if evening >= LEAVES && evening < RETURNS {
+        to_bed(evening)
+    } else {
+        at(line - aside, -54.0 + 14.0 * (turn * 2.0).cos() - along)
+    }
+}
+
+/// A smooth way through the places of [`TO_BED`].
+fn to_bed(evening: f64) -> Pt {
+    let mut knots = TO_BED.iter().zip(TO_BED.iter().skip(1)).zip(TO_BED.iter().skip(2)).zip(TO_BED.iter().skip(3));
+    let Some((((before, from), to), after)) = knots.find(|((_, to), _)| evening < to.0) else { return BED };
+    // How fast it goes by a place, in meters for each swing. It does not run past its bed.
+    let pace = |last: &(f64, Pt), here: &(f64, Pt), next: &(f64, Pt)| {
+        if dist(last.1, here.1) < 0.01 || dist(here.1, next.1) < 0.01 {
+            return pt(0.0, 0.0);
+        }
+        let long = (next.0 - last.0).max(1e-6);
+        pt((next.1.x - last.1.x) / long, (next.1.z - last.1.z) / long)
+    };
+    let (leaves, comes, long) = (pace(before, from, to), pace(from, to, after), (to.0 - from.0).max(1e-6));
+    let t = (evening - from.0) / long;
+    let (a, b, c, d) = (2.0 * t * t * t - 3.0 * t * t + 1.0, (t * t * t - 2.0 * t * t + t) * long, 3.0 * t * t - 2.0 * t * t * t, (t * t * t - t * t) * long);
+    pt(a * from.1.x + b * leaves.x + c * to.1.x + d * comes.x, a * from.1.z + b * leaves.z + c * to.1.z + d * comes.z)
+}
+
+/// How far through the evening the light had come when they were where they are
+/// now, from 0 to 1.
+pub fn share(now: f64) -> f64 {
+    walked(now).rem_euclid(1.0)
+}
+
+/// Whether one stands still now, and has a reason to.
+pub fn rests(which: usize, now: f64) -> bool {
+    behind(now) > 0.0 && flare(now) >= -SIGNS && flare(now) < WHITE || which == SLEEPY && asleep(now)
+}
+
+/// Whether the sleepy one is in its bed.
+pub fn asleep(now: f64) -> bool {
+    let evening = evening(now);
+    evening >= SLEEPS && evening < WAKES
+}
+
+/// Whether it has turned toward its bed, or is in it, or has only just got up:
+/// there are no bells for it until it is back on its usual way.
+pub fn yawns(which: usize, now: f64) -> bool {
+    let evening = evening(now);
+    which == SLEEPY && evening >= YAWNS && evening < RETURNS
+}
+
+/// Where the bells grow that they eat.
+pub fn meals() -> impl Iterator<Item = Pt> {
+    MEALS.iter().map(|(which, share, left)| {
+        let now = share * SWING;
+        let (here, way) = (way(*which, now), heading(Site::Vesper, *which, now));
+        pt(here.x + way.x * BITES + way.z * left, here.z + way.z * BITES - way.x * left)
+    })
+}
+
+/// How many seconds ago a Pacer bit into a bell.
+pub fn bitten(which: usize, now: f64) -> f64 {
+    let ago = |share: f64| {
+        let part = turns(now) - share;
+        (part - part.floor()) * SWING / 1000.0
+    };
+    MEALS.iter().filter(|(whose, ..)| *whose == which).map(|(_, share, _)| ago(*share)).fold(f64::INFINITY, f64::min)
+}
+
+/// Seconds of air that somebody gets who stands at `spot` from one moment to
+/// another, a few seconds later.
+pub fn breath(spot: Pt, from: f64, to: f64) -> f64 {
+    let seconds = ((to - from) / 1000.0).max(0.0);
+    let beside = |which: &usize| dist(way(*which, to), spot) <= BREATH;
+    let from_one = |which: usize| {
+        if yawns(which, to) {
+            return seconds * YAWN;
+        }
+        // As much of the time as the bell took to empty itself.
+        let ended = bitten(which, to);
+        (ended.min(LASTS) - (ended - seconds).max(0.0)).max(0.0) * MOUTHFUL / LASTS
+    };
+    [0, SLEEPY].into_iter().filter(beside).map(from_one).fold(0.0, f64::max)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::worlds::vesper::BELLS;
+
+    const START: f64 = 1.8e12;
+
+    /// Every second of one swing.
+    fn swing() -> impl Iterator<Item = f64> {
+        (0..1500).map(|second| START + f64::from(second) * 1000.0)
+    }
+
+    #[test]
+    fn they_stand_still_for_a_flare_and_then_catch_up_with_the_light() {
+        for now in swing() {
+            for which in [0, 1] {
+                let pace = dist(way(which, now), way(which, now + 1000.0));
+                assert!(pace < 2.2, "{which} goes {pace} m/s");
+                if rests(which, now) && rests(which, now + 1000.0) {
+                    assert!(pace < 0.01, "{which} goes {pace} m/s while it rests");
+                }
+                // One that walks its usual way is never far from where the light ends.
+                let usual = which == 0 || !(LEAVES..RETURNS).contains(&evening(now));
+                assert!(!usual || (way(which, now).x - super::super::X - line(now)).abs() < 48.0, "{which} lost the light");
+            }
+        }
+        assert!(swing().filter(|now| rests(0, *now)).count() as f64 >= 2.0 * (SIGNS + WHITE) - 2.0);
+    }
+
+    #[test]
+    fn it_goes_to_bed_over_the_ice_and_is_back_before_it_breaks() {
+        let slept = swing().filter(|now| asleep(*now)).count();
+        assert!((35..60).contains(&slept), "it slept {slept} seconds");
+        for now in swing().filter(|now| asleep(*now)) {
+            assert!(dist(way(SLEEPY, now), BED) < 0.01);
+        }
+        for now in swing() {
+            let here = way(SLEEPY, now);
+            // Everything south of the camp that it crosses has been dark for a while.
+            if (125.0..185.0).contains(&here.z) {
+                let dark = (0..=30).all(|ago| line(now - f64::from(ago) * 1000.0) < here.x - super::super::X - 3.0);
+                assert!(dark, "in the light at {here:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn each_bell_is_bitten_when_a_pacer_comes_by_and_is_nowhere_near_another() {
+        let all: Vec<Pt> = meals().collect();
+        for (i, meal) in all.iter().enumerate() {
+            let (which, share, _) = MEALS[i];
+            let now = START + share * SWING;
+            // The same place in every swing.
+            assert!((dist(way(which, now), *meal) - BITES.hypot(MEALS[i].2)).abs() < 0.05, "{i}");
+            assert!(!rests(which, now), "{i} is bitten while it stands");
+            assert!(bitten(which, now + 500.0) < 1.0);
+            assert!(all.iter().skip(i + 1).chain(BELLS.iter()).all(|other| dist(*other, *meal) > 3.9), "{meal:?} is too near another");
+        }
+        // They are hungry all day.
+        for which in [0, 1] {
+            assert!(MEALS.iter().filter(|(whose, ..)| *whose == which).count() > 15);
+        }
+    }
+
+    #[test]
+    fn a_mouthful_is_worth_its_seconds_however_often_somebody_asks() {
+        let (which, share, _) = MEALS[3];
+        let from = START + share * SWING - 3000.0;
+        for step in [100.0, 1000.0, 5000.0] {
+            let mut now = from;
+            let mut got = 0.0;
+            while now < from + 24_000.0 {
+                got += breath(way(which, now + step), now, now + step);
+                now += step;
+            }
+            assert!((got - MOUTHFUL).abs() < 0.5, "{got} in steps of {step}");
+            assert_eq!(breath(pt(way(which, now).x, way(which, now).z + 9.0), from, from + 5000.0), 0.0);
+        }
+    }
+}

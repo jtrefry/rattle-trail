@@ -21,7 +21,7 @@ flowchart LR
 - **Services:** [`trail-server.service`](trail-server.service) and [`trail-api.service`](trail-api.service) are hardened systemd units that run as throwaway users. Binaries and the page's files are in `/opt/rattle`, records in `/var/lib/rattle-trail` and `/var/lib/rattle-trail-api`. [`rattle-service.service`](rattle-service.service) is the template for another one.
 - **Pictures:** `/var/lib/rattle-pictures`, served by Caddy. Make the folder once: `install -d -m 755 /var/lib/rattle-pictures`. The nightly backup leaves it out, and Linode's backup has it.
 - **Address:** `SITE_ORIGIN` in `trail-server.service` is where players open the page. Passkeys belong to that host for good, so a new address means new passkeys for everyone.
-- **Secrets:** `/etc/rattle/trail-server.env` and `/etc/rattle/trail-api.env`, readable by root only. The keys were made on the server. Never replace `SESSION_SECRET` without need: it signs everybody out, and guests without a passkey would lose their accounts.
+- **Secrets:** `/etc/rattle/trail-server.env` and `/etc/rattle/trail-api.env`, readable by root only. The keys were made on the server. `API_KEYS` there has no name in front of the key, and the API takes it as the trail server's: leave it so, or a release that fails could not go back to one from before the names. Never replace `SESSION_SECRET` without need: it signs everybody out, and guests without a passkey would lose their accounts.
 
 ## Deploy
 
@@ -46,7 +46,7 @@ flowchart LR
 
 - **Nothing outside can reach in.** GitHub has no login to the server and no address for it. The server asks GitHub, and installs only a release signed by the key in [`release-signers`](release-signers).
 - **The key** is the `RELEASE_KEY` secret of the `production` environment. A run gets it only from `main`, after the approval. Whoever has it could replace the game's programs and page, but not get root: [`update.sh`](update.sh) never installs itself, a service, or Caddy's configuration.
-- **If the new version is not healthy**, the server puts the old one back and the run fails. Fix it, merge, and deploy again.
+- **If the new version is not healthy**, the server puts the old one back and the run fails. Fix it, merge, and deploy again. Nothing that players did on the new one is lost: the old one leaves alone what it does not know, and it is there again after the next release. [`rollback.mjs`](../server/tests/rollback.mjs) goes forward, back, and forward with [`update.sh`](update.sh) itself, in a folder on your own machine. Run it by hand before a release that saves something new, with the server of the last release and the new one.
 - **To replace the key:** `ssh-keygen -t ed25519 -N '' -f key`, then `gh secret set RELEASE_KEY --env production <key`, put `key.pub` in `release-signers` here and in `/etc/rattle/release-signers`, and delete `key`.
 
 `journalctl -u trail-update` shows what the updater did. `systemctl stop trail-update.timer` pauses it.

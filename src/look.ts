@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 import type { Look } from "./client/api.ts";
@@ -69,7 +68,7 @@ export function normalizeLook(value: Partial<Look> = {}): Look {
 export function localSnake() {
   return {
     id: "local",
-    stage: "adult",
+    stage: "adult" as const,
     palette: "copper",
     hue: 8,
     pattern: "diamond",

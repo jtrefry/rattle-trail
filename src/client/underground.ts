@@ -1,32 +1,33 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { fissures } from "../passages.ts";
 import { heights } from "./high-country.ts";
-import { CELL, tunnelOpen, cavePoint, mineFloor } from "../mines.ts";
+import { CELL, tunnelOpen, cavePoint, mineBlocked, mineFloor } from "../mines.ts";
 import { makeFlame } from "./flame.ts";
 import { mulberry32 } from "./maps.ts";
 import type { WorldMaps } from "./maps.ts";
+import { weld } from "./worlds/props.ts";
+import { stillWater } from "./worlds/valley/stillwater.ts";
 import type { Lamp } from "./high-country.ts";
 import type { Cell, Mine } from "../mines.ts";
 
 export type BuiltMine = ReturnType<typeof buildMine>;
 
 export function torchModel() {
-  const torch = new THREE.Group();
+  const parts = new THREE.Group();
   const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.033,0.021,0.65,18),
     new THREE.MeshStandardMaterial({color:0x2b160c,roughness:0.94}));
-  torch.add(handle);
+  parts.add(handle);
+  const cold = [0x190f08,0x120a06].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
   for (let i=0;i<14;i++) {
-    const ember = i>9;
-    const cord = new THREE.Mesh(new THREE.TorusGeometry(0.037+i*0.0015,0.011,7,22),
-      new THREE.MeshStandardMaterial({color:i%2 ? 0x120a06 : 0x190f08,roughness:1,
-        emissive:ember ? 0xff4606 : 0,emissiveIntensity:ember ? (i-9)*0.22 : 0}));
+    const cord = new THREE.Mesh(new THREE.TorusGeometry(0.037+i*0.0015,0.011,7,22), i<10 ? cold[i%2]! :
+      new THREE.MeshStandardMaterial({color:i%2 ? 0x120a06 : 0x190f08,roughness:1,emissive:0xff4606,emissiveIntensity:(i-9)*0.22}));
     cord.position.y = 0.195+0.014*i;
     cord.rotation.set(Math.PI/2+0.065*Math.sin(i*2),0,0);
-    torch.add(cord);
+    parts.add(cord);
   }
+  const torch = weld(parts);
   torch.add(makeFlame());
   return torch;
 }
@@ -77,10 +78,33 @@ function stalagmites(mine: Mine,group: THREE.Object3D,stone: THREE.MeshStandardM
   }
 }
 
-export function buildMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps, color: number) => THREE.Object3D) {
+/** How far a wall comes into its passage, with a little to spare. */
+const ROUGH=.62;
+/** The walls are rougher than the rules know, so somebody close to one could have their eyes behind it. This moves the eyes, and not the body. */
+export function outOfTheRock(mine: Mine,eye: THREE.Vector3) {
+  const {x,z}=eye;
+  if (!mineBlocked(mine,x,z,ROUGH)) return;
+  for (const far of [.12,.24,.36,.5]) for (let i=0;i<12;i++) {
+    const a=i/12*2*Math.PI, nx=x+far*Math.sin(a), nz=z+far*Math.cos(a);
+    if (!mineBlocked(mine,nx,nz,ROUGH)) { eye.x=nx; eye.z=nz; return; }
+  }
+}
+
+/** A whole mine at once. */
+export function buildMine(...plan: Parameters<typeof digMine>) {
+  const work = digMine(...plan);
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** The same in steps, one for each part of the mine, so that the page can go on in between. */
+export function* digMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps, color: number) => THREE.Object3D) {
   const group = new THREE.Group();
   group.userData.cameraBlock = true;
   const rng = mulberry32(-mine.origin);
+  const flows: { value: number }[] = [], calm = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const pale = mine.origin < -600;
   const stone = new THREE.MeshStandardMaterial({map:maps.rock.map,bumpMap:maps.rock.map,
     bumpScale:0.18,roughness:0.92,color:pale ? 0xadc1ca : 0xbca391,side:THREE.DoubleSide});
@@ -103,6 +127,7 @@ export function buildMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps,
 
   // Merge each block by material so the camera only draws nearby galleries.
   for (const cell of mine.cells) {
+    yield;
     const {i,j,x,z,symbol} = cell;
     const slit=fissures.find(f=>f.mine===mine && f.i===i && f.j===j);
     const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
@@ -244,11 +269,10 @@ export function buildMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps,
       }
     }
     if (symbol === "P") {
-      const pool = new THREE.Mesh(new THREE.CircleGeometry(6,48),
-        new THREE.MeshPhysicalMaterial({color:0x125365,metalness:0.44,roughness:0.14,clearcoat:1}));
-      pool.rotation.x = -Math.PI/2;
-      pool.position.set(cell.point.x,0.18,cell.point.z);
-      group.add(pool);
+      const {water,flow} = stillWater(6,maps.rock.map!);
+      water.position.set(cell.point.x,0.18,cell.point.z);
+      group.add(water);
+      flows.push(flow);
     }
     if (symbol === "P" || symbol === "C") {
       for (let n=0;n<68;n++) {
@@ -360,5 +384,8 @@ export function buildMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps,
     mouths.push({id:f.id,stones});
     group.add(mouth);
   }
-  return {group,lamps,lamp,deposits,mouths,animate:high.animate};
+  return {group,lamps,lamp,deposits,mouths,animate(time: number) {
+    high.animate(time);
+    for (const flow of flows) flow.value=calm ? 0 : time;
+  }};
 }

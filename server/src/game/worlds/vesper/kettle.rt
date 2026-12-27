@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: MIT
+
+//! The kettle at Base Camp. Somebody hangs it over the fire, it takes a while,
+//! and then it whistles for everybody who is near. Whoever has a cup of tea is
+//! warm for some time, and cold ground costs them no air.
+//!
+//! There is one kettle for everybody. It gives something to do to those who
+//! wait for the light, and a reason to wait together.
+
+use super::{at, WORLD};
+use crate::game::cupped::From;
+use crate::game::ground::Role;
+use crate::game::state::{Game, Key};
+use crate::game::util::{dist, Pt};
+use crate::game::worlds::{of, Act, Mark};
+
+/// Where the fire burns, as in `camps.rt`, and how near to it somebody has to be.
+const FIRE: Pt = at(1.7, -1.05);
+const REACH: f64 = 3.4;
+/// How long it takes to boil, and until when there is tea. `camp.ts` has the same numbers.
+const BOILS_MS: f64 = 40_000.0;
+const HOT_MS: f64 = 150_000.0;
+/// How long one cup keeps the cold off.
+pub const WARM_MS: f64 = 300_000.0;
+/// Two who drink within this time have tea together.
+const TOGETHER_MS: f64 = 20_000.0;
+
+#[derive(Default)]
+pub struct Kept {
+    /// When somebody hung it over the fire.
+    since: Option<f64>,
+}
+
+/// For how long it has hung over the fire, while that matters.
+fn hangs(game: &Game) -> Option<f64> {
+    game.kept.vesper.kettle.since.map(|since| game.now - since).filter(|age| *age >= 0.0 && *age < HOT_MS)
+}
+
+pub fn acts(game: &Game, key: Key) -> Option<Act> {
+    let player = game.player(key).filter(|player| player.role == Role::Hiker && player.about() && dist(player.b.at, FIRE) < REACH)?;
+    // One cup of each kettle for everybody.
+    let had = player.cups.tea.map_or(false, |tea| game.kept.vesper.kettle.since.map_or(false, |since| tea >= since));
+    let words = match hangs(game) {
+        None => "Put the kettle on",
+        Some(age) if age >= BOILS_MS && !had => "Have a cup of tea",
+        Some(_) => return None,
+    };
+    Some(Act { what: "kettle", value: 1.0, words: words.to_owned() })
+}
+
+/// They pressed it.
+pub fn play(game: &mut Game, key: Key) {
+    if acts(game, key).is_none() {
+        return;
+    }
+    let now = game.now;
+    if hangs(game).is_none() {
+        game.kept.vesper.kettle.since = Some(now);
+        game.notice(key, "You hang the kettle over the fire. It has never boiled for anybody who watched");
+        game.mark_stale();
+        return;
+    }
+    let company = game.players.iter().any(|other| {
+        other.key != key && of(other.b.at).is(&WORLD) && dist(other.b.at, FIRE) < 6.0 && other.cups.tea.map_or(false, |tea| now - tea < TOGETHER_MS)
+    });
+    if let Some(player) = game.player_mut(key) {
+        player.cups.tea = Some(now);
+    }
+    game.cup(key, From::Mug, FIRE);
+    game.notice(key, if company { "Tea is better with two. The cold will leave you alone for five minutes" } else { "Too hot, too strong, and just right. The cold will leave you alone for five minutes" });
+}
+
+/// Whether a cup of tea still keeps somebody warm.
+pub fn warm(tea: Option<f64>, now: f64) -> bool {
+    tea.map_or(false, |at| now - at < WARM_MS)
+}
+
+/// The kettle, for as long as it is on or hot. `value` is for how many seconds it has been.
+pub fn marks(game: &Game) -> Option<Mark> {
+    hangs(game).map(|age| Mark { kind: "kettle", which: 0, at: FIRE, value: age / 1000.0 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::glide::tests::{enter, game, pass, say};
+    use crate::game::util::pt;
+    use crate::game::worlds::{Air, Site};
+
+    fn words(game: &Game, key: Key) -> Option<String> {
+        acts(game, key).map(|act| act.words)
+    }
+
+    fn press(game: &mut Game, key: Key) {
+        say(game, key, "{\"type\":\"play\",\"what\":\"kettle\",\"value\":1}");
+    }
+
+    #[test]
+    fn the_kettle_boils_for_everybody_and_a_cup_keeps_the_cold_off() {
+        let mut game = game("hiker", pt(FIRE.x, FIRE.z + 1.5));
+        enter(&mut game, 2, "hiker", pt(FIRE.x + 1.2, FIRE.z + 1.5));
+        assert_eq!(words(&game, 1).unwrap(), "Put the kettle on");
+        press(&mut game, 1);
+        assert!(words(&game, 1).is_none() && words(&game, 2).is_none(), "it takes a while");
+        assert_eq!(marks(&game).unwrap().kind, "kettle");
+        pass(&mut game, 41.0);
+        assert_eq!(words(&game, 2).unwrap(), "Have a cup of tea");
+        press(&mut game, 2);
+        press(&mut game, 1);
+        assert!(words(&game, 1).is_none(), "one cup for each");
+        // It is always cold this far out. Apart, so that they do not warm each other.
+        for (key, cold) in [(1, at(560.0, 0.0)), (2, at(560.0, 60.0))] {
+            game.player_mut(key).unwrap().b.at = cold;
+            assert_eq!(Site::Vesper.air(cold, Some(game.now)), Air::Cold);
+            assert_eq!(game.felt(game.player(key).unwrap()).air, Air::Fair);
+        }
+        game.now += WARM_MS;
+        assert_eq!(game.felt(game.player(1).unwrap()).air, Air::Cold);
+    }
+
+    #[test]
+    fn a_cold_kettle_can_be_put_on_again_and_nobody_reaches_it_from_afar() {
+        let mut game = game("hiker", pt(FIRE.x, FIRE.z + 1.5));
+        press(&mut game, 1);
+        game.now += HOT_MS;
+        assert!(marks(&game).is_none());
+        assert_eq!(words(&game, 1).unwrap(), "Put the kettle on");
+        game.player_mut(1).unwrap().b.at = pt(FIRE.x, FIRE.z + 6.0);
+        assert!(words(&game, 1).is_none());
+    }
+}

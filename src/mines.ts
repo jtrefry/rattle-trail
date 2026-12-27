@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 // Tunnel plans are shared by collision, the renderer, and the survey map.
 // Each open cell is seven meters across. Ore sits on north-facing dead ends.

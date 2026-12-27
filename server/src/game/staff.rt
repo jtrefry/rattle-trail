@@ -1,20 +1,20 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! The walking staff: lifting a coiled snake, carrying it, and sweeping the
 //! edge of a shelter.
 
 use super::fishing::recover_bite;
-use super::layout::{
-    at_range, blocked, cabin_zone, resolve_move, sweep_zone, swims, Role, CABINS, MAX_X, MIN_X,
-    PORCH_EDGE,
-};
-use super::mines::mine_at;
+use super::ground::{blocked, resolve_move, swims, Role};
+use super::worlds::valley::{at_range, cabin_zone, sweep_zone, CABINS, PORCH_EDGE};
 use super::out::Out;
 use super::snake::Stage;
 use super::state::{Body, Game, Key, Player, Pursuer, SnakeRef, Spot, Stance};
 use super::tracking::clear_path;
 use super::util::{dist, pt, Pt};
+use super::worlds::of;
+
+/// How far from a hiker the staff sets a snake down, in meters.
+const SET_DOWN: f64 = 1.6;
 
 /// What a staff would lift: a snake, or one still waiting at its spot.
 pub enum Catch {
@@ -97,16 +97,18 @@ impl Game {
         for spot in self.snake_sites(p) {
             match self.actor_at(p, &spot.id).and_then(|key| self.actor(key).map(|a| (key, a))) {
                 Some((wild, a)) => {
-                    if (a.b.hidden && mine_at(a.b.at.x).is_none()) || !free(&a.b) {
+                    if (a.b.hidden && !of(a.b.at).cave) || !free(&a.b) || spot.giant() {
                         continue;
                     }
-                    if fits(a.b.at, a.b.hidden, matches!(a.b.stance, Stance::Coil), last_moved(&a.b), range) {
+                    // One on its way home lets itself be lifted again.
+                    let still = a.homing || matches!(a.b.stance, Stance::Coil);
+                    if fits(a.b.at, a.b.hidden, still, last_moved(&a.b), range) {
                         range = dist(at, a.b.at);
                         nearest = Some(Catch::Snake(SnakeRef::Wild(wild)));
                     }
                 }
                 None => {
-                    if (spot.hidden && mine_at(spot.at.x).is_none()) || spot.porch.is_some() {
+                    if (spot.hidden && !of(spot.at).cave) || spot.porch.is_some() || spot.giant() {
                         continue;
                     }
                     if fits(spot.at, spot.hidden, true, 0.0, range) {
@@ -125,14 +127,18 @@ impl Game {
         }
     }
 
-    /// Set down whatever this hiker carries. A staff is the only way into a
-    /// shelter, so never leave a snake in a wall or a safe zone.
+    /// Set down whatever this hiker carries, as far away as the staff reaches.
+    /// A staff is the only way into a shelter, so never leave a snake in a wall
+    /// or a safe zone. A wild one is glad to be on the ground, and rests as
+    /// after a strike, so they have time to go.
     pub fn release_staff(&mut self, key: Key) {
         let now = self.now;
         let Some(p) = self.player_mut(key) else { return };
         let Some(snake) = p.carry.take() else { return };
         p.staff_until = now + 2500.0;
-        let at = p.b.at;
+        let (hiker, face) = (p.b.at, p.b.face);
+        let reach = pt(hiker.x + face.x * SET_DOWN, hiker.z + face.z * SET_DOWN);
+        let at = if clear_path(hiker, reach) && !blocked(reach, Role::Snake) { reach } else { hiker };
         let stuck = blocked(at, Role::Snake);
         if let Some(b) = self.body_mut(snake) {
             b.at = if stuck { b.last_clear } else { at };
@@ -143,6 +149,36 @@ impl Game {
             b.stun_until = now + 1300.0;
             b.cooldown_until = b.cooldown_until.max(now + 1300.0);
             b.water = swims(b.at);
+        }
+        if let SnakeRef::Wild(wild) = snake {
+            if let Some(actor) = self.actor_mut(wild).filter(|actor| of(actor.spot.at).far.is_none()) {
+                actor.b.jump_until = now;
+                actor.rest_until = 0.0;
+                actor.aim = None;
+            }
+            self.send_home(wild);
+        }
+    }
+
+    /// A scene needs the snake on this staff, and both hands. The den of a wild
+    /// one has it again at once. One that is a player watches it all from
+    /// `beside`, and the page draws them in the scene for as long as they stay.
+    pub fn hand_over(&mut self, key: Key, until: f64, beside: Option<Pt>) {
+        let carry = self.player(key).and_then(|player| player.carry);
+        match carry {
+            None => return,
+            Some(SnakeRef::Wild(snake)) => self.remove_actor(snake),
+            Some(SnakeRef::Player(other)) => {
+                self.release_staff(key);
+                if let (Some(player), Some(beside)) = (self.player_mut(other), beside) {
+                    player.b.at = beside;
+                    player.b.stun_until = 0.0;
+                }
+            }
+        }
+        if let Some(player) = self.player_mut(key) {
+            player.carry = None;
+            player.staff_until = until;
         }
     }
 
@@ -174,6 +210,10 @@ impl Game {
                 };
             }
             self.release_staff(key);
+            if stove && matches!(snake, SnakeRef::Wild(_)) {
+                self.take_home(key, "valley-venom");
+                self.margin(key, "venom");
+            }
             self.notice(key, message);
             self.tell(snake, "Released · Return to cover");
             return;
@@ -188,6 +228,9 @@ impl Game {
             Some(Catch::Snake(snake)) => snake,
             Some(Catch::Spot(spot)) => SnakeRef::Wild(self.stir(key, &spot)),
             None => {
+                if self.lift_giant(key) {
+                    return;
+                }
                 let hint = if shelter {
                     "Wait for a guard at the edge"
                 } else {
@@ -213,8 +256,15 @@ impl Game {
             b.held_at = now;
             b.flash_at = now + 10_000.0;
             b.attempted = false;
+            b.leaned = false;
         }
-        self.notice(key, "Snake lifted · Q to release or visit the cabin cup");
+        self.margin(key, "lifted");
+        if let SnakeRef::Player(other) = snake {
+            self.found_out(other);
+            self.story_did(other, "lifted");
+        }
+        let words = self.player(key).map_or("", |player| self.lifted_words(key, of(player.b.at)));
+        self.notice(key, words);
         self.tell(snake, "Watch the fangs · Strike when they flash");
     }
 
@@ -231,6 +281,8 @@ impl Game {
                 if let Some(actor) = self.actor_mut(key) {
                     actor.b.hidden = false;
                     actor.hiding = false;
+                    actor.returning &= !actor.homing;
+                    actor.homing = false;
                 }
             }
         }
@@ -245,6 +297,8 @@ impl Game {
         let Some(snake) = p.carry else { return };
         let (at, finished, protected) = (p.b.at, p.finished, p.protected(now));
         let played = matches!(snake, SnakeRef::Player(_));
+        self.say_what_it_wants(key);
+        let calm = self.is_calm(key);
         let clear = !blocked(at, Role::Snake);
         let Some(b) = self.body_mut(snake) else {
             if let Some(p) = self.player_mut(key) {
@@ -255,6 +309,11 @@ impl Game {
         b.at = at;
         if clear {
             b.last_clear = at;
+        }
+        if calm {
+            // Both of its clocks begin again when it has no more reason to be.
+            b.held_at = now;
+            b.flash_at = now + 10_000.0;
         }
         if finished || now - b.held_at >= 34_000.0 {
             return self.release_staff(key);
@@ -300,7 +359,7 @@ impl Game {
         if !p.hiker()
             || p.finished
             || matches!(stage, Stage::Newborn)
-            || mine_at(at.x).is_some()
+            || of(at).cave
             || p.protected(now)
             || dist(at, to) > 11.0
         {
@@ -384,10 +443,7 @@ impl Game {
             let Some(b) = self.body_mut(*snake) else { continue };
             let gap = dist(b.at, at);
             let gap = if gap == 0.0 { 1.0 } else { gap };
-            let to = pt(
-                (b.at.x + (b.at.x - at.x) / gap * 9.0).min(MAX_X - 1.0).max(MIN_X + 1.0),
-                (b.at.z + (b.at.z - at.z) / gap * 9.0).min(79.0).max(1.0),
-            );
+            let to = of(at).keep_in(pt(b.at.x + (b.at.x - at.x) / gap * 9.0, b.at.z + (b.at.z - at.z) / gap * 9.0));
             b.fling_from = b.at;
             b.at = resolve_move(b.at, to, Role::Snake, false, false);
             b.moved_at = Some(now);
@@ -396,6 +452,9 @@ impl Game {
             b.cooldown_until = b.cooldown_until.max(now + 2200.0);
             b.flung_at = now;
             b.water = swims(b.at);
+            if let SnakeRef::Player(other) = snake {
+                self.story_did(*other, "swept");
+            }
         }
         if targets.is_empty() {
             return;
@@ -404,6 +463,7 @@ impl Game {
             p.sweep_chase = None;
             p.sweep_until = now + 12_000.0;
         }
+        self.margin(key, "swept");
         self.notice(key, &format!("Path cleared · {} pushed away", targets.len()));
     }
 }
@@ -427,4 +487,43 @@ pub fn cross_refuge(p: &mut Player, from: Pt, now: f64) {
         }
     }
     p.pursuers.clear();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Cover;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+
+    fn pass(game: &mut Game, seconds: u32) {
+        for _ in 0..seconds * 10 {
+            game.now += 100.0;
+            if game.clock {
+                game.fast_tick();
+            }
+            game.message(1, &json::from_str("{\"type\":\"heartbeat\"}").unwrap());
+        }
+    }
+
+    #[test]
+    fn a_snake_that_is_put_down_lies_at_arms_length_and_leaves_time_to_go() {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(9), Store::memory());
+        game.join(1, "aa", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        let spot = Spot::new("in the open".to_owned(), pt(-88.0, 38.5), Cover::None, true);
+        game.sites = vec![spot.clone()];
+        let beside = pt(spot.at.x - 1.6, spot.at.z);
+        let player = game.player_mut(1).unwrap();
+        (player.spawn_until, player.safe_until, player.b.at, player.b.face) = (0.0, 0.0, beside, pt(1.0, 0.0));
+        game.staff(1);
+        let Some(SnakeRef::Wild(snake)) = game.player(1).unwrap().carry else { panic!("nothing on the staff") };
+        pass(&mut game, 3);
+        game.staff(1);
+        assert!(game.player(1).unwrap().carry.is_none());
+        let away = dist(game.actor(snake).unwrap().b.at, game.player(1).unwrap().b.at);
+        assert!((1.0..2.0).contains(&away), "{away} m");
+        pass(&mut game, 7);
+        assert_eq!(game.player(1).unwrap().foot.bites, 0);
+    }
 }

@@ -1,10 +1,12 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 import * as THREE from "three";
 import type { TrailAnimal } from "./animal.ts";
 import type { Traits } from "./snake-skin.ts";
+import { keepPrograms } from "./programs.ts";
 import { createTrailSnake, snakeLookKey, snakeQuality } from "./snake.ts";
+import { settle } from "./thrift.ts";
 
+/** One snake to look at, turned by dragging it. */
 export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLElement) {
   const scene = new THREE.Scene();
   const renderer = new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
@@ -27,6 +29,7 @@ export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLEleme
   }));
   floor.rotation.x = -Math.PI/2;
   scene.add(floor);
+  const programs = keepPrograms(renderer,scene,camera);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let snake: TrailAnimal | null = null, currentKey: string | null = null, revision=0, frame=0, last=0, angle=0.6, pitch=.38, aspect=1;
 
@@ -67,9 +70,11 @@ export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLEleme
     aspect = canvas.clientWidth/canvas.clientHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);
+    settle(renderer);
     refresh();
   }
   new ResizeObserver(resize).observe(canvas);
+  canvas.addEventListener("webglcontextrestored",refresh);
   canvas.onpointerdown = event => canvas.setPointerCapture(event.pointerId);
   canvas.onpointermove = event => {
     if (!canvas.hasPointerCapture(event.pointerId)) return;
@@ -97,6 +102,7 @@ export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLEleme
           quality:snakeQuality(look,true),ground:()=>0,water:()=>null,
           position:new THREE.Vector3(),heading:0,
         });
+        await programs.ready(next.object);
         if (ticket !== revision) return next.dispose();
         snake = next;
         // Let the original simulation finish winding the body before framing it.

@@ -1,0 +1,273 @@
+// SPDX-License-Identifier: MIT
+
+//! Five caches along the trail into the dark. In the first is somebody's old
+//! tank. Whoever takes it, and leaves a better one with a few words on its
+//! tag, has company from there on: somebody with a lamp, always one camp on.
+//! In the last cache are the words that they wrote themselves, gone yellow.
+//!
+//! What somebody has done is in their profile, so it goes on next time.
+
+use super::{at, WORLD};
+use crate::game::state::{Game, Key, Player};
+use crate::game::util::{dist, Pt};
+use crate::game::worlds::{Act, Mark};
+use std::f64::consts::PI;
+
+/// Each stands a few steps off the trail, on the side with fewer snakes.
+pub static CACHES: [Pt; 5] = [at(88.0, 6.0), at(160.0, -8.6), at(262.0, 11.0), at(362.0, 17.5), at(533.0, 52.0)];
+
+/// Each tent is open toward the trail: to the north where it stands south of
+/// it, as the first and the third do.
+pub fn faces(cache: Pt) -> f64 {
+    let south = CACHES.iter().position(|at| *at == cache).map_or(false, |which| which == 0 || which == 2);
+    if south { PI } else { 0.0 }
+}
+
+/// What each is called among the moments of this world.
+const FOUND: [&str; 5] = ["cache-1", "cache-2", "cache-3", "cache-4", "cache-5"];
+const LEFT: &str = "vesper/cache-left";
+/// They have left a tank, and not written anything yet.
+const TANK: &str = "vesper/cache-tank";
+/// They wrote the second of the two things.
+const SECOND: &str = "vesper/cache-words";
+/// What fits on a tag.
+pub const WORDS: [&str; 2] = ["IT IS NOT FAR NOW", "SIT DOWN FOR A MINUTE"];
+
+const REACH: f64 = 3.0;
+/// Seconds of air in the tank that they leave, and what they keep beside what
+/// they need for the way home.
+const GIVES: f64 = 55.0;
+const KEEPS: f64 = 25.0;
+/// From here on somebody can make out what stands there.
+const SEEN: f64 = 60.0;
+/// Whoever walks with somebody sees what they see.
+const BESIDE: f64 = 40.0;
+
+/// Who has just written on their tag, and when.
+#[derive(Default)]
+pub struct Kept {
+    wrote: Option<(Key, f64)>,
+}
+
+/// Which camp somebody is on their way to, from 1, if anybody waits for them.
+fn next(player: &Player) -> Option<usize> {
+    if !player.knows(LEFT) {
+        return None;
+    }
+    (1..FOUND.len()).find(|camp| FOUND.get(*camp).map_or(false, |id| !player.knows(&format!("vesper/{id}"))))
+}
+
+fn cache_near(at: Pt) -> Option<usize> {
+    CACHES.iter().position(|spot| dist(*spot, at) < REACH)
+}
+
+fn spares(player: &Player) -> bool {
+    player.trip.as_ref().map_or(false, |trip| trip.spare() > GIVES + KEEPS)
+}
+
+/// A camp on the way of this player, or of whoever they walk with.
+pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
+    let Some(player) = game.player(key) else { return Vec::new() };
+    let mark = |other: &Player, theirs: bool| {
+        let camp = next(other)?;
+        Some(Mark { kind: "camp", which: camp, at: *CACHES.get(camp)?, value: if theirs { 2.0 } else { 0.0 } })
+    };
+    let own = mark(player, false);
+    let near = |other: &&Player| other.key != key && other.hiker() && other.about() && dist(other.b.at, player.b.at) < BESIDE;
+    let mut marks: Vec<Mark> = own.or_else(|| game.players.iter().filter(near).find_map(|other| mark(other, true))).into_iter().collect();
+    let words = if player.knows(SECOND) { 10.0 } else { 0.0 };
+    let writing = game.kept.vesper.caches.wrote.map_or(false, |(who, _)| who == key);
+    for (which, at) in CACHES.iter().enumerate().filter(|(_, at)| dist(**at, player.b.at) < SEEN) {
+        marks.push(Mark { kind: "cache", which, at: *at, value: words + stands(player, which, writing) });
+    }
+    marks
+}
+
+/// What stands in a cache for this player. In the first: 1 the old tank, 0
+/// nothing, 2 their own with nothing on it, and 3 with their words. In the
+/// others: 1 a note that waits for them, and 2 one that they have read.
+fn stands(player: &Player, which: usize, writing: bool) -> f64 {
+    let left = player.knows(LEFT) || writing;
+    if which == 0 {
+        return if left {
+            3.0
+        } else if player.knows(TANK) {
+            2.0
+        } else if player.knows("vesper/cache-1") {
+            0.0
+        } else {
+            1.0
+        };
+    }
+    if FOUND.get(which).map_or(false, |id| player.knows(&format!("vesper/{id}"))) {
+        2.0
+    } else if next(player) == Some(which) {
+        1.0
+    } else {
+        0.0
+    }
+}
+
+pub fn acts(game: &Game, key: Key) -> Vec<Act> {
+    let Some(player) = game.player(key).filter(|player| player.hiker() && player.about() && player.along.is_none() && player.carry.is_none()) else { return Vec::new() };
+    let Some(camp) = cache_near(player.b.at) else { return Vec::new() };
+    let act = |what: &'static str, value: f64, words: String| Act { what, value, words };
+    if camp > 0 {
+        // Nobody waits for them here yet. It still says where to begin.
+        let told = player.knows("vesper/cache-1");
+        let empty = !player.knows(LEFT);
+        return if empty { vec![act("cache-look", if told { 1.0 } else { 0.0 }, "Look in the cache".to_owned())] } else { Vec::new() };
+    }
+    if !player.knows("vesper/cache-1") || player.knows(LEFT) {
+        return Vec::new();
+    }
+    if player.knows(TANK) {
+        // What they wrote is being tied on.
+        if game.kept.vesper.caches.wrote.map_or(false, |(who, when)| who == key && game.now - when < 9000.0) {
+            return Vec::new();
+        }
+        return WORDS.iter().enumerate().map(|(i, words)| act("cache-write", i as f64, format!("Write \u{201c}{words}\u{201d}"))).collect();
+    }
+    if spares(player) {
+        vec![act("cache-leave", 0.0, "Leave a better one".to_owned())]
+    } else {
+        vec![act("cache-short", 0.0, "Leave a better one".to_owned())]
+    }
+}
+
+pub fn play(game: &mut Game, key: Key, what: &str, value: f64) {
+    if !acts(game, key).iter().any(|act| act.what == what && act.value == value) {
+        return;
+    }
+    match what {
+        "cache-look" => {
+            let words = if value > 0.0 {
+                "Nothing, except a round mark in the dust where a tank stood. Whoever took it has not left another. You know the feeling."
+            } else {
+                "Nothing, except a round mark in the dust where a tank stood. A small flag points back toward the camp, as if it began there."
+            };
+            game.recount(key, "An empty cache", words, "");
+        }
+        "cache-short" => game.notice(key, "You need the air that you have for the way home. Come back with full tanks"),
+        "cache-leave" => {
+            if let Some(trip) = game.player_mut(key).and_then(|player| player.trip.as_mut()) {
+                trip.air = (trip.air - GIVES).max(0.0);
+            }
+            remember(game, key, TANK);
+        }
+        "cache-write" => {
+            if value > 0.0 {
+                remember(game, key, SECOND);
+            }
+            game.kept.vesper.caches.wrote = Some((key, game.now));
+            if let Some(at) = CACHES.first() {
+                game.befall(key, &WORLD, "cache-left", *at);
+            }
+        }
+        _ => return,
+    }
+    game.mark_stale();
+}
+
+pub fn just_wrote(game: &Game, player: &Player) -> bool {
+    game.kept.vesper.caches.wrote.map_or(false, |(key, when)| key == player.key && game.now - when < 1000.0)
+}
+
+/// For the tests of other files.
+#[cfg(test)]
+pub fn write(game: &mut Game, key: Key) {
+    game.kept.vesper.caches.wrote = Some((key, game.now));
+}
+
+fn remember(game: &mut Game, key: Key, what: &str) {
+    let Some(account) = game.player(key).map(|player| player.account.clone()) else { return };
+    let mut profile = game.profile(&account);
+    if !profile.known.contains(&what.to_owned()) {
+        profile.known.push(what.to_owned());
+        game.keep_profile(&account, &profile);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::worlds::vesper::tests::{pass, visitor};
+
+    fn press(game: &mut Game, what: &str, value: f64) {
+        game.message(1, &json::from_str(&format!("{{\"type\":\"play\",\"what\":\"{what}\",\"value\":{value}}}")).unwrap());
+    }
+    fn act(game: &mut Game, id: &str) {
+        game.message(1, &json::from_str(&format!("{{\"type\":\"act\",\"id\":\"{id}\"}}")).unwrap());
+        pass(game, 12.0);
+    }
+    fn knows(game: &Game, id: &str) -> bool {
+        game.player(1).unwrap().knows(&format!("vesper/{id}"))
+    }
+    fn stand(game: &mut Game, camp: usize) {
+        let now = game.now;
+        let player = game.player_mut(1).unwrap();
+        player.b.at = CACHES[camp];
+        player.b.moved_at = Some(now);
+        player.seen_at = now;
+        let trip = player.trip.as_mut().unwrap();
+        trip.air = trip.most;
+        pass(game, 5.0);
+    }
+
+    #[test]
+    fn whoever_leaves_a_better_tank_is_waited_for_at_each_camp_until_the_last() {
+        for words in 0..WORDS.len() {
+            let mut game = visitor(CACHES[0]);
+            stand(&mut game, 0);
+            press(&mut game, "cache-leave", 0.0);
+            assert!(!knows(&game, "cache-tank"), "they have not taken the old one");
+            act(&mut game, "cache-1");
+            assert!(knows(&game, "cache-1"));
+            let before = game.player(1).unwrap().trip.as_ref().unwrap().air;
+            press(&mut game, "cache-leave", 0.0);
+            assert!(game.player(1).unwrap().trip.as_ref().unwrap().air <= before - GIVES);
+            assert!(marks(&game, 1).iter().all(|mark| mark.kind == "cache"));
+            press(&mut game, "cache-write", words as f64);
+            assert!(acts(&game, 1).is_empty());
+            pass(&mut game, 12.0);
+            assert!(knows(&game, "cache-left"));
+            for camp in 1..CACHES.len() {
+                let mark = marks(&game, 1).into_iter().find(|mark| mark.kind == "camp").unwrap();
+                assert_eq!((mark.which, mark.value), (camp, 0.0));
+                // Nobody can read the last note first.
+                if camp + 1 < CACHES.len() {
+                    stand(&mut game, camp + 1);
+                    act(&mut game, FOUND[camp + 1]);
+                    assert!(!knows(&game, FOUND[camp + 1]));
+                }
+                stand(&mut game, camp);
+                act(&mut game, FOUND[camp]);
+                assert!(knows(&game, FOUND[camp]), "{camp}");
+            }
+            let last = marks(&game, 1);
+            assert_eq!(last.len(), 1);
+            assert_eq!(last[0].value, 2.0 + 10.0 * words as f64);
+        }
+    }
+
+    #[test]
+    fn nobody_gives_away_air_that_they_need_for_the_way_home() {
+        let mut game = visitor(CACHES[0]);
+        stand(&mut game, 0);
+        act(&mut game, "cache-1");
+        let trip = game.player_mut(1).unwrap().trip.as_mut().unwrap();
+        trip.air -= trip.spare() - GIVES;
+        press(&mut game, "cache-leave", 0.0);
+        press(&mut game, "cache-short", 0.0);
+        assert!(!knows(&game, "cache-tank"));
+    }
+
+    #[test]
+    fn an_empty_cache_says_where_to_begin() {
+        let mut game = visitor(CACHES[2]);
+        stand(&mut game, 2);
+        assert_eq!(acts(&game, 1).len(), 1);
+        press(&mut game, "cache-look", 0.0);
+        assert!(!knows(&game, "cache-3"));
+    }
+}

@@ -1,4 +1,3 @@
-# Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 #
 # The test trail: the page, sign-in, and the live game, behind Caddy.
@@ -7,7 +6,9 @@
 
 [Unit]
 Description=Rattle Trail server
-After=network-online.target trail-api.service
+# After Caddy, so that at a shutdown this stops first. It writes down who is
+# playing where, and with Caddy gone it would think that they had all left.
+After=network-online.target trail-api.service caddy.service
 Wants=network-online.target trail-api.service
 
 [Service]

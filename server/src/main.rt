@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
 //! The Rattle Trail game server: the page, sign-in, and the live trail.
@@ -15,6 +14,7 @@ mod game;
 mod page;
 mod pages;
 mod routes;
+mod website;
 mod world;
 
 use std::net::ToSocketAddrs;
@@ -38,12 +38,12 @@ fn main() -> ExitCode {
 fn run() -> Result<(), String> {
     match axum::argument(1).as_deref() {
         Some("page") => {
-            axum::print(page::page("/style.css", "/game.js").as_str());
+            axum::print(page::page(&["/style.css", "/book.css", "/calm.css"], "/game.js", "/animal-worker.js", "", true).as_str());
             axum::print("\n");
             return Ok(());
         }
         Some("typescript") => {
-            axum::print(&web::typescript::<App>());
+            axum::print(&typescript::typescript(&axum::api::<App>()));
             return Ok(());
         }
         _ => {}
@@ -56,12 +56,15 @@ fn run() -> Result<(), String> {
     let listen = address.to_socket_addrs().ok().and_then(|mut all| all.next()).ok_or(format!("{address} is no address"))?;
     let play = if config.practice { "practice" } else { "live" };
     axum::log(&format!("rattle-trail: {} trail, {play}", config.name));
+    if config.every_world {
+        game::worlds::show_every_world();
+    }
     let world = World::open(config)?;
     World::start(&world)?;
     let app = App { world: world.clone(), pages: Arc::new(pages) };
     let mut serve = ServeConfig::new();
     serve.max_connections = MAX_CONNECTIONS;
     axum::run_until(stop, app, listen, serve).map_err(|error| format!("{address}: {error}"))?;
-    // Nothing done since the last save is lost.
-    world.save().map_err(|error| format!("DATA_DIR: {error}"))
+    // Nobody loses anything because the server stopped.
+    world.close().map_err(|error| format!("DATA_DIR: {error}"))
 }

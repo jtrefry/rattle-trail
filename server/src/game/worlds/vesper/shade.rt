@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: MIT
+
+//! Where there is shade on Vesper. The sun is so low that a shadow is a long
+//! strip, and how long follows from how far west somebody stands. In a flare it
+//! is all that matters, so it has to be just where the page draws it.
+
+use super::{line, stair, X};
+use crate::game::land::Thing;
+use crate::game::state::{Game, Key};
+use crate::game::util::{dist, pt, Pt};
+use crate::game::worlds::vesper::flare::{flare, SIGNS, WHITE};
+use crate::game::worlds::{of, Mark};
+
+/// The way to the sun along the ground.
+pub const SUN: Pt = Pt { x: -0.995, z: -0.1 };
+
+/// Whether the tower of the Sunstair stands between somebody and the sun.
+pub fn behind_the_stair(at: Pt, now: f64) -> bool {
+    super::sun(at, now).map_or(false, |sun| stair::hides(at, SUN, sun.climbs))
+}
+
+/// Hikers on Vesper in their first trip anywhere. A flare does nothing to them.
+pub fn beginners(game: &Game) -> Vec<Key> {
+    let new = |key: &Key| game.player(*key).map_or(false, |player| player.hiker() && player.health.gentle() && player.trip.is_some() && of(player.b.at).is(&super::WORLD));
+    game.keys().into_iter().filter(new).collect()
+}
+
+/// The nearest place to `at` where somebody can stand in the shade.
+fn nearest(at: Pt, now: f64) -> Option<Pt> {
+    let world = &super::WORLD;
+    let site = world.site()?;
+    if world.shade_at(at, now).is_some() {
+        return Some(at);
+    }
+    // A step behind whatever is large enough.
+    let behind = |thing: &Thing| {
+        let back = thing.wide + 1.0;
+        let spot = pt(thing.at.x - SUN.x * back, thing.at.z - SUN.z * back);
+        Some(spot).filter(|spot| dist(*spot, at) < 90.0)
+    };
+    let things = site.land().things.iter().filter_map(behind);
+    let pacers = [0, 1].into_iter().map(|which| site.creature(which, now));
+    let dusk = pt(X + line(now) + 2.0, at.z);
+    let open = |spot: &Pt| world.holds(*spot) && !site.land().blocked(*spot, 0.6) && world.shade_at(*spot, now).is_some();
+    let mut best: Option<Pt> = None;
+    for spot in things.chain(pacers).chain([dusk, stair::BEFORE]) {
+        if best.map_or(true, |best| dist(spot, at) < dist(best, at)) && open(&spot) {
+            best = Some(spot);
+        }
+    }
+    best
+}
+
+/// Where the nearest shade is, for somebody in their first trip, from the first
+/// signs of a flare until it is over. `value` is how white it is by then: 0
+/// before, and 1 after.
+pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
+    let since = flare(game.now);
+    let Some(player) = game.player(key).filter(|player| player.hiker() && player.health.gentle() && player.trip.is_some()) else { return Vec::new() };
+    if !(-SIGNS..WHITE).contains(&since) {
+        return Vec::new();
+    }
+    let mark = |at: Pt| Mark { kind: "shade", which: 0, at, value: if since < 0.0 { 0.0 } else { 1.0 } };
+    nearest(player.b.at, game.now).map(mark).into_iter().collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::worlds::vesper::{at, SWING, WORLD};
+
+    /// Farthest east, so that the sun stands high in the west.
+    const LATE: f64 = 1.8e12 + 0.25 * SWING;
+
+    #[test]
+    fn there_is_shade_to_run_to_nearly_everywhere() {
+        // Half a minute is enough for a hundred meters.
+        for (x, z) in [(-300.0, 0.0), (-398.0, -20.0), (-440.0, 5.0), (-180.0, 10.0), (-30.0, 3.0), (60.0, 2.0), (150.0, 0.0)] {
+            let spot = nearest(at(x, z), LATE).unwrap_or_else(|| panic!("no shade near {x}, {z}"));
+            assert!(dist(spot, at(x, z)) < 90.0 && WORLD.shade_at(spot, LATE).is_some());
+        }
+    }
+}

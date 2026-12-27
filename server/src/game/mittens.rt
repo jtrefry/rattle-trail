@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: MIT
+
+//! The Mitten Problem, walked from its first clue to the payment. There is
+//! only a test here. Every step is one that a hiker takes, with the page's own
+//! messages: they walk, take the torch at the mouth of the mine, and carry it
+//! to the bush. So nothing on the way can break without a word.
+
+#[cfg(test)]
+mod tests {
+    use crate::game::ground::{blocked, blocked_with, water_mode, Role, Water};
+    use crate::game::state::{Effect, Game};
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::{dist, pt, Pt, Rng};
+    use crate::game::worlds::valley::near_climb;
+    use crate::game::worlds::{of, WORLDS};
+
+    /// In front of the mouth of the Juniper mine.
+    const MOUTH: Pt = Pt { x: -50.0, z: 61.2 };
+    const BUSH: Pt = Pt { x: -61.0, z: 15.8 };
+
+    fn come() -> Game {
+        let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        game.join(1, "ann", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        game
+    }
+
+    fn ask(game: &mut Game, text: &str) {
+        game.message(1, &json::from_str(text).unwrap());
+    }
+
+    /// The button that is there for them now.
+    fn button(game: &Game) -> Option<&'static str> {
+        game.waiting(1).map(|(_, moment, _)| moment.id)
+    }
+
+    /// The way from one place to another, half a meter at a time, as somebody
+    /// who can see would take it. The river has to be swum.
+    fn way(from: Pt, to: Pt) -> Vec<Pt> {
+        const WIDE: usize = 660;
+        const DEEP: usize = 160;
+        let at = |cell: usize| pt((cell % WIDE) as f64 / 2.0 - 120.0, (cell / WIDE) as f64 / 2.0);
+        let cell = |at: Pt| ((at.z * 2.0).round() as usize) * WIDE + ((at.x + 120.0) * 2.0).round() as usize;
+        // The cave with the nest is up a short climb.
+        let open = |cell: usize| !blocked_with(at(cell), Role::Hiker, false, near_climb(at(cell)));
+        // From the end to the start, so that it can be read forward.
+        let (start, end) = (cell(from), cell(to));
+        let mut next = vec![usize::MAX; WIDE * DEEP];
+        let mut line = std::collections::VecDeque::from([end]);
+        next[end] = end;
+        while let Some(here) = line.pop_front().filter(|here| *here != start) {
+            for (side, there) in [(here % WIDE > 0, here.wrapping_sub(1)), (here % WIDE < WIDE - 1, here + 1), (here >= WIDE, here.wrapping_sub(WIDE)), (here / WIDE < DEEP - 1, here + WIDE)] {
+                if side && next[there] == usize::MAX && (open(there) || there == start) {
+                    next[there] = here;
+                    line.push_back(there);
+                }
+            }
+        }
+        assert!(next[start] != usize::MAX, "no way from {from:?} to {to:?}");
+        let mut path = vec![];
+        let mut here = start;
+        while here != end {
+            here = next[here];
+            path.push(at(here));
+        }
+        path.push(to);
+        path
+    }
+
+    /// Walk there. No snake is in the way, since this is about something else.
+    fn walk(game: &mut Game, to: Pt) {
+        for next in way(game.player(1).unwrap().b.at, to) {
+            for step in 0.. {
+                assert!(step < 200, "stuck at {:?} on the way to {next:?}", game.player(1).unwrap().b.at);
+                game.now += 120.0;
+                let safe = game.now + 60_000.0;
+                let player = game.player_mut(1).unwrap();
+                player.safe_until = safe;
+                let (at, last) = (player.b.at, dist(next, to) < 0.01);
+                if dist(at, next) < if last { 0.3 } else { 0.5 } {
+                    break;
+                }
+                if near_climb(at) && blocked(next, Role::Hiker) {
+                    ask(game, "{\"type\":\"climb\"}");
+                }
+                let far = dist(at, next).min(0.7);
+                let gap = dist(at, next);
+                ask(game, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", at.x + (next.x - at.x) / gap * far, at.z + (next.z - at.z) / gap * far));
+            }
+        }
+    }
+
+    /// Stay for a while, as the page does.
+    fn wait(game: &mut Game, seconds: u32) {
+        for _ in 0..seconds {
+            game.now += 1000.0;
+            ask(game, "{\"type\":\"heartbeat\"}");
+            game.follow_moments(1);
+            game.play_scenes();
+        }
+    }
+
+    /// Wait where they are until it is this time of the day.
+    fn until(game: &mut Game, phase: f64) {
+        for _ in 0..4000 {
+            if (WORLDS[0].phase(game.now) - phase).abs() < 0.01 {
+                return;
+            }
+            game.now += 1000.0;
+            ask(game, "{\"type\":\"heartbeat\"}");
+        }
+        panic!("it is never {phase}");
+    }
+
+    fn knows(game: &Game, id: &str) -> bool {
+        game.player(1).unwrap().run.known.iter().any(|known| *known == format!("valley/{id}"))
+    }
+
+    /// Press the button for this piece, and stay until it is in the journal.
+    fn take(game: &mut Game, id: &str) {
+        assert_eq!(button(game), Some(id));
+        ask(game, &format!("{{\"type\":\"act\",\"id\":\"{id}\"}}"));
+        wait(game, 40);
+        assert!(knows(game, id), "{id}");
+    }
+
+    #[test]
+    fn from_the_first_clue_to_the_payment() {
+        let mut game = come();
+        walk(&mut game, pt(-76.8, 38.6));
+        take(&mut game, "notice");
+        walk(&mut game, pt(18.1, 17.3));
+        take(&mut game, "drawer");
+        walk(&mut game, pt(14.6, 33.9));
+        take(&mut game, "thread");
+        walk(&mut game, pt(70.6, 56.9));
+        take(&mut game, "nest");
+        // Without a fire the bush is only a bush.
+        walk(&mut game, BUSH);
+        assert_eq!(button(&game), None);
+        walk(&mut game, MOUTH);
+        ask(&mut game, "{\"type\":\"pick\"}");
+        assert!(game.player(1).unwrap().lit);
+        walk(&mut game, BUSH);
+        game.outbox.clear();
+        assert!(game.player(1).unwrap().lit, "it went out on the way");
+        // It burns, and the stair is there, and only then is there a coat.
+        ask(&mut game, "{\"type\":\"act\",\"id\":\"knitter\"}");
+        wait(&mut game, 6);
+        let stair = game.scenes.iter().any(|scene| scene.moment.id == "knitter" && scene.moment.steps.get(1).map_or(false, |step| step.name == "stair") && scene.begun == 2);
+        assert!(stair && !knows(&game, "knitter"));
+        wait(&mut game, 34);
+        assert!(knows(&game, "knitter"));
+        let told = |words: &str| game.outbox.iter().any(|one| matches!(one, Effect::Send(1, text) if text.contains(words)));
+        assert!(told("burns away over a stair"));
+        assert_eq!(game.player(1).unwrap().run.stores.get("coat"), Some(&1.0));
+        walk(&mut game, pt(70.6, 56.9));
+        until(&mut game, 0.8);
+        take(&mut game, "gift");
+        until(&mut game, 0.1);
+        take(&mut game, "ending");
+    }
+
+    #[test]
+    fn a_torch_that_is_out_will_do_and_the_river_puts_one_out() {
+        let mut game = come();
+        walk(&mut game, MOUTH);
+        ask(&mut game, "{\"type\":\"pick\"}");
+        ask(&mut game, "{\"type\":\"torch\"}");
+        assert!(!game.player(1).unwrap().lit);
+        walk(&mut game, BUSH);
+        assert_eq!(button(&game), Some("knitter"));
+        ask(&mut game, "{\"type\":\"torch\"}");
+        let deep = (0..800).map(|i| pt(30.0 + f64::from(i % 40) / 2.0, 5.0 + f64::from(i / 40) * 3.5));
+        let deep = deep.into_iter().find(|at| of(*at).id == "valley" && matches!(water_mode(*at), Some(Water::Swim)) && !blocked(*at, Role::Hiker)).unwrap();
+        game.player_mut(1).unwrap().b.at = pt(deep.x, deep.z);
+        assert!(game.player(1).unwrap().lit);
+        game.now += 200.0;
+        ask(&mut game, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", deep.x, deep.z + 0.2));
+        assert!(!game.player(1).unwrap().lit);
+        ask(&mut game, "{\"type\":\"torch\"}");
+        assert!(!game.player(1).unwrap().lit, "not in the water");
+    }
+}

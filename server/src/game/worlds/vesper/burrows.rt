@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: MIT
+
+//! Where lookouts live: small animals that stand up in the dark to see who
+//! goes by. The page draws them, and what they do is in
+//! `src/client/worlds/vesper/burrows.ts`. Here is only where they dug.
+
+use super::{at, dist, thing, Mulberry, Pt, Thing, TRAILS};
+use super::super::near_line;
+use std::f64::consts::TAU;
+
+/// The middle of each family, and how many burrows it has. One sits by Base
+/// Camp, for whoever waits there in the dark. The others look at the trail
+/// from one side and then from the other, never two in one view.
+static FAMILIES: [(Pt, u32); 10] = [
+    (at(17.0, -13.0), 5),
+    (at(63.0, 15.0), 4),
+    (at(112.0, -14.0), 5),
+    (at(158.0, 10.0), 4),
+    (at(222.0, -13.0), 6),
+    (at(246.0, 21.0), 5),
+    (at(303.0, -4.0), 6),
+    // These sleep nearly always, and come up when the light has gone far west.
+    (at(-34.0, 21.0), 4),
+    (at(-128.0, -9.0), 4),
+    (at(-176.0, 22.0), 4),
+];
+
+/// Every burrow. They keep off the trail, off each other's heaps, and off
+/// every spot in `keep`, where somebody has to stand.
+pub fn burrows(keep: &[Pt]) -> Vec<Thing> {
+    let mut roll = Mulberry { state: 77 };
+    let mut out: Vec<Thing> = Vec::new();
+    for (middle, many) in FAMILIES {
+        for i in 0..many * 3 {
+            let turn = TAU * roll.next();
+            let away = 1.2 + 4.6 * roll.next();
+            let size = 0.85 + 0.4 * roll.next();
+            let spot = super::pt(middle.x + away * turn.sin(), middle.z + away * turn.cos());
+            let free = !near_line(&TRAILS, spot.x, spot.z, 2.6) && keep.iter().all(|one| dist(*one, spot) > 2.4) && out.iter().all(|other| dist(other.at, spot) > 1.7);
+            let family = out.iter().filter(|other| dist(other.at, middle) < 6.5).count();
+            if free && family < many as usize && i < 24 {
+                out.push(Thing { size, turn: TAU * roll.next(), ..thing("burrow", spot, 0.0) });
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{keep, CAMP};
+    use super::*;
+
+    #[test]
+    fn every_family_has_its_burrows_and_none_is_on_the_trail_or_on_another() {
+        let all = burrows(&keep());
+        for (middle, many) in FAMILIES {
+            let family = all.iter().filter(|one| dist(one.at, middle) < 6.5).count();
+            assert!(family as u32 >= many.min(4), "{family} at {}", middle.x);
+        }
+        for (i, one) in all.iter().enumerate() {
+            assert!(!near_line(&TRAILS, one.at.x, one.at.z, 2.5));
+            assert!(all.iter().skip(i + 1).all(|other| dist(one.at, other.at) > 1.6));
+            assert!(keep().iter().all(|spot| dist(*spot, one.at) > 2.0), "{} {}", one.at.x, one.at.z);
+        }
+    }
+
+    #[test]
+    fn whoever_waits_at_the_camp_in_the_dark_has_company() {
+        assert!(burrows(&keep()).iter().filter(|one| dist(one.at, CAMP) < 25.0).count() >= 4);
+    }
+}

@@ -1,4 +1,3 @@
-// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 import { readFileSync } from "node:fs";
 import { verifySpawn } from "./spawn-proof.ts";

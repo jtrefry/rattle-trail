@@ -1,0 +1,330 @@
+// SPDX-License-Identifier: MIT
+
+//! The Listening Ice. Something sings below it, and goes quiet when anything
+//! heavy walks above. Whoever lies down and taps is answered: the ice taps
+//! three beats, and whoever taps them back is given four, and so on to eight.
+//! Then somebody comes up to see who that is.
+
+use super::{at, ICE, WORLD};
+use crate::game::state::{Game, Key, Player, Stance};
+use crate::game::util::{dist, Pt};
+use crate::game::worlds::{Act, Mark};
+use crate::game::terrain::rise;
+
+/// How far the clear ice goes from its middle, in meters.
+const WIDE: f64 = 38.0;
+/// From this near, the ice has to feel every step.
+const FEELS: f64 = 70.0;
+/// Whoever took a step this short a time ago is walking, in milliseconds.
+const STEP_MS: f64 = 700.0;
+/// How long nobody sings after a heavy step, and when they are all back.
+const HUSH_MS: f64 = 12_000.0;
+const BACK_MS: f64 = 15_000.0;
+
+/// How many beats the ice begins with, and how many it gets to.
+const FIRST: usize = 3;
+const ALL: usize = 8;
+/// Two beats that are this many seconds apart, or more, have a long wait
+/// between them. The page waits for .4 or for 1.
+const LONG: f64 = 0.7;
+/// After this long, a beat is the first of a new try.
+const LAST_S: f64 = 2.6;
+/// It forgets whoever has not tapped for this long.
+const FORGETS_MS: f64 = 60_000.0;
+/// For how long others see a tap.
+const SEEN_MS: f64 = 1500.0;
+/// How near to be to have listened along, in meters.
+const ALONG: f64 = 12.0;
+
+/// The waits between the beats, long or short. Each round has one more of them.
+const RHYTHMS: [[bool; ALL - 1]; 5] = [
+    [true, false, false, true, false, false, true],
+    [false, false, true, false, false, true, true],
+    [true, true, false, false, true, false, false],
+    [false, true, false, true, false, false, true],
+    [true, false, true, false, false, false, true],
+];
+
+#[derive(Default)]
+pub struct Kept {
+    /// When something heavy last took a step on the ice.
+    heavy: f64,
+    ears: Vec<Ear>,
+    taps: Vec<Tap>,
+    /// How many taps there have been, so that a page can tell two apart.
+    tapped: usize,
+}
+
+/// Somebody with an ear on the ice.
+struct Ear {
+    key: Key,
+    at: Pt,
+    /// How many beats the ice is waiting to hear: more than eight once it has
+    /// heard them all.
+    beats: usize,
+    /// How many of them it has heard so far.
+    heard: usize,
+    /// How often it had to begin again.
+    tries: f64,
+    last: f64,
+}
+
+struct Tap {
+    which: usize,
+    at: Pt,
+    on: f64,
+}
+
+impl Kept {
+    /// How loud they sing below, from 0 to 1.
+    fn loud(&self, now: f64) -> f64 {
+        rise(HUSH_MS, BACK_MS, now - self.heavy)
+    }
+    fn ear(&self, key: Key) -> Option<&Ear> {
+        self.ears.iter().find(|ear| ear.key == key)
+    }
+    /// All eight, as if they had been tapped.
+    #[cfg(test)]
+    pub fn hear_all(&mut self, key: Key, at: Pt, now: f64) {
+        self.ears = vec![Ear { key, at, beats: ALL + 1, heard: 0, tries: 0.0, last: now }];
+    }
+}
+
+/// Which rhythm the ice taps for this player. It stays the same while they try.
+fn rhythm(key: Key) -> &'static [bool] {
+    let part = key as f64 * 0.2;
+    let which = ((part - part.floor()) * 5.0 + 0.5) as usize;
+    RHYTHMS.get(which).map_or(&[], |rhythm| rhythm)
+}
+
+fn on_ice(at: Pt) -> bool {
+    dist(at, ICE) < WIDE
+}
+
+/// Down on the ice, with nothing between them and it.
+fn listens(game: &Game, player: &Player) -> bool {
+    player.about()
+        && matches!(player.b.stance, Stance::Crouch | Stance::Coil)
+        && on_ice(player.b.at)
+        && player.b.up(game.now) < 0.1
+        && !player.knows("vesper/listener")
+        && !game.scenes.iter().any(|scene| scene.is(&WORLD, "listener"))
+}
+
+/// What the ice taps, for the page to play: the waits, the first one lowest,
+/// with a 1 for a long one, and one more 1 above the last. Above those is how
+/// often it has begun again.
+fn code(waits: &[bool], tries: f64) -> f64 {
+    let mut bit = 1.0;
+    let mut code = 0.0;
+    for long in waits {
+        code += if *long { bit } else { 0.0 };
+        bit *= 2.0;
+    }
+    code + bit + 1024.0 * tries
+}
+
+pub fn acts(game: &Game, key: Key) -> Option<Act> {
+    game.player(key).filter(|player| listens(game, player))?;
+    let (beats, tries) = game.kept.vesper.ice.ear(key).map_or((FIRST, 0.0), |ear| (ear.beats, ear.tries));
+    let waits = rhythm(key).get(..beats.saturating_sub(1))?;
+    let words = if beats == FIRST { "Put your ear to the ice, and tap".to_owned() } else { format!("Tap it back: {beats} beats") };
+    Some(Act { what: "beat", value: code(waits, tries), words })
+}
+
+/// One tap. `value` is how many seconds after the one before it their page
+/// heard it, so a slow connection does not spoil anybody's rhythm.
+pub fn tap(game: &mut Game, key: Key, value: f64) {
+    let Some(at) = game.player(key).filter(|player| listens(game, player)).map(|player| player.b.at) else { return };
+    let now = game.now;
+    let kept = &mut game.kept.vesper.ice;
+    kept.tapped = kept.tapped.saturating_add(1) % 1000;
+    kept.taps.push(Tap { which: kept.tapped, at, on: now });
+    if kept.ear(key).is_none() {
+        kept.ears.push(Ear { key, at, beats: FIRST, heard: 0, tries: 0.0, last: now });
+    }
+    let Some(ear) = kept.ears.iter_mut().find(|ear| ear.key == key) else { return };
+    ear.at = at;
+    ear.last = now;
+    if ear.heard == 0 || value <= 0.0 || value > LAST_S {
+        ear.heard = 1;
+    } else if rhythm(key).get(ear.heard.saturating_sub(1)) == Some(&(value >= LONG)) {
+        ear.heard = ear.heard.saturating_add(1);
+    } else {
+        // Not that one. It taps the same again.
+        ear.heard = 0;
+        ear.tries += 1.0;
+    }
+    if ear.heard >= ear.beats {
+        ear.heard = 0;
+        ear.beats = ear.beats.saturating_add(1);
+    }
+    let whole = ear.beats > ALL;
+    game.clock = true;
+    game.mark_stale();
+    if whole {
+        game.befall(key, &WORLD, "listener", at);
+    }
+}
+
+/// Feel who walks up there, and forget who has gone. True while anybody is
+/// near enough to take a step on it.
+pub fn tend(game: &mut Game) -> bool {
+    let now = game.now;
+    let walks = |player: &Player| {
+        player.hiker() && player.about() && player.b.stance == Stance::Stand && player.b.up(now) < 0.1 && now - player.b.moved_at.unwrap_or(0.0) < STEP_MS
+    };
+    let hiker = game.players.iter().any(|player| on_ice(player.b.at) && walks(player));
+    // A snake of the dark side is as heavy as a person, and only ever here for one reason.
+    let snake = game.actors.iter().any(|(_, actor)| on_ice(actor.b.at) && now - actor.stepped_at < STEP_MS);
+    let kept = &mut game.kept.vesper.ice;
+    let sang = kept.loud(now);
+    if hiker || snake {
+        kept.heavy = now;
+    }
+    let changed = kept.loud(now) != sang || !kept.taps.is_empty();
+    kept.taps.retain(|tap| now - tap.on < SEEN_MS);
+    let ears = std::mem::take(&mut kept.ears);
+    let stays = |ear: &Ear| now - ear.last < if ear.beats > ALL { 3000.0 } else { FORGETS_MS };
+    let there = |ear: &Ear| game.players.iter().any(|player| player.key == ear.key && on_ice(player.b.at));
+    let ears: Vec<Ear> = ears.into_iter().filter(|ear| stays(ear) && there(ear)).collect();
+    game.kept.vesper.ice.ears = ears;
+    if changed {
+        game.mark_stale();
+    }
+    game.players.iter().any(|player| dist(player.b.at, ICE) < FEELS)
+}
+
+/// What only the ice knows, for the moments that ask. See `When::Here`.
+pub fn holds(game: &Game, player: &Player, what: &str) -> bool {
+    let kept = &game.kept.vesper.ice;
+    match what {
+        "singing" => kept.loud(game.now) > 0.9,
+        "ninth" => kept.ears.iter().any(|ear| ear.beats > ALL && dist(ear.at, player.b.at) < ALONG),
+        _ => false,
+    }
+}
+
+/// How loud they sing, and every tap that others can still see.
+pub fn marks(game: &Game) -> Vec<Mark> {
+    let kept = &game.kept.vesper.ice;
+    let mut out = vec![Mark { kind: "singing", which: 0, at: ICE, value: kept.loud(game.now) }];
+    out.extend(kept.taps.iter().map(|tap| Mark { kind: "beat", which: tap.which, at: tap.at, value: (game.now - tap.on) / 1000.0 }));
+    out
+}
+
+/// Where one of the three singers is. Each has a round of its own under the
+/// ice, and `turn` is how far the light has swung.
+pub fn singer(which: usize, turn: f64) -> Pt {
+    let (x, z) = match which {
+        0 => (25.0 * (turn * 9.0).sin(), 19.0 * (turn * 7.0).cos()),
+        1 => (21.0 * (turn * 8.0 + 2.1).sin(), 25.0 * (turn * 6.0 + 0.7).cos()),
+        _ => (16.0 * (turn * 11.0 + 4.0).sin(), 14.0 * (turn * 13.0 + 3.0).cos()),
+    };
+    at(420.0 + x, 60.0 + z)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::glide::tests::{game, say};
+    use crate::game::trip::Trip;
+
+    fn there(stance: Stance) -> Game {
+        let mut game = game("hiker", ICE);
+        let player = game.player_mut(1).unwrap();
+        player.b.stance = stance;
+        player.b.moved_at = None;
+        game
+    }
+    fn tap_it(game: &mut Game, wait: f64) {
+        game.now += wait * 1000.0;
+        say(game, 1, &format!("{{\"type\":\"play\",\"what\":\"beat\",\"value\":{wait}}}"));
+    }
+    fn round(game: &mut Game, beats: usize) {
+        tap_it(game, 5.0);
+        for long in rhythm(1).iter().take(beats - 1) {
+            tap_it(game, if *long { 1.05 } else { 0.38 });
+        }
+    }
+
+    #[test]
+    fn it_grows_from_three_beats_to_eight_and_then_somebody_looks_up() {
+        let mut game = there(Stance::Crouch);
+        for beats in FIRST..=ALL {
+            let act = acts(&game, 1).unwrap();
+            assert_eq!(act.value, code(&rhythm(1)[..beats - 1], 0.0));
+            assert!(game.scenes.is_empty());
+            round(&mut game, beats);
+        }
+        assert!(game.scenes.iter().any(|scene| scene.is(&WORLD, "listener") && scene.at == ICE));
+        assert!(acts(&game, 1).is_none());
+    }
+
+    #[test]
+    fn nobody_pays_for_the_eye_with_their_air() {
+        let mut game = there(Stance::Crouch);
+        let now = game.now;
+        game.player_mut(1).unwrap().trip = Some(Trip::new(0.0, now));
+        let left = |game: &Game| game.player(1).unwrap().trip.as_ref().unwrap().left();
+        for beats in FIRST..=ALL {
+            round(&mut game, beats);
+        }
+        let scene = game.scenes.iter().find(|scene| scene.is(&WORLD, "listener")).unwrap().until();
+        game.breathe(1);
+        let before = left(&game);
+        while game.now + 1000.0 < scene {
+            game.now += 1000.0;
+            game.breathe(1);
+        }
+        assert_eq!(left(&game), before);
+        game.now = scene + 3000.0;
+        game.breathe(1);
+        assert!(left(&game) < before);
+    }
+
+    #[test]
+    fn a_wrong_beat_loses_nothing_but_the_round() {
+        let mut game = there(Stance::Crouch);
+        round(&mut game, 3);
+        let four = acts(&game, 1).unwrap().value;
+        tap_it(&mut game, 5.0);
+        tap_it(&mut game, if rhythm(1)[0] { 0.3 } else { 1.2 });
+        // The same four beats again, and the page is told to play them.
+        assert_eq!(acts(&game, 1).unwrap().value, four + 1024.0);
+        round(&mut game, 4);
+        assert!(acts(&game, 1).unwrap().words.contains('5'));
+    }
+
+    #[test]
+    fn only_somebody_who_is_down_on_the_ice_hears_it() {
+        assert!(acts(&there(Stance::Stand), 1).is_none());
+        let mut game = there(Stance::Crouch);
+        game.player_mut(1).unwrap().b.at = at(360.0, 60.0);
+        assert!(acts(&game, 1).is_none());
+    }
+
+    #[test]
+    fn they_go_quiet_when_something_heavy_walks_above_and_not_for_somebody_who_creeps() {
+        for (stance, quiet) in [(Stance::Stand, true), (Stance::Crouch, false)] {
+            let mut game = there(stance);
+            let now = game.now;
+            game.player_mut(1).unwrap().b.moved_at = Some(now);
+            assert!(tend(&mut game));
+            let player = game.player(1).unwrap();
+            assert_eq!(holds(&game, player, "singing"), !quiet);
+            game.now += BACK_MS + 1.0;
+            let player = game.player(1).unwrap();
+            assert!(holds(&game, player, "singing"));
+        }
+    }
+
+    #[test]
+    fn the_singers_stay_under_the_ice() {
+        for step in 0..2000 {
+            for which in 0..3 {
+                assert!(on_ice(singer(which, f64::from(step) * 0.01)));
+            }
+        }
+    }
+}
