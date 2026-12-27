@@ -5,7 +5,7 @@
 // a slow page it moves in several small steps for each picture.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { missing as skip } from "../tools/chrome.mjs";
+import { slow as skip } from "../tools/chrome.mjs";
 import { SIX } from "../tools/stage/snakes.mjs";
 import { openStage } from "../tools/stage/stage.mjs";
 

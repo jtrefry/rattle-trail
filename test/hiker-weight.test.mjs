@@ -5,7 +5,7 @@
 // real browser, and counts what is drawn.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { missing as skip } from "../tools/chrome.mjs";
+import { missing as skip, patience } from "../tools/chrome.mjs";
 import { openStage } from "../tools/stage/stage.mjs";
 
 const X=6000, realm=()=>({id:"vesper",name:"vesper",ground:[5360,6640,-240,240],year:1e6,camp:{x:6300,z:0},breathes:false,trails:[],rings:[],cold:[],sources:[],places:[],creatures:[],rides:[],scenes:[],gravity:1,things:[],ledges:[]});
@@ -15,7 +15,7 @@ const FULL={gear:PACK,kit:STAFF}, COLD={gear:[{id:"coat",much:1,on:true},{id:"ta
 const PHONE=[[3,12000,4],[10,4000,4],[30,1000,3]], DESK=[[3,60000,20],[14,9000,5],[34,1600,4]];
 
 async function company(phone) {
-  const page=await openStage({phone,realm,company:true});
+  const page=await openStage({phone,realm,company:true,counting:true});
   // A browser that nobody closes keeps the whole test waiting for ever.
   try { return {page,cost:await costs(page)}; } catch (error) { page.close(); throw new Error(error.message+": "+page.errors.slice(0,2).join("\n"),{cause:error}); }
 }
@@ -39,7 +39,7 @@ async function costs(page) {
 }
 
 for (const [what,phone,limits] of [["a phone",true,PHONE],["a computer",false,DESK]])
-  test(`a hiker with a full pack costs ${what} less the further away they are`,{timeout:900000,skip},async()=>{
+  test(`a hiker with a full pack costs ${what} less the further away they are`,{timeout:patience(300000),skip},async()=>{
     const {page,cost}=await company(phone);
     try {
       for (const [away,triangles,calls] of limits) for (const body of ["Male_Adult_01","Female_Adult_01"]) {
@@ -51,7 +51,7 @@ for (const [what,phone,limits] of [["a phone",true,PHONE],["a computer",false,DE
     } finally { page.close(); }
   });
 
-test("ten hikers around you cost a phone less than 50,000 triangles",{timeout:900000,skip},async()=>{
+test("ten hikers around you cost a phone less than 50,000 triangles",{timeout:patience(300000),skip},async()=>{
   const {page,cost}=await company(true);
   try {
     const ten=await cost(Array.from({length:10},(_,i)=>({away:3+1.5*i,aside:.6*(i%3-1),...i%2 ? FULL : COLD})));

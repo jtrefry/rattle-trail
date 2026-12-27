@@ -18,6 +18,9 @@ import {QUIET} from "../quiet.mjs";
 
 const root=fileURLToPath(new URL("../..",import.meta.url));
 
+/** The page still asks for every triangle, and three.js counts them, but nobody paints them. */
+const BLIND=`<script>for (const name of ["drawArrays","drawElements","drawRangeElements","drawArraysInstanced","drawElementsInstanced"]) WebGL2RenderingContext.prototype[name]=()=>{};</script>`;
+
 const ramp=(from,to,at)=>Math.min(1,Math.max(0,(at-from)/(to-from)));
 /** How far apart the two suns of the twins are, in degrees. */
 const apart=phase=>{ const swing=Math.cos(6*Math.PI*phase); return 15*Math.sign(swing)*Math.max(0,Math.abs(swing)-0.25)/0.75; };
@@ -51,11 +54,12 @@ export async function asking(server) {
  * a file waiting. Whoever compares pictures wants no `smooth` edges, because
  * a busy card may lose something for one picture: `plain.mjs` tells whether
  * this one does. `company` opens the game's own picture instead, for hikers:
- * see `company.ts`.
+ * see `company.ts`. Whoever is only `counting` what is drawn needs no pixels,
+ * and nothing is painted for them: without a graphics card that would take hours.
  */
-export async function openStage({realm,phone=false,width=phone ? 390 : 1440,height=phone ? 844 : 900,lost=[],before=()=>{},smooth=true,args=[],company=false}) {
+export async function openStage({realm,phone=false,width=phone ? 390 : 1440,height=phone ? 844 : 900,lost=[],before=()=>{},smooth=true,args=[],company=false,counting=false}) {
   const {outputFiles:[script]}=await build({entryPoints:[join(root,`tools/stage/${company ? "company" : "stage"}.ts`)],bundle:true,format:"esm",write:false,logLevel:"warning",plugins:[ourSnake]});
-  const files=await serve(async path=>(await before(path),path==="/") ? QUIET+'<meta name="viewport" content="width=device-width"><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas><script type="module" src="/stage.js"></script>'
+  const files=await serve(async path=>(await before(path),path==="/") ? (counting ? BLIND : "")+QUIET+'<meta name="viewport" content="width=device-width"><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas><script type="module" src="/stage.js"></script>'
     : path==="/stage.js" ? script.contents : path.startsWith("/worlds/") ? JSON.stringify(await realm(path.slice(8)))
     : lost.includes(path) ? null : from(join(root,"public"),path));
   const page=await openPage(files.url,{width,height,phone,smooth,args});

@@ -41,6 +41,9 @@ export const patience=ms=>Math.round(ms*(card ? 1 : 4)*Math.max(1,2*loadavg()[0]
 /** A page that has not answered for so many milliseconds never will: it may be in a loop without an end. */
 const SILENT=600000*(card ? 1 : 4);
 
+// Whoever is told to stop does so, and takes every Chrome along: see `openPage`.
+for (const signal of ["SIGINT","SIGTERM","SIGHUP"]) process.once(signal,()=>process.exit(1));
+
 /** Open a page. `run` works something out in it, `picture` takes one, and `errors` has what went wrong. A `phone` is touched, and has no mouse. Without `smooth` edges, no card loses anything while it is busy: see `stage/plain.mjs`. */
 export async function openPage(url,{width=1440,height=900,phone=false,smooth=true,args=[]}={}) {
   const profile=mkdtempSync(join(tmpdir(),"page-"));
