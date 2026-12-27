@@ -8,7 +8,7 @@ import { wobbly } from "../handwriting.ts";
 import { inOrOn } from "../names.ts";
 import type { Book, Leaf } from "./leaf.ts";
 import { strokes } from "./marks.ts";
-import { storyPicture } from "./story-pictures.ts";
+import { storyPicture, storyStamp } from "./story-pictures.ts";
 import { names, plural, share } from "./words.ts";
 
 /** A story, and the worlds that it is on. `overhead` is how many pieces are on one that hangs in the sky there, and that nobody has gone to yet. */
@@ -70,7 +70,7 @@ export function storyLeaves(worlds: Planet[],stamp: (at: Planet) => Node): Leaf[
     const pieces=[...here,...Array.from({length:overhead},(): Piece=>({known:false}))], have=told(pieces).length, all=have===pieces.length, last=pieces.filter(piece=>piece.ending).filter((piece,i)=>!i || piece.known || piece.text), sorted=[...pieces.filter(piece=>!piece.ending),...last];
     const list=(some: Piece[])=>make("ol","story","",...some.map(row));
     return {id,title:name,about:`${names(on.map(at=>at.name))}. ${all ? "All of it" : counted(pieces)}`,
-      stamp:()=>storyPicture(id,here) ?? stamp(on[0]!),
+      stamp:()=>storyStamp(id,here) ?? stamp(on[0]!),
       plate:()=>[make("div","frontispiece","",storyPicture(id,here) ?? trail(sorted),make("p","",question),make("p","tally",all ? "You know." : counted(pieces)))],
       // One that is on two worlds is told world by world, and then as one.
       words:()=>on.length>1 ? [...on.flatMap(at=>[make("h4","",inOrOn(at.name).replace(/^./,first=>first.toUpperCase())),list(at.full!.pieces.filter(piece=>!piece.ending))]),make("h4","","Between them"),list(last)]

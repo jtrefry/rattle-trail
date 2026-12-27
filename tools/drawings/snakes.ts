@@ -9,6 +9,7 @@ import type { Traits } from "../../src/client/snake-skin.ts";
 import { createTrailSnake, poseTrailSnake } from "../../src/client/snake.ts";
 import type { SnakeActor, SnakePose } from "../../src/client/snake.ts";
 import { limb, matte, put } from "../../src/client/worlds/props.ts";
+import { strokes } from "../../src/client/worlds/vesper/sidewind.ts";
 import type { Sitter } from "./sitters.ts";
 
 /** One body does for all of them. Its world's finish makes it one of theirs. */
@@ -45,22 +46,34 @@ export async function glider(finish: string): Promise<Sitter> {
   return {...posed(animal,LOOK,2.7),done:()=>animal.dispose(),eye:new THREE.Vector3(-1,.4,.15).normalize()};
 }
 
+/** How a snake of the sun side goes: the game does all of it, and says where its body has pressed the sand. The newest press is under it now. */
+async function sideways(own: Traits,from=new THREE.Vector3(),turn=0,seconds=6) {
+  const animal=await createTrailSnake({...LOOK,...own,stance:"stand"},{quality:made,onTrail:true,ground:()=>0,water:()=>null,position:from,heading:turn}), before=strokes.count;
+  const actor={animal,targetX:from.x,targetZ:from.z} as unknown as SnakeActor, FRAME=1/60, [x,z]=[Math.sin(turn),Math.cos(turn)];
+  for (let i=0;i<seconds*60;i++) {
+    actor.targetX!+=x*2.8*FRAME; actor.targetZ!+=z*2.8*FRAME;
+    poseTrailSnake(actor,{facingX:x,facingZ:z,jumping:false,jumpUntil:0,stance:"crawl",rattled:true} as SnakePose,FRAME);
+  }
+  return {animal,pressed:strokes.list.slice(before-strokes.count)};
+}
+
 /** Slim and pale, on its way sideways, with its rattle up out of the hot sand. Behind it is what it writes there: one long J after another. */
 export async function sidewinder(finish: string): Promise<Sitter> {
-  const animal=await going({finish,build:"slender",contrast:"low",pattern:"speckled"},()=>0,1.85,.16), it=posed(animal,LOOK,3.2), object=new THREE.Group(), sand=matte(0xc59a68);
-  const {min,max}=new THREE.Box3().setFromPoints(it.spine!), long=max.z-min.z, spine=[...it.spine!];
+  const {animal,pressed}=await sideways({finish,rattleCount:12,contrast:"low",pattern:"speckled"}), it=posed(animal,LOOK,3.2), object=new THREE.Group(), sand=matte(0xc59a68), spine=[...it.spine!];
   object.add(it.object);
-  for (let i=1;i<=3;i++) {
-    const x=min.x-i*.15*long, z=min.z-.1*i*long, J=[[x+.09*long,0,z+.93*long],[x+.03*long,0,z+.99*long],[x-.01*long,0,z+.9*long],[x+.01*long,0,z+.5*long],[x-.01*long,0,z+.04*long]] as [number, number, number][];
-    put(object,limb(J,.009*long,.004*long,5),sand);
-    spine.push(new THREE.Vector3(...J[1]!),new THREE.Vector3(...J[4]!));
+  // Each is as long as the snake, and more than half of that from the next. On a page they are smaller and closer, or it would have to be small.
+  const {dx,dz,long: whole,hook}=pressed.at(-1)!, tail=it.spine!.at(-1)!, long=whole*.5;
+  for (let i=0;i<3;i++) {
+    const x=tail.x-dx*whole*.12, z=tail.z+(.2-.21*i)*whole, at=(along: number,aside: number): [number, number, number]=>[x-dx*along*long+dz*aside*long*hook,0,z-dz*along*long-dx*aside*long*hook];
+    put(object,limb([at(.9,-.14),at(.98,-.11),at(1,-.05),at(.93,-.005),at(.85,0),at(.5,0),at(0,0)],.012*long,.005*long,5),sand);
+    spine.push(new THREE.Vector3(...at(1,-.1)),new THREE.Vector3(...at(0,0)));
   }
-  return {...it,object,spine,done:()=>animal.dispose(),eye:new THREE.Vector3(1,1.05,.3).normalize()};
+  return {...it,object,spine,done:()=>animal.dispose(),eye:new THREE.Vector3(1,.72,.5).normalize()};
 }
 
 /** Thick and dark, wound up tight on ground that it has thawed for itself. All round that is frost, and nobody else. */
 export async function heater(finish: string): Promise<Sitter> {
-  const animal=await sit({...LOOK,finish,palette:"slate",build:"stout",pattern:"banded",headMark:"crown",eye:"copper"},made,{up:5}), it=posed(animal,LOOK,2.3), object=new THREE.Group(), spine=[...it.spine!];
+  const animal=await sit({...LOOK,finish,palette:"slate",pattern:"banded",headMark:"crown",eye:"copper"},made,{up:5}), it=posed(animal,LOOK,2.3), object=new THREE.Group(), spine=[...it.spine!];
   const {min,max}=new THREE.Box3().setFromPoints(spine.slice(Math.floor(spine.length*.3),Math.floor(spine.length*.85))), x=(min.x+max.x)/2, z=(min.z+max.z)/2, wide=Math.max(max.x-min.x,max.z-min.z)/2, ice=matte(0xcfe4f2,{roughness:.4}), wet=matte(0x4f5870);
   object.add(it.object);
   put(object,new THREE.CylinderGeometry(wide*1.28,wide*1.28,.004,60),wet,x,-.012,z);
@@ -94,11 +107,17 @@ export async function asleep(): Promise<Sitter> {
   return both([one,await lie(DARK,wide*1.02,-1.7)],1.6,new THREE.Vector3(.1,.75,1));
 }
 
-/** Two of them, who have come out to look at the same sun, and have met in the middle. */
+/** Two of them, who have come out to look at the same sun, and have met in the middle. One came sideways, of course. */
 export async function noses(): Promise<Sitter> {
-  const SWING=1, OFTEN=.13, long=Array.from({length:160},(_,i)=>.06*Math.cos(SWING*Math.sin(i*OFTEN))).reduce((sum,step)=>sum+step), aside=Array.from({length:160},(_,i)=>.06*Math.sin(SWING*Math.sin(i*OFTEN))).reduce((sum,step)=>sum+step);
-  const pair=await Promise.all([PALE,DARK].map((own,i)=>{ const way=i ? -1 : 1; return going(own,()=>0,SWING,OFTEN,new THREE.Vector3(-way*(long-.03),0,way*aside),way*Math.PI/2); }));
-  return both(pair,3,new THREE.Vector3(0,.7,1));
+  const pair=[(await sideways(PALE,undefined,Math.PI/2)).animal,await going(DARK,()=>0,1,.13,undefined,-Math.PI/2)];
+  const all=pair.map(one=>posed(one,LOOK,3)), object=new THREE.Group(), spine: THREE.Vector3[]=[];
+  all.forEach((one,i)=>{
+    const [head]=one.spine, on=new THREE.Vector3(i ? .1 : -.1,0,0).sub(head!).setY(0), side=new THREE.Group().add(one.object);
+    side.position.copy(on);
+    object.add(side);
+    spine.push(...one.spine.map(point=>point.clone().add(on)));
+  });
+  return {object,spine,done:()=>pair.forEach(one=>one.dispose()),eye:new THREE.Vector3(0,.7,1).normalize()};
 }
 
 /** Somebody of an ordinary height, to stand beside whoever is not. */

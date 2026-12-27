@@ -5,6 +5,7 @@
 // in pencil, which says that something belongs there and not what.
 // tools/drawings/pieces.ts makes the drawings.
 import type { Piece } from "../api.ts";
+import { drawing } from "./drawings.ts";
 
 const SVG="http://www.w3.org/2000/svg", WIDE=480, HIGH=420;
 /** The left edge, the top, and how wide it is. Then how high, if it is not like the others. */
@@ -62,4 +63,10 @@ export function storyPicture(id: string,pieces: Piece[]): SVGElement | null {
     else svg.append(shape("ellipse",{cx:x+wide/2,cy:y+high/2,rx:11,ry:10,class:"gap"}));
   });
   return svg;
+}
+
+/** Beside its name there is room for one thing only: the last piece of it that somebody has found. */
+export function storyStamp(id: string,pieces: Piece[]): Node | null {
+  const picture=PICTURES[id], last=Object.keys(picture?.spots ?? {}).filter(name=>pieces.some(piece=>piece.id===name)).pop();
+  return last ? drawing(`story-${id}-${last}`,120,105) : null;
 }

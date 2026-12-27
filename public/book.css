@@ -143,7 +143,7 @@
 /* The picture of a story: white paper laid on ours, so that only the ink of it shows. */
 .growing { display:block; width:min(480px,100%); height:auto; fill:none; stroke:var(--pen); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; mix-blend-mode:multiply } .growing image { mix-blend-mode:multiply } .growing .wash { stroke-width:46; stroke-opacity:.3 }
 .growing .pencil,.growing .gap { stroke:var(--soft); stroke-width:1.2; stroke-dasharray:4 4 } .growing .yarn { stroke:#b0322b; stroke-width:3.4 } .growing .sun { stroke:#b4551c; stroke-width:2.6; fill:#f3b65a88 } .growing .star { stroke:#39436a }
-.contents .growing { width:108px; flex:none } .frontispiece:has(.growing) { grid-template-columns:100% }
+.frontispiece:has(.growing) { grid-template-columns:100% }
 #journal-page .patterns+p { margin-top:1rem }
 
 /* One page at a time: the plate on top, and the words under it. `book.ts` asks for the same width. */
