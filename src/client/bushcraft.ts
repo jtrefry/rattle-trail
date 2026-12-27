@@ -230,7 +230,7 @@ export function poseWork(actor: Actor,kit: Kit,ground: Ground,t: number) {
   if(!chop) tool.rotateZ((ease(t,.45,.78)-.43)*1.48*contact);
 }
 
-export function workCamera(self: Actor | null | undefined,kit: Kit,camera: THREE.Camera,look: THREE.Vector3,now: number) {
+export function workCamera(self: Actor | null | undefined,kit: Kit | null | undefined,camera: THREE.Camera,look: THREE.Vector3,now: number) {
   if(!self || self.fallen || !kit || !["chop","cut","craft","twist"].includes(kit.job!)) return;
   const t=workTime(kit,now);
   if(t<0 || t>=1) return;

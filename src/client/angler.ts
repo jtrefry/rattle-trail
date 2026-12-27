@@ -167,8 +167,8 @@ export function restoreGrip(actor: Actor) {
 }
 
 export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
-  const kit=p.kit, remaining=kit?.busy!-trailTime();
-  const job=remaining>0 && kit!.job;
+  const kit=p.kit;
+  const job=kit && kit.busy>trailTime() && kit.job;
   const line=p.line;
   const sweep=(trailTime()-(p.sweepUntil!-12000))/580;
   const sweeping=sweep>=0 && sweep<1;
@@ -199,8 +199,8 @@ export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
     actor.tool!.userData={made};
     group.add(actor.tool!);
   }
-  if (["chop","cut","twist","craft"].includes(job as string))
-    return poseWork(actor,kit!,gear.ground,workTime(kit!));
+  if (kit && job && ["chop","cut","twist","craft"].includes(job))
+    return poseWork(actor,kit,gear.ground,workTime(kit));
   if (tool==="staff" && p.carrying) {
     actor.tool!.position.copy(gripAt(actor,"R",new V(-.33,1.11,.4)));
     actor.tool!.rotation.set(1.23,0,-.08,"YXZ");

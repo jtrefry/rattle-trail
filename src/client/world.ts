@@ -808,7 +808,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     // Below level the camera stays put behind the player and looks up instead.
     if (viewMode === "follow" && !ahead && pitch < 0 && followClose() <= .35 && !cabin)
       look.y += Math.hypot(look.x-camera.position.x,look.z-camera.position.z)*Math.tan(-pitch);
-    if(!reduceMotion) workCamera(self,you.kit!,camera,look,trailTime());
+    if(!reduceMotion) workCamera(self,you.kit,camera,look,trailTime());
     aimCamera(look);
     if (!you.there) signsMakeWay(camera.position,viewMode==="eyes" ? camera.position : focus);
     if (sky && !reduceMotion) camera.rotateZ(-.13 * sky.bank);
@@ -1214,7 +1214,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       pos.z = snap ? person.z : approach(pos.z,actor.aimZ,dt,.052);
       if (!snap && remain > .015) actor.heading = Math.atan2(dx,dz);
       const care = troubles.faces(person as Patient,hikers);
-      const aim=person.line || (person.kit?.busy!>trailTime() && person.kit!.target) || care;
+      const kit=person.kit, aim=person.line || (kit?.busy && kit.busy>trailTime() && kit.target) || care;
       if (aim) actor.heading=Math.atan2(aim.x-pos.x,aim.z-pos.z);
       else if (cue?.faces && remain<.03) actor.heading=Math.atan2(cue.faces.x-pos.x,cue.faces.z-pos.z);
       const left=remain<.03 && !person.jumping && justLeft(pos);
@@ -1227,12 +1227,12 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
         pos.x+=Math.sin(actor.heading!)*actor.near;
         pos.z+=Math.cos(actor.heading!)*actor.near;
       } else actor.near=0;
-      if (aim && aim!==care && !person.line && ["chop","cut"].includes(person.kit!.job!)) {
+      if (aim && aim!==care && !person.line && kit?.job && ["chop","cut"].includes(kit.job)) {
         // A short step plants the forward foot within arm's reach. Restore
         // the interpolated root before applying the next movement snapshot.
-        const t=workTime(person.kit!);
+        const t=workTime(kit);
         const step=THREE.MathUtils.smoothstep(t,0,.38)*(1-THREE.MathUtils.smoothstep(t,.72,1));
-        const reach=person.kit!.job==="chop" ? .91 : .73;
+        const reach=kit.job==="chop" ? .91 : .73;
         actor.planted=pos.clone();
         pos.x+=(aim.x-Math.sin(actor.heading!)*reach-pos.x)*step;
         pos.z+=(aim.z-Math.cos(actor.heading!)*reach-pos.z)*step;

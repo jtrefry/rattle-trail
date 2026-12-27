@@ -47,6 +47,7 @@ import { setupTags } from "./tags.ts";
 import { setupTalk } from "./talk.ts";
 import { hands, keyed, setupMoves } from "./keys.ts";
 import { footKeys } from "./legs.ts";
+import { createLoop } from "./loop.ts";
 import { hunted } from "./ambush.ts";
 import { setupPad } from "./pad.ts";
 import { nameHand, useHand } from "./press.ts";
@@ -145,7 +146,6 @@ let lookedAt = 0;
 let saidAt = 0;
 /** Until when a sign of a snake stays in the line at the bottom. */
 let signUntil = 0;
-let frameId = 0;
 /** Say `message` in place of what went wrong. */
 const failing = (message: string) => () => { throw new Error(message); };
 
@@ -347,6 +347,8 @@ $("life-button").onclick=()=>inspect(records.get($("snake-choice").value)!);
 setupSwaps({selection:()=>$("snake-choice").value,record:id=>records.get(id!),refresh:loadCollection});
 for (const option of ["hiker", "snake"] as const) {
   $(option).onclick = () => {
+    // Out there the trail says which one they are.
+    if (gate.hidden) return;
     role = option;
     $("hike").hidden = role === "snake";
     $("snake-info").hidden = role !== "snake";
@@ -465,8 +467,9 @@ const glyphs: Record<string, string>={
   knife:"M4 26l4 3 8-11-4-3ZM12 15 28 3q-1 9-12 15",
 };
 function fillBag() {
-  if (!you) return;
-  const kit=you.kit!, slots=$("gear-slots");
+  // A snake has no bag, and whoever turns into one has just closed theirs.
+  if (!you?.kit) return $("bag").close();
+  const kit=you.kit, slots=$("gear-slots");
   const locked=Boolean(you.carrying || you.line || kit.busy>trailTime() || you.miningUntil>trailTime());
   const items=tools({kit,pick:you.pick});
   const key=JSON.stringify([items,kit.hand,locked]);
@@ -700,7 +703,7 @@ function returnToCamp(message?: string) {
   audio.quiet();
   far.quiet();
   clearInterval(heartbeat);
-  cancelAnimationFrame(frameId);
+  loop.stop();
   running = false;
   // Only then does the trail know that a run waits, and what was won in it.
   trail?.socket.addEventListener("close",()=>legend.refresh());
@@ -811,12 +814,12 @@ document.addEventListener("visibilitychange", () => {
     audio.quiet();
     running = false;
     letGo();
-    cancelAnimationFrame(frameId);
+    loop.stop();
   }
   else if (play.hidden) audio.place("camp");
   else {
     running = true;
-    frameId = requestAnimationFrame(frame);
+    loop.start();
   }
 });
 
@@ -1091,8 +1094,7 @@ function hear(data: ToPlayer) {
     runEnded = resultAfter = 0;
     showControls();
     running = true;
-    cancelAnimationFrame(frameId);
-    frameId = requestAnimationFrame(frame);
+    loop.start();
   }
   first.saw(data);
   if (data.type!=="tip" || !first.keeps(data)) lessons.hear(data);
@@ -1265,7 +1267,7 @@ function applyView(data: View) {
     if (!you.cellar) notice("Safe arrival · "+cabinName(CABINS.indexOf(refuge(you)!)));
   }
   if ($("bag").open) fillBag();
-  if (you.kit?.fedUntil!>0 && you.kit!.fedUntil!==before.kit?.fedUntil) notice("Salmon · Double sprint time for 45 s");
+  if (you.kit?.fedUntil && you.kit.fedUntil!==before.kit?.fedUntil) notice("Salmon · Double sprint time for 45 s");
   if (you.kit?.meal==="raw" && !before.kit?.meal) notice(you.kit.species==="trout" ? "Trout landed · Cook for healing" : "Salmon landed · Cook for endurance");
   if (you.healed!>(before.healed || 0)) notice("One bite healed · "+you.bites+"/3 bites");
   if (you.kit?.cooking && !previous?.kit?.cooking) audio.gear("cook");
@@ -1279,7 +1281,7 @@ function applyView(data: View) {
   legend.watch(you,data);
   world.enter(you);
   far.watch(you,view);
-  const hiker = role === "hiker";
+  const hiker = you.role === "hiker";
   const mine = mineAt(you.x);
   const entrance = entranceAt(you.x,you.z);
   const vein = hiker && veinAt(you.x,you.z);
@@ -1473,7 +1475,7 @@ function fieldAction(you: You, world: World, now: number) {
     button.dataset.job=job;
     if (button.firstChild!.textContent!==label) button.firstChild!.textContent=label;
   }
-  if (role==="snake") {
+  if (you.role==="snake") {
     $("kit").hidden=false;
     $("kit").textContent=(now<you.boostUntil! ? "Burst · "+Math.ceil((you.boostUntil!-now)/1000)+" s" :
       now<you.recoverUntil! ? "Slowed · "+Math.ceil((you.recoverUntil!-now)/1000)+" s" : (touch.matches ? "Tap twice" : "Shift")+" · Burst ready")+
@@ -1622,7 +1624,7 @@ function guide(you: You, world: World) {
   const mine = mineAt(you.x);
   const entrance = MINES.find(m => Math.hypot(you.x-m.x,you.z-m.z)<9);
   const vein = veinAt(you.x,you.z);
-  const snake = role === "snake";
+  const snake = you.role === "snake", kit = you.kit;
   if (snake) {
     const wait=Math.ceil((you.cooldownMs-(performance.now()-staminaAt))/1000);
     const status=you.hidden && !(wait>0) && now>=you.jumpUntil ? "Hidden" : now<you.uncoilUntil! ? "Uncoiling" : you.carriedBy ? "Held" : wait>0 ? wait+" s cooldown" : now<you.jumpUntil ? "Striking" : you.stance==="coil" ? "360° bite" : "Forward bite";
@@ -1659,12 +1661,12 @@ function guide(you: You, world: World) {
     $("fangs").lastElementChild!.textContent=flash ? hands("Bite now · Space","Bite now") : you.attempted ? "Attempt used" : "Wait for the flash";
   }
   $("kin").hidden=!snake || carried || you.biteCredits!==3;
-  const ready=!snake && atRange(you) && you.bites && you.kit!.doseReady;
+  const ready=!snake && atRange(you) && you.bites && kit?.doseReady;
   $("staff").hidden=snake || you.bites>=3 || now<reeling || Boolean(you.line) || !(you.carrying || view.canFork || ready);
-  keyed($("staff"),you.carrying ? (atRange(you) && !you.kit!.doseUsed && !you.kit!.doseReady
+  keyed($("staff"),you.carrying ? (atRange(you) && !kit?.doseUsed && !kit?.doseReady
     ? "Collect venom" : "Release") : ready ? "Use cabin dose" : "Lift snake","Q");
   $("sweep").hidden=snake || !sweepZone(you) || !view.canFling;
-  $("hatch").hidden=snake || Boolean(you.cellar || you.carrying || you.line || you.kit!.cooking) || !nearHatch(you);
+  $("hatch").hidden=snake || Boolean(you.cellar || you.carrying || you.line || kit?.cooking) || !nearHatch(you);
   const safe=you.cellar ? "Safe underground" : !snake && cabinZone(you) ? (refuge(you) ? "Safe inside cabin" : "Safe · Porch") : now<you.spawnUntil ? "Invisible · Protected "+Math.ceil((you.spawnUntil-now)/1000)+" s" :
     !snake && !you.there && gateRefuge(you.x,you.z) ? (you.x>0 ? "Safe · Cross the gate to bank points" : "Safe trailhead") : "";
   $("protection").hidden=!safe;
@@ -1919,12 +1921,12 @@ function nowDrawn() {
   send({type:"here",drawn});
 }
 
-function frame() {
-  if (!running) return;
-  if (!you?.look && !you?.snake) {
-    frameId = requestAnimationFrame(frame);
-    return;
-  }
+/** Whether there is somebody to draw: the first view brings them. */
+const about=()=>running && Boolean(you?.look || you?.snake);
+
+/** What the player does, and what the screen says of it. */
+function act() {
+  if (!about()) return;
   if (you && !you.finished && !document.querySelector("dialog[open]")) {
     if (world) guide(you,world);
     const eyes = !you.cellar && world && world.view() === "eyes";
@@ -1990,6 +1992,10 @@ function frame() {
   }
   // The air runs on behind an open bag, and so do its bar and the breath.
   else if (you && !you.finished && world) far.tick(you,world.yaw());
+}
+
+function draw() {
+  if (!about()) return;
   if (you?.role) say(you);
   if (world && you?.role && !onItsWay(you) && !covered(you)) drawView(world,you);
   if (!drawn) requestAnimationFrame(nowDrawn);
@@ -1998,5 +2004,5 @@ function frame() {
     drawn=false;
     send({type:"here",drawn});
   }
-  frameId = requestAnimationFrame(frame);
 }
+const loop=createLoop([act,draw]);
