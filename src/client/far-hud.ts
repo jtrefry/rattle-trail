@@ -4,10 +4,9 @@
 import { atRange, RING } from "../layout.ts";
 import { setupStove } from "./stove.ts";
 import type { createAudio } from "./audio.ts";
-import type { Doable, Goal, Packable, Realm, ToTrail, View, You } from "./api.ts";
+import type { Doable, Packable, Realm, ToTrail, View, You } from "./api.ts";
 import { tap } from "./beat.ts";
 import { over } from "./brink.ts";
-import { drawGoal } from "./goal.ts";
 import { ailsOf, setupCare, TROUBLES } from "./care.ts";
 import { $, make } from "./dom.ts";
 import { sayCompany } from "./company.ts";
@@ -21,8 +20,8 @@ import { keyed } from "./keys.ts";
 import { called } from "./names.ts";
 import { directionArrow } from "./navigation.ts";
 import { nameHand } from "./press.ts";
+import { awake } from "./rings.ts";
 import { toLine } from "./worlds/painter.ts";
-import { drawOn } from "./draw-on.ts";
 import { humWords } from "./worlds/vesper/hum.ts";
 
 interface Tools {
@@ -232,7 +231,7 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
       }
       audio.wind(you.flight ? Math.hypot(you.flight.ahead,you.flight.climb) : 0);
       audio.flow(Boolean(you.hose));
-      const world=realm(), rings=you.there ? (world?.rings ?? []) : you.ring ? [[RING.x,RING.z] as const] : [];
+      const world=realm(), rings=you.there ? (world ? awake(world) : []) : you.ring ? [[RING.x,RING.z] as const] : [];
       const away=Math.min(Infinity,...rings.map(([x,z])=>Math.hypot(you.x-x,you.z-z)));
       audio.hum(Math.max(0,1-away/16)*(seen && ringHears(you,seen) ? 1 : .22));
     },
@@ -289,58 +288,3 @@ function overhead(you: You,view: View | null) {
 
 /** The nearest copy of `x`, in a world that comes round to itself. */
 export const near=(world: Realm,x: number,by: number)=>world.loops ? x+world.loops*Math.round((by-x)/world.loops) : x;
-
-const homeRing=({rings,camp}: Realm)=>[...rings].sort((a,b)=>Math.hypot(a[0]-camp.x,a[1]-camp.z)-Math.hypot(b[0]-camp.x,b[1]-camp.z))[0];
-/** What the marks on that map mean. */
-export const realmKey=(world: Realm,known: (id: string) => boolean)=>"You’re the white arrow. The gold circle by the camp is the ring home. "+(world.rings.length>1 ? "The broken one is a ring that leads on from here. " : "")+"Air is where the green dots are."+(world.ledges.some(one=>known(one.id)) ? " A hook is a place for a rope." : "");
-
-/** The map of a far world: its trails, its rings, and the places this player knows. */
-export function drawRealm(canvas: HTMLCanvasElement,world: Realm,you: You,known: (id: string) => boolean,goal: Goal | null,mark: (ctx: CanvasRenderingContext2D,x: number,z: number) => void) {
-  const [west,east,north,south]=world.ground as [number, number, number, number];
-  const xs=world.trails.flatMap(([a,,b])=>[a,b]).concat(you.x,world.camp.x), zs=world.trails.flatMap(([,a,,b])=>[a,b]).concat(you.z,world.camp.z);
-  const left=Math.max(west,Math.min(...xs)-60), right=Math.min(east,Math.max(...xs)+60), top=Math.max(north,Math.min(...zs)-60), low=Math.min(south,Math.max(...zs)+60);
-  // Half as wide on a phone, so that everything on it is twice as large.
-  const wide=innerWidth<700 ? 640 : 1280, scale=wide/Math.max(right-left,1);
-  canvas.width=wide;
-  canvas.height=Math.max(wide/4,Math.min(1100,(low-top)*scale));
-  const ctx=drawOn(canvas), x=(value: number)=>(value-left)*scale, z=(value: number)=>(value-top)*scale;
-  ctx.fillStyle="#17211f";
-  ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.strokeStyle="#ddc599";
-  ctx.lineWidth=4;
-  ctx.lineCap="round";
-  for (const [a,b,c,d] of world.trails) { ctx.beginPath(); ctx.moveTo(x(a),z(b)); ctx.lineTo(x(c),z(d)); ctx.stroke(); }
-  ctx.font="bold 24px system-ui";
-  ctx.textAlign="center";
-  const name=(text: string,px: number,pz: number)=>{ ctx.fillText(text,Math.max(110,Math.min(canvas.width-110,px)),pz<40 ? pz+34 : pz-16); };
-  for (const [px,pz] of world.sources) { ctx.fillStyle="#9fe8da"; ctx.beginPath(); ctx.arc(x(px),z(pz),5,0,7); ctx.fill(); }
-  for (const place of world.places) {
-    const met=known(place.id);
-    ctx.fillStyle=met ? "#ffd58c" : "#8fa79c";
-    ctx.beginPath(); ctx.arc(x(place.at.x),z(place.at.z),8,0,7); ctx.fill();
-    name(met ? place.name : "?",x(place.at.x),z(place.at.z));
-  }
-  // A ledge has a rope on it: a line down, and a loop at the end.
-  ctx.lineWidth=4;
-  ctx.strokeStyle=ctx.fillStyle="#e2c792";
-  for (const ledge of world.ledges.filter(one=>known(one.id))) {
-    const px=x(ledge.shelf.x), pz=z(ledge.shelf.z);
-    ctx.beginPath(); ctx.moveTo(px-9,pz-10); ctx.lineTo(px+4,pz-10); ctx.lineTo(px+4,pz+2); ctx.arc(px+4,pz+7,5,-Math.PI/2,Math.PI*1.4); ctx.stroke();
-    name(ledge.name,px,pz-2);
-  }
-  ctx.lineWidth=5;
-  for (const ring of world.rings) {
-    const [px,pz]=ring, home=ring===homeRing(world);
-    ctx.strokeStyle=home ? "#ffb656" : "#cfb4ff";
-    // Round ends would close the gaps again.
-    ctx.lineCap="butt";
-    ctx.setLineDash(home ? [] : [10,8.85]);
-    ctx.beginPath(); ctx.arc(x(px),z(pz),12,0,2*Math.PI); ctx.stroke();
-  }
-  ctx.setLineDash([]);
-  ctx.fillStyle="#ffb656";
-  name("Camp",x(world.camp.x),z(world.camp.z)+54);
-  if (you.there?.fallen) { ctx.fillStyle="#ff9f82"; ctx.beginPath(); ctx.arc(x(you.there.fallen.x),z(you.there.fallen.z),9,0,7); ctx.fill(); name("What you dropped",x(you.there.fallen.x),z(you.there.fallen.z)); }
-  if (goal) drawGoal(ctx,goal,x,z,scale);
-  mark(ctx,x(you.x),z(you.z));
-}

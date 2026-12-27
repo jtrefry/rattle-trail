@@ -1347,6 +1347,8 @@ pub struct Realm {
     round: Option<f64>,
     trails: Vec<(f64, f64, f64, f64)>,
     rings: Vec<(f64, f64)>,
+    /// Those of the rings that lead nowhere yet.
+    cold: Vec<(f64, f64)>,
     sources: Vec<(f64, f64)>,
     places: Vec<PlaceSeen>,
     creatures: Vec<String>,

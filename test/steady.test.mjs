@@ -9,7 +9,7 @@ import { missing as skip } from "../tools/chrome.mjs";
 import { SIX } from "../tools/stage/snakes.mjs";
 import { openStage } from "../tools/stage/stage.mjs";
 
-const X=5656, PICTURES=40, realm=()=>({id:"vesper",name:"vesper",ground:[5360,6640,-240,240],year:1e6,camp:{x:6000,z:0},breathes:false,trails:[],rings:[],sources:[],places:[],creatures:[],rides:[],scenes:[],gravity:1,things:[],ledges:[]});
+const X=5656, PICTURES=40, realm=()=>({id:"vesper",name:"vesper",ground:[5360,6640,-240,240],year:1e6,camp:{x:6000,z:0},breathes:false,trails:[],rings:[],cold:[],sources:[],places:[],creatures:[],rides:[],scenes:[],gravity:1,things:[],ledges:[]});
 
 test("a snake that lies still is there in every picture, from near and from far",{timeout:400000,skip},async()=>{
   // A busy card loses things by itself when edges are smooth, and this is about the game.

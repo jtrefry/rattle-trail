@@ -10,7 +10,7 @@ import { openStage } from "../tools/stage/stage.mjs";
 
 /** Where the middle of each world is. */
 const WORLDS={vesper:6000,plume:9000,thaw:12000,umbra:15000,hither:18000,yon:21000};
-const realm=id=>{ const x=WORLDS[id]; return {id,name:id,ground:[x-640,x+640,-640,640],year:1e6,camp:{x,z:0},breathes:false,trails:[[x-600,-600,x-560,-600]],rings:[],sources:[],places:[],creatures:[],rides:[],scenes:[],gravity:1,things:[],ledges:[]}; };
+const realm=id=>{ const x=WORLDS[id]; return {id,name:id,ground:[x-640,x+640,-640,640],year:1e6,camp:{x,z:0},breathes:false,trails:[[x-600,-600,x-560,-600]],rings:[],cold:[],sources:[],places:[],creatures:[],rides:[],scenes:[],gravity:1,things:[],ledges:[]}; };
 
 test("whatever the haze takes goes over into what stands behind it",{timeout:patience(400000),skip},async()=>{
   const stage=await openStage({width:200,height:130,smooth:false,realm});

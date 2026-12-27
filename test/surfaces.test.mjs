@@ -10,7 +10,7 @@ import { openStage } from "../tools/stage/stage.mjs";
 
 const at=id=>id==="vesper" ? 6000 : 15000;
 /** A world with only its ground, its sky, and what grows by itself. */
-const realm=id=>({id,name:id,ground:[at(id)-640,at(id)+640,-240,240],year:1e6,camp:{x:at(id),z:0},breathes:false,trails:[],rings:[],sources:[],places:[],creatures:[],rides:[],scenes:[],gravity:1,things:[],ledges:[]});
+const realm=id=>({id,name:id,ground:[at(id)-640,at(id)+640,-240,240],year:1e6,camp:{x:at(id),z:0},breathes:false,trails:[],rings:[],cold:[],sources:[],places:[],creatures:[],rides:[],scenes:[],gravity:1,things:[],ledges:[]});
 const SMALL={width:160,height:100,realm}, look=id=>[id,{x:at(id)-60,z:40,yaw:270},12];
 const held=stage=>stage.run("stage.cost()");
 /** Its own pictures, and those of its ledge, which every world shares. */

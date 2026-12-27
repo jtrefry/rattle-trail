@@ -190,7 +190,7 @@ Every open stone shows the star map first, with the way through in hand: on the 
 
 On a far world `around()` comes first: something to do there, with the air that the reader has. `Reader::reaches` counts the walk to it and the whole way home. When everything that is left is too far, the step is to go back to the camp for air. Only when nothing is left there does it say to go home first. What waits at home is said in one smaller line below, by `then()`.
 
-`Next::page()` is the leaf that says more about it, as `section/leaf`, or `map`, and becomes the button *Show me*. If the step leads to one place on this world, `goal.rt` says where that is, and the button opens the map, with a cross there. A phone scrolls to it.
+`Next::page()` is the leaf that says more about it, as `section/leaf`, or `map`, and becomes the button *Show me*. If the step leads to one place on this world, `goal.rt` says where that is, and the button opens the map, with a cross there. A phone scrolls to it. On the maps, `place-names.ts` keeps every name off the marks and off every other name, and a thin line leads to one that had to go far.
 
 Short of air, or with a snake close by, nothing else matters. The first page then says only that, and a red slip across the top of the book says it on every other page, with a button that closes the book.
 

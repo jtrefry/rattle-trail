@@ -1017,6 +1017,8 @@ pub fn world_json(world: &'static World) -> Option<String> {
     out.opt_num("round", world.site().and_then(|site| site.round()));
     out.raw("trails", &list(world.trails.iter().map(|(a, b, c, d)| array(&[*a, *b, *c, *d].map(number))).collect()));
     out.raw("rings", &list(world.rings.iter().map(|ring| spot(&ring.at)).collect()));
+    let cold = |ring: &&Ring| !ring.doors.iter().any(|door| leads(door, false));
+    out.raw("cold", &list(world.rings.iter().filter(cold).map(|ring| spot(&ring.at)).collect()));
     out.raw("sources", &list(far.sources.iter().map(spot).collect()));
     let places = far.places.iter().map(|place| {
         let mut out = Out::new();
@@ -1287,6 +1289,23 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The map and the ring itself say that a ring leads on only while there
+    /// is somewhere to go behind it.
+    #[test]
+    fn a_ring_is_cold_until_something_behind_it_is_ready() {
+        let told = |shut: bool| {
+            for (world, _, _) in far_worlds().filter(|(world, _, _)| world.is_open()) {
+                let rings = world.rings.iter().filter(|ring| ring.doors.iter().all(|door| !named(door.to).unwrap().is_open()));
+                let cold: Vec<String> = rings.map(|ring| format!("[{},{}]", number(ring.at.x), number(ring.at.z))).collect();
+                assert!(shut || cold.is_empty(), "{}", world.id);
+                assert!(world_json(world).unwrap().contains(&format!("\"cold\":[{}]", cold.join(","))), "{}: {cold:?}", world.id);
+            }
+        };
+        told(true);
+        crate::game::worlds::show_every_world();
+        told(false);
     }
 
     /// Beside a ring with full tanks nobody is told to turn back, and from

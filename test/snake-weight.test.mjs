@@ -8,7 +8,7 @@ import { missing as skip, patience } from "../tools/chrome.mjs";
 import { SIX } from "../tools/stage/snakes.mjs";
 import { openStage } from "../tools/stage/stage.mjs";
 
-const X=5656, realm=()=>({id:"vesper",name:"vesper",ground:[5360,6640,-240,240],year:1e6,camp:{x:6000,z:0},breathes:false,trails:[],rings:[],sources:[],places:[],creatures:[],rides:[],scenes:[],gravity:1,things:[],ledges:[]});
+const X=5656, realm=()=>({id:"vesper",name:"vesper",ground:[5360,6640,-240,240],year:1e6,camp:{x:6000,z:0},breathes:false,trails:[],rings:[],cold:[],sources:[],places:[],creatures:[],rides:[],scenes:[],gravity:1,things:[],ledges:[]});
 /** From this many meters away: the most triangles and calls that one snake may cost, with its shadow. */
 const PHONE=[[3,6000,3],[12,1500,2],[45,750,2]], DESK=[[3,60000,3],[12,7000,3],[60,750,2]];
 

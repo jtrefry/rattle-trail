@@ -39,6 +39,7 @@ import { lasting } from "./lasting.ts";
 import type { Sight } from "./sights.ts";
 import { WAKES } from "../layout.ts";
 import { makeEvents } from "./events/index.ts";
+import { isCold } from "./rings.ts";
 import { campTent } from "./worlds/camp.ts";
 import { airWell, grain, lump, matte, put, ringStones, stoneRing, weld } from "./worlds/props.ts";
 import type { Size } from "./worlds/props.ts";
@@ -635,7 +636,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       const heard=ringHears(you,view);
       rings.forEach(({glow},i)=>{
         const [x,z]=realm.rings[i]!;
-        glow.emissiveIntensity=glowing(Math.hypot(x-focus.x,z-focus.z),heard,now.time);
+        glow.emissiveIntensity=isCold(realm,[x,z]) ? 0 : glowing(Math.hypot(x-focus.x,z-focus.z),heard,now.time);
       });
       sources.forEach((source,i)=>source.show(there.full.includes(i),now));
       // Some have stopped to look at something. Then their clock is behind ours, but not that of one that carries somebody.

@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { slow as skip } from "../tools/chrome.mjs";
 import { openStage } from "../tools/stage/stage.mjs";
 
-const X=15000, realm=id=>({id,name:id,ground:[X-640,X+640,-240,240],year:1e6,camp:{x:X,z:0},breathes:false,trails:[],rings:[],sources:[],places:[],creatures:["tapper"],rides:[],scenes:[],gravity:1,things:[],ledges:[]});
+const X=15000, realm=id=>({id,name:id,ground:[X-640,X+640,-240,240],year:1e6,camp:{x:X,z:0},breathes:false,trails:[],rings:[],cold:[],sources:[],places:[],creatures:["tapper"],rides:[],scenes:[],gravity:1,things:[],ledges:[]});
 /** One of every kind of eye, and whatever else is drawn in a way of its own. */
 const LOOKS=[{pupil:"slit",rare:"albino"},{pupil:"galaxy",rare:"goldenRattle"},{pupil:"star",rare:"splitRattle"},{pupil:"ember",finish:"plume"},{pupil:"round",finish:"umbra"},{pupil:"wide",finish:"vesper",size:3},{pupil:"slit",finish:"thaw",stage:"newborn"}];
 const snake=(i,x,z)=>({palette:"cream",pattern:"diamond",contrast:"high",headMark:"mask",belly:"rose",eye:"red",tailBand:"single",rattleCount:7,build:"medium",size:1,...LOOKS[i%LOOKS.length],

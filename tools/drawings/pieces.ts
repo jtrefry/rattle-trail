@@ -102,7 +102,7 @@ const PIECES: Record<string, () => Sitter | Promise<Sitter>>={
     const ground=new THREE.PlaneGeometry(wide,deep,130,116).rotateX(-Math.PI/2), at=ground.attributes.position!, shades=new Float32Array(3*at.count), shade=new THREE.Color();
     // The front rows, where somebody has saved a place, and only as much of them as goes on a page.
     const near=object.children.at(-1)!.position, cx=Math.max(west-x+wide/2,near.x+wide*.18), cz=near.z;
-    for (let i=0;i<at.count;i++) { const px=at.getX(i)+cx, pz=at.getZ(i)+cz; const low=dent(px+x,pz+z); at.setXYZ(i,px,low*1.6,pz); shade.set(0xd69c6c).multiplyScalar(1+3.2*Math.min(.06,low)).toArray(shades,3*i); }
+    for (let i=0;i<at.count;i++) { const px=at.getX(i)+cx, pz=at.getZ(i)+cz; const low=dent(px+x,pz+z); at.setXYZ(i,px,low*1.6,pz); shade.set(0xd8c0a2).multiplyScalar(1+3.2*Math.min(.06,low)).toArray(shades,3*i); }
     ground.setAttribute("color",new THREE.BufferAttribute(shades,3));
     // Its edge goes in and out, as if somebody had stopped drawing there.
     const faces=ground.index!, within=(i: number)=>{ const a=(at.getX(i)-cx)/wide*2, b=(at.getZ(i)-cz)/deep*2, turn=Math.atan2(b,a); return Math.hypot(a,b)<.9+.05*Math.sin(turn*5)+.03*Math.sin(turn*11+1); };

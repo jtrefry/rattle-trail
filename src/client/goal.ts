@@ -44,5 +44,8 @@ export function drawGoal(ctx: CanvasRenderingContext2D,{x:east,z:south,about}: G
   ctx.fillText("Next",middle,line);
   ctx.restore();
   const word={left:middle-22*dot,right:middle+22*dot,top:line-13*dot,bottom:line+4*dot};
-  return about ? [word] : [word,{left:px-arm,right:px+arm,top:pz-arm,bottom:pz+arm}];
+  if (!about) return [word,{left:px-arm,right:px+arm,top:pz-arm,bottom:pz+arm}];
+  // A name may stand inside the circle or outside, and not on its line.
+  const rim=Array.from({length:24},(_,i): Box=>{ const turn=i*Math.PI/12, at=px+round*Math.cos(turn), down=pz+round*.95*Math.sin(turn), half=round*.13+2*dot; return {left:at-half,right:at+half,top:down-half,bottom:down+half}; });
+  return [word,...rim];
 }
