@@ -65,8 +65,8 @@ export function storyPicture(id: string,pieces: Piece[]): SVGElement | null {
   return svg;
 }
 
-/** Beside its name there is room for one thing only: the last piece of it that somebody has found. */
+/** Beside its name there is room for one thing only: the last piece of it that somebody has found, and that is not too flat to be seen so small. */
 export function storyStamp(id: string,pieces: Piece[]): Node | null {
-  const picture=PICTURES[id], last=Object.keys(picture?.spots ?? {}).filter(name=>pieces.some(piece=>piece.id===name)).pop();
+  const spots=Object.entries(PICTURES[id]?.spots ?? {}), last=spots.filter(([name,spot])=>!spot[3] && pieces.some(piece=>piece.id===name)).pop()?.[0];
   return last ? drawing(`story-${id}-${last}`,120,105) : null;
 }
