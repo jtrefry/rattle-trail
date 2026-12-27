@@ -373,6 +373,7 @@ mod tests {
 
     #[test]
     fn whoever_leaves_in_the_middle_has_the_end_wherever_they_are_by_then() {
+        crate::game::worlds::show_every_world();
         let through = |game: &mut Game| {
             let run = &mut game.player_mut(1).unwrap().run;
             run.visits.insert("yon".to_owned(), 1.0);

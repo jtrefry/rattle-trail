@@ -22,6 +22,8 @@ flowchart LR
 
 Far worlds are closed unless the server runs with `WORLDS=on`. With it off, the ring is not drawn, no message about worlds is sent, and `GET /worlds/{id}` answers 404.
 
+**Each world opens when it is ready.** Its file says `open: false` until then, and rules ask `World::is_open`. Nobody hears of a closed world: no ring leads to it, and the journal, the next step, the stove, and the website leave it out, with the tonic that opens it. What that tonic needs can be gathered already, and a stove keeps it. A ring with nothing open behind it says that something is there, and is not ready. `nobody_hears_of_a_world_that_is_not_ready` in `server/src/game/path.rt` goes everywhere and reads everything. Vesper is open. Plume, Thaw, Umbra, Hither, Yon, and the hall are not, and each comes with a pull request of its own. To work on one, run a practice server with `WORLDS=all`.
+
 ## What a world owns
 
 | File | What it holds |

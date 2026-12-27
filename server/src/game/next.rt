@@ -209,6 +209,11 @@ fn been(world: &World, profile: &Profile) -> bool {
     world.far.is_none() || profile.visits.contains_key(world.id)
 }
 
+/// Whether some world that has a page in the journal is not ready yet.
+fn more_to_come() -> bool {
+    WORLDS.iter().any(|world| world.pages.is_some() && !world.is_open())
+}
+
 /// Something is brewed, and nobody has gone through with it.
 fn through(profile: &Profile) -> Option<Next> {
     let brewed = |tonic: &str| profile.tonics.iter().any(|id| id == tonic);
@@ -219,7 +224,7 @@ fn through(profile: &Profile) -> Option<Next> {
         };
         WORLDS.iter().copied().filter(|world| been(world, profile)).find_map(ring)
     };
-    PATH.iter().filter_map(|id| named(id)).filter(|world| !been(world, profile)).find_map(go)
+    PATH.iter().filter_map(|id| named(id)).filter(|world| world.is_open() && !been(world, profile)).find_map(go)
 }
 
 /// The next tonic, or what it lacks. With `last`, that may be the last one.
@@ -388,6 +393,7 @@ impl Next {
                 }
             }
             Next::Breathe(from, camp) => format!("There is not enough air left for anything far away. Go back to the camp, {} here. Your tanks fill up there by themselves.", way(from, camp)),
+            Next::Finished if more_to_come() => "You have found all there is so far, and met everybody. More is on its way. Until it is here, bring somebody new. They will not believe a word of it.".to_owned(),
             Next::Finished => "There is nothing left to find, and nobody left to meet. So bring somebody new. They will not believe a word of it.".to_owned(),
         }
     }
@@ -542,6 +548,7 @@ mod tests {
 
     #[test]
     fn there_is_always_one_next_step_from_new_to_finished() {
+        crate::game::worlds::show_every_world();
         let (told, profile) = walk(true, false);
         // Nobody is sent to do the same thing twice running.
         for pair in told.windows(2) {
@@ -555,6 +562,24 @@ mod tests {
             }
         }
         assert_eq!(profile.tonics.len(), TONICS.len());
+    }
+
+    /// The worlds come one at a time, and until the last there is an end too.
+    #[test]
+    fn whoever_has_done_all_that_is_ready_hears_that_more_is_on_its_way() {
+        let (told, profile) = walk(true, false);
+        assert!(told.last().unwrap().contains("More is on its way"), "{:?}", told.last());
+        for world in PATH.iter().filter_map(|id| named(id)) {
+            assert_eq!(been(world, &profile), world.is_open(), "{}", world.id);
+        }
+        // Everything they were asked for can be found where they can go.
+        let ready: Vec<&str> = WORLDS.iter().filter(|world| world.is_open()).map(|world| world.id).collect();
+        for known in &profile.known {
+            assert!(ready.iter().any(|id| known.starts_with(&format!("{id}/"))), "{known}");
+        }
+        for tonic in &TONICS {
+            assert_eq!(profile.tonics.iter().any(|id| id == tonic.id), tonic.leads(), "{}", tonic.name);
+        }
     }
 
     /// A server without rings has an end as well, and never speaks of them.
@@ -577,6 +602,7 @@ mod tests {
     /// Nobody is told of a cabin or a gate that is not where they stand.
     #[test]
     fn whoever_is_away_is_told_the_way_home_first() {
+        crate::game::worlds::show_every_world();
         let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
         let mut profile = game.profile("aa");
         for world in WORLDS.iter().filter(|world| world.far.is_some()) {
@@ -607,7 +633,7 @@ mod tests {
                 steps += 1;
                 assert!(steps < 200, "{} never ends", world.id);
             }
-            assert!(steps >= 8 || !world.open || world.id == "hall", "{}: only {steps} steps", world.id);
+            assert!(steps >= 8 || !world.is_open() || world.id == "hall", "{}: only {steps} steps", world.id);
             assert!(told(&profile).starts_with("First go home, through the ring. Cross the valley"), "{}", told(&profile));
             assert!(then(&at(&profile, world.id, true, false)).is_none());
             // What they found here can go into a pot, and that is at home too.

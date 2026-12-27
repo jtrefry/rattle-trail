@@ -1001,7 +1001,8 @@ mod tests {
 
     #[test]
     fn every_far_world_has_an_event_and_it_comes_where_people_are() {
-        for world in crate::game::worlds::WORLDS.iter().filter(|world| world.far.is_some() && world.open) {
+        crate::game::worlds::show_every_world();
+        for world in crate::game::worlds::WORLDS.iter().filter(|world| world.far.is_some() && world.is_open()) {
             let mut game = trail(7);
             put(&mut game, 1, world.id, 12.0, 0.0);
             let mut seen = 0;

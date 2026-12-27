@@ -13,7 +13,7 @@ use super::legend::{is_night, pay, Pay};
 use super::names::someone;
 use super::out::Out;
 use super::kit::TOO_BRIGHT;
-use super::pack::ingredient_by;
+use super::pack::{ingredient_by, wanted};
 use super::wear::found_in;
 use super::state::{Game, Key, Player, SnakeRef, Stance};
 use super::terrain::rise;
@@ -1106,7 +1106,8 @@ impl Game {
         let Some(player) = self.player_mut(key).filter(|player| open && player.run.needs(id)) else { return };
         player.run.bundle.push(id);
         if let Some(thing) = ingredient_by(id) {
-            self.notice(key, &format!("{}. Bring it to a cabin stove.", thing.name));
+            let then = if wanted(id) { "Bring it to a cabin stove." } else { "Nothing asks for it yet, but a cabin stove will keep it." };
+            self.notice(key, &format!("{}. {then}", thing.name));
         }
     }
 
@@ -1720,6 +1721,7 @@ mod tests {
     /// always go on to the next one.
     #[test]
     fn every_open_world_can_be_reached_from_the_valley() {
+        crate::game::worlds::show_every_world();
         let mut reached: Vec<&'static World> = WORLDS.into_iter().filter(|world| world.far.is_none()).collect();
         let mut tonics: Vec<&str> = Vec::new();
         loop {
@@ -1733,7 +1735,7 @@ mod tests {
             };
             let brewed: Vec<&str> = TONICS.iter().filter(|tonic| tonic.needs.iter().all(have)).map(|tonic| tonic.id).collect();
             tonics = brewed;
-            for world in WORLDS.into_iter().filter(|world| world.open && world.far.is_some()) {
+            for world in WORLDS.into_iter().filter(|world| world.is_open() && world.far.is_some()) {
                 let door = |from: &&'static World| {
                     let mut doors = from.rings.iter().flat_map(|ring| ring.doors.iter());
                     doors.any(|door| door.to == world.id && !door.shortcut && (door.tonic.is_empty() || tonics.contains(&door.tonic)))
@@ -1746,7 +1748,7 @@ mod tests {
                 break;
             }
         }
-        for world in WORLDS.into_iter().filter(|world| world.open) {
+        for world in WORLDS.into_iter().filter(|world| world.is_open()) {
             assert!(reached.iter().any(|other| other.id == world.id), "nobody can get to {}: {tonics:?}", world.id);
             // And from each of them there is a way straight home.
             let home = |door: &Door| door.to == "valley" && door.tonic.is_empty();

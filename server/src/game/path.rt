@@ -13,7 +13,7 @@ mod tests {
     use crate::game::goods::{find_by, Find};
     use crate::game::height::Lift;
     use crate::game::moments::{At, Gives, Kind, Moment, When};
-    use crate::game::pack::{Ingredient, TONICS};
+    use crate::game::pack::{tonic_by, Ingredient, TONICS};
     use crate::game::state::{Cover, Game, Key, SnakeRef, Spot, Stance};
     use crate::game::store::{write_batch, Store};
     use crate::game::trail::Known;
@@ -83,7 +83,7 @@ mod tests {
             for door in here.rings.iter().flat_map(|ring| ring.doors.iter()) {
                 let tonic = door.tonic.is_empty() || player.run.tonics.iter().any(|id| id == door.tonic);
                 let known = !door.shortcut || player.run.visits.contains_key(door.to);
-                let next = WORLDS.into_iter().find(|other| other.id == door.to && other.open);
+                let next = WORLDS.into_iter().find(|other| other.id == door.to && other.is_open());
                 if let Some(next) = next.filter(|next| tonic && known && !seen.contains(&next.id)) {
                     seen.push(next.id);
                     let mut longer = way.clone();
@@ -297,6 +297,7 @@ mod tests {
     /// Cross the valley, as everybody does first. Then brew each tonic, go
     /// where it leads, and hear every story to its end.
     fn go_all_the_way(game: &mut Game) {
+        crate::game::worlds::show_every_world();
         let account = game.player(1).unwrap().account.clone();
         cross_the_valley(game, &account);
         for tonic in &TONICS {
@@ -311,7 +312,7 @@ mod tests {
             travel(game, world);
         }
         // Every story can be read to its end, and the last of them is here.
-        for world in WORLDS.into_iter().filter(|world| world.open) {
+        for world in WORLDS.into_iter().filter(|world| world.is_open()) {
             for moment in world.moments.iter().filter(|moment| matches!(moment.kind, Kind::Story | Kind::Trace | Kind::Ending)) {
                 if !matches!(moment.at, At::With(_)) || world.far.is_some() {
                     have(game, world, moment);
@@ -323,6 +324,7 @@ mod tests {
 
     #[test]
     fn a_new_player_can_get_all_the_way_to_the_slot_in_the_hallway() {
+        crate::game::worlds::show_every_world();
         let mut game = newcomer("aa", Store::memory(), 1.8e12);
         go_all_the_way(&mut game);
         // And all of it is still there tomorrow.
@@ -357,6 +359,7 @@ mod tests {
     /// Nobody gave this guide anything. They have been everywhere themselves.
     #[test]
     fn whoever_got_all_the_way_can_take_a_new_hiker_along() {
+        crate::game::worlds::show_every_world();
         let mut game = newcomer("aa", Store::memory(), 1.8e12);
         go_all_the_way(&mut game);
         travel(&mut game, WORLDS[0]);
@@ -385,6 +388,68 @@ mod tests {
         assert!(guest.has_seen("vesper") && !guest.visits.contains_key("vesper") && guest.tonics.is_empty());
         // The guide has done all that a day in the valley asks first.
         assert!(["find", "bank", "cross"].iter().all(|deed| game.profile("aa").tally.contains_key(*deed)));
+    }
+
+    /// Whether a text has this name in it, and not only its letters.
+    fn names(text: &str, name: &str) -> bool {
+        let letter = |found: Option<char>| found.map_or(false, |c| c.is_alphanumeric());
+        text.match_indices(name).any(|(i, _)| !letter(text[..i].chars().last()) && !letter(text[i + name.len()..].chars().next()))
+    }
+
+    /// They come one at a time, each when it is ready. Until then nobody hears
+    /// of one, nor of the tonic that opens it, whatever they do elsewhere.
+    #[test]
+    fn nobody_hears_of_a_world_that_is_not_ready() {
+        let shut: Vec<&'static World> = WORLDS.into_iter().filter(|world| !world.is_open()).collect();
+        let tonics = TONICS.iter().filter(|tonic| !tonic.leads()).map(|tonic| tonic.name);
+        let secret: Vec<&'static str> = shut.iter().map(|world| world.name).chain(tonics).collect();
+        let quiet = |what: &str, text: &str| {
+            for name in &secret {
+                let at = text.find(name).unwrap_or(0);
+                assert!(!names(text, name), "{what} speaks of {name}: {}", text.chars().skip(at.saturating_sub(200)).take(400).collect::<String>());
+            }
+        };
+        // All that is written of the worlds that are ready.
+        for world in WORLDS.into_iter().filter(|world| world.is_open()) {
+            for moment in world.every() {
+                let mut all = vec![moment.act, moment.says, moment.wobble, moment.hint];
+                all.extend(moment.again.iter().flat_map(|again| [again.act, again.says]));
+                quiet(&format!("{}/{}", world.id, moment.id), &all.join(" | "));
+            }
+            let Some(pages) = world.pages else { continue };
+            let mut all = vec![pages.line, pages.star, pages.real, pages.bent, pages.sky, pages.air, pages.danger, pages.look, pages.story.0, pages.story.1, pages.wobble];
+            all.extend(pages.places.iter().chain(pages.bring).flat_map(|(one, other)| [*one, *other]));
+            all.extend(pages.beside.iter().flat_map(|(one, other, more)| [*one, *other, *more]));
+            all.extend(pages.hours.iter().map(|(_, said)| *said));
+            all.extend(pages.lives.iter().map(|life| life.name));
+            quiet(&format!("the page of {}", world.id), &all.join(" | "));
+        }
+        // And all that somebody is told who goes everywhere and gathers everything.
+        let mut game = newcomer("aa", Store::memory(), 1.8e12);
+        cross_the_valley(&mut game, "aa");
+        for tonic in TONICS.iter().filter(|tonic| tonic.leads()) {
+            for thing in tonic.needs {
+                gather(&mut game, thing);
+                brew(&mut game);
+            }
+            travel(&mut game, WORLDS.into_iter().find(|world| world.id == tonic.world).unwrap());
+        }
+        for world in WORLDS.into_iter().filter(|world| world.is_open()) {
+            for moment in world.moments {
+                let known = matches!(moment.kind, Kind::Story | Kind::Trace | Kind::Ending) && (!matches!(moment.at, At::With(_)) || world.far.is_some());
+                // The last bargain needs a vial from every world.
+                let vials = moment.when.iter().all(|when| !matches!(when, When::Vial(id) if !tonic_by(id).unwrap().leads()));
+                if vials && (known || matches!(moment.gives, Gives::Ingredient(_))) {
+                    have(&mut game, world, moment);
+                }
+            }
+        }
+        brew(&mut game);
+        let profile = game.profile("aa");
+        assert!(profile.steeped.len() > 4 && profile.tonics.iter().all(|id| tonic_by(id).unwrap().leads()), "{:?}", profile.tonics);
+        quiet("the journal", &game.book_json("aa"));
+        quiet("the legend", &game.legend_json("aa"));
+        quiet("a message", &format!("{:?}", game.outbox));
     }
 
     /// For somebody who wants to be that player in a browser. It does nothing

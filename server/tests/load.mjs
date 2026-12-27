@@ -4,7 +4,8 @@
 // their own step.
 //   node server/tests/load.mjs http://127.0.0.1:8787 [players] [seconds] [worlds]
 // With a list of far worlds, such as vesper,thaw, the players spread out over
-// those. The server must run with WORLDS=on.
+// those. The server must run with WORLDS=on, or with WORLDS=all for those that
+// are not ready.
 const [base="http://127.0.0.1:8787",players="50",seconds="12",worlds=""]=process.argv.slice(2);
 const far=worlds ? worlds.split(",") : [];
 const waits=[];

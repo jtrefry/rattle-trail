@@ -431,8 +431,9 @@ mod tests {
 
     #[test]
     fn every_far_world_asks_for_what_can_be_done_there() {
+        crate::game::worlds::show_every_world();
         let mut ids: Vec<&str> = Vec::new();
-        for world in WORLDS.iter().filter(|world| world.far.is_some() && world.open) {
+        for world in WORLDS.iter().filter(|world| world.far.is_some() && world.is_open()) {
             let asks = asks_of(world.id).unwrap_or_else(|| panic!("{} asks for nothing", world.id));
             let far = world.far.unwrap();
             assert!(asks.days.iter().all(|group| !group.is_empty()));

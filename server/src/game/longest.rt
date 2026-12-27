@@ -419,6 +419,7 @@ mod tests {
     /// Over the fog on Plume the watch waits, and it goes on in the fog.
     #[test]
     fn on_plume_only_the_fog_counts_and_the_clock_says_so() {
+        crate::game::worlds::show_every_world();
         let plume = named("plume").unwrap();
         let camp = plume.far.unwrap().camp;
         // Somewhere near the camp that the fog never leaves.

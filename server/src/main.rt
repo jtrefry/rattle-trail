@@ -56,6 +56,9 @@ fn run() -> Result<(), String> {
     let listen = address.to_socket_addrs().ok().and_then(|mut all| all.next()).ok_or(format!("{address} is no address"))?;
     let play = if config.practice { "practice" } else { "live" };
     axum::log(&format!("rattle-trail: {} trail, {play}", config.name));
+    if config.every_world {
+        game::worlds::show_every_world();
+    }
     let world = World::open(config)?;
     World::start(&world)?;
     let app = App { world: world.clone(), pages: Arc::new(pages) };

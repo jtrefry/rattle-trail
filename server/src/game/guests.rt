@@ -938,6 +938,7 @@ mod tests {
 
     #[test]
     fn a_guest_has_the_right_things_and_not_one_tank_too_many() {
+        crate::game::worlds::show_every_world();
         for (to, kit) in [("vesper", ["canteen", "coat"]), ("plume", ["lamp", "rope"]), ("thaw", ["coat", "canteen"])] {
             let mut game = ring();
             // They came home with these from another world.
@@ -1016,6 +1017,7 @@ mod tests {
 
     #[test]
     fn nobody_comes_out_inside_somebody_else() {
+        crate::game::worlds::show_every_world();
         for to in ["vesper", "hall"] {
             let mut game = ring();
             let whole = game.profile("aa");
@@ -1079,6 +1081,7 @@ mod tests {
     /// Only being out together is guiding, whatever the air is like.
     #[test]
     fn a_guide_is_paid_for_the_walk_and_not_for_the_ring() {
+        crate::game::worlds::show_every_world();
         // Beside them, at camp the whole time, and off on a walk of their own.
         for (guide, together) in [(Some(3.0), true), (Some(24.0), true), (None, false), (Some(60.0), false)] {
             let mut game = ring();
@@ -1126,6 +1129,7 @@ mod tests {
 
     #[test]
     fn the_last_ring_takes_no_guest() {
+        crate::game::worlds::show_every_world();
         for tied in [true, false] {
             let mut game = ring();
             if tied {

@@ -220,7 +220,7 @@ mod tests {
                         assert!(told(&game, ANN, "went to camp without you"), "{}", moment.id);
                     }
                     Gives::Ingredient(id) => {
-                        assert!(player.run.bundle.contains(&id) && told(&game, ANN, "Bring it to a cabin stove"), "{}", moment.id);
+                        assert!(player.run.bundle.contains(&id) && told(&game, ANN, "a cabin stove"), "{}", moment.id);
                     }
                     _ => continue,
                 }

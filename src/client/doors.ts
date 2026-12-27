@@ -60,6 +60,8 @@ export function setupDoors({send,expect,pack,look}: Tools) {
 
   /** Tying on to a guide, or being one, and the stones. */
   function choices({company,offers,ring}: You) {
+    // A ring to a world that is not ready has no stones to press.
+    if (ring && !ring.length && !company?.tied) return [say("The ring is cold. What is on the other side is not ready yet")];
     const doors=ring ?? [], first=(name: string)=>called(name,"The hiker beside you");
     if (company?.tied) return company.part==="guide" ? [say(first(company.name)+" picks the stone, and you both go. The Outfitter packs for you"),untie()] :
       [...stones(doors,called(company.name)),untie()];
@@ -75,8 +77,8 @@ export function setupDoors({send,expect,pack,look}: Tools) {
   /** Draw what this player can do at the ring. */
   function draw(you: You) {
     now=you;
-    const box=$("doors"), doors=you.role==="hiker" ? you.ring ?? [] : [], key=JSON.stringify([doors,you.offers,you.company?.at ? null : you.company]);
-    box.hidden=!doors.length;
+    const box=$("doors"), ring=you.role==="hiker" ? you.ring : undefined, doors=ring ?? [], key=JSON.stringify([ring,you.offers,you.company?.at ? null : you.company]);
+    box.hidden=!ring;
     if (box.dataset.key===key) return;
     box.dataset.key=key;
     const focus=[...box.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement);

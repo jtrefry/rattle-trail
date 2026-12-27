@@ -331,10 +331,10 @@ impl Game {
         out.time("now", self.now);
         let at_hand = self.stones_open(account);
         let worlds = PATH.iter().filter(|_| far).filter_map(|id| super::worlds::named(id));
-        let pages = worlds.filter(|world| open_to(world, &profile) || at_hand.contains(&world.id)).filter_map(|world| page(world, &profile));
+        let pages = worlds.filter(|world| world.is_open()).filter(|world| open_to(world, &profile) || at_hand.contains(&world.id)).filter_map(|world| page(world, &profile));
         out.raw("worlds", &array(&pages.collect::<Vec<_>>()));
         // There is always one more, until there is not.
-        let left = far && PATH.iter().filter_map(|id| super::worlds::named(id)).any(|world| world.far.is_some() && !open_to(world, &profile));
+        let left = far && PATH.iter().filter_map(|id| super::worlds::named(id)).any(|world| world.is_open() && world.far.is_some() && !open_to(world, &profile));
         out.bool("more", left);
         self.written::<Book>(out.finish())
     }
@@ -770,6 +770,7 @@ mod tests {
     /// The map is there for every stone that is open to somebody, at any ring.
     #[test]
     fn whoever_stands_at_an_open_stone_has_a_map_of_where_it_leads() {
+        crate::game::worlds::show_every_world();
         let mut game = camp();
         game.practice = true;
         game.join(1, "aa", &json::from_str(r#"{"role":"hiker"}"#).unwrap(), Known::default());

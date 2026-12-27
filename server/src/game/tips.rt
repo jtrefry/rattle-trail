@@ -255,13 +255,14 @@ mod tests {
 
     #[test]
     fn a_tip_is_about_the_world_that_somebody_is_in() {
+        crate::game::worlds::show_every_world();
         // What only the valley has.
         let valley = ["cabin", "river", "gate", " log", "brush"];
         for tip in TIPS.iter().filter(|tip| matches!(tip.place, Where::Far | Where::On(_))) {
             let text = tip.text.to_lowercase();
             assert!(!valley.iter().any(|word| text.contains(word)), "{}: {}", tip.id, tip.text);
         }
-        for world in WORLDS.iter().filter(|world| world.open && world.far.is_some()) {
+        for world in WORLDS.iter().filter(|world| world.is_open() && world.far.is_some()) {
             let own = |after: &str| TIPS.iter().filter(|tip| tip.place == Where::On(world.id) && tip.after == after).count();
             assert_eq!(own("arrive"), 1, "{} has one tip about the thing that is different there", world.id);
             // The Hall has no end that anybody could walk against.

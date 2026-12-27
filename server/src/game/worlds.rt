@@ -50,12 +50,21 @@ pub static WORLDS: [&World; 11] = [
     &gray::WORLD,
 ];
 
+/// Set once, before anybody plays, on a practice trail for whoever builds a
+/// world that is not ready.
+static EVERY_WORLD: OnceLock<bool> = OnceLock::new();
+
+/// Let practice hikers into the worlds that are not ready too.
+pub fn show_every_world() {
+    EVERY_WORLD.get_or_init(|| true);
+}
+
 pub struct World {
     /// Its name in records and messages. Never change it.
     pub id: &'static str,
     pub name: &'static str,
-    /// Whether players can go there. One that is not ready opens only in
-    /// practice, on your own machine.
+    /// Whether it is ready for players. Ask [`World::is_open`], because on your
+    /// own machine you can see the others too, with `WORLDS=all`.
     pub open: bool,
     /// Where anyone may stand. No two worlds share ground.
     pub ground: Area,
@@ -623,6 +632,12 @@ pub fn survey(world: &World) {
 }
 
 impl World {
+    /// Whether anybody can go there now. If not, nothing may lead or point to
+    /// it, and nobody should hear of it by name.
+    pub fn is_open(&self) -> bool {
+        self.open || (self.id != "gray" && EVERY_WORLD.get().is_some())
+    }
+
     pub fn is(&self, other: &World) -> bool {
         self.id == other.id
     }

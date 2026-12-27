@@ -24,6 +24,8 @@ pub struct Config {
     pub origin: String,
     /// Open the stone ring, and the worlds beyond it. Off unless `WORLDS=on`.
     pub worlds: bool,
+    /// And the worlds that are not ready, with `WORLDS=all`. Only in practice.
+    pub every_world: bool,
     /// Where the practice clock begins: a world, and how far through its year.
     pub at: Option<(String, f64)>,
 }
@@ -62,6 +64,10 @@ impl Config {
         if session_key.is_empty() && practice {
             session_key = b"local practice needs no secret at all".to_vec();
         }
+        let worlds = text("WORLDS");
+        if worlds == "all" && !practice {
+            return Err("WORLDS=all opens worlds that are not ready, on a practice trail and on no other".to_string());
+        }
         let at = text("TRAIL_AT");
         if !at.is_empty() && !practice {
             return Err("TRAIL_AT moves the clock of a practice trail, and of no other".to_string());
@@ -88,7 +94,8 @@ impl Config {
             api_key,
             session_key,
             origin,
-            worlds: text("WORLDS") == "on",
+            worlds: worlds == "on" || worlds == "all",
+            every_world: worlds == "all",
             at: moment(&at),
         })
     }

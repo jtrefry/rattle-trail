@@ -65,7 +65,7 @@ pub const SUNRISE: Moment = Moment {
 
 pub const SERIAL: Moment = Moment {
     when: &[When::Here("steps")],
-    says: "One of you on every step of the Sunstair, and the sun all the way up. For one minute you could see the whole of the second ring, the one that goes to Thaw. It is much larger than anybody had told you. And on the rim, very small, is a serial number.",
+    says: "One of you on every step of the Sunstair, and the sun all the way up. For one minute you could see the whole of the second ring, the one out on the ice. It is much larger than anybody had told you. And on the rim, very small, is a serial number.",
     wobble: "number two. so who has number one",
     scene: 8.6,
     steps: &[step("goes", 0.0), tells("reads", 2.6), step("back", 6.4)],

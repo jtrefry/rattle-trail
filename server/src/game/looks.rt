@@ -552,7 +552,8 @@ mod tests {
 
     #[test]
     fn everything_that_stands_or_walks_on_a_world_has_a_name() {
-        for world in WORLDS.iter().filter(|world| world.open) {
+        crate::game::worlds::show_every_world();
+        for world in WORLDS.iter().filter(|world| world.is_open()) {
             let mut kinds: Vec<&str> = world.things().iter().map(|thing| thing.kind).collect();
             if let Some(far) = world.far {
                 kinds.extend(far.creatures.iter().map(|creature| creature.id));

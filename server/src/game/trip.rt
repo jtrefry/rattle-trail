@@ -302,7 +302,7 @@ pub fn opens(player: &Player, door: &Door) -> bool {
 
 /// Whether there is anywhere to go behind a door yet.
 pub fn leads(door: &Door, practice: bool) -> bool {
-    named(door.to).map_or(false, |world| world.open || practice)
+    named(door.to).map_or(false, |world| world.is_open() || (practice && world.id == "gray"))
 }
 
 /// Whether this is the last ring, and this player is only somebody's guest.
@@ -431,7 +431,7 @@ impl Game {
         let mut profile = self.profile(&account);
         let first = !profile.has_seen(world.id);
         // Where nobody has to breathe, there is nothing to learn or to pack for.
-        let needs_air = |id: &str| named(id).map_or(false, |world| world.open && world.far.map_or(false, |far| far.breathes));
+        let needs_air = |id: &str| named(id).map_or(false, |world| world.is_open() && world.far.map_or(false, |far| far.breathes));
         let gentle = needs_air(world.id) && !WORLDS.iter().any(|other| needs_air(other.id) && profile.has_seen(other.id));
         // A guest has seen the world, and has still to get there.
         let seen = if guide.is_some() { &mut profile.guested } else { &mut profile.visits };

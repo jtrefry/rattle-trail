@@ -264,6 +264,19 @@ pub static TONICS: [Tonic; 6] = [
     },
 ];
 
+impl Tonic {
+    /// Whether the world it opens is ready. Until then nobody hears of it.
+    pub fn leads(&self) -> bool {
+        super::worlds::named(self.world).map_or(false, |world| world.is_open())
+    }
+}
+
+/// Whether any medicine that players can hear of asks for this. The others
+/// open worlds that are not ready, and a pot keeps what they need until then.
+pub fn wanted(id: &str) -> bool {
+    TONICS.iter().filter(|tonic| tonic.leads()).any(|tonic| tonic.needs.iter().any(|thing| thing.id == id))
+}
+
 pub fn tonic_by(id: &str) -> Option<&'static Tonic> {
     TONICS.iter().find(|tonic| tonic.id == id)
 }
@@ -377,7 +390,7 @@ impl Game {
         let made: Vec<&'static Tonic> = TONICS
             .iter()
             .filter(|tonic| {
-                !profile.tonics.iter().any(|id| id == tonic.id)
+                tonic.leads() && !profile.tonics.iter().any(|id| id == tonic.id)
                     && tonic.needs.iter().all(|thing| profile.steeped.iter().any(|id| id == thing.id))
             })
             .collect();
@@ -587,6 +600,9 @@ pub fn needed<'a>(tonic: &'static Tonic, profile: &'a Profile) -> impl Iterator<
 /// Whether this player has been everywhere that something for it comes from,
 /// so that they could brew it now. The last needs a drop of all the others.
 pub fn can_brew(tonic: &Tonic, profile: &Profile) -> bool {
+    if !tonic.leads() {
+        return false;
+    }
     let brewed = |id: &str| profile.tonics.iter().any(|other| other == id);
     if tonic.id == "last" {
         return TONICS.iter().all(|other| other.id == "last" || brewed(other.id));
