@@ -855,6 +855,12 @@ impl Game {
         self.scenes.iter().any(|scene| scene.moment.kind == Kind::Ending && self.now < scene.until() && seen(scene.world))
     }
 
+    /// Whether a scene goes on where somebody here would see it.
+    pub fn a_scene_is_near(&self, at: Pt, near: f64) -> bool {
+        let here = of(at);
+        self.scenes.iter().any(|scene| scene.world.id == here.id && self.now < scene.until() && dist(scene.at, at) < near)
+    }
+
     /// Whether somebody could begin the end of the story here within the next
     /// `ms`. An end that can begin at most times of the year does not count,
     /// and neither does one that nobody there has read enough for.

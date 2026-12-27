@@ -413,7 +413,9 @@ This is the reason to come back. The rules are in `server/src/game/legend.rt`, t
 | Old Thunder | Gather a giant rattler's 12 scales, and leave the ground that glows red |
 | Amber Rush | Gather as much as you can in two minutes |
 
-There is one at a time in the whole game, where somebody is. A far world has its own, and only those who are there are told. Every world waits for its own next one, so an event elsewhere keeps nobody waiting for more than its own few minutes. On a far world the first may come 100 seconds after somebody arrives. Each could happen nowhere else:
+In the valley each of the four comes once before any of them comes again, about every eight minutes. Old Thunder keeps away from somebody new until they have heard a rattle, and until five of their finds are safe at home or they have been out for twenty minutes. Then it is one of the next four events.
+
+There is one at a time in the whole game, where somebody is. A far world has its own, and only those who are there are told. None begins beside a scene of a story, or while whoever is there still waits for the picture of a new world, and one that has begun waits for them. Every world waits for its own next one, so an event elsewhere keeps nobody waiting for more than its own few minutes. On a far world the first may come 100 seconds after somebody arrives. Each could happen nowhere else:
 
 | World | Event | What to do |
 |---|---|---|

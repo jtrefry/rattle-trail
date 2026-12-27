@@ -101,7 +101,12 @@ impl Contact {
 
     /// Whether nobody is holding the controls just now.
     fn silent(&self, now: f64) -> bool {
-        self.builds_since.map_or(false, |at| now - at <= BUILDS_MS - self.built.1) || self.heard_at.map_or(false, |at| now - at > SILENT_MS)
+        self.builds(now) || self.heard_at.map_or(false, |at| now - at > SILENT_MS)
+    }
+
+    /// Whether their page builds the world, and has time left for it.
+    fn builds(&self, now: f64) -> bool {
+        self.builds_since.map_or(false, |at| now - at <= BUILDS_MS - self.built.1)
     }
 
     /// For how long nobody has heard of them.
@@ -148,6 +153,12 @@ impl Player {
     /// Whether nobody is holding the controls just now.
     pub fn silent(&self, now: f64) -> bool {
         self.contact.silent(now)
+    }
+
+    /// Whether they still wait for the first picture of the world they are in.
+    /// Nobody does that for longer than a minute.
+    pub fn waits_for_a_picture(&self, now: f64) -> bool {
+        self.contact.builds(now)
     }
 
     /// Somebody does something, so they are there, and have a picture. Any

@@ -320,7 +320,7 @@ impl Game {
             board: Vec::new(),
             board_changed: false,
             omen: None,
-            last_omen: None,
+            omens_had: Vec::new(),
             missed: Vec::new(),
             rests: Vec::new(),
         };

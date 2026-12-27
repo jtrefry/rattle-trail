@@ -74,9 +74,17 @@ const CLEAR_OF_RING: f64 = 90.0;
 const STRIKE: f64 = 2.9;
 /// The wind over Vesper, in meters a second. It outruns a walk.
 const WIND: f64 = 3.8;
-/// How far upwind a sail comes from, and how far to the side it goes past.
+/// How far upwind a sail comes from, and how far to the side it goes past, at
+/// least and at most. Whoever only walks along their way meets none of them.
 const UPWIND: f64 = 28.0;
-const ASIDE: f64 = 5.0;
+const ASIDE: f64 = 9.0;
+const FAR_ASIDE: f64 = 16.0;
+/// How near to its middle somebody catches it.
+const SNATCH: f64 = 1.6;
+/// One comes for everybody who is this close together, in meters, and the next
+/// one so much later, in milliseconds: time to run to one, and to turn round.
+const TOGETHER: f64 = 24.0;
+const NEXT_SAIL: f64 = 4600.0;
 /// A seed takes this long to rise, waits, and goes. In milliseconds.
 const RISES: f64 = 3000.0;
 const WAITS: f64 = 9000.0;
@@ -217,6 +225,17 @@ impl Wonder {
     }
 }
 
+/// One place for each group of players, however large it is.
+fn apart(around: &[(Key, Pt, bool)]) -> Vec<Pt> {
+    let mut places: Vec<Pt> = Vec::new();
+    for (_, at, _) in around {
+        if !places.iter().any(|place| dist(*place, *at) < TOGETHER) {
+            places.push(*at);
+        }
+    }
+    places
+}
+
 /// Where a loose sail has got to, and how high it is. It comes down out of
 /// the wind, and then it tumbles.
 fn sail(mote: &Mote, now: f64) -> (Pt, f64) {
@@ -342,14 +361,17 @@ impl Game {
         }
         if now >= omen.next && !around.is_empty() {
             let pick = usize::try_from(self.luck.draw(around.len() as u32)).unwrap_or(0);
-            let at = around.get(pick).map_or(omen.at, |(_, at, _)| *at);
-            omen.next = now + self.add_to(wonder, omen, at);
+            let one = around.get(pick).map_or(omen.at, |(_, at, _)| *at);
+            let places = if matches!(wonder, Wonder::Sails) { apart(around) } else { vec![one] };
+            for at in places {
+                omen.next = now + self.add_to(wonder, omen, at);
+            }
         }
         for (key, at, _) in around {
             let done = match wonder {
                 Wonder::Sails => self.touch(omen, *key, |mote, reach| {
                     let (spot, up) = sail(mote, now);
-                    dist(spot, *at) < 1.8 && up < reach
+                    dist(spot, *at) < SNATCH && up < reach
                 }),
                 Wonder::Seeds => self.touch(omen, *key, |mote, reach| dist(mote.at, *at) < 1.5 && seed(mote, now) < reach),
                 Wonder::Spring => self.touch(omen, *key, |mote, _| now >= mote.lands && dist(mote.at, *at) < 1.7),
@@ -371,9 +393,9 @@ impl Game {
             Wonder::Sails if left > 8000.0 => {
                 // Never straight at anybody: they have to go and get in front of it.
                 let side = if self.luck.draw(2) == 0 { -1.0 } else { 1.0 };
-                let start = pt(at.x + UPWIND, at.z + side * (ASIDE + self.luck.drawf(601) / 100.0));
+                let start = pt(at.x + UPWIND, at.z + side * (ASIDE + (FAR_ASIDE - ASIDE) * self.luck.drawf(1001) / 1000.0));
                 omen.drop_mote(start, now, now + 2.0 * UPWIND / WIND * 1000.0);
-                1700.0
+                NEXT_SAIL
             }
             Wonder::Seeds if left > 6000.0 => {
                 if let Some(spot) = self.good_spot(at, 3.0, 13.0, 0.0) {
@@ -625,6 +647,8 @@ mod tests {
     /// The least and the most that a world waits for an event, while two more wait for theirs.
     const FIRST: f64 = 100_000.0;
     const LONGEST: f64 = 800_000.0;
+    /// Vesper has a story too, and leaves more time for it.
+    const RARE: (f64, f64) = (840_000.0, 1_400_000.0);
 
     /// Each seed is another time of every year.
     fn trail(seed: u32) -> Game {
@@ -803,6 +827,80 @@ mod tests {
         }
     }
 
+    /// Whoever goes home along the way catches hardly any, and nobody wins in a
+    /// few seconds, however well they play.
+    #[test]
+    fn a_sail_is_caught_by_whoever_goes_after_it() {
+        let (mut by_chance, mut quickest) = (0.0, f64::INFINITY);
+        for seed in 1..40 {
+            for tries in [false, true] {
+                let mut game = trail(seed);
+                put(&mut game, 1, "vesper", 60.0, 4.0);
+                let near = game.player(1).unwrap().b.at;
+                game.begin_omen(Kind::Far(Wonder::Sails), near);
+                let (from, mut keen) = (game.now, Keen::default());
+                while let Some(share) = game.omen.as_ref().map(|omen| omen.share_of(1)) {
+                    if tries {
+                        keen.play(&mut game, 1, Wonder::Sails);
+                        if share.paid {
+                            quickest = f64::min(quickest, game.now - from);
+                            break;
+                        }
+                    } else {
+                        by_chance = f64::max(by_chance, share.amount);
+                        let now = game.now;
+                        let player = game.player_mut(1).unwrap();
+                        // To camp, and then out again, a little to and fro on the way.
+                        let at = player.b.at;
+                        let way = if now - from < 40_000.0 { -0.3 } else { 0.3 };
+                        player.b.at = pt(at.x + way, at.z + 0.08 * ((now - from) / 2500.0).sin());
+                        player.b.moved_at = Some(now);
+                    }
+                    game.now += 100.0;
+                    game.omen_step();
+                }
+            }
+        }
+        assert!(by_chance <= 1.0, "{by_chance} by chance");
+        assert!(quickest > 25_000.0 && quickest < 60_000.0, "won in {quickest}");
+    }
+
+    #[test]
+    fn friends_far_apart_have_as_many_sails_as_friends_together() {
+        for (gap, places) in [(3.0, 1), (60.0, 2)] {
+            let mut game = trail(3);
+            put(&mut game, 1, "vesper", 14.0, 4.0);
+            put(&mut game, 2, "vesper", 14.0 + gap, 4.0);
+            let around: Vec<(Key, Pt, bool)> = game.players.iter().map(|player| (player.key, player.b.at, true)).collect();
+            assert_eq!(apart(&around).len(), places);
+        }
+    }
+
+    /// Whoever waits for the first picture of a world misses nothing of it.
+    #[test]
+    fn an_event_waits_for_a_world_that_is_still_on_its_way() {
+        let mut game = trail(5);
+        put(&mut game, 1, "vesper", 14.0, 0.0);
+        let near = game.player(1).unwrap().b.at;
+        game.begin_omen(Kind::Far(Wonder::Sails), near);
+        let left = |game: &Game| game.omen.as_ref().map(|omen| omen.until - game.now);
+        let whole = left(&game);
+        game.answer(1, false);
+        for _ in 0..200 {
+            game.now += 100.0;
+            game.omen_step();
+        }
+        let after = left(&game).unwrap();
+        assert!((after - whole.unwrap()).abs() < 200.0, "{after}");
+        let now = game.now;
+        game.player_mut(1).unwrap().heard(now);
+        for _ in 0..200 {
+            game.now += 100.0;
+            game.omen_step();
+        }
+        assert!(left(&game).unwrap() < after - 19_000.0);
+    }
+
     #[test]
     fn what_hums_goes_somewhere_else_each_time() {
         for seed in 1..60 {
@@ -878,7 +976,8 @@ mod tests {
                 let Some(world) = game.omen.as_ref().map(|omen| omen.kind.world()) else { continue };
                 let last = ended.iter_mut().find(|(id, _)| *id == world).unwrap();
                 let waited = game.now - last.1;
-                assert!(waited >= FIRST && waited < LONGEST, "{seed}: {world} waited {waited}");
+                let (least, most) = if world == "vesper" && last.1 > from { RARE } else { (FIRST, LONGEST) };
+                assert!(waited >= least && waited < most, "{seed}: {world} waited {waited}");
                 seen += 1;
                 while game.omen.is_some() {
                     game.now += 5000.0;
@@ -887,7 +986,7 @@ mod tests {
                 }
                 last.1 = game.now;
             }
-            assert!(seen >= 15, "{seen}");
+            assert!(seen >= 13, "{seen}");
         }
     }
 

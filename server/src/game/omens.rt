@@ -18,7 +18,7 @@ use super::ground::{blocked, in_water, Role};
 use super::legend::{is_night, pay};
 use super::out::{array, quoted, Out};
 use super::state::{Game, Key, Player};
-use super::util::{dist, pt, round, Pt};
+use super::util::{clamp, dist, pt, round, Pt};
 use super::wonders::Wonder;
 use super::worlds::{of, Walls};
 
@@ -29,6 +29,10 @@ const REST_MS: f64 = 270_000.0;
 /// Thaw's event is one more change of season, in a year that has plenty of
 /// them. It comes at most once in a winter, and leaves the rest of it alone.
 const THAW_REST_MS: f64 = 1_500_000.0;
+/// Vesper has a story to walk through, and two of these in an hour are plenty.
+const VESPER_REST_MS: f64 = 840_000.0;
+/// Nothing begins this near to a scene that somebody may be watching, in meters.
+const BESIDE_A_SCENE: f64 = 70.0;
 /// An event does not begin when the end of a world's story could, within this
 /// long. Nobody should have to choose, or look at one through the other.
 const CLEAR_MS: f64 = 240_000.0;
@@ -51,8 +55,14 @@ const HALTS_MS: f64 = 1000.0;
 const STARTLES: f64 = 14.0;
 /// How long it trots on after that.
 const SHY_MS: f64 = 2200.0;
-/// A hiker walks at a little over 3 meters a second, and a crawling snake at less.
-const STAG_WALKS: f64 = 1.9;
+/// It walks at the pace of whoever is beside it, and slows down for whoever
+/// falls behind, in meters a second. A hiker walks at a little over 3, and a
+/// crawling snake at less.
+const STAG_WALKS: f64 = 3.4;
+const STAG_SLOWEST: f64 = 0.9;
+const STAG_FASTEST: f64 = 3.6;
+/// So much of that for each meter that they are ahead of it, or behind.
+const STAG_MINDS: f64 = 0.6;
 const STAG_TROTS: f64 = 4.4;
 const SCALES: usize = 12;
 /// This many have earned a prize, also if Old Thunder keeps the others.
@@ -202,7 +212,7 @@ impl Omen {
     /// or be in the middle of it.
     fn calls(&self, player: &Player, now: f64) -> bool {
         let place = !matches!(self.kind, Kind::Starfall);
-        let feared = matches!(self.kind, Kind::Thunder) && player.starts_gently();
+        let feared = matches!(self.kind, Kind::Thunder) && player.starts_gently(now);
         (player.knows_the_way(now) && !feared) || (place && player.found_event(self.at)) || self.shares.iter().any(|share| share.key == player.key)
     }
 
@@ -282,10 +292,16 @@ fn abroad(player: &Player) -> bool {
         && (world.far.is_some() || matches!(world.walls, Walls::Valley))
 }
 
+/// Whether they are there, and have their world before their eyes. Time stands
+/// still for whoever still waits for the picture of it.
+fn present(player: &Player, now: f64) -> bool {
+    abroad(player) && !player.suspended(now)
+}
+
 /// Whether an event could begin near a player. Nobody who has to go home for
 /// air is asked to stay.
 fn may_begin(player: &Player, now: f64) -> bool {
-    abroad(player) && player.ready_for_events(now) && player.trip.as_ref().map_or(true, |trip| trip.spare() > SPARE_AIR)
+    present(player, now) && player.ready_for_events(now) && player.trip.as_ref().map_or(true, |trip| trip.spare() > SPARE_AIR)
 }
 
 fn clear_ground(at: Pt) -> bool {
@@ -325,7 +341,7 @@ impl Game {
             return;
         }
         let now = self.now;
-        let there: Vec<(&str, Pt, bool)> = self.players.iter().filter(|p| may_begin(p, now)).map(|p| (stage(p.b.at), p.b.at, p.starts_gently())).collect();
+        let there: Vec<(&str, Pt, bool)> = self.players.iter().filter(|p| may_begin(p, now)).map(|p| (stage(p.b.at), p.b.at, p.starts_gently(now))).collect();
         if self.rests.is_empty() {
             self.rests.push(Rest { world: "valley", due: now + FIRST_MS, seen: now });
         }
@@ -352,22 +368,33 @@ impl Game {
         let pick = usize::try_from(self.luck.draw(around.len() as u32)).unwrap_or(0);
         let Some((near, alone)) = around.get(pick).copied() else { return };
         // Nothing as large as Old Thunder wakes where somebody new may walk into it.
-        let gently = alone || self.players.iter().any(|p| p.starts_gently() && abroad(p) && dist(p.b.at, near) < WELL_CLEAR);
-        if self.an_end_is_on(near) || self.an_end_may_begin(near, CLEAR_MS) {
+        let gently = alone || self.players.iter().any(|p| p.starts_gently(now) && abroad(p) && dist(p.b.at, near) < WELL_CLEAR);
+        if self.a_scene_is_near(near, BESIDE_A_SCENE) || self.an_end_is_on(near) || self.an_end_may_begin(near, CLEAR_MS) {
             if let Some(rest) = self.rests.iter_mut().find(|rest| rest.world == here) {
                 rest.due = now + LATER_MS;
             }
             return;
         }
-        // Never the same event twice running, where there is another.
-        let last = self.last_omen;
-        let mut choices: Vec<Kind> = kinds().filter(|kind| kind.world() == here && !(gently && matches!(kind, Kind::Thunder))).collect();
+        let Some(kind) = self.next_omen(here, gently) else { return };
+        self.begin_omen(kind, near);
+    }
+
+    /// Which event comes next in this world. Each of them comes once before any
+    /// comes again, so that whoever stays for a while meets them all.
+    fn next_omen(&mut self, here: &str, gently: bool) -> Option<Kind> {
+        let may: Vec<Kind> = kinds().filter(|kind| kind.world() == here && !(gently && matches!(kind, Kind::Thunder))).collect();
+        let last = self.omens_had.get(self.omens_had.len().saturating_sub(1)).copied();
+        if may.iter().all(|kind| self.omens_had.contains(kind)) {
+            // All over again. What had to wait is not forgotten.
+            self.omens_had.retain(|kind| !may.contains(kind));
+        }
+        let mut choices: Vec<Kind> = may.into_iter().filter(|kind| !self.omens_had.contains(kind)).collect();
+        // Never the same one twice running, where there is another.
         if choices.len() > 1 {
             choices.retain(|kind| Some(*kind) != last);
         }
         let pick = usize::try_from(self.luck.draw(choices.len() as u32)).unwrap_or(0);
-        let Some(kind) = choices.get(pick).copied() else { return };
-        self.begin_omen(kind, near);
+        choices.get(pick).copied()
     }
 
     /// Begin an event beside a player of a practice trail, in place of any other.
@@ -424,7 +451,8 @@ impl Game {
         }
         // Every other world has only one.
         if kind.world() == "valley" {
-            self.last_omen = Some(kind);
+            self.omens_had.retain(|had| *had != kind);
+            self.omens_had.push(kind);
         }
         self.omen = Some(omen);
         self.clock = true;
@@ -466,11 +494,17 @@ impl Game {
     }
 
     fn end_omen(&mut self, won: bool) {
-        let here: Vec<Key> = self.keys().into_iter().filter(|key| self.omen_near(*key).is_some() && self.omen_calls(*key)).collect();
+        // Whoever heard that it began hears how it ended, also a newcomer who has walked on.
+        let heard = |key: &Key| self.omen.as_ref().map_or(false, |omen| omen.told.contains(key));
+        let here: Vec<Key> = self.keys().into_iter().filter(|key| self.omen_near(*key).is_some() && (self.omen_calls(*key) || heard(key))).collect();
         let Some(omen) = self.omen.take() else { return };
         self.end_for_the_absent(&omen);
         let world = omen.kind.world();
-        let rest = if world == "thaw" { THAW_REST_MS } else { REST_MS };
+        let rest = match world {
+            "thaw" => THAW_REST_MS,
+            "vesper" => VESPER_REST_MS,
+            _ => REST_MS,
+        };
         let due = self.now + rest + self.luck.drawf(120_001);
         match self.rests.iter_mut().find(|rest| rest.world == world) {
             Some(rest) => rest.due = due,
@@ -509,10 +543,12 @@ impl Game {
         let around: Vec<(Key, Pt, bool)> = self
             .players
             .iter()
-            .filter(|p| abroad(p) && stage(p.b.at) == here)
+            .filter(|p| present(p, now) && stage(p.b.at) == here)
             .map(|p| (p.key, p.b.at, p.hiker()))
             .collect();
-        if omen.waits(now, around.is_empty()) {
+        // Nothing passes by while the only ones who could see it wait for the picture.
+        let coming = self.players.iter().any(|p| abroad(p) && p.waits_for_a_picture(now) && stage(p.b.at) == here);
+        if omen.waits(now, around.is_empty(), coming) {
             self.omen = Some(omen);
             return Vec::new();
         }
@@ -520,7 +556,7 @@ impl Game {
         omen.stepped_at = now;
         omen.motes.retain(|mote| now < mote.until);
         // Stars fall about whoever the event is about.
-        let called: Vec<Pt> = self.players.iter().filter(|p| abroad(p) && stage(p.b.at) == here && omen.calls(p, now)).map(|p| p.b.at).collect();
+        let called: Vec<Pt> = self.players.iter().filter(|p| present(p, now) && stage(p.b.at) == here && omen.calls(p, now)).map(|p| p.b.at).collect();
         let mut won = false;
         match omen.kind {
             Kind::Starfall => {
@@ -598,6 +634,9 @@ impl Game {
                 let prize = if matches!(omen.kind, Kind::Rush) { "cinder" } else { "stardust" };
                 self.reward(*key, *at, prize, "comet", 8.0, (60.0, 15.0));
             }
+            if matches!(omen.kind, Kind::Rush) && share.amount >= omen.motes.len() as f64 {
+                self.notice(*key, "That was the last of it. The old roots have nothing left for you");
+            }
         }
     }
 
@@ -622,7 +661,7 @@ impl Game {
             }
         }
         let shy = now < omen.shy_until;
-        let company = around.iter().any(|(_, at, _)| dist(*at, omen.at) < KEEPS_UP);
+        let company = around.iter().map(|(_, at, _)| *at).filter(|at| dist(*at, omen.at) < KEEPS_UP).min_by(|a, b| dist(*a, omen.at).total_cmp(&dist(*b, omen.at)));
         let goal = OPEN_GROUND.get(omen.goal).map_or(omen.at, |(x, z)| pt(*x, *z));
         let gap = dist(goal, omen.at);
         if gap < 1.0 {
@@ -639,8 +678,11 @@ impl Game {
             if let Some((next, _)) = near.get(pick) {
                 omen.goal = *next;
             }
-        } else if shy || company {
-            let step = (if shy { STAG_TROTS } else { STAG_WALKS } * dt).min(gap);
+        } else if shy || company.is_some() {
+            // How far they are ahead of it, along the way it goes.
+            let ahead = company.map_or(0.0, |at| ((at.x - omen.at.x) * (goal.x - omen.at.x) + (at.z - omen.at.z) * (goal.z - omen.at.z)) / gap);
+            let pace = clamp(STAG_WALKS + STAG_MINDS * ahead, STAG_SLOWEST, STAG_FASTEST);
+            let step = (if shy { STAG_TROTS } else { pace } * dt).min(gap);
             omen.at = pt(
                 omen.at.x + (goal.x - omen.at.x) / gap * step,
                 omen.at.z + (goal.z - omen.at.z) / gap * step,
@@ -675,7 +717,7 @@ impl Game {
         let close: Vec<(Key, Pt, bool)> =
             around.iter().filter(|(_, at, _)| dist(*at, omen.at) < 13.0).copied().collect();
         // It takes no notice of somebody new, and they may help all the same.
-        let known = |key: &Key| self.player(*key).map_or(false, |player| !player.starts_gently());
+        let known = |key: &Key| self.player(*key).map_or(false, |player| !player.starts_gently(now));
         let sought: Vec<(Key, Pt, bool)> = close.iter().filter(|(key, _, _)| known(key)).copied().collect();
         let mut landed: Vec<Pt> = Vec::new();
         omen.tells.retain(|tell| {
@@ -792,6 +834,7 @@ impl Game {
         let (got, need) = match omen.kind {
             Kind::Stag => (mine.min(STAG_SECONDS).floor(), STAG_SECONDS),
             Kind::Thunder => (omen.gathered as f64, omen.gathered.saturating_add(omen.motes.len()) as f64),
+            Kind::Rush => (mine, omen.motes.len() as f64),
             _ => (mine, 0.0),
         };
         let mut out = Out::new();
@@ -878,6 +921,87 @@ mod tests {
         let (mut game, got) = follow(1.2, 110);
         assert!(got > STAG_SECONDS, "{got}");
         assert_eq!(game.profile("aa").tally.get("omen"), Some(&1.0));
+    }
+
+    /// It keeps to whoever walks beside it, and nobody has to stop and wait.
+    #[test]
+    fn the_stag_walks_as_fast_as_whoever_is_beside_it() {
+        for (pace, least) in [(3.2, 2.6), (2.0, 1.6), (1.2, 0.9)] {
+            let mut game = crate::game::glide::tests::game("hiker", pt(-53.0, 41.0));
+            game.begin_omen(Kind::Stag, pt(-53.0, 41.0));
+            let from = game.omen.as_ref().unwrap().at;
+            let player = game.player_mut(1).unwrap();
+            player.run.first = FirstWalk::default();
+            player.b.at = pt(from.x + 2.0, from.z);
+            let (mut went, mut last) = (0.0, from);
+            for _ in 0..400 {
+                game.now += 100.0;
+                let (now, stag) = (game.now, game.omen.as_ref().unwrap().at);
+                went += dist(stag, last);
+                last = stag;
+                let player = game.player_mut(1).unwrap();
+                // Always on their feet: toward the place beside it.
+                let gap = dist(stag, player.b.at).max(0.01);
+                let step = f64::min(pace / 10.0, f64::max(gap - 1.0, 0.0)) / gap;
+                player.b.at = pt(player.b.at.x + (stag.x - player.b.at.x) * step, player.b.at.z + (stag.z - player.b.at.z) * step);
+                player.b.moved_at = Some(now);
+                game.omen_step();
+            }
+            assert!(went / 40.0 > least, "{pace}: {}", went / 40.0);
+        }
+    }
+
+    /// The kinds of the next events that begin beside one player in the valley.
+    fn next_events(game: &mut Game, many: usize) -> Vec<Kind> {
+        let mut seen = Vec::new();
+        while seen.len() < many {
+            game.now += 5000.0;
+            game.omen_due();
+            if let Some(omen) = &game.omen {
+                seen.push(omen.kind);
+                game.now = omen.until;
+                game.omen_step();
+            }
+        }
+        seen
+    }
+
+    #[test]
+    fn whoever_stays_in_the_valley_meets_all_four_events_and_old_thunder_among_them() {
+        for seed in 1..20 {
+            let mut game = crate::game::glide::tests::game("hiker", pt(-53.0, 41.0));
+            game.luck = Rng::replay(seed);
+            game.player_mut(1).unwrap().run.first = FirstWalk::default();
+            let seen = next_events(&mut game, 24);
+            for four in seen.chunks(4) {
+                assert!(VALLEY.iter().all(|kind| four.contains(kind)), "{seed}: {four:?}");
+            }
+            assert!(seen.windows(2).all(|pair| pair[0] != pair[1]), "{seed}: {seen:?}");
+            // Never beside somebody new, and at once when they are not.
+            game.player_mut(1).unwrap().run.first.gentle_until = f64::INFINITY;
+            let seen = next_events(&mut game, 9);
+            assert!(!seen.contains(&Kind::Thunder), "{seed}: {seen:?}");
+            game.player_mut(1).unwrap().run.first.gentle_until = 0.0;
+            assert!(next_events(&mut game, 4).contains(&Kind::Thunder), "{seed}");
+        }
+    }
+
+    #[test]
+    fn whoever_has_all_the_amber_hears_that_it_was_the_last() {
+        let mut game = crate::game::glide::tests::game("hiker", pt(-53.0, 41.0));
+        game.player_mut(1).unwrap().run.first = FirstWalk::default();
+        game.begin_omen(Kind::Rush, pt(-53.0, 41.0));
+        let places: Vec<Pt> = game.omen.as_ref().unwrap().motes.iter().map(|mote| mote.at).collect();
+        let said = |game: &Game| game.outbox.iter().any(|one| matches!(one, crate::game::state::Effect::Send(1, text) if text.contains("the last of it")));
+        for (i, at) in places.iter().enumerate() {
+            assert!(i + 5 > places.len() || !said(&game));
+            game.now += 100.0;
+            game.player_mut(1).unwrap().b.at = *at;
+            game.omen_step();
+        }
+        assert!(said(&game));
+        let view = game.omen_json(game.player(1).unwrap()).unwrap();
+        assert!(view.contains(&format!("\"got\":{0},\"need\":{0}", places.len())), "{view}");
     }
 
     #[test]

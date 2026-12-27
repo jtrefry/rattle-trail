@@ -23,6 +23,10 @@ use super::worlds::of;
 const SETTLE_MS: f64 = 420_000.0;
 /// Whoever brings nothing home knows their way after this long on the trail.
 const LONG_ENOUGH_MS: f64 = 720_000.0;
+/// Old Thunder leaves whoever still learns alone for this long on each trip,
+/// until they have brought so many finds home.
+const GENTLE_MS: f64 = 1_200_000.0;
+const GENTLE_FINDS: f64 = 5.0;
 /// No great event begins beside somebody who has only just arrived.
 const ARRIVED_MS: f64 = 45_000.0;
 /// This close to a great event, a newcomer has found it. Old Thunder reaches 13 meters.
@@ -59,6 +63,8 @@ pub struct FirstWalk {
     pub learning: bool,
     /// Until when no snake bites them, as they have not been told yet what a rattle is.
     unwarned_until: f64,
+    /// Until when Old Thunder keeps away from them.
+    pub gentle_until: f64,
     pub since: f64,
     /// When they first brought something home, or 0.
     pub banked_at: f64,
@@ -70,7 +76,9 @@ impl FirstWalk {
     pub fn begin(profile: &Profile, now: f64) -> FirstWalk {
         let (new, learning) = (profile.is_new(), profile.is_learning());
         let unwarned_until = if learning && !has(&profile.tips, "warning") { f64::INFINITY } else { 0.0 };
-        FirstWalk { new, learning, unwarned_until, since: now, banked_at: 0.0, busy_until: now + FIRST_STEPS_MS }
+        let knows = !learning || profile.tally.get("bank").copied().unwrap_or(0.0) >= GENTLE_FINDS;
+        let gentle_until = if knows { 0.0 } else { now + GENTLE_MS };
+        FirstWalk { new, learning, unwarned_until, gentle_until, since: now, banked_at: 0.0, busy_until: now + FIRST_STEPS_MS }
     }
 
     fn settled(&self, now: f64) -> bool {
@@ -116,9 +124,12 @@ impl Player {
     }
 
     /// Whether they are too new for a rattlesnake as long as a barn. It does
-    /// not wake near them, and it takes no notice of them.
-    pub fn starts_gently(&self) -> bool {
-        self.run.first.new || self.run.first.learning
+    /// not wake near them, and it takes no notice of them. What they know
+    /// counts, and not how much of their screen has grown: whoever plays
+    /// alone never meets all of that.
+    pub fn starts_gently(&self, now: f64) -> bool {
+        let first = &self.run.first;
+        !first.settled(now) || now < first.gentle_until || self.hiker() && self.is_unwarned(now)
     }
 
     /// Whether a snake may only rattle at them. Nobody is bitten before they
@@ -191,6 +202,7 @@ impl Game {
         if has(&profile.met, "all") {
             for player in self.players.iter_mut().filter(|player| player.account == account) {
                 player.run.first.learning = false;
+                player.run.first.gentle_until = 0.0;
             }
         }
     }
@@ -403,10 +415,11 @@ mod tests {
         join(&mut game);
         assert!(told(&mut game, 1, "\"parts\":[\"map\"],\"early\":false"));
         let player = game.player(1).unwrap();
-        assert!(!player.run.first.new && player.starts_gently());
+        assert!(!player.run.first.new && player.starts_gently(game.now));
         // They have seen everything.
         game.message(1, &json::from_str("{\"type\":\"met\",\"parts\":[\"all\"]}").unwrap());
-        assert!(!game.player(1).unwrap().starts_gently());
+        game.player_mut(1).unwrap().run.first.unwarned_until = 0.0;
+        assert!(!game.player(1).unwrap().starts_gently(game.now));
         game.leave(1);
         game.outbox.clear();
         join(&mut game);
@@ -415,6 +428,37 @@ mod tests {
         let mut old = Profile::default();
         old.finds.insert("jay".to_owned(), 1.0);
         assert!(!FirstWalk::begin(&old, START).learning);
+    }
+
+    /// Whoever plays alone never meets some parts of the screen, and meets Old Thunder all the same.
+    #[test]
+    fn old_thunder_waits_until_somebody_knows_the_valley_and_no_longer() {
+        let mut profile = Profile::default();
+        profile.met.push("map".to_owned());
+        profile.finds.insert("jay".to_owned(), 4.0);
+        let gentle = |profile: &Profile, warned: bool, minutes: f64| {
+            let mut game = trail(&[(1, -53.0)]);
+            let mut first = FirstWalk::begin(profile, game.now);
+            assert!(first.learning);
+            if warned {
+                first.unwarned_until = 0.0;
+            }
+            let player = game.player_mut(1).unwrap();
+            player.run.first = first;
+            player.starts_gently(first.since + minutes * 60_000.0)
+        };
+        for (finds, warned, minutes, expected) in [
+            (4.0, true, 1.0, true),
+            (4.0, true, 19.0, true),
+            (4.0, true, 21.0, false),
+            (5.0, true, 1.0, false),
+            // Nobody is bitten before they know what a rattle is.
+            (5.0, false, 1.0, true),
+            (4.0, false, 60.0, true),
+        ] {
+            profile.tally.insert("bank".to_owned(), finds);
+            assert_eq!(gentle(&profile, warned, minutes), expected, "{finds} {warned} {minutes}");
+        }
     }
 
     #[test]

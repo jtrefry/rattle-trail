@@ -91,9 +91,10 @@ impl Omen {
         }
     }
 
-    /// Time stands still after a stop, until somebody is back. True while it does.
-    pub fn waits(&mut self, now: f64, nobody: bool) -> bool {
-        let waits = nobody && now < self.waits_until;
+    /// Time stands still after a stop, until somebody is back, and for as long
+    /// as whoever is `coming` cannot see it yet. True while it does.
+    pub fn waits(&mut self, now: f64, nobody: bool, coming: bool) -> bool {
+        let waits = nobody && (coming || now < self.waits_until);
         if waits {
             self.later(now - self.stepped_at);
         } else {
