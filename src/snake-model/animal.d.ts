@@ -115,6 +115,10 @@ declare module "animal:core/build/pipeline.js" {
   export function buildSync(species: { id: string }, options: BuildOptions): Shape;
 }
 
+declare module "animal:registry.js" {
+  export function loadSpecies(id: string): Promise<{ id: string }>;
+}
+
 declare module "animal:core/render/coatMaterial.js" {
   import type { IUniform, MeshDepthMaterial, ShaderMaterial } from "three";
   type Uniforms = Record<string, IUniform>;

@@ -6,7 +6,7 @@ import test from "node:test";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const goods=read("server/src/game/goods.rt"), omens=read("server/src/game/omens.rt");
-const marvels=read("src/client/marvels.ts");
+const marvels=read("src/client/marvels.ts"), pals=read("src/client/companions/index.ts");
 /** The names of the entries in one of the page's tables. */
 const entries=(source,start)=>{
   const table=source.slice(source.indexOf(start)).split("\n};")[0];
@@ -17,7 +17,7 @@ const sets=goods.slice(goods.indexOf("pub const SETS"),goods.indexOf("pub fn fin
 test("every companion has a model",()=>{
   const pets=[...sets.matchAll(/ pet: "(\w+)"/g)].map(match=>match[1]);
   assert.equal(pets.length,10);
-  assert.deepEqual(pets.filter(pet=>!entries(marvels,"const companions").has(pet)),[]);
+  assert.deepEqual(pets.filter(pet=>!entries(pals,"const companions").has(pet)),[]);
 });
 
 test("every trail of light is drawn",()=>{

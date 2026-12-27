@@ -8,8 +8,9 @@ import * as THREE from "three";
 import type { Ground } from "./actor.ts";
 import type { Flair, Omen, OmenKind, View, You } from "./api.ts";
 import { FAR_COMPANIONS } from "./worlds/index.ts";
+import { phone } from "./worlds/painter.ts";
 import type { Companion, Grounds } from "./worlds/painter.ts";
-import { noodle } from "./companions/noodle.ts";
+import { companions } from "./companions/index.ts";
 import { trailTime } from "./clock.ts";
 import { fromHome, greened } from "./worlds/vesper/from-home.ts";
 import type { Point } from "../layout.ts";
@@ -91,9 +92,7 @@ function part(group: THREE.Object3D,geometry: THREE.BufferGeometry,material: THR
 }
 const ball=new THREE.SphereGeometry(1,12,9);
 const cone=new THREE.ConeGeometry(1,2,9);
-const rod=new THREE.CylinderGeometry(1,1,1,8);
 const gem=new THREE.OctahedronGeometry(1);
-const leaf=new THREE.CircleGeometry(1,12);
 const ring=new THREE.RingGeometry(.82,1,40);
 const disk=new THREE.CircleGeometry(1,40);
 
@@ -128,142 +127,6 @@ function glintModel(rarity: number,find: string) {
   }
   return {group,thing,halo,beam};
 }
-
-// ---- Companions ----
-
-function wingPair(group: THREE.Object3D,color: number,span: number,depth: number,y=0,opacity=1) {
-  return [-1,1].map(side=>{
-    const hinge=new THREE.Group();
-    hinge.position.y=y;
-    const wing=part(hinge,leaf,new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,transparent:opacity<1,opacity,emissive:color,emissiveIntensity:.15}),side*span*.55,0,0,span*.55,depth,1);
-    wing.rotation.x=-Math.PI/2;
-    group.add(hinge);
-    return {hinge,side};
-  });
-}
-function bird(color: number,belly: number,beak: number,size: number) {
-  const group=new THREE.Group();
-  part(group,ball,lit(color),0,0,0,.09,.08,.15);
-  part(group,ball,lit(belly),0,-.025,.03,.07,.06,.1);
-  part(group,ball,lit(color),0,.06,.14,.062);
-  const bill=part(group,cone,lit(beak),0,.055,.225,.02,.035,.02);
-  bill.rotation.x=Math.PI/2;
-  for (const side of [-1,1]) part(group,ball,glowing(0x111111),.04*side,.075,.178,.011);
-  const tail=part(group,leaf,lit(color,0,{side:THREE.DoubleSide}),0,.01,-.19,.05,.09,1);
-  tail.rotation.x=-Math.PI/2;
-  const wings=wingPair(group,color,.36,.1,.03);
-  group.scale.setScalar(size);
-  return {group,fly:1.9,side:.75,tick(t: number,moving: boolean) {
-    const beat=Math.sin(t*(moving ? 15 : 9))*(moving ? .75 : .5);
-    for (const {hinge,side} of wings) hinge.rotation.z=side*beat;
-  }};
-}
-/** A small animal on four legs, seen mostly from behind. */
-function beast({color,belly,ears,tail,tip,size}: Record<"color" | "belly" | "ears" | "tail" | "tip" | "size", number>) {
-  const group=new THREE.Group(), legs: THREE.Object3D[]=[];
-  part(group,ball,lit(color),0,.21,0,.095,.09,.2);
-  part(group,ball,lit(belly),0,.17,.05,.07,.06,.14);
-  part(group,ball,lit(color),0,.31,.2,.08,.075,.09);
-  const nose=part(group,cone,lit(belly),0,.285,.3,.035,.05,.035);
-  nose.rotation.x=Math.PI/2;
-  part(group,ball,glowing(0x181008),0,.29,.352,.012);
-  for (const side of [-1,1]) {
-    part(group,cone,lit(color),.045*side,.405,.18,ears,ears*1.4,.02);
-    part(group,ball,glowing(0x181008),.036*side,.33,.268,.012);
-    for (const z of [-.12,.13]) legs.push(part(group,rod,lit(color),.055*side,.075,z,.02,.15,.02));
-  }
-  const brush=new THREE.Group();
-  brush.position.set(0,.23,-.18);
-  part(brush,ball,lit(color),0,0,-.13,tail,tail,.17);
-  part(brush,ball,lit(tip),0,0,-.27,tail*.7,tail*.7,.06);
-  group.add(brush);
-  group.scale.setScalar(size);
-  return {group,fly:0,side:.95,tick(t: number,moving: boolean) {
-    for (const [i,leg] of legs.entries()) leg.rotation.x=moving ? Math.sin(t*13+(i%3 ? Math.PI : 0))*.65 : 0;
-    brush.rotation.y=Math.sin(t*(moving ? 7 : 2.4))*.35;
-    group.children[0]!.position.y=.21+(moving ? Math.abs(Math.sin(t*13))*.015 : 0);
-  }};
-}
-
-/** Those who walk with somebody, by the server's names for them. */
-export const companions: Partial<Record<string, (grounds: Grounds) => Companion>>={
-  raven:()=>bird(0x23232e,0x31313f,0x51483c,1.25),
-  canary:()=>bird(0xffd23c,0xffeb8b,0xf08a35,.8),
-  fox:()=>beast({color:0xd9662b,belly:0xf5e6d2,ears:.03,tail:.055,tip:0xf8efe0,size:1.15}),
-  packrat:()=>beast({color:0x92785c,belly:0xe5d3b8,ears:.042,tail:.018,tip:0x92785c,size:.78}),
-  frog() {
-    const group=new THREE.Group(), body=new THREE.Group();
-    part(body,ball,lit(0x5fae3f),0,.08,0,.11,.075,.13);
-    part(body,ball,lit(0xdcebaa),0,.06,.05,.09,.05,.09);
-    for (const side of [-1,1]) {
-      part(body,ball,lit(0x5fae3f),.055*side,.145,.07,.035);
-      part(body,ball,glowing(0x1b1a0c),.062*side,.155,.095,.016);
-      part(body,ball,lit(0x4c9434),.11*side,.05,-.06,.05,.04,.08);
-    }
-    group.add(body);
-    group.scale.setScalar(1.35);
-    return {group,fly:0,side:.85,tick(t: number,moving: boolean) {
-      const hop=moving ? Math.abs(Math.sin(t*6.5)) : Math.max(0,Math.sin(t*1.1)-.93)*4;
-      body.position.y=hop*.27;
-      body.rotation.x=-hop*.35;
-    }};
-  },
-  trilobite() {
-    const group=new THREE.Group(), plates: THREE.Object3D[]=[];
-    for (let i=0;i<8;i++) {
-      const wide=.13*Math.sin(.75+i*.3);
-      plates.push(part(group,ball,lit(i ? 0x7d6a58 : 0x92785f,.08,{metalness:.3}),0,.05,.13-i*.04,wide,.045,.032));
-    }
-    for (const side of [-1,1]) part(group,ball,glowing(0x8ff0e0),.06*side,.09,.14,.018);
-    group.scale.setScalar(1.5);
-    return {group,fly:0,side:.8,tick(t: number,moving: boolean) {
-      for (const [i,plate] of plates.entries()) plate.position.y=.05+(moving ? .012 : .003)*Math.sin(t*12-i*.8);
-    }};
-  },
-  noodle,
-  butterflies() {
-    const group=new THREE.Group();
-    const flock=[0xff9a3c,0x67b7ff,0xf48bd0].map((color,i)=>{
-      const one=new THREE.Group();
-      part(one,ball,lit(0x2a2019),0,0,0,.01,.01,.05);
-      const wings=wingPair(one,color,.11,.07);
-      group.add(one);
-      return {one,wings,i};
-    });
-    return {group,fly:1.25,side:.65,tick(t: number) {
-      for (const {one,wings,i} of flock) {
-        const a=t*.9+i*2.1;
-        one.position.set(.42*Math.cos(a),.2*Math.sin(a*1.7+i),.42*Math.sin(a));
-        one.rotation.y=-a;
-        for (const {hinge,side} of wings) hinge.rotation.z=side*(.35+.85*Math.sin(t*13+i));
-      }
-    }};
-  },
-  fireflies({dot}) {
-    const group=new THREE.Group();
-    const lights=Array.from({length:9},()=>{
-      const one=new THREE.Sprite(new THREE.SpriteMaterial({map:dot,color:0xd8ff6e,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
-      group.add(one);
-      return one;
-    });
-    return {group,fly:1.2,side:.5,tick(t: number) {
-      for (const [i,one] of lights.entries()) {
-        one.position.set(.6*Math.sin(t*.7+i*2.4),.45*Math.sin(t*.9+i*1.7),.6*Math.cos(t*.6+i*3.1));
-        one.scale.setScalar(.07+.07*Math.max(0,Math.sin(t*2.2+i*1.9)));
-      }
-    }};
-  },
-  wisp({dot}) {
-    const group=new THREE.Group();
-    const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:dot,color:0xaecbff,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
-    group.add(halo);
-    const star=part(group,gem,glowing(0xffffff),0,0,0,.055,.1,.055);
-    return {group,fly:1.65,side:.7,tick(t: number) {
-      halo.scale.setScalar(.62+.1*Math.sin(t*3));
-      star.rotation.y=t*2;
-    }};
-  },
-};
 
 // ---- Trails of light ----
 
@@ -434,6 +297,8 @@ export function thunderModel() {
 
 /** How long a companion waits for somebody who is out of sight, in seconds. Then it is put away. */
 const WAITS=20;
+/** Farther away than this nobody can make out anything so small, in meters. */
+const MAKES_OUT=phone ? 45 : 80;
 
 export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grounds,still}: Stage) {
   const dot=softDot(), home: Grounds={...grounds,dot}, ground: Ground=(x,z)=>grounds.water(x,z) ?? grounds.ground(x,z);
@@ -502,7 +367,7 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
 
   const toSun=new THREE.Vector3(0,1,0);
   let bright=1;
-  function drawCompany(people: Person[],at: (id: string) => Placed | null | undefined,dt: number,frame: number) {
+  function drawCompany(people: Person[],at: (id: string) => Placed | null | undefined,focus: THREE.Vector3,dt: number,frame: number) {
     const seen=new Set<string>();
     for (const person of people) {
       const flair=person.flair, spot=at(person.id);
@@ -520,9 +385,10 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
       }
       seen.add(person.id);
       one.gone=0;
-      one.group.visible=true;
+      const near=one.group.visible=Math.hypot(spot.x-focus.x,spot.z-focus.z)<MAKES_OUT;
       one.last={x:spot.x,z:spot.z};
-      if (make && one.lives) {
+      if (!near) one.heading=spot.heading;
+      else if (make && one.lives) {
         const others=[...people.values()].flatMap(other=>{ const there=other.id!==person.id && !other.hidden && at(other.id); return there && Math.hypot(there.x-spot.x,there.z-spot.z)<20 ? [{...there,id:other.id}] : []; });
         one.lives({owner:{x:spot.x,z:spot.z,heading:spot.heading,low:person.role==="snake"},others,found:found && Boolean(person.self),sun:toSun,bright,time:frame,dt,still,ground});
       } else if (make) {
@@ -723,7 +589,7 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
       world.visible=true;
       drawGlints(you,frame);
       const people: Person[]=[{...you,self:true},...(view.hikers || []),...(view.snakes || []).filter(snake=>snake.id!==you.id).map(snake=>({...snake,role:"snake"}))];
-      drawCompany(people,at,dt,frame);
+      drawCompany(people,at,focus,dt,frame);
       drawMorphs(people);
       drawOmen(outside ? view.omen : null,you,dt,frame);
       paintSky(you,view.sky,focus,dt,outside,frame);

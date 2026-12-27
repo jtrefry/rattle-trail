@@ -14,10 +14,16 @@ import { leadFor } from "../../src/field-guide.ts";
 import type { There, View, You } from "../../src/client/api.ts";
 import { setClock } from "../../src/client/clock.ts";
 import { makeLizard } from "../../src/client/lizard.ts";
-import { companions, stagModel, thunderModel } from "../../src/client/marvels.ts";
+import { raise } from "../../src/client/companions/bodies.ts";
+import { KINDS, butterfly } from "../../src/client/companions/butterflies.ts";
+import { beetle as firefly } from "../../src/client/companions/fireflies.ts";
+import { companions } from "../../src/client/companions/index.ts";
+import { GAPS, trilly } from "../../src/client/companions/trilobite.ts";
+import { stella } from "../../src/client/companions/wisp.ts";
+import { stagModel, thunderModel } from "../../src/client/marvels.ts";
 import { FINISHES } from "../../src/client/worlds/finishes.ts";
 import { FAR_COMPANIONS, PAINTERS } from "../../src/client/worlds/index.ts";
-import type { Grounds, Now, Painter, Source } from "../../src/client/worlds/painter.ts";
+import type { Now, Painter, Source } from "../../src/client/worlds/painter.ts";
 import { sleeper } from "../../src/client/worlds/hall/sleeper.ts";
 import { season } from "../../src/client/worlds/thaw/seasons.ts";
 import { limb, matte, painted, put, rock, stoneRing } from "../../src/client/worlds/props.ts";
@@ -362,40 +368,39 @@ async function native(world: string,model: string): Promise<Sitter | null> {
   return one ? {object:one()} : null;
 }
 
-/** Those that are only light in the game. Ink needs something to hold on to. */
-const LIGHTS: Record<string, () => THREE.Object3D>={
-  fireflies() {
-    const all=new THREE.Group(), body=matte(0x2c211a), collar=matte(0xc4542f), lamp=matte(0xe6f25a,{emissive:0xc8e030,emissiveIntensity:.5}), wing=matte(0xcfc6b0,{side:THREE.DoubleSide});
-    for (let i=0;i<5;i++) {
-      const one=new THREE.Group();
-      put(one,new THREE.SphereGeometry(.1,14,10),body).scale.set(.8,.7,1.5);
-      put(one,new THREE.SphereGeometry(.075,12,8),collar,0,.01,.15).scale.set(1.1,.7,.8);
-      put(one,new THREE.SphereGeometry(.085,14,10),lamp,0,-.02,-.16).scale.set(.85,.75,1.2);
-      for (const side of [-1,1]) {
-        const out=put(one,new THREE.SphereGeometry(.16,14,8),wing,.17*side,.09,-.03);
-        out.scale.set(1.1,.06,.5);
-        out.rotation.set(0,.5*side,.5*side);
-        put(one,limb([[.02*side,.03,.2],[.06*side,.08,.28],[.12*side,.09,.32]],.006,.004,5),body);
-      }
-      const out=.46*Math.sqrt(i);
-      one.position.set(out*Math.sin(i*2.4+.4),.25*i-.5,out*Math.cos(i*2.4+.4));
-      one.rotation.set(-.3,i*1.9-.6,.2*Math.sin(i*3));
-      all.add(one);
-    }
-    return all;
-  },
-  wisp() {
-    const all=new THREE.Group(), star=matte(0xcfe0ff,{flatShading:true,emissive:0x7fa8ff,emissiveIntensity:.45}), ray=matte(0x8fb0f0,{emissive:0x5f86e0,emissiveIntensity:.5});
-    put(all,new THREE.OctahedronGeometry(.3),star).scale.set(.62,1.15,.62);
-    for (let i=0;i<14;i++) {
-      const turn=i*Math.PI/7, long=i%2 ? .13 : .24, one=put(all,new THREE.ConeGeometry(.022,long,6),ray,(.5+long/2)*Math.sin(turn),(.5+long/2)*Math.cos(turn),0);
-      one.rotation.z=-turn;
-    }
-    return all;
-  },
-};
-/** Flat ground, and nobody who hears anything. */
-const NOWHERE: Grounds={dot:new THREE.Texture(),ground:()=>0,water:()=>null,free:()=>true,ready:async()=>{},hear() {}};
+/** Three butterflies close together, each with its wings half open. */
+function ribbon() {
+  const all=new THREE.Group();
+  for (const [i,kind] of KINDS.entries()) {
+    const {one,wings}=butterfly(kind);
+    for (const {hinge,side} of wings) hinge.rotation.z=side*.32;
+    one.position.set([-.13,.02,.15][i]!,[.05,-.13,.06][i]!,.02*i);
+    one.rotation.set(1.05,[.5,-.25,-.55][i]!,[.25,0,-.3][i]!);
+    all.add(one);
+  }
+  return all;
+}
+/** Five fireflies on their way up. */
+function lantern() {
+  const all=new THREE.Group();
+  for (let i=0;i<5;i++) {
+    const {one,wings}=firefly(), out=.052*Math.sqrt(i);
+    for (const {lid,blade,side} of wings) { lid.rotation.set(-.5,side*-.75,side*.55,"YXZ"); blade.rotation.z=side*.4; }
+    one.position.set(out*Math.sin(i*2.4+.4),.032*i-.06,out*Math.cos(i*2.4+.4));
+    one.rotation.set(-.3,i*1.9-.6,.2*Math.sin(i*3));
+    all.add(one);
+  }
+  return all;
+}
+/** On the bottom of its sea, with every leg out. */
+function crawler() {
+  const {group,parts,legs}=trilly();
+  let back=0;
+  for (const [i,part] of parts.entries()) part.position.z=back-=GAPS[i]!;
+  for (const {hinge,side,i} of legs) hinge.rotation.y=side*.3*Math.sin(i*.9);
+  group.position.z=.17;
+  return group;
+}
 /** In its coil like any of them, and with its kerchief on. */
 async function hatchling(): Promise<Sitter> {
   const animal=await sit(NOODLE,made,{pet:true}), cloth=kerchief();
@@ -403,13 +408,22 @@ async function hatchling(): Promise<Sitter> {
   animal.object.add(cloth.object);
   return {...posed(animal,NOODLE,1.5),done:()=>animal.dispose()};
 }
+const PETS: Record<string, () => Sitter | Promise<Sitter>>={
+  noodle:hatchling,
+  raven:()=>alive(raise("raven",{...PLACE,quality:made}),0,0),
+  canary:()=>alive(raise("canary",{...PLACE,quality:made}),0,0),
+  fox:()=>alive(raise("fox",{...PLACE,quality:made}),0,0),
+  packrat:()=>alive(raise("packrat",{...PLACE,quality:made}),0,0),
+  frog:()=>alive(raise("frog",{...PLACE,quality:made}),0,0),
+  butterflies:()=>({object:ribbon()}),
+  fireflies:()=>({object:lantern()}),
+  trilobite:()=>({object:crawler()}),
+  wisp:()=>({object:stella().face}),
+};
 function pet(id: string): Sitter | null | Promise<Sitter> {
-  if (id==="noodle") return hatchling();
-  if (LIGHTS[id]) return {object:LIGHTS[id]()};
-  const one=companions[id]?.(NOWHERE) ?? FAR_COMPANIONS[id]?.();
+  if (PETS[id]) return PETS[id]();
+  const one=FAR_COMPANIONS[id]?.();
   one?.tick(.4,false);
-  // They hold still, and close together, for as long as it takes.
-  if (id==="butterflies") one!.group.children.forEach((each,i)=>{ each.position.set(.2*(i-1),.16*(i%2),0); each.rotation.set(.9,[.5,-.4,.2][i]!,0); });
   return one ? {object:one.group} : null;
 }
 
