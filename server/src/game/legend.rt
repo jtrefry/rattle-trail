@@ -516,6 +516,8 @@ pub struct Run {
     pub met_at: f64,
     /// A snake has kept them company already.
     pub warmed: bool,
+    /// They were the wild snake on this run, which nobody owns. They can be it again.
+    pub wild: bool,
     pub shown: Shown,
     /// What the trail has said of the seeds they carry, by where those are from.
     pub sprouts: Vec<(&'static str, &'static str)>,
@@ -546,6 +548,7 @@ impl Run {
         self.reached = was.reached;
         self.owed = was.owed;
         self.warmed = was.warmed;
+        self.wild = self.wild || was.wild;
         self.prey = was.prey;
         self.sprouts = was.sprouts;
         self.first = was.first;
@@ -578,6 +581,7 @@ impl Default for Run {
             tally: Counts::new(),
             met_at: 0.0,
             warmed: false,
+            wild: false,
             shown: Shown::default(),
             sprouts: Vec::new(),
             voice: Default::default(),

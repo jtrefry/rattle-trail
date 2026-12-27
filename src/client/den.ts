@@ -31,8 +31,10 @@ const special = (snake: Snake) => snake.epic ? "Epic "+words(snake.epic) : snake
 export const countOf = (count: number) => `${count} snake${count===1 ? "" : "s"}`;
 
 export function setupDen({ snakes, waits, refresh, you, send, story }: Den) {
+  /** Whether they were the wild snake a while ago, and can be it again. */
+  const again = () => you()?.role==="hiker" && (Boolean(you()!.wild) || waits());
   /** On the trail, an owner can become the standard snake, too, and so can whoever has just been one. */
-  const shown = (): Snake[] => you() && (snakes().length || waits()) ? [...snakes(),{ ...STANDARD }] : snakes();
+  const shown = (): Snake[] => you() && (snakes().length || again()) ? [...snakes(),{ ...STANDARD }] : snakes();
 
   function become(role: "hiker" | "snake", snakeId="") {
     for (const id of ["portrait","den","menu"] as const) $(id).close();
@@ -52,9 +54,9 @@ export function setupDen({ snakes, waits, refresh, you, send, story }: Den) {
   }
 
   function draw() {
-    const now = you(), owned = snakes().length, wild = Boolean(now) && now!.role==="hiker" && waits();
-    $("den-count").textContent = owned ? `You own ${countOf(owned)}.` : wild ? "None of your own yet, but the wild snake that you were waits for you." : "You have no snakes yet. Find a newborn on the trail and claim it.";
-    $("den-hint").textContent = wild && !owned ? "Choose it to go on as you left it. Claim a newborn, and you can be a snake whenever you like." : !owned ? "Then you can become it, in the middle of a hike." : now ? "Choose one to see it up close, or to become it where you stand." : "Choose one to see it up close.";
+    const now = you(), owned = snakes().length, wild = again();
+    $("den-count").textContent = owned ? `You own ${countOf(owned)}.` : wild ? "None of your own yet, but you can be the wild snake again." : "You have no snakes yet. Find a newborn on the trail and claim it.";
+    $("den-hint").textContent = wild && !owned ? "Claim a newborn on the trail, and you have one that is yours." : !owned ? "Then you can become it, in the middle of a hike." : now ? "Choose one to see it up close, or to become it where you stand." : "Choose one to see it up close.";
     $("den-hiker").hidden = now?.role!=="snake";
     $("den-list").replaceChildren(...shown().map((snake,index)=>{
       const card = document.createElement("button"), image = document.createElement("img");
@@ -68,7 +70,7 @@ export function setupDen({ snakes, waits, refresh, you, send, story }: Den) {
       image.onerror = () => { image.hidden = true; };
       if (source) image.src = source;
       title.textContent = snakeName(snake);
-      note.textContent = snake.loaner ? wild ? "Waits for you" : "Free to play" : `${special(snake)} · ${snake.stage}`;
+      note.textContent = snake.loaner ? "Free to play" : `${special(snake)} · ${snake.stage}`;
       if (snake.rare || snake.epic) card.className = "special";
       card.append(image,title,note);
       card.onclick = () => inspect(index);

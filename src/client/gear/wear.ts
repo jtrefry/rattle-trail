@@ -168,24 +168,30 @@ export function strip(worn: Worn) {
 // ---- Where each thing goes ----
 
 /** Where things are on this body, in meters from its feet: left is +x, and ahead is +z. */
-const placesOn=(female: boolean)=>female
+export const placesOn=(female: boolean)=>female
   ? {mouth:[0,1.548,.052] as const,shoulder:1.47,chest:.105,hip:.176,front:.1}
   : {mouth:[0,1.616,.117] as const,shoulder:1.546,chest:.145,hip:.205,front:.165};
-const headMiddle=(body: Body)=>new V().setFromMatrixPosition(body.pins.get("Head")!).z-.01;
+export const headMiddle=(body: Body)=>new V().setFromMatrixPosition(body.pins.get("Head")!).z-.01;
 const ray=new THREE.Ray(), hit=new V();
+/** A ponytail hangs at least this far from the head, in meters, and a strap goes between the two. */
+const TAIL=.02;
 /** How far out the head or the hair is, that way from its middle and that high up. */
-function roundHead({head}: Body,middle: number,turn: number,y: number) {
-  let far=.06;
+function surface({head}: Body,middle: number,turn: number,y: number) {
+  const outer: number[]=[], inner: number[]=[];
   ray.origin.set(.4*Math.sin(turn),y,middle+.4*Math.cos(turn));
   ray.direction.set(-Math.sin(turn),0,-Math.cos(turn));
   for (let i=0;i<head.length;i+=3) {
     const a=head[i]!, b=head[i+1]!, c=head[i+2]!;
     if (Math.min(a.y,b.y,c.y)>y || Math.max(a.y,b.y,c.y)<y) continue;
-    if (ray.intersectTriangle(a,b,c,false,hit)) far=Math.max(far,.4-hit.distanceTo(ray.origin));
+    if (ray.intersectTriangle(a,b,c,true,hit)) outer.push(.4-hit.distanceTo(ray.origin));
+    else if (ray.intersectTriangle(c,b,a,true,hit)) inner.push(.4-hit.distanceTo(ray.origin));
   }
-  // Under a ponytail, and not round it.
-  return Math.min(far,.125);
+  // Behind the head, whatever has air between it and the rest is a ponytail.
+  const under=outer.filter(far=>far>.03 && Math.cos(turn)<0 && inner.some(other=>other>far+TAIL && !outer.some(one=>one>far+.001 && one<other)));
+  return Math.min(under.length ? Math.min(...under) : Math.max(.04,...outer),.125);
 }
+/** The same for a strap, which is tight: where hair stands out in one spot, it goes in between. */
+export const roundHead=(body: Body,middle: number,turn: number,y: number)=>Math.min(...[-.3,-.15,0,.15,.3].map(by=>surface(body,middle,turn+by,y)+.08*Math.abs(by)));
 const straps=new Map<string, Piece[]>();
 /** The straps of a mask, laid round this head. They are worked out once. */
 function strapped(body: Body,look: string,mouth: number,z: number) {

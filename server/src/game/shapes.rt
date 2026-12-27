@@ -836,6 +836,8 @@ struct You {
     safeUntil: Option<f64>,
     /// Their page has no picture yet, and so nothing happens to them.
     held: Option<bool>,
+    /// A hiker who was the wild snake on this run, and can be it again.
+    wild: Option<bool>,
     spawnUntil: f64,
     cooldownMs: f64,
     stamina: Option<Stamina>,

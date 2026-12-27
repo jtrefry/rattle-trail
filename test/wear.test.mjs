@@ -14,7 +14,7 @@ import { makeSpare } from "../src/client/spare.ts";
 // Pictures are not looked at here, so nothing has to come.
 const nothing=new Proxy(()=>nothing,{get:(_,key)=>key===Symbol.toPrimitive ? ()=>"" : nothing,set:()=>true});
 globalThis.document={createElement:()=>({getContext:()=>nothing}),createElementNS:()=>({addEventListener() {},removeEventListener() {},style:{}})};
-const { createGear, fit, strip }=await import("../src/client/gear/wear.ts");
+const { createGear, fit, headMiddle, placesOn, roundHead, strip }=await import("../src/client/gear/wear.ts");
 
 /** One of the game's hikers, as the page has them, without the pictures on their clothes. */
 async function hiker(name) {
@@ -35,6 +35,18 @@ async function hiker(name) {
   assert.ok(actor.worn,"no body was found");
   return actor;
 }
+
+test("the straps of a mask lie on the head, and under a ponytail",async()=>{
+  for (const name of ["Female_Adult_01","Male_Adult_01"]) {
+    const {worn:{body}}=await hiker(name), middle=headMiddle(body), mouth=placesOn(body.female).mouth[1];
+    for (const up of [.05,.045,-.005,-.012]) {
+      const out=Array.from({length:25},(_,i)=>roundHead(body,middle,(i-12)/12*2.72+Math.PI,mouth+up));
+      // From one step to the next it follows the head, and never stands off it.
+      for (let i=1;i<out.length;i++) assert.ok(Math.abs(out[i]-out[i-1])<.025,`${name} ${up}: ${out.map(one=>Math.round(one*1000))}`);
+      assert.ok(out[12]<.11,`${name} ${up}: ${out[12]} behind`);
+    }
+  }
+});
 
 const rules=readFileSync(new URL("../server/src/game/wear.rt",import.meta.url),"utf8");
 const nicer=[...rules.matchAll(/^ {4}(?:sold|found)\("([\w-]+)", "(\w+)"/gm)].map(([,look,id])=>({id,look}));

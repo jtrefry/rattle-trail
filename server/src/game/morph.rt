@@ -168,9 +168,9 @@ impl Game {
         if matches!(role, Role::Snake) {
             let id = wanted(data);
             let standard = id == LOANER;
-            // Whoever came as the standard snake owns none, and goes on as that one while it waits.
-            let waits = standard && self.waits_as(key, role, id);
-            let mine = if waits {
+            // Whoever came as the standard snake owns none, and can be that one again.
+            let again = standard && (self.waits_as(key, role, id) || self.player(key).map_or(false, |player| player.run.wild));
+            let mine = if again {
                 Some(SnakeInfo::local())
             } else if self.practice {
                 self.practice_snakes(&account).into_iter().find(|snake| standard || snake.id == id)
@@ -221,6 +221,7 @@ impl Game {
             }
         }
         let crawls = snake.is_some();
+        player.run.wild = player.run.wild || player.snake.as_ref().map_or(false, |snake| !snake.individual());
         player.role = role;
         player.snake = snake;
         player.life = life;
@@ -323,6 +324,31 @@ mod tests {
         let player = game.player(1).unwrap();
         assert!(player.hiker() && player.snake.is_none() && player.b.at == at);
         assert_eq!((player.score, player.foot.bites), (300.0, 2));
+    }
+
+    /// Nobody owns the wild snake, and whoever came as one can be it again.
+    #[test]
+    fn whoever_came_as_the_wild_snake_can_be_it_again() {
+        const TO_WILD: &str = "{\"type\":\"morph\",\"role\":\"snake\",\"snakeId\":\"\"}";
+        for came_so in [true, false] {
+            let mut game = hike();
+            if came_so {
+                game.leave(1);
+                game.join(1, ME, &json::from_str("{\"role\":\"snake\",\"start\":1}").unwrap(), Known::default());
+                game.player_mut(1).unwrap().b.at = pt(-90.0, 40.0);
+                game.now += WAIT_MS;
+                change(&mut game, TO_HIKER, None);
+                assert!(game.player(1).unwrap().hiker());
+            }
+            for _ in 0..2 {
+                game.now += WAIT_MS;
+                change(&mut game, TO_WILD, None);
+                assert_eq!(game.player(1).unwrap().hiker(), !came_so);
+                game.now += WAIT_MS;
+                change(&mut game, TO_HIKER, None);
+                assert!(game.player(1).unwrap().hiker());
+            }
+        }
     }
 
     #[test]

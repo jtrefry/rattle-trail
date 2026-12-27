@@ -26,7 +26,7 @@ fn sign_in(page: &mut Html, journal: bool) {
             part.element_text("span", &[], "Trail");
         });
         form.element("p", &[("class", "intro")], |p| {
-            p.text("Cross the valley. Find a rattlesnake.");
+            p.text("Cross the valley. Find a rattlesnake. ");
             p.void("br", &[]);
             p.text("Watch where you step.");
         });

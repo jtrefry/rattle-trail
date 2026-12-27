@@ -363,6 +363,7 @@ impl Game {
         out.time("safeUntil", p.safe_until);
         out.flag("held", p.suspended(now));
         if hiker {
+            out.flag("wild", p.run.wild);
             out.raw("kit", &kit_json(&p.kit));
             if let Some(health) = p.health.to_json(now) {
                 out.raw("health", &health);
