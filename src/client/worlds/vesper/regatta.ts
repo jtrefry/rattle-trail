@@ -38,9 +38,9 @@ function cutter() {
     all.push(piece(limb([[side*.01,.036,z],[side*.034,.056,(z+far)/2],[out,0,far]],.0042,.0026,3,3),LEGS,[(k%2 ? -1 : 1)*side,.036,z],plain(dark)));
   }
   // A piece of a sail, bitten off in a curve, held up at the back edge.
-  const across=phone ? 3 : 5, up=phone ? 3 : 5, sail=new THREE.PlaneGeometry(1,1,across,up), at=sail.attributes.position!;
+  const across=phone ? 3 : 6, up=phone ? 4 : 11, sail=new THREE.PlaneGeometry(1,1,across,up), at=sail.attributes.position!;
   for (let i=0;i<at.count;i++) {
-    const u=at.getX(i)+.5, v=at.getY(i)+.5, wide=.21*(1-.42*v)*(.9+.2*Math.sin(v*4.3+1));
+    const u=at.getX(i)+.5, v=at.getY(i)+.5, wide=.21*(1-.42*v)*(.9+.2*Math.sin(v*4.3+1))*(1-(phone ? 0 : .11*Math.abs(Math.sin(v*17))*Math.abs(2*u-1)));
     at.setXYZ(i,.022*Math.sin(Math.PI*u)*(.4+.6*v),.05+.235*v*(1-.22*(u-.35)**2),(u-.45)*wide+.03*v-.012);
   }
   sail.computeVertexNormals();
@@ -51,9 +51,9 @@ function cutter() {
 function sailing() {
   return rework(starlit(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),.5),"cutter",shader=>{
     Object.assign(shader.uniforms,WIND);
-    shader.vertexShader=`attribute vec4 joint;attribute vec2 gait;varying float thin_;${TURNS}${WINDY}
+    shader.vertexShader=`attribute vec4 joint;attribute vec2 gait;varying float thin_;varying vec2 leafAt;${TURNS}${WINDY}
 `+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
-      thin_=0.;
+      thin_=0.;leafAt=position.zy;
       float legs=abs(joint.w-1.),step_=sin(gait.x*26.*joint.x);
       if(legs<.5){
         float along=sin(gait.x*26.+(joint.x>0.?0.:3.1416));
@@ -70,7 +70,10 @@ function sailing() {
         transformed.x+=.02*sin(gait.x*9.+transformed.y*30.)*transformed.y*4.;
         transformed.y*=1.-.95*gait.y;
       }`);
-    shader.fragmentShader="varying float thin_;\n"+shader.fragmentShader.replace("#include <lights_fragment_begin>",`#include <lights_fragment_begin>
+    shader.fragmentShader="varying float thin_;varying vec2 leafAt;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+      // One thick vein up the middle, thinner ones out to the edge, and a grain between them.
+      float out_=leafAt.x-.03*(leafAt.y-.05)/.235,vein_=max(smoothstep(.004,.0015,abs(out_)),smoothstep(.12,.03,abs(fract(leafAt.y*24.-abs(out_)*17.)-.5)));
+      diffuseColor.rgb*=1.+thin_*(1.5*vein_-.25+.3*fract(sin(dot(floor(leafAt*240.),vec2(12.7,78.2)))*437.5));`).replace("#include <lights_fragment_begin>",`#include <lights_fragment_begin>
       #if NUM_DIR_LIGHTS > 0
         // With the sun behind it, a sail is a small red window.
         reflectedLight.directDiffuse+=thin_*directionalLights[0].color*vec3(.34,.05,.03)*pow(max(0.,dot(-normalize(vViewPosition),directionalLights[0].direction)),2.);

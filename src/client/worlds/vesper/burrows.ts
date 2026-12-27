@@ -16,9 +16,9 @@ import { stony } from "../clad.ts";
 import { loft } from "../loft.ts";
 import { noise, phone, rise, speck } from "../painter.ts";
 import type { Model, Now, Painter, Stage } from "../painter.ts";
-import { grained, limb } from "../props.ts";
+import { grain, limb } from "../props.ts";
 import { starlit } from "../thin.ts";
-import { between, flock, piece, TURNS } from "./flock.ts";
+import { between, flock, furred, piece, TURNS } from "./flock.ts";
 import type { Shades } from "./flock.ts";
 import type { Passer } from "./passers.ts";
 
@@ -34,29 +34,46 @@ const TALL=1.5;
 
 const FUR=new THREE.Color(0x565272), DARK=new THREE.Color(0x2c2840), PALE=new THREE.Color(0xd9cfd2), SKIN=new THREE.Color(0xa8707c), INK=new THREE.Color(0x0b0912), shade=new THREE.Color();
 function lookout(): THREE.BufferGeometry {
-  const around=phone ? 8 : 13, more=phone ? 4 : 6;
+  const around=phone ? 8 : 15, more=phone ? 5 : 9;
   // Dark on the back and pale in front, with a mask round the eyes.
-  const coat: Shades=(x,y,z)=>shade.copy(FUR).lerp(PALE,rise(-.01,.055,z+.02*noise(x*60,y*40))*rise(.27,.2,y)).lerp(DARK,.75*rise(-.03,-.07,z));
-  const face: Shades=(x,y,z)=>shade.copy(FUR).lerp(PALE,rise(.055,.085,z)*.9).lerp(DARK,.85*rise(.024,.012,Math.hypot(Math.abs(x)-.036,y-.318,.6*(z-.036)))).lerp(DARK,.5*rise(.345,.37,y));
+  const coat: Shades=(x,y,z)=>shade.copy(FUR).lerp(PALE,rise(.0,.05,z-.35*Math.abs(x)+.03*noise(x*60,y*40))*rise(.29,.2,y)).lerp(DARK,.75*rise(-.03,-.07,z));
+  const face: Shades=(x,y,z)=>shade.copy(FUR).lerp(PALE,rise(.05,.078,z)*rise(.335,.31,y)).lerp(DARK,.9*rise(.034,.02,Math.hypot(Math.abs(x)-.036,y-.32,.6*(z-.036)))).lerp(DARK,.5*rise(.345,.37,y));
   const plain=(color: THREE.Color): Shades=>()=>shade.copy(color);
-  const all=[
-    piece(loft([[.0,.05,.05,0],[.02,.075,.072,.004],[.075,.086,.083,.008],[.14,.075,.07,.004],[.195,.056,.052,0],[.235,.043,.041,.002],[.27,.036,.036,.006]].map(([y,wide,high,z])=>({at:[0,y!,z!],wide:wide!,high:high!})),{around,up:[0,0,1]}),BODY,NECK,coat),
-    piece(loft([[-.06,.012,.014,.318],[-.048,.04,.042,.32],[-.018,.056,.054,.32],[.016,.053,.05,.316],[.046,.034,.033,.306],[.072,.019,.019,.3],[.086,.007,.008,.302]].map(([z,wide,high,y])=>({at:[0,y!,z!],wide:wide!,high:high!})),{around}),HEAD,NECK,face),
+  const ball=(wide: number,high: number,deep: number,x: number,y: number,z: number,fine=more)=>new THREE.SphereGeometry(1,fine+3,fine).scale(wide,high,deep).translate(x,y,z);
+  const furry=[
+    piece(loft([[.0,.05,.05,0],[.02,.076,.074,.002],[.07,.088,.085,.004],[.12,.08,.076,.002],[.165,.065,.06,-.002],[.2,.056,.05,0],[.235,.05,.045,.002],[.262,.046,.043,.004],[.285,.036,.034,.004],[.3,.02,.02,.002]].map(([y,wide,high,z])=>({at:[0,y!,z!],wide:wide!,high:high!})),{around,up:[0,0,1]}),BODY,NECK,coat),
+    piece(loft([[-.06,.012,.014,.318],[-.048,.04,.042,.32],[-.018,.057,.054,.321],[.012,.055,.05,.318],[.036,.042,.038,.31],[.056,.028,.026,.304],[.074,.019,.018,.302],[.086,.009,.009,.304]].map(([z,wide,high,y])=>({at:[0,y!,z!],wide:wide!,high:high!})),{around}),HEAD,NECK,face),
+    // A tail like a brush that has been used for a chimney.
+    piece(limb([[0,.045,-.055],[0,.03,-.13],[0,.028,-.2],[0,.036,-.29]],.02,along=>(.014+.019*rise(.2,.65,along))*Math.sqrt(Math.max(.0004,1-rise(.62,1,along)**2)),phone ? 6 : 9,phone ? 7 : 13),TAIL,RUMP,(_x,_y,z)=>shade.copy(FUR).lerp(DARK,rise(-.18,-.24,z))),
   ];
+  const bare: THREE.BufferGeometry[]=[piece(ball(.0095,.0075,.007,0,.309,.089,4),HEAD,NECK,plain(INK))];
   for (const side of [-1,1]) {
+    // It sits on its heels, so its thighs are as wide as the rest of it.
+    furry.push(piece(ball(.034,.056,.062,side*.062,.058,.022),BODY,NECK,coat));
     // An ear like a cupped hand, larger than it needs to be, or so one would think.
-    const ear=new THREE.SphereGeometry(1,phone ? 6 : 9,phone ? 4 : 6), at=ear.attributes.position!;
+    const ear=new THREE.SphereGeometry(1,phone ? 6 : 10,phone ? 4 : 7), at=ear.attributes.position!;
     for (let i=0;i<at.count;i++) { const x=at.getX(i), y=at.getY(i), z=at.getZ(i); at.setXYZ(i,.029*x*(1-.35*Math.max(0,y)),.046*y,.007*z-.013*(1-x*x)*(1-.5*y*y)); }
     ear.rotateY(side*.55).rotateZ(-side*.3).translate(side*.045,.385,-.012);
     ear.computeVertexNormals();
-    all.push(piece(ear,HEAD,NECK,(x,_,z)=>shade.copy(SKIN).lerp(DARK,rise(-.004,-.02,z+.012-.16*(Math.abs(x)-.045)))));
+    bare.push(piece(ear,HEAD,NECK,(x,_,z)=>shade.copy(SKIN).lerp(DARK,rise(-.004,-.02,z+.012-.16*(Math.abs(x)-.045)))));
     // Eyes that take up most of the face, because there is not much light to be had.
-    all.push(piece(new THREE.SphereGeometry(.0185,more+2,more).translate(side*.035,.32,.036),EYE,[side*.035,.32,.036],plain(INK)));
-    all.push(piece(limb([[side*.05,.205,.015],[side*.062,.165,.05],[side*.02,.148,.088]],.0135,.008,phone ? 4 : 5,phone ? 3 : 5),ARM,SHOULDER,plain(FUR)));
-    all.push(piece(limb([[side*.045,.012,-.03],[side*.052,.012,.04],[side*.05,.008,.1]],.02,.009,phone ? 4 : 5,3),BODY,NECK,plain(DARK)));
+    bare.push(piece(ball(.0205,.0215,.0205,side*.036,.322,.035,more+1),EYE,[side*.036,.322,.035],plain(INK)));
+    // Arms that hang before the chest, with a hand at the end that has something to do.
+    furry.push(piece(limb([[side*.046,.205,.012],[side*.066,.158,.042],[side*.042,.132,.084]],.02,.0095,phone ? 5 : 7,phone ? 3 : 6),ARM,SHOULDER,(x,y,z)=>shade.copy(FUR).lerp(DARK,.6*rise(.05,.085,z))));
+    bare.push(piece(ball(.0095,.013,.0085,side*.037,.123,.09,phone ? 3 : 5),ARM,SHOULDER,plain(SKIN)));
+    if (!phone) for (const k of [-1,0,1]) bare.push(piece(limb([[side*.037+.005*k,.116,.092],[side*.036+.0065*k,.107,.098],[side*.036+.0065*k,.1,.096]],.0032,.0016,4,3),ARM,SHOULDER,plain(SKIN)));
+    bare.push(piece(limb([[side*.045,.012,-.03],[side*.056,.014,.05],[side*.056,.009,.118]],.021,.01,phone ? 4 : 6,phone ? 3 : 5),BODY,NECK,plain(DARK)));
+    for (const k of [0,1,2]) {
+      const hair=new THREE.BufferGeometry(), y=.303-.004*k;
+      hair.setAttribute("position",new THREE.BufferAttribute(new Float32Array([side*.014,y+.0012,.074,side*.014,y-.0012,.074,side*(.082-.008*k),.316-.018*k,.058]),3));
+      hair.setAttribute("normal",new THREE.BufferAttribute(new Float32Array([0,.6,.8,0,.6,.8,0,.6,.8]),3));
+      hair.setIndex([0,1,2,0,2,1]);
+      bare.push(piece(hair,HEAD,NECK,plain(PALE)));
+    }
   }
-  all.push(piece(limb([[0,.045,-.055],[0,.03,-.13],[0,.028,-.2],[0,.034,-.27]],.022,along=>.02-.006*along+.016*rise(.55,.8,along)*(1-rise(.9,1,along)),phone ? 5 : 7,phone ? 6 : 10),TAIL,RUMP,(_x,_y,z)=>shade.copy(FUR).lerp(DARK,rise(-.18,-.24,z))));
-  return mergeGeometries(all)!.scale(TALL,TALL,TALL);
+  // Fur lies from the nose back, and from the neck down.
+  const fur=furred(mergeGeometries(furry)!,phone ? 130 : 620,phone ? .0052 : .0034,(_x,y,z,part)=>part===HEAD ? [0,.1,-1,z>.05 ? .008 : .02] : part===TAIL ? [0,.1,-1,.04] : part===ARM ? [0,-.8,.3,.014] : [0,-1,-.1,y>.23 ? .036 : .03]);
+  return mergeGeometries([fur,...bare])!.scale(TALL,TALL,TALL);
 }
 
 /**
@@ -66,8 +83,9 @@ function lookout(): THREE.BufferGeometry {
  * it is there, because only then do its eyes shine.
  */
 function furry() {
-  return rework(rework(starlit(new THREE.MeshLambertMaterial({vertexColors:true}),1.1),"grain",grained),"lookout",shader=>{
-    shader.vertexShader=`attribute vec4 joint,pose,mood;varying vec2 glints;${TURNS}`+shader.vertexShader.replace("#include <beginnormal_vertex>",`#include <beginnormal_vertex>
+  return rework(starlit(new THREE.MeshLambertMaterial({vertexColors:true}),1.1),"lookout",shader=>{
+    shader.uniforms.grain={value:grain()};
+    shader.vertexShader=`attribute vec4 joint,pose,mood;varying vec2 glints;varying vec3 hairAt;varying float eyed;${TURNS}`+shader.vertexShader.replace("#include <beginnormal_vertex>",`#include <beginnormal_vertex>
         vec3 pivot=joint.xyz*${TALL.toFixed(2)};
         bool head=joint.w>.5&&joint.w<2.5;
         mat3 bends=mat3(1.);
@@ -83,11 +101,22 @@ function furry() {
         transformed=hinge+bends*(transformed-hinge);
         transformed=stoops*transformed;
         transformed.y-=(1.-pose.x)*.62;
+        eyed=step(1.5,joint.w)*step(joint.w,2.5);
+        // Along the hair is up and down on the body, and forward on the head and the tail.
+        hairAt=joint.w<.5||joint.w>3.5?vec3(position.x*9.+position.z*7.,position.y*1.4,1.):vec3(position.x*9.+position.y*7.,position.z*1.4,1.);
         glints=vec2(joint.w>1.5&&joint.w<2.5?mood.w*step(.3,mood.x):0.,joint.w>2.5&&joint.w<3.5?pose.w:0.);`);
-    // An eye that is made for the dark gives back whatever light there is, to whoever stands where it looks.
-    shader.fragmentShader="varying vec2 glints;\n"+shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
-      float looks=max(0.,dot(normalize(vNormal),normalize(vViewPosition)));
-      totalEmissiveRadiance+=glints.x*vec3(1.,.78,.36)*(.05+1.5*pow(looks,6.))+glints.y*vec3(1.6,.34,.07);`);
+    shader.fragmentShader="uniform sampler2D grain;varying vec2 glints;varying vec3 hairAt;varying float eyed;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+      // Hairs in tufts, and dark between them.
+      float hair_=.5*texture2D(grain,hairAt.xy).r+.5*texture2D(grain,hairAt.xy*vec2(2.7,3.1)+.4).r;
+      diffuseColor.rgb*=mix(.5+hair_,1.,eyed);`).replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+      vec3 out_=normalize(vNormal),eye_=normalize(vViewPosition);
+      float looks=max(0.,dot(out_,eye_));
+      // The light goes into the ends of the fur, wherever one looks along it.
+      diffuseColor.rgb*=1.+.7*(1.-eyed)*pow(1.-looks,2.);
+      // An eye that is made for the dark gives back whatever light there is, to whoever stands where it looks. The rim of it stays dark, and one small spot is wet.
+      totalEmissiveRadiance+=glints.x*vec3(1.,.7,.28)*smoothstep(.6,.9,looks)*(.3+.85*smoothstep(.8,1.,looks));
+      totalEmissiveRadiance+=eyed*vec3(.5)*smoothstep(.965,.985,dot(out_,normalize(eye_+vec3(-.45,.75,.1))));
+      totalEmissiveRadiance+=glints.y*vec3(1.5,.32,.06)*(.25+1.3*hair_*hair_);`);
   });
 }
 
@@ -111,8 +140,8 @@ export const burrow: Model=()=>{
   return all;
 };
 
-/** Two at home, for whoever draws them: the shapes only, with a color for each corner. */
-export const family=()=>({heap:burrow(),one:lookout()});
+/** What they are made of, for whoever draws them: a burrow, one of them with a color for each corner, and its coat. */
+export const family=()=>({heap:burrow(),one:lookout(),coat:furry()});
 
 // ---- What they do ----
 

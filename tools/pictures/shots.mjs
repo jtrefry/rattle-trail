@@ -60,7 +60,8 @@ const LIVES=[
   life("vesper-shadeling","pacer",{away:6.2,up:1.15,aim:.62,from:115,lens:26}),
   life("vesper-beetle","mirror-beetle",{away:2,up:.6,aim:.1,from:60,lens:30}),
   life("vesper-singer","singer",{away:5.4,up:1.9,aim:.1,from:75,lens:46,hikers:[[-2.1,-1.5,115]]}),
-  life("vesper-lookout","burrow",{which:2,phase:.77,away:3.1,up:.85,aim:.42,from:160,lens:34,wait:14000}),
+  // Whoever keeps still has all of them sitting beside them. So something else stands behind the camera, and they are up for that.
+  life("vesper-lookout","burrow",{which:2,phase:.535,away:3,up:.7,aim:.34,from:125,lens:27,wait:14000,snakes:[{x:6.6,z:4.6,stage:"adult",rattleCount:9}]}),
   life("vesper-sail-tree","sail-tree",{which:3,away:15,up:1.6,aim:4,from:80,lens:48}),
   life("vesper-bell","source",{which:7,phase:.062,away:3.4,up:1.3,aim:.6,from:184,lens:38}),
   life("vesper-ice-tree","ice-tree",{phase:.26,away:8,up:1.4,aim:2,from:90,lens:44}),

@@ -23,36 +23,60 @@ import type { Passer } from "./passers.ts";
 const SEEN=30, SQUARE=9.5, MOST=phone ? 7 : 13;
 /** The way that a shadow falls, and how far apart they stand in it. */
 const SHADE={east:.995,south:.1}, ROOM=.42;
-const BODY=0, LEG=1, TAIL=2, HEAD=3, TALL=1.5;
+const BODY=0, LEG=1, TAIL=2, HEAD=3, EYE=4, TALL=1.5;
+
+/** More rings between these, on a soft line through all of them. */
+const filled=(rings: readonly (readonly number[])[],many: number)=>Array.from({length:many},(_,i)=>{
+  const at=i/(many-1)*(rings.length-1), k=Math.min(rings.length-2,Math.floor(at)), t=at-k, ring=(n: number)=>rings[Math.max(0,Math.min(rings.length-1,n))]!;
+  return ring(k).map((_one,n)=>{ const [a,b,c,d]=[-1,0,1,2].map(m=>ring(k+m)[n]!) as [number,number,number,number]; return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a))); });
+});
 
 function hotfoot() {
-  const shade=new THREE.Color(), sand=new THREE.Color(0xd99a66), pale=new THREE.Color(0xf6dcb8), rust=new THREE.Color(0x8c4630), ink=new THREE.Color(0x160b08), around=phone ? 7 : 11;
-  const skin: Shades=(x,y,z)=>shade.copy(sand).lerp(pale,rise(.055,.03,y)).lerp(rust,.8*rise(.062,.078,y)*rise(.1,.5,noise(x*70+3,z*55)));
-  const rings=(all: number[][])=>loft(all.map(([z,wide,high,y])=>({at:[0,y!,z!],wide:wide!,high:high!})),{around});
+  const shade=new THREE.Color(), sand=new THREE.Color(0xd99a66), pale=new THREE.Color(0xf6dcb8), rust=new THREE.Color(0x7c3a28), gold=new THREE.Color(0xe8a93a), ink=new THREE.Color(0x160b08), around=phone ? 7 : 14;
+  // Pale below, and bars over the back that break up when it lies in the sand.
+  const skin: Shades=(x,y,z)=>shade.copy(sand).lerp(pale,rise(.052,.034,y)).lerp(rust,.85*rise(.056,.07,y)*rise(.1,.55,Math.sin(z*92)+.9*noise(x*60+3,z*45))).lerp(pale,.6*rise(.02,.026,Math.abs(x))*rise(.03,.024,Math.abs(x))*rise(.05,.06,y));
+  const rings=(all: number[][],many: number)=>loft(filled(all,phone ? all.length : many).map(([z,wide,high,y])=>({at:[0,y!,z!],wide:Math.max(.002,wide!),high:Math.max(.002,high!)})),{around});
   const all=[
-    piece(rings([[-.1,.014,.012,.045],[-.085,.026,.02,.047],[-.03,.043,.027,.052],[.03,.04,.026,.054],[.07,.03,.022,.058],[.09,.022,.018,.062]]),BODY,[0,0,0],skin),
-    // A nose like a shovel.
-    piece(rings([[.075,.021,.017,.062],[.1,.029,.021,.066],[.125,.027,.018,.064],[.15,.019,.009,.056],[.168,.012,.003,.05]]),HEAD,[0,.06,.08],skin),
-    piece(limb([[0,.047,-.09],[0,.04,-.15],[.004,.026,-.21],[.012,.018,-.28],[.02,.022,-.33]],.017,.003,phone ? 4 : 6,phone ? 5 : 9),TAIL,[0,.047,-.09],skin),
+    piece(rings([[-.112,.008,.008,.046],[-.085,.023,.019,.047],[-.05,.036,.025,.05],[-.005,.044,.028,.053],[.035,.04,.026,.055],[.062,.029,.021,.058],[.09,.02,.016,.061],[.1,.01,.009,.061]],20),BODY,[0,0,0],skin),
+    // A nose like a shovel, and cheeks behind it.
+    piece(rings([[.066,.016,.013,.061],[.082,.027,.02,.063],[.102,.032,.022,.066],[.122,.027,.019,.066],[.142,.021,.013,.061],[.16,.016,.006,.054],[.172,.007,.002,.05]],15),HEAD,[0,.06,.08],skin),
+    piece(limb([[0,.047,-.08],[0,.043,-.12],[.004,.028,-.2],[.012,.018,-.28],[.02,.022,-.35]],.02,along=>.0022+.019*(1-along)**1.5,phone ? 5 : 8,phone ? 6 : 14),TAIL,[0,.047,-.09],skin),
   ];
   for (const side of [-1,1]) {
-    all.push(piece(new THREE.SphereGeometry(.0085,6,5).translate(side*.0225,.077,.114),HEAD,[0,.06,.08],()=>shade.copy(ink)));
+    // An eye on each side, on a little hill, so that it can see over the sand.
+    all.push(piece(new THREE.SphereGeometry(.0125,phone ? 6 : 9,phone ? 5 : 7).translate(side*.0205,.079,.106),HEAD,[0,.06,.08],skin));
+    all.push(piece(new THREE.SphereGeometry(.0088,phone ? 6 : 10,phone ? 5 : 8).translate(side*.0268,.0815,.1085),EYE,[0,.06,.08],(x,y,z)=>shade.copy(Math.hypot(1.7*(z-.1095),.6*(y-.0815))<.0045 || Math.abs(x)<.0275 ? ink : gold)));
     for (const [z,far,pair] of [[.05,.085,side],[-.062,-.03,-side]] as const) {
       // Long toes that point out, and `pair` says which two go up together.
-      all.push(piece(limb([[side*.03,.055,z],[side*.07,.062,(z+far)/2],[side*.088,.012,far],[side*.115,.003,far+.022]],.011,.005,phone ? 3 : 5,phone ? 4 : 7),LEG,[pair,.055,z],skin));
+      all.push(piece(limb([[side*.022,.054,z],[side*.05,.064,z*.7+far*.3],[side*.072,.054,(z+far)/2],[side*.088,.014,far],[side*.1,.005,far+.009]],.0135,along=>.013-.0072*along+.003*rise(.55,.4,Math.abs(along-.3)),phone ? 4 : 7,phone ? 5 : 11),LEG,[pair,.055,z],skin));
+      for (const toe of phone ? [0] : [-1,-.35,.3,1]) {
+        const way=side*(1.05-.5*Math.abs(toe)), ahead=.35+.95*toe, long=.034-.007*Math.abs(toe);
+        all.push(piece(limb([[side*.096,.006,far+.006],[side*.096+.55*long*way,.008,far+.006+.55*long*ahead],[side*.096+long*way,.002,far+.006+long*ahead]],.0046,.0014,phone ? 3 : 5,phone ? 2 : 4),LEG,[pair,.055,z],skin));
+      }
     }
   }
   return mergeGeometries(all)!.scale(TALL,TALL,TALL);
 }
 
 /** `stance` is how high it holds its feet, how fast it runs, how deep it is in the sand, and its own time. `looks` is where its head is turned. */
-const skinned=()=>rework(rework(new THREE.MeshLambertMaterial({vertexColors:true}),"grain",grained),"hotfoot",shader=>{
-  shader.vertexShader=`attribute vec4 joint,stance;attribute float looks;${TURNS}
+const skinned=()=>rework(new THREE.MeshLambertMaterial({vertexColors:true}),"hotfoot",shader=>{
+  shader.fragmentShader="varying vec3 scaleAt;varying float eyed;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+    // Small round scales in rows, each row half a step on, and each scale a little different.
+    vec2 rows_=vec2(scaleAt.y*150.,scaleAt.x*10.5);rows_.y+=.5*mod(floor(rows_.x),2.);
+    vec2 cell_=floor(rows_),in_=fract(rows_)-.5;
+    float fine_=1.-smoothstep(.35,.9,max(fwidth(rows_.x),fwidth(rows_.y))),each_=fract(sin(dot(cell_,vec2(12.7,78.2)))*437.5);
+    diffuseColor.rgb*=mix(1.,mix(1.12,.5,smoothstep(.12,.52,length(in_-vec2(.1,0.))))*(.86+.28*each_),fine_*(1.-eyed));`).replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+    vec3 look_=normalize(vViewPosition);
+    totalEmissiveRadiance+=eyed*vec3(.8)*smoothstep(.94,.97,dot(normalize(vNormal),normalize(look_+vec3(-.4,.8,.1))));`);
+  shader.vertexShader=`attribute vec4 joint,stance;attribute float looks;varying vec3 scaleAt;varying float eyed;${TURNS}
 `+shader.vertexShader.replace("#include <beginnormal_vertex>",`#include <beginnormal_vertex>
     mat3 turns=mat3(1.);vec3 hinge=joint.xyz*${TALL.toFixed(1)};
     if(joint.w>2.5)turns=about(looks)*across(-.25*stance.x);
     else if(joint.w>1.5)turns=about(.35*sin(stance.w*3.)+.5*stance.y*sin(stance.w*17.))*across(.45*stance.x);
     objectNormal=turns*objectNormal;`).replace("#include <begin_vertex>",`#include <begin_vertex>
+    eyed=step(3.5,joint.w);
+    // How far round the body, and how far along it. On a leg, along is out.
+    scaleAt=joint.w>.5&&joint.w<1.5?vec3(position.y*30.+position.z*12.,position.x,0.):vec3(1.9*position.x/max(.03,length(position.xy-vec2(0.,.08)))+position.y*14.,position.z,0.);
     if(joint.w>.5&&joint.w<1.5){
       float beat=sin(stance.w*${(Math.PI*.9).toFixed(3)}),up=smoothstep(.0,.5,beat*joint.x),low=1.-smoothstep(.02,.09,position.y);
       transformed.y+=low*.075*stance.x*up*(1.-stance.y);
