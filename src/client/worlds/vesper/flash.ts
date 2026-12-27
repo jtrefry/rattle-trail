@@ -17,7 +17,7 @@ import { bloom, colors, flare, SIGNS, temper, white, WHITE } from "./flare.ts";
 
 const time={value:0};
 /** The lines along which the curtains hang, as GLSL. `at` is a place on the sky seen from below, a few units from edge to edge. */
-const CURTAINS=`uniform sampler2D grain;uniform float drifts,bloom;
+export const CURTAINS=`uniform sampler2D grain;uniform float drifts,bloom;
   // They wave, all in the same way at one place, from their lower edge to the top.
   vec2 waved(vec2 at){return 2.2*vec2(texture2D(grain,at*.031+drifts*vec2(.0011,.0007)).r-.5,texture2D(grain,at*.023-drifts*vec2(.0009,.0013)+.37).r-.5);}
   // How far the next look at it has gone is said, so that nothing finer than that is seen: it would only be dots.

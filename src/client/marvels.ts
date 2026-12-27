@@ -11,6 +11,7 @@ import { FAR_COMPANIONS } from "./worlds/index.ts";
 import type { Companion, Grounds } from "./worlds/painter.ts";
 import { noodle } from "./companions/noodle.ts";
 import { trailTime } from "./clock.ts";
+import { fromHome, greened } from "./worlds/vesper/from-home.ts";
 import type { Point } from "../layout.ts";
 import { drawOn } from "./draw-on.ts";
 
@@ -659,7 +660,8 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
     [.93, 0x8fa4e8,1.0,0x1d2847,.6,.07,1.0],
     [1,   0xffc08a,2.0,0xffd0a8,.95,.55,1.0],
   ].map(([at,light,strength,fog,fill,back,exposure]: number[])=>({at:at!,light:new THREE.Color(light),strength:strength!,fog:new THREE.Color(fog),fill:fill!,back:back!,exposure:exposure!}));
-  function paintSky(you: You,phase: number | null | undefined,focus: THREE.Vector3,dt: number,outside: boolean) {
+  const ripple=fromHome(scene,still);
+  function paintSky(you: You,phase: number | null | undefined,focus: THREE.Vector3,dt: number,outside: boolean,frame: number) {
     sky=sky==null ? phase! : sky;
     if (phase!=null) {
       const gap=phase-sky!;
@@ -674,6 +676,7 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
     stars.visible=moon.visible=outside && dark>.02;
     stars.position.set(focus.x,0,focus.z);
     moon.position.set(focus.x+92,64,focus.z-62);
+    const green=ripple(focus,stage,frame);
     if (!outside) {
       scene.backgroundIntensity=1;
       scene.environmentIntensity=1;
@@ -681,7 +684,7 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
       sun.color.set(0xffd791);
       return;
     }
-    sun.color.copy(a.light).lerp(b.light,t);
+    greened(sun.color.copy(a.light).lerp(b.light,t),.38*green);
     sun.intensity=mix(a.strength,b.strength);
     ambient.intensity=mix(a.fill,b.fill);
     renderer.toneMappingExposure=mix(a.exposure,b.exposure);
@@ -689,6 +692,7 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
     scene.environmentIntensity=.25+.75*mix(a.back,b.back);
     if ((scene.fog as THREE.Fog).far>30) {
       (scene.fog as THREE.Fog).color.copy(a.fog).lerp(b.fog,t);
+      greened((scene.fog as THREE.Fog).color,.05*green);
       if (omenGlow>.01 && event) (scene.fog as THREE.Fog).color.lerp(tint.set(event.kind==="thunder" ? 0x8a4a5e : event.kind==="rush" ? 0xd08a30 : 0x5d6bb8),.32*omenGlow);
     }
     // A hiker carries a lantern after dark. A snake sees by its own means.
@@ -722,7 +726,7 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
       drawCompany(people,at,dt,frame);
       drawMorphs(people);
       drawOmen(outside ? view.omen : null,you,dt,frame);
-      paintSky(you,view.sky,focus,dt,outside);
+      paintSky(you,view.sky,focus,dt,outside,frame);
       pool.points.material.uniforms.scale!.value=renderer.domElement.height;
       pool.tick(dt);
     },

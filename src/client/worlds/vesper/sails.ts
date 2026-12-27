@@ -113,6 +113,20 @@ const canvas=()=>clad("vesper-sail-cut","sail",map=>{
   return leaf;
 });
 
+/** How much of Vesper's flare is in the sky, for a tree that stands far from home, and the time in seconds. */
+export const homesick={value:new THREE.Vector2()};
+/** The leaf of a tree that somebody planted elsewhere. When the sun that it was made for flashes, its veins light up, wherever it is. */
+const abroad=()=>clad("vesper-sail-cut","abroad",map=>{
+  const leaf=rework(rework(drinking(map),"sail",sailing),"abroad",shader=>{
+    shader.uniforms.homesick=homesick;
+    shader.fragmentShader="uniform vec2 homesick;\n"+shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+      { float vein=texture2D(throughShare,vMapUv).r,runs=.6+.4*sin(vMapUv.y*26.-homesick.y*2.1);
+        totalEmissiveRadiance+=homesick.x*vec3(.05,.95,.42)*vein*vein*(.35+1.5*runs*vein); }`);
+  });
+  leaf.userData.airy=true;
+  return leaf;
+});
+
 interface Sail { /** Where it is tied, how tall and how wide it is, and which of the three pictures it wears. */ at: readonly [x: number, y: number, z: number]; tall: number; wide: number; which: number }
 
 /** How wide a sail is at this height, as a share of its widest, from 0 at the foot to 1 at the tip. A little more than the leaf in the picture. */
@@ -147,6 +161,22 @@ export function looseSail(tall: number,which: number): THREE.BufferGeometry {
     rim[i]=row===0 || row===many ? 1 : out;
   }
   shape.setAttribute("rim",new THREE.BufferAttribute(rim,1));
+  return shape;
+}
+
+/**
+ * A leaf of any other shape, for one that has ended up somewhere. `at` places
+ * a point of it: how far out from the middle rib, from -.5 to .5 where it is
+ * widest, and how far up from its foot, from 0 to 1.
+ */
+export function bentSail(across: number,up: number,which: number,at: (out: number,v: number)=>readonly [x: number, y: number, z: number]): THREE.BufferGeometry {
+  const shape=new THREE.PlaneGeometry(1,1,across,up), spots=shape.attributes.position!, uv=shape.attributes.uv!;
+  for (let i=0;i<spots.count;i++) {
+    const s=2*spots.getX(i), v=spots.getY(i)+.5, out=s*.5*broad(v);
+    spots.setXYZ(i,...at(out,v));
+    uv.setXY(i,(which+.5-.986*out)/3,.004+.992*v);
+  }
+  shape.computeVertexNormals();
   return shape;
 }
 
@@ -286,3 +316,14 @@ export const sailTree=(seed: number): Model=>()=>{
   if (phone) Object.assign(tree.userData,{plainFrom:22,farther:build(one,seed,"farther"),faintFrom:40});
   return tree;
 };
+
+/** One tree by itself, for whoever grows one at home: all of it, its leaf, which hangs in a group where it is tied, and how tall it would be here. */
+export function planted(which: number) {
+  const one=TREES[which]!, tree=build(one,which+1,"fine"), sail=tree.children[1] as THREE.Mesh, hinge=new THREE.Group();
+  hinge.position.set(1.25*one.trunk,one.foot,mastOf(one)(one.foot+.4*one.tall)[2]);
+  sail.position.copy(hinge.position).negate();
+  sail.material=abroad();
+  sail.customDepthMaterial=clad("vesper-sail-cut","abroad-shade",map=>new THREE.MeshDepthMaterial({map,alphaTest:EDGES.alphaTest,side:THREE.DoubleSide,depthPacking:THREE.RGBADepthPacking}));
+  tree.add(hinge.add(sail));
+  return {tree,hinge,tall:one.top};
+}
