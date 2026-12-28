@@ -1,6 +1,6 @@
 # Network
 
-This page shows how the game at `rattletrail.com` is connected.
+This page shows how the game at `rattletrail.com` is connected. [Hosting and TLS](hosting.md) has the Cloudflare and Linode settings, the certificate files, and the monthly cost.
 
 This repo is public. Never add keys, tokens, the server's IP address, or the admin address to this page.
 

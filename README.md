@@ -105,7 +105,7 @@ Run `TZ=UTC npm test` for the map, rig and sound checks. The game rules are test
 | [The player's guide](docs/playing.md) | Everything a hiker or a snake can do |
 | [The snakes](docs/snakes.md) | Their traits, ages, and pictures |
 | [The plan](docs/plans/rattle-trail.md) | The rules, and why they are so |
-| [Architecture](docs/architecture/README.md), [network](docs/architecture/network.md) | How the live trail is put together |
+| [Architecture](docs/architecture/README.md), [network](docs/architecture/network.md), [hosting](docs/architecture/hosting.md) | How the live trail is put together, including Cloudflare, Linode, TLS, and cost |
 | [Deploying](deploy/README.md) | The server behind the game |
 | [AGENTS.md](AGENTS.md) | Notes for AI agents, and for people who work on the game |
 

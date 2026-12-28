@@ -1,6 +1,6 @@
 # Deploy to Linode
 
-The game server runs on one Linode behind Cloudflare. [Network](../docs/architecture/network.md) shows every connection.
+The game server runs on one Linode behind Cloudflare. [Network](../docs/architecture/network.md) shows every connection. [Hosting and TLS](../docs/architecture/hosting.md) has the Cloudflare and Linode settings, the certificate files, and the monthly cost.
 
 ```mermaid
 flowchart LR

@@ -13,4 +13,5 @@ This folder holds the Rattle Trail plan and architecture notes.
 - [plans/vesper.md](plans/vesper.md): the first proposed world, where the sun never sets
 - [plans/plume.md](plans/plume.md), [plans/thaw.md](plans/thaw.md), [plans/umbra.md](plans/umbra.md), [plans/twins.md](plans/twins.md): proposed designs for the later worlds
 - [architecture/](architecture/README.md): system layout
-- [architecture/network.md](architecture/network.md): how the live test trail is connected
+- [architecture/network.md](architecture/network.md): how the live trail is connected
+- [architecture/hosting.md](architecture/hosting.md): Cloudflare, Linode, TLS, and the monthly hosting cost
