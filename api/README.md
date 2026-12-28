@@ -1,6 +1,6 @@
 # Rattle Trail API
 
-The private records service, in Rattle, on the [rattle-tiny-api](https://github.com/jtrefry/rattle-tiny-api) framework. Only the trail server calls it. Everything except `/health`, `/ready`, and `/openapi.json` needs `Authorization: Bearer KEY`.
+The private records service, in Rattle, built with [rattle-framework-api](https://github.com/jtrefry/rattle-framework-api). Only the trail server calls it. Everything except `/health`, `/ready`, and `/openapi.json` needs `Authorization: Bearer KEY`.
 
 | Route | Use |
 |---|---|
@@ -27,7 +27,7 @@ bazel build //:trail_api
 API_KEYS=dev-key DATA_DIR=data ./bazel-bin/trail_api
 ```
 
-`PORT` defaults to 8080. Set `PGHOST`, `PGUSER`, `PGPASSWORD`, and `PGDATABASE` to keep the records in PostgreSQL instead of files.
+`PORT` defaults to 8080. `DATA_DIR` is where the records are, one JSON file each. [rattle-framework-store-files](https://github.com/jtrefry/rattle-framework-store-files) keeps them.
 
 To run the trail server against a fresh API, from the repo root after `npm ci`:
 
